@@ -143,11 +143,12 @@ test('the game begins in bed at the top, on his page: rise, or sleep a little lo
       const g = newGame({ seed, edition: 'esoteric', opening: true });
       const v = view(g);
       assert.equal(v.event.id, 'waking');
-      assert.deepEqual(lines(g), TEXT.waking.lines);
-      // each its own paragraph, so they come one by one; a song (November 29), so they run
-      // close together and a note stands before the first and after the last
-      assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1, 2, 3]);
-      assert.ok(v.event.lines.every((l) => l.song));
+      // his song, then the waking (November 29)
+      assert.deepEqual(lines(g), [...TEXT.waking.lines, ...TEXT.waking.stir]);
+      // each its own paragraph, so they come one by one; the song sung (November 29), so its
+      // lines run close together and a note stands before the first and after the last
+      assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1, 2, 3, 4, 5, 6]);
+      assert.deepEqual(v.event.lines.map((l) => l.song), [true, true, true, true, false, false, false]);
       assert.deepEqual(v.event.options.map((o) => o.label), [TEXT.waking.rise, TEXT.waking.sleep]);
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
