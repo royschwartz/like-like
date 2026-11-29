@@ -21,7 +21,7 @@ function risen(seed = 7) {
 const texts = (g) => g.log.map((l) => l.text);
 const labels = (g) => view(g).event.options.map((o) => o.label);
 
-test('the top room: tiled, the bed in its square, the chest, the hole and no stairs, nothing random', () => {
+test('the top room: tiled, the bed in its square, the chest, the hole and no stairs, nothing random', async () => {
   const rooms = [7, 19, 39].map((seed) => risen(seed).level.rooms[0].t.join());
   assert.equal(new Set(rooms).size, 1, 'the same room on every seed');
   const g = risen();
@@ -55,8 +55,20 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.equal(g.log.at(-1).text, TEXT.readout.who.bed);
   act(g, { type: 'observe', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
   assert.equal(g.log.at(-1).text, TEXT.readout.who.chest);
+  // a plain tile says so, one tile ("just plain tile, 1 tile"); a solid or half solid one, tile
+  const { tileKind } = await import('../src/tiles.js');
+  assert.equal(tileKind(4, 3, room.key), 'plain');
   act(g, { type: 'observe', x: 4, y: 3 });
+  assert.equal(g.log.at(-1).text, 'plain tile');
+  assert.equal(tileKind(1, 3, room.key), 'solid');
+  act(g, { type: 'observe', x: 1, y: 3 });
   assert.equal(g.log.at(-1).text, TEXT.readout.ground.tiles);
+  assert.equal(tileKind(4, 2, room.key), 'half solid');
+  act(g, { type: 'observe', x: 4, y: 2 });
+  assert.equal(g.log.at(-1).text, TEXT.readout.ground.tiles);
+  // the drawing's kinds are the game's
+  const { tileWay } = await import('../esoteric/terrain.js');
+  for (let y = 1; y < 6; y++) for (let x = 1; x < 6; x++) assert.equal(tileWay(x, y, room.key).kind, tileKind(x, y, room.key));
 });
 
 test('the chest holds a worn dagger, a wooden spear and a torch, to take one at a time', () => {

@@ -178,9 +178,10 @@ export const TEXT = {
     modifier: { wounded: 'wounded' },
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
     // the first room's grass, the toad room's purple-green grass (decision 371), bare ground,
-    // and the top room's floor: "this room is tiled (the squares)". "tiles" is Claude's
-    // reading of "tiled", his to change.
-    ground: { grass: 'grass', purple: 'purplish grass', floor: 'dirt', tiles: 'tiles' },
+    // and the top room's floor, one tile to a square: HIS "plain tile" for a plain one ("just
+    // plain tile, 1 tile", November 29), and for the solid and half solid ones "tile", a
+    // stand-in of Claude's, from "this room is tiled (the squares)", his to change.
+    ground: { grass: 'grass', purple: 'purplish grass', floor: 'dirt', tiles: 'tile', plainTile: 'plain tile' },
   },
 
   // HIS. What observing the toad says after its plain line, never sensing (decision 180:
