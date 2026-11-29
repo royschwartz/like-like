@@ -236,7 +236,11 @@ function apply(old, neu, size, f) {
   setFold(neu, f.fold?.n ?? null);
   old.el.style.visibility = f.show === 'o' || f.show === 'both' ? '' : 'hidden';
   neu.el.style.visibility = f.show === 'n' || f.show === 'both' ? '' : 'hidden';
-  const move = ([x, y]) => `translate(${(x * 100) / size}%, ${(y * 100) / size}%)`;
+  // by whole squares, each to a whole screen pixel: a move by part of one smooths the ink
+  const ratio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const square = (old.el.getBoundingClientRect().width || 0) / size;
+  const px = (k) => `${Math.round(k * square * ratio) / ratio}px`;
+  const move = ([x, y]) => (square > 0 ? `translate(${px(x)}, ${px(y)})` : `translate(${(x * 100) / size}%, ${(y * 100) / size}%)`);
   old.el.style.transform = f.shift ? move(f.shift[0]) : '';
   neu.el.style.transform = f.shift ? move(f.shift[1]) : '';
 }

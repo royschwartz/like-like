@@ -128,3 +128,11 @@ export function onRatioChange(fn) {
   }
   watch();
 }
+
+// One screen pixel in css pixels, as --px on the page, so the css can move things by whole
+// screen pixels (edition.css): a move by part of a pixel would smooth everything moved.
+if (typeof document !== 'undefined') {
+  const set = () => document.documentElement.style.setProperty('--px', `${1 / ((typeof window !== 'undefined' && window.devicePixelRatio) || 1)}px`);
+  set();
+  onRatioChange(set);
+}
