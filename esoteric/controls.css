@@ -101,6 +101,9 @@
   margin-right: auto;
 }
 #event .song .verse { padding-left: 0; }
+/* After a song, two lines' space before what follows ("add more space after spell them well",
+   November 29). */
+#event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }
 /* At the end of the stat row, his claw in place of the square (November 23): the way to the
    psyche, and from it the inventory, the memories and the options. Traced from his drawing
    in esoteric/icons.js. */

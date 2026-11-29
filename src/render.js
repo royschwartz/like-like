@@ -634,18 +634,35 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     screen.removeAttribute('data-streaming');
   }
 
-  // The first new paragraph is already visible. Reveal the rest, `rest`, then the
-  // choices, on the same clock. Hidden paragraphs and links reserve their space on the page.
+  // The first new chunk is already visible. Reveal the rest, `rest`, a chunk (a list of
+  // paragraphs) at a time, then the choices, on the same clock. Hidden paragraphs and links
+  // reserve their space on the page.
   function streamPassages(rest = []) {
     screen.setAttribute('data-streaming', '');
-    for (const p of rest) p.style.visibility = 'hidden';
+    for (const chunk of rest) for (const p of chunk) p.style.visibility = 'hidden';
     let i = 0;
     function advance() {
       if (i >= rest.length) return stopPassages();
-      rest[i++].style.visibility = '';
+      for (const p of rest[i++]) p.style.visibility = '';
       passageTimer = setTimeout(advance, passageMs);
     }
     passageTimer = setTimeout(advance, passageMs);
+  }
+
+  // The new paragraphs in chunks (November 29: "text should come in more chunky like in terms
+  // of timing", "first this", the song, "then this", the three paragraphs under it; "chunky is
+  // the format we will use going forward"): a song is one chunk, and the paragraphs between
+  // songs another.
+  function chunks(passages) {
+    const out = [];
+    let last = null;
+    for (const p of passages) {
+      const sung = p.classList.contains('sung');
+      if (!out.length || sung !== last) out.push([]);
+      out[out.length - 1].push(p);
+      last = sung;
+    }
+    return out;
   }
 
   function drawEvent(event) {
@@ -718,7 +735,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         eventLines.appendChild(box);
       }
     });
-    if (paceChoices) streamPassages([...eventLines.querySelectorAll('.passage')].slice(from + 1));
+    if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
   }
