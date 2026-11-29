@@ -275,7 +275,7 @@
 }
 /* ---------- choices ----------
    Every choice is marked with an arrow, at the text's left margin as in his opening,
-   "> jump into the hole". Its accessible name is the link text. The one the arrow keys
+   "> rise from your bed". Its accessible name is the link text. The one the arrow keys
    are on is shown in inverse video, and only while the keys are in use (input.js puts
    .keys on the screen; a press anywhere takes it off). */
 #screen .link::before,
@@ -311,12 +311,10 @@
   margin: auto calc(var(--ev-side) * -1);
   padding-block: calc(var(--u) * 5);
 }
-/* Choices are in the regular face. What you say aloud ("literal dialogue from you") is in
-   capitals instead of italics: "we could just capitalize all the dialogue that you say
-   instead of italics / let's try that" (November 23). The words stay his in text.js. */
-#event-links .link[data-said] {
-  text-transform: uppercase;
-}
+/* Choices are in the regular face. What you say aloud ("literal dialogue from you") was in
+   capitals (November 23); since November 28 it is in quotes and lower case, as all speech
+   is ("this is how we're going to dialogue from now on. change all instances"), and the
+   quotes are in its words in text.js. data-said still marks it. */
 #btn-event-sys { margin-top: 0; }
 #event:has(#btn-event-sys.open) .brightness {
   margin-top: auto;

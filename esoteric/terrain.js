@@ -277,12 +277,147 @@ function wallEdges(x, y, cells, size) {
     (joins(x, y + 1) ? S : 0) | (joins(x - 1, y) ? W : 0);
 }
 
+// ---- the top floor's room (November 28) ---------------------------------------------------
+// "this room is tiled (the squares)": each square of floor is his square, traced by hand
+// from his drawing, one bit ("keep it 1 bit"). Its walls are "different than the lower
+// level": his long double line, traced from the drawing he sent with the bed, where each
+// length of it is one square long. Two lengths of it, the two he drew, take turns along a
+// wall; a corner or a join is half lengths from the middle of the square out to the walls
+// beside it. On the map's 36-pixel square, as the signs are.
+const tileDrawing = `
+.#..###############...
+##.#..............##..
+#..................#..
+#..................#..
+#..................#..
+#..................##.
+#...................#.
+#...................#.
+##..................#.
+.#..................#.
+.#..................#.
+.#..................#.
+.#..................#.
+##..................#.
+#...................#.
+#..................##.
+#..................#..
+#..................#..
+##.................#..
+.####################.
+..###################.`;
+
+// The two lengths, as he drew them, top to bottom (rows 4 to 33, and 3 to 32, of 36).
+const lengths = [
+  [4, `...#.
+#..##
+##..#
+##..#
+##..#
+##..#
+##..#
+##..#
+.#.##
+##.##
+.#.##
+.#.##
+#..##
+#..##
+#..##
+##.##
+##.##
+##.##
+##.##
+##..#
+##..#
+##..#
+##..#
+##..#
+##..#
+##.##
+##.##
+##.##
+####.
+####.`],
+  [3, `#####
+#.###
+..###
+.###.
+.###.
+.#.#.
+.#.#.
+.#.#.
+.#.#.
+.#.#.
+.###.
+####.
+####.
+####.
+#.##.
+.###.
+.###.
+####.
+.#...
+.##..
+.###.
+.#.#.
+.#.#.
+.#.#.
+.#.#.
+.#.##
+.#..#
+##..#
+##...
+.#...`],
+];
+
+const square = (path, transform) => inkMask(36, path, transform);
+const tileMask = (() => {
+  const rows = tileDrawing.trim().split('\n');
+  const width = Math.max(...rows.map((r) => r.length));
+  return square(stamp(Math.floor((36 - width) / 2), Math.floor((36 - rows.length) / 2), tileDrawing.trim()));
+})();
+// A length's rows from `from` to `to` (of 36), centred across the square, running north
+// to south: the whole of it, or the half on one side of the middle.
+function lengthPath([top, rows], from = 0, to = 36) {
+  const lines = rows.split('\n');
+  const left = 18 - Math.ceil(lines[0].length / 2);
+  return lines.map((row, k) => (top + k >= from && top + k < to ? stamp(left, top + k, row) : '')).join('');
+}
+const TURN = { n: '', e: 'rotate(90 18 18)', s: 'rotate(180 18 18)', w: 'rotate(-90 18 18)' };
+const builtStraight = lengths.map((l) => ({ ns: square(lengthPath(l)), ew: square(lengthPath(l), TURN.e) }));
+const builtJoins = new Map();
+function builtWall(edges, variation) {
+  const pick = variation & 1;
+  if (edges === (N | S)) return builtStraight[pick].ns;
+  if (edges === (E | W)) return builtStraight[pick].ew;
+  const key = `${edges}:${pick}`;
+  if (!builtJoins.has(key)) {
+    const half = lengthPath(lengths[pick], 0, 19);
+    const arms = [[N, 'n'], [E, 'e'], [S, 's'], [W, 'w']].filter(([bit]) => edges & bit);
+    // a wall on its own is one length, upright
+    const svgPaths = arms.length
+      ? arms.map(([, d]) => `<path fill="white" transform="${TURN[d]}" d="${half}"/>`).join('')
+      : `<path fill="white" d="${lengthPath(lengths[pick])}"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" preserveAspectRatio="none" shape-rendering="crispEdges">${svgPaths}</svg>`;
+    builtJoins.set(key, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  }
+  return builtJoins.get(key);
+}
+
 // A wall is shaped by the walls really beside it, seen or not, so what you see of it
 // never changes as more of the room comes into view (decision 282): a length of wall
 // running out of sight is never drawn as a pillar first.
-export function terrainMask(tile, x, y, cells, size, roomKey) {
+// style: 'tiled' for the top floor's room (its tiles and its walls), else the caves below.
+export function terrainMask(tile, x, y, cells, size, roomKey, style = null) {
   const seed = Math.imul(x + 1, 179) ^ Math.imul(y + 1, 541) ^ (roomKey | 0);
   const variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
+  if (style === 'tiled') {
+    if (tile === 'floor') return tileMask;
+    if (tile !== 'wall') return null;
+    // the two lengths take turns along a wall, as in his drawing
+    return builtWall(wallEdges(x, y, cells, size), (x + y) & 1);
+  }
   if (tile === 'floor') return floorMasks[variation];
   if (tile !== 'wall') return null;
   const edges = wallEdges(x, y, cells, size);

@@ -15,16 +15,24 @@ const SQUARE_MENUS = ['inv', 'act', 'psy', 'sys'];
 
 function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edition, opening = false, fullscreen = null) {
   const rng = makeRng(seed);
-  const level = makeLevel(rng, 1, edition);
+  const esoteric = edition === 'esoteric';
+  // Esoteric: the top floor, depth 0, is made with the first floor below it, and takes
+  // nothing from the rng, so the first floor is the same for a seed as it always was.
+  // A game begins in bed up there, on the waking page; one made without `opening` (the
+  // tests) begins on the floor below, where you arrive down the stairs.
+  const first = makeLevel(rng, 1, edition);
+  const top = esoteric ? makeLevel(rng, 0, edition) : null;
+  const inBed = esoteric && opening;
+  const level = inBed ? top : first;
   const g = {
     seed,
     edition,
-    opening, // esoteric: the game begins on its opening screen (and so does a restart)
+    opening, // esoteric: the game begins in bed, on the waking page (and so does a restart)
     look,
     outlines, // the lines round the buttons in the dark look: 0 none, up to CONFIG.outlines.levels
     fullscreen, // esoteric: null where the browser has no full screen, else whether it is on
     rng,
-    depth: 1,
+    depth: inBed ? 0 : 1,
     turn: 0,
     level,
     room: level.entrance.room,
@@ -37,7 +45,15 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     will: CONFIG.player.will,
     sensitivity: CONFIG.player.sensitivity, // never shown (decision 17); nothing uses it now
     speed: CONFIG.player.speed, // never shown; grabbing the locket works only once it is above 0
-    items: [{ key: 'sword', inHand: true }],
+    // Esoteric: you wake with nothing; the chest by the bed holds a dagger, a spear and a
+    // torch (November 28). The archived original keeps its sword ("you have a sword").
+    items: esoteric ? [] : [{ key: 'sword', inHand: true }],
+    // Esoteric: the last bed you slept in, { depth, room }, where you wake when you die
+    // ("when you die you wake up in the last bed you slept in"). The first is the one you
+    // wake in at the top.
+    bed: esoteric ? { depth: 0, room: 0 } : null,
+    wokeAt: 0, // the turn you last woke: CONFIG.sleep.tiredAfter turns on, you are tired
+    toldTired: false, // the log has said you are tired since you last woke
     selfUntil: -1, //  you perceive your own numbers while turn < selfUntil
     sensedTurn: -1, // what pillars hide is drawn while turn === sensedTurn ...
     sensedRoom: -1, // ... in this room
@@ -47,7 +63,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     observed: {}, // the observations you have had, by id (see "observe" below)
     lastObserved: {}, // the id of the last one said, by what was observed: they go round
     sensed: {}, //   the things you have sensed, by id
-    floors: {}, //   esoteric: each floor as you left it, by depth, to go back up and down
+    // esoteric: each floor as you left it, by depth, to go back up and down
+    floors: esoteric ? (inBed ? { 1: first } : { 0: top }) : {},
     inspected: {}, // the items you have inspected, by key: until then one blinks in the inventory
     // noticing without trying has its own chance, so it changes nothing else's luck
     noticeRng: makeRng((seed ^ 0x6e07ce) >>> 0),
@@ -64,25 +81,24 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     going: null, // a fast move under way: where to, { x, y }, or null
   };
   // The opening is already behind you: what you arrive in is the status. Each of its lines
-  // is an entry of its own. The esoteric edition's opening is a screen of its own instead,
-  // so its log begins with where you land.
-  if (edition !== 'esoteric') {
+  // is an entry of its own. The esoteric edition begins in bed instead ("intro is gone"),
+  // with nothing in the log, on the waking page.
+  if (!esoteric) {
     for (const line of TEXT.opening) {
       say(g, line, 'story');
       g.said = 0;
     }
   }
-  sayDescend(g);
+  if (!inBed) sayDescend(g);
   see(g);
-  // Its one choice, jump into the hole, closes it and you are in the room (eventChoose).
-  if (edition === 'esoteric' && opening) {
-    g.event = { id: 'opening', passages: TEXT.openingEsoteric.lines.map((l) => [prose(l)]), now: 0, cursor: 0 };
-  }
+  // Rise from your bed, or sleep a little longer and dream first: either way you begin
+  // beside the bed ("[begin next to the bed]", eventChoose).
+  if (inBed) g.event = { id: 'waking', passages: paragraphs(TEXT.waking.lines), now: 0, cursor: 0 };
   return g;
 }
 
-// opening: begin on the esoteric edition's opening screen. The page asks for it; a game
-// made without it starts in the room, as the tests do.
+// opening: begin the esoteric edition in bed, on the waking page. The page asks for it; a
+// game made without it starts on the first floor, as the tests do.
 // fullscreen: true if the browser can show the page full screen (the esoteric menu offers it).
 export function newGame({ seed, look, outlines, edition, opening, fullscreen } = {}) {
   const s = Number.isInteger(seed) ? seed : Date.now() % 2147483647;
@@ -209,7 +225,7 @@ function see(g) {
 // the bust, arrival cells. The only terrain that changes after a level is made is the
 // golden door opening, and both are blocked, so this is worked out once per room.
 const blockCache = new WeakMap();
-const CREATURE_BLOCKED = new Set(['wall', 'door', 'golddoor', 'opendoor', 'statue', 'upstairs', 'void']);
+const CREATURE_BLOCKED = new Set(['wall', 'door', 'golddoor', 'opendoor', 'statue', 'upstairs', 'void', 'bed', 'chest']);
 function creatureBlocked(room) {
   const { idx } = terrainGrid(room.t);
   let b = blockCache.get(room);
@@ -245,14 +261,15 @@ function nearestFree(g, room, x, y, self) {
   return best;
 }
 
-function swordInHand(g) {
-  return g.items.find((it) => it.key === 'sword' && it.inHand) || null;
+function weaponInHand(g) {
+  return g.items.find((it) => HOLDABLE.has(it.key) && it.inHand) || null;
 }
 
-// An enchanted sword does more; twice the more if it held a memory.
+// What a blow does: the weapon in hand, or bare hands. An enchanted one does more; twice
+// the more if it held a memory.
 export function playerDamage(g) {
-  const sword = swordInHand(g);
-  return sword ? swordDamage(g, sword) : Math.max(1, Math.round(g.str * CONFIG.fistDamagePerStr));
+  const weapon = weaponInHand(g);
+  return weapon ? weaponDamage(g, weapon) : Math.max(1, Math.round(g.str * CONFIG.fistDamagePerStr));
 }
 
 // ---- the turn ----------------------------------------------------------
@@ -266,6 +283,11 @@ function endTurn(g, ev, report, idle = true) {
   g.turn++;
   see(g);
   if (!r.died) report?.();
+  // once, each time you have been awake long enough to sleep again
+  if (!r.died && tired(g) && !g.toldTired) {
+    g.toldTired = true;
+    say(g, TEXT.log.tired, 'plain');
+  }
   if (idle && !r.died && !g.busy) noticeIdly(g);
   recallDue(g, ev);
   return r;
@@ -358,24 +380,77 @@ function stepToward(g, room, toad, tx, ty) {
   return true;
 }
 
-// You die: back to the level's entrance, whole. The toad never leaves its room, and
-// its room is never the entrance's, so nothing can be standing there.
+// You die, whole again. In the archived original, back at the level's entrance: the toad
+// never leaves its room, and its room is never the entrance's, so nothing can be standing
+// there. In the main game you wake beside the last bed you slept in, on its floor ("when you
+// die you wake up in the last bed you slept in", November 28), and you have slept.
 function die(g, ev) {
   say(g, TEXT.log.youDie, 'bad');
   ev.push({ type: 'death' });
-  const e = g.level.entrance;
   g.hp = g.maxHp;
-  g.room = e.room;
-  g.x = e.x;
-  g.y = e.y;
   g.menu = null;
   g.inv = null;
+  g.event = null;
   g.going = null;
   // The toad goes back to where it slept, still awake and bloodthirsty: "the toad should be
   // awake and bloodthirsty when you come back" (decision 191). It sleeps again only after
   // a long time without seeing you (193).
   const tr = g.level.toadRoom;
   if (tr !== null && tr !== undefined && g.level.rooms[tr].toad) toadGoesHome(g, g.level.rooms[tr]);
+  if (g.bed) return wakeInBed(g);
+  const e = g.level.entrance;
+  g.room = e.room;
+  g.x = e.x;
+  g.y = e.y;
+}
+
+// ---- beds and sleep (esoteric, November 28) ----------------------------------------------
+
+const bedRoom = (g) => (g.bed.depth === g.depth ? g.level : g.floors[g.bed.depth]).rooms[g.bed.room];
+
+// Up (or down) to the floor of your bed, beside it, just woken.
+function wakeInBed(g) {
+  if (g.bed.depth !== g.depth) {
+    g.floors[g.depth] = g.level;
+    g.level = g.floors[g.bed.depth];
+    g.depth = g.bed.depth;
+  }
+  const room = bedRoom(g);
+  g.room = room.id;
+  [g.x, g.y] = [room.bed.wake.x, room.bed.wake.y];
+  g.wokeAt = g.turn;
+  g.toldTired = false;
+  see(g);
+}
+
+const tired = (g) => g.edition === 'esoteric' && g.turn - g.wokeAt >= CONFIG.sleep.tiredAfter;
+
+// Walking into a bed: asleep if you are tired, whole when you wake, and it is your bed now.
+// Otherwise nothing but a line ("you cannot sleep in a bed if you are not tired").
+function intoBed(g, ev) {
+  if (!tired(g)) {
+    say(g, TEXT.log.notTired, 'plain');
+    return;
+  }
+  say(g, TEXT.log.sleep, 'good');
+  g.turn += CONFIG.sleep.turns;
+  g.hp = g.maxHp;
+  g.bed = { depth: g.depth, room: g.room };
+  g.wokeAt = g.turn;
+  g.toldTired = false;
+  ev.push({ type: 'sleep' });
+  endTurn(g, ev);
+}
+
+// The chest: its page, what it holds as a list to take from, and back (as a corpse's take items).
+function openChest(g, ev) {
+  openEvent(g, { id: 'chest', passages: [] }, ev);
+  chestPassages(g, g.event);
+}
+
+function chestPassages(g, e) {
+  const empty = currentRoom(g).chest.items.length === 0;
+  e.passages = [[prose(TEXT.readout.who.chest)], ...(empty ? [[prose(TEXT.menu.nothing)]] : [])];
 }
 
 function toadGoesHome(g, room) {
@@ -404,6 +479,8 @@ function step(g, dx, dy, ev) {
   const c = room.t[idx(x, y)];
   if (c === 'wall' || c === 'void') return; // no turn, nothing
   if (c === 'statue') return openBust(g, ev); // into the bust, never onto it: its event, no turn
+  if (c === 'chest') return openChest(g, ev); // its page, no turn
+  if (c === 'bed') return intoBed(g, ev);
   // She stays in the gap. Walking into her opens the encounter without spending a turn.
   const mother = motherAt(room, x, y);
   if (mother) {
@@ -504,7 +581,7 @@ function throwItem(g, i, ev) {
   const t = room.toad;
   if (t && los(room.t, g.x, g.y, t.x, t.y)) {
     looseIn(room).push({ ...rest, x: t.x, y: t.y });
-    const dmg = it.key === 'sword' ? swordDamage(g, it) : 0;
+    const dmg = HOLDABLE.has(it.key) ? weaponDamage(g, it) : 0;
     wake(g, t);
     ev.push({ type: 'attack', by: 'player', x: t.x, y: t.y, hit: true, dmg });
     say(g, TEXT.log.thrownHits(name, dmg), 'plain');
@@ -518,10 +595,10 @@ function throwItem(g, i, ev) {
   endTurn(g, ev);
 }
 
-// What a sword does in a blow, held or thrown.
-function swordDamage(g, sword) {
-  let dmg = Math.max(1, Math.round(g.str * CONFIG.swordDamagePerStr));
-  if (sword.enchanted) dmg += CONFIG.enchant.swordDamage * (sword.strong ? 2 : 1);
+// What a weapon does in a blow, held or thrown: strength times its own number.
+function weaponDamage(g, weapon) {
+  let dmg = Math.max(1, Math.round(g.str * CONFIG.weaponDamagePerStr[weapon.key]));
+  if (weapon.enchanted) dmg += CONFIG.enchant.swordDamage * (weapon.strong ? 2 : 1);
   return dmg;
 }
 
@@ -1183,10 +1260,10 @@ function inspected(g, it) {
   if (m && !g.memories.includes(m) && !g.recall) g.recall = { id: m, turn: g.turn + CONFIG.memoryDelay };
 }
 
-// Items that can be held.
-const HOLDABLE = new Set(['sword']);
+// Items that can be held: the weapons, and the torch (November 28), one at a time.
+const HOLDABLE = new Set(['sword', 'dagger', 'spear', 'torch']);
 
-// Use the selected item. The sword: in hand, or put away. Nothing else has a use yet.
+// Use the selected item. A weapon: in hand, or put away. Nothing else has a use yet.
 function use(g) {
   useItem(g, g.items[g.inv.cursor]);
 }
@@ -1195,6 +1272,8 @@ function use(g) {
 function useItem(g, it) {
   if (!it || !HOLDABLE.has(it.key)) return null;
   it.inHand = !it.inHand;
+  // one thing in hand at a time (esoteric): what was there is put away
+  if (it.inHand && g.edition === 'esoteric') for (const other of g.items) if (other !== it) other.inHand = false;
   const name = TEXT.thing[it.key];
   const line = it.inHand ? TEXT.log.inHand(name) : TEXT.log.putAway(name);
   say(g, line, 'plain');
@@ -1357,7 +1436,8 @@ function groundWord(room, i) {
   const w = TEXT.readout.ground;
   const own = (k) => {
     if (room.t[k] === 'grass') return grassOf(room) === 'purple' ? w.purple : w.grass;
-    return room.t[k] === 'floor' ? w.floor : null;
+    if (room.t[k] !== 'floor') return null;
+    return room.style === 'tiled' ? w.tiles : w.floor;
   };
   if (!GAPS.has(room.t[i])) return own(i);
   const { size, idx } = terrainGrid(room.t);
@@ -1404,6 +1484,8 @@ function observableEsoteric(g, room, i, thing) {
   if (thing?.kind === 'player') return { key: 'you', unit: null, list: sayings('you') };
   if (room.t[i] === 'statue') return one('statue', readout('readout.statue', [room.statue?.spoke ? r.who.statueKnown : r.who.statue]));
   if (room.t[i] === 'golddoor') return one('golddoor', readout('readout.golddoor', [r.who.golddoor]));
+  if (room.t[i] === 'bed') return one('bed', readout('readout.bed', [r.who.bed]));
+  if (room.t[i] === 'chest') return one('chest', readout('readout.chest', [r.who.chest]));
   if (ground) return one(`ground.${ground}`, readout(`readout.ground.${ground}`, [ground]));
   const name = TERRAIN_NAME[room.t[i]];
   return { key: name, unit: null, list: sayings(name) };
@@ -1629,12 +1711,16 @@ function eventOptions(g) {
   if (e.id === 'psyche') return [...PSYCHE_CHOICES.map(({ key, run }) => ({ label: TEXT.button[key], kind: 'action', run })), BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
-  // The opening has one way on and no way back.
-  if (e.id === 'opening') return [{ label: TEXT.openingEsoteric.jump, kind: 'action', run: 'jump' }];
+  // Waking at the top: rise, or sleep a little longer and dream, then go on. No way back.
+  if (e.id === 'waking') {
+    const w = TEXT.waking;
+    if (e.dreamt) return [{ label: w.continue, kind: 'action', run: 'rise' }];
+    return [{ label: w.rise, kind: 'action', run: 'rise' }, { label: w.sleep, kind: 'action', run: 'dream' }];
+  }
   if (!e.over && e.id === 'dee') return [{ label: TEXT.dee.ask, kind: 'action', run: 'ask' }];
   if (e.id === 'mother') {
     const o = TEXT.mother.options;
-    if (e.over) return [{ label: o.die, kind: 'action', run: 'restart' }];
+    if (e.over) return [{ label: o.die, kind: 'action', run: g.bed ? 'die' : 'restart' }];
     return [
       spoken(o.happened, 'motherAnswers', 'happened'),
       spoken(o.help, 'motherAnswers', 'help'),
@@ -1660,6 +1746,9 @@ function eventOptions(g) {
       kinds.add(it.key);
       list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'locketPut', arg: i });
     });
+  }
+  if (e.id === 'chest') {
+    currentRoom(g).chest.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'fromChest', arg: i }));
   }
   if (e.id === 'loot') {
     (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'take', arg: i }));
@@ -1749,11 +1838,26 @@ function eventChoose(g, i, ev) {
       g.items[o.arg].enchanted = true;
       openItem(g, o.arg, ev);
       break;
-    case 'jump':
-      // into the room, with the same cover as going down stairs; no turn passes
+    case 'rise':
+      // up, beside the bed; no turn passes
       g.event = null;
-      ev.push({ type: 'descend' });
       break;
+    case 'dream':
+      // "sleep a little longer": the dream, on the same page, then continue
+      e.passages = paragraphs(TEXT.waking.dream);
+      e.now = 0;
+      e.dreamt = true;
+      break;
+    case 'die':
+      die(g, ev);
+      break;
+    case 'fromChest': {
+      const [it] = currentRoom(g).chest.items.splice(o.arg, 1);
+      gain(g, it, TEXT.log.take(TEXT.thing[it.key]));
+      chestPassages(g, e);
+      e.cursor = Math.min(e.cursor, eventOptions(g).length - 1);
+      break;
+    }
     case 'ability':
       g.event = null;
       runAbility(g, o.arg, ev);
@@ -2066,7 +2170,7 @@ function chooseSlot(g, i, ev) {
 // you bump rather than step on (the bust, the locked golden door, a toad you can see)
 // it never steps: it stops beside it, and from there a travel to it is the bump.
 
-const PATH_STOPS = new Set(['wall', 'statue', 'golddoor', 'void']);
+const PATH_STOPS = new Set(['wall', 'statue', 'golddoor', 'void', 'bed', 'chest']);
 
 // The way to (tx, ty): { bump, path }. bump: (tx, ty) is a bump one legal step away.
 // path: [{ x, y }] from the first step to where it stops; [] if there is no way, or you
@@ -2085,8 +2189,10 @@ function plan(g, tx, ty) {
   // takes the final step into her encounter, just as walking there by arrow does.
   const pass = (i) => !PATH_STOPS.has(t[i]) && t[i] !== 'door' && t[i] !== 'upstairs' && !drawnToad(i);
   const targetToad = drawnToad(there);
-  const isBump = t[there] === 'statue' || t[there] === 'golddoor' || targetToad;
-  const encounter = g.edition === 'esoteric' && (t[there] === 'statue' || (targetToad && room.toad.asleep));
+  // the bed and the chest are walked into, as the bust is (November 28)
+  const furniture = t[there] === 'bed' || t[there] === 'chest';
+  const isBump = t[there] === 'statue' || t[there] === 'golddoor' || furniture || targetToad;
+  const encounter = g.edition === 'esoteric' && (t[there] === 'statue' || furniture || (targetToad && room.toad.asleep));
   if (isBump && isStep(t, g.x, g.y, tx, ty)) return { bump: true, encounter, path: [] };
   let goals;
   if (pass(there) || t[there] === 'door' || t[there] === 'upstairs') {
@@ -2333,7 +2439,7 @@ export function view(g) {
     going: !!g.going, // a travel is under way: the screen sends continue, or stop
     look: g.look,
     outlines: g.outlines,
-    room: { id: g.room, key: room.key, size: terrainGrid(room.t).size },
+    room: { id: g.room, key: room.key, size: terrainGrid(room.t).size, style: room.style ?? null },
     player: { x: g.x, y: g.y },
     cells,
     stats: {

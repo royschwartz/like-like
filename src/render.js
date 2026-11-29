@@ -203,7 +203,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   function drawMap(view) {
     const list = Array.isArray(view.cells) ? view.cells : [];
     const p = view.player || { x: -99, y: -99 };
-    const env = { look: view.look, px: p.x, py: p.y, key: view.room ? view.room.key : 0, cells: list, size, turn: view.turn ?? 0 };
+    const env = { look: view.look, px: p.x, py: p.y, key: view.room ? view.room.key : 0, style: view.room?.style ?? null, cells: list, size, turn: view.turn ?? 0 };
     for (let i = 0; i < size * size; i++) {
       const x = i % size;
       const y = (i - x) / size;

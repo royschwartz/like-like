@@ -9,12 +9,22 @@
 export const TEXT = {
   // HIS. The first line in the log. He asked for the two lines joined with a period.
   opening: ['you have been asked to retrieve the amulet of yendor. it is at the bottom of this dungeon, probably'],
-  // HIS. The esoteric edition begins on a black screen of its own ("let's start from the
-  // beginning / it's just a black screen that says", November 20): two paragraphs and one
-  // choice, which drops you into the first room. "yendor is good", in place of his "tunder".
-  openingEsoteric: {
-    lines: ['you have been asked to retrieve the amulet of yendor', 'it’s at the bottom of this dungeon probably'],
-    jump: 'jump into the hole',
+  // HIS (November 28). "intro is gone. instead you wake up in a room at the highest level":
+  // the game begins in bed, on this page. Rise, and you begin beside the bed; or sleep a
+  // little longer, and the dream, then continue. The page's lines a sentence each ("in
+  // general lines should be broken apart"); "and spell them well" was a paragraph of his
+  // own. The dream is in his three paragraphs as he wrote them: a sentence each, it is
+  // eight, and they run past the bottom of a phone. "the figures smiles" is as he wrote it.
+  waking: {
+    lines: ['awake sleeper', 'descend, descend', 'find each crown', 'and spell them well'],
+    rise: 'rise from your bed',
+    sleep: 'sleep a little longer',
+    dream: [
+      'with great effort you resume sleeping. like a dart in the night you are plunged back into your horrible dream. "would you dare question what we have created?" comes a voice from a foggy corner',
+      'the figures smiles out of sight (you are sure) and extends a long finger into your body. there is a wound there, a wound that might be bigger than your body',
+      "it is a dream so you have no choice what to do really. you do not escape or fight back but allow the finger and then the whole body of the figure enter your wound. then you wake up, and there's no going back to sleep",
+    ],
+    continue: 'continue',
   },
   repeated: (text, count) => `${text} ×${count > 9 ? '?' : count}`,
 
@@ -37,11 +47,18 @@ export const TEXT = {
   // HIS: sword, corpse. [...]: the worms, his to name. The golden key and the locket that
   // holds it, from his lines for the locket ("you open the locket and find a golden key",
   // "take the golden key", November 23).
-  thing: { sword: 'sword', corpse: 'corpse', key: 'golden key', worms: '[worms]', locket: 'locket' },
+  // HIS (November 28): the chest's worn dagger, wooden spear and torch.
+  thing: {
+    sword: 'sword', corpse: 'corpse', key: 'golden key', worms: '[worms]', locket: 'locket',
+    dagger: 'worn dagger', spear: 'wooden spear', torch: 'torch',
+  },
 
   // What inspect says about an item. [...]: his to write. HIS: the worms.
   slot: {
     sword: '[sword]',
+    dagger: '[worn dagger]',
+    spear: '[wooden spear]',
+    torch: '[torch]',
     key: '[golden key, description]',
     worms: 'the worms look normal, but you cannot help but imagine them as limbless people',
   },
@@ -120,11 +137,16 @@ export const TEXT = {
       statue: 'statue of a man',
       statueKnown: 'statue of DEE',
       golddoor: 'golden door',
+      // HIS words (November 28): "bed", "chest". Also the top of the chest's page.
+      bed: 'bed',
+      chest: 'chest',
     },
     modifier: { wounded: 'wounded' },
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
-    // the first room's grass, the toad room's purple-green grass (decision 371), bare ground
-    ground: { grass: 'grass', purple: 'purplish grass', floor: 'dirt' },
+    // the first room's grass, the toad room's purple-green grass (decision 371), bare ground,
+    // and the top room's floor: "this room is tiled (the squares)". "tiles" is Claude's
+    // reading of "tiled", his to change.
+    ground: { grass: 'grass', purple: 'purplish grass', floor: 'dirt', tiles: 'tiles' },
   },
 
   // HIS. What observing the toad says after its plain line, never sensing (decision 180:
@@ -162,14 +184,17 @@ export const TEXT = {
     talk: 'talk to it',
     offer: 'place an item in its arms',
     glow: (name, plural) => `the ${name} ${plural ? 'glow' : 'glows'} and the statue emits a low hum`,
-    // "in general lines should be broken apart" (November 23): a sentence a paragraph
-    greeting: ['I LIVE', 'THANK YOU', 'I AM DEE', 'WE USED TO KNOW EACH OTHER', 'I’VE BEEN ON YOUR SIDE SINCE DAY ONE'],
-    where: 'where am I?',
-    world: ["THE WORLD WAS DESTROYED, THAT'S TRUE"],
-    who: 'who are you?',
-    friend: ['I AM DEE, YOUR OLD FRIEND', 'REMEMBER?', 'I SHOWED YOU THE HOLE'],
+    // "in general lines should be broken apart" (November 23): a sentence a paragraph.
+    // What is said, his or yours, is in quotes and lower case, in place of capitals: "this is
+    // how we're going to dialogue from now on. change all instances" (November 28). "I" and
+    // "DEE" keep their capitals, as he writes them.
+    greeting: ['"I live"', '"thank you"', '"I am DEE"', '"we used to know each other"', '"I’ve been on your side since day one"'],
+    where: '"where am I?"',
+    world: ['"the world was destroyed, that\'s true"'],
+    who: '"who are you?"',
+    friend: ['"I am DEE, your old friend"', '"remember?"', '"I showed you the hole"'],
     continue: 'continue',
-    farewell: ['DEE shudders', 'I AM GETTING SLEEPY', 'BRING ME SOMETHING ELSE', 'AND PUT SOME LOVE INTO IT'],
+    farewell: ['DEE shudders', '"I am getting sleepy"', '"bring me something else"', '"and put some love into it"'],
     end: 'end',
     gained: 'gained new ability: imbue',
   },
@@ -205,7 +230,7 @@ export const TEXT = {
   // offended" replaces "the mother looks at you with great offense" ("the mothers", fixed
   // with his yes).
   // talk, "she keeps mumbling about her baby", was what talking said; not used now, kept for
-  // him to place.
+  // him to place. What is said is in quotes and lower case (November 28, as DEE's).
   mother: {
     room: 'the room is cold and you are suddenly afraid',
     opening: (met) => [
@@ -216,14 +241,14 @@ export const TEXT = {
     talk: 'she keeps mumbling about her baby',
     answers: {
       happened: 'the mother looks at you as if offended',
-      help: 'A BABY\'S FACE REFLECTS THE UNIVERSE',
+      help: '"a baby\'s face reflects the universe"',
     },
     death: [
       'she seizes you with surprising strength',
       'her fingers enter you as a knife through butter',
-      'YOU DIDN’T CARE ABOUT MY BABY DID YOU',
+      '"you didn’t care about my baby did you"',
     ],
-    options: { happened: 'what happened?', help: 'can I help you?', cloak: 'try to take her cloak', attack: 'attack her', item: 'item', die: 'die' },
+    options: { happened: '"what happened?"', help: '"can I help you?"', cloak: 'try to take her cloak', attack: 'attack her', item: 'item', die: 'die' },
   },
 
   // HIS. Stock writing for statues: "you may not encounter DEE first so this is stock
@@ -345,6 +370,11 @@ export const TEXT = {
     descend: { grass: 'you descend and find yourself in low, soft grass', dirt: 'you descend, dirt' },
     // [...]: going back up the stairs (esoteric), his to write.
     ascend: '[you go back up]',
+    // [...]. Beds (November 28), his to write: walking into one when you are not tired, and
+    // sleeping in it when you are; and the line that says you have been awake long enough.
+    notTired: '[you are not tired]',
+    sleep: '[you sleep]',
+    tired: '[you are tired]',
     // [...]: eating a corpse (esoteric), his to write.
     eat: '[you eat the corpse]',
     // said in place of the blow that kills you

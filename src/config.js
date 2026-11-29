@@ -29,8 +29,19 @@ export const CONFIG = {
   player: { hp: 3, str: 10, love: 10, will: 10, sensitivity: 10, speed: 0 },
 
   // Damage is the stat times this, rounded, never less than 1.
-  swordDamagePerStr: 0.2, // sword in hand: 10 str -> 2
+  // In hand: the sword (the archived original's), and the chest's three (November 28).
+  weaponDamagePerStr: {
+    sword: 0.2, //  10 str -> 2
+    dagger: 0.15, // worn: 10 str -> 2
+    spear: 0.25, // 10 str -> 3
+    torch: 0.1, //  no better than bare hands: 10 str -> 1
+  },
   fistDamagePerStr: 0.1, //  bare hands:    10 str -> 1
+
+  // Sleep (esoteric, November 28): "you cannot sleep in a bed if you are not tired". You are
+  // tired this many turns after you last woke. Sleeping in a bed takes `turns` and makes
+  // you whole, and it is the bed you wake in when you die.
+  sleep: { tiredAfter: 300, turns: 100 },
 
   // Chance that your swing lands.
   playerHits: 0.85,

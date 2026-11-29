@@ -13,9 +13,10 @@ export const { size: S, idx, inside, doors: DOOR, arrivals: ARRIVAL } = standard
 export const DIRS = ['n', 'e', 's', 'w'];
 export const STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 export const OPP = { n: 's', e: 'w', s: 'n', w: 'e' };
-// Nothing walks onto a wall or the bust.
-// Stairs up in the wall (esoteric) are drawn with it, and nothing goes up them yet.
-export const walkable = (t) => t !== 'wall' && t !== 'statue' && t !== 'upstairs' && t !== 'void';
+// Nothing walks onto a wall, the bust, a bed or a chest: you walk into them.
+// Stairs up in the wall (esoteric) are drawn with it, and walked into, not onto.
+const UNWALKABLE = new Set(['wall', 'statue', 'upstairs', 'void', 'bed', 'chest']);
+export const walkable = (t) => !UNWALKABLE.has(t);
 
 const isArrivalSpot = (x, y, grid) => DIRS.some((d) => grid.arrivals[d][0] === x && grid.arrivals[d][1] === y);
 
@@ -391,28 +392,70 @@ function roomState(id, gx, gy, key, nb, t) {
   };
 }
 
+// The top of the dungeon (November 28): "you wake up in a room at the highest level". One
+// room, tiled ("this room is tiled (the squares)"), its walls "different than the lower
+// level", his bed (one square: "bed"), a chest ("there's a chest in the room containing a
+// worn dagger / wooden spear/torch"), and the stairs down. It is depth 0, so the floors
+// below keep their numbers. Nothing in it is random. Where each thing stands is Claude's:
+// the bed in a corner, the chest across from it, the stairs down in the far wall. You wake
+// beside the bed ("[begin next to the bed]"), at `wake`.
+export const TOP_FLOOR = {
+  bed: { x: 1, y: 1, wake: { x: 2, y: 1 } },
+  chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
+  stairs: 's',
+};
+
+function topFloor(grid) {
+  const { idx, doors } = grid;
+  const none = { n: null, e: null, s: null, w: null };
+  const t = emptyRoom(none, grid);
+  const { bed, chest } = TOP_FLOOR;
+  t[idx(bed.x, bed.y)] = 'bed';
+  t[idx(chest.x, chest.y)] = 'chest';
+  const side = TOP_FLOOR.stairs;
+  const [sx, sy] = doors[side];
+  t[idx(sx, sy)] = 'stairs';
+  const room = roomState(0, 0, 0, 0x5eed, none, t);
+  room.style = 'tiled';
+  room.bed = { x: bed.x, y: bed.y, wake: { ...bed.wake } };
+  room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
+  const entrance = { room: 0, x: bed.wake.x, y: bed.wake.y, ground: 'tiles' };
+  return { depth: 0, rooms: [room], entrance, stairs: { room: 0, x: sx, y: sy, side }, toadRoom: null };
+}
+
+// Where the stairs up go on the first floor: across the screen from the top floor's stairs
+// down, in the same column, facing the same way (decision 340).
+function firstFloorUp(grid) {
+  const side = TOP_FLOOR.stairs;
+  const [x, y] = grid.doors[OPP[side]];
+  return { x, y, side: OPP[side] };
+}
+
 // The esoteric edition's first floor (November 20): his drawn room, with only its grass and
-// the entrance ("in the first room the only special thing is the grass and the entrance"),
-// no stairs and two ways out ("there are no stairs but two exits out"). One goes to the
+// where you come in ("in the first room the only special thing is the grass and the entrance"),
+// no stairs down and two ways out ("there are no stairs but two exits out"). One goes to the
 // mother's room, where she stands in the way on ("a room with a mother figure ... blocking
 // the way out"); the other to the toad's room, with the bust, and the stairs behind the
 // golden door. The mother to the west, the toad and the bust to the east, where the bust
 // stood in the drawing. What lies past the mother isn't made yet: her gap leads nowhere.
+// Since November 28 you come in by the stairs up from the top floor, in the top wall, in
+// place of the hole below the middle you jumped into ("intro is gone").
 export const FIRST_FLOOR = { mother: 'w', toad: 'e' };
 
 function firstFloor(rng, grid) {
-  const { idx, mid, size } = grid;
-  const farEdge = size - 2;
+  const { idx } = grid;
   const none = { n: null, e: null, s: null, w: null };
   const ids = { [FIRST_FLOOR.mother]: 1, [FIRST_FLOOR.toad]: 2 };
   const salt = int(rng, 1, 1 << 20);
 
-  // the drawing: its grass in the corner, the entrance below the middle, a gap either way
+  // the drawing: its grass in the corner, the stairs up, a gap either way
   const nb = { ...none, ...ids };
   const t = emptyRoom(nb, grid);
   for (const y of [1, 2]) for (const x of [1, 2]) t[idx(x, y)] = 'grass';
-  const entrance = { room: 0, x: mid, y: farEdge - 1, ground: 'dirt' };
-  t[idx(entrance.x, entrance.y)] = 'entrance';
+  const up = firstFloorUp(grid);
+  t[idx(up.x, up.y)] = 'upstairs';
+  const [ex, ey] = insideStairs(up);
+  const entrance = { room: 0, x: ex, y: ey, ground: 'dirt' };
   const first = roomState(0, 0, 0, 0, nb, t);
   first.grass = 'glowing'; // "it looks like regular grass, except it is glowing"
 
@@ -462,6 +505,7 @@ export function makeLevel(rng, depth, edition, up = null) {
   const drawn = edition === 'esoteric';
   const grid = drawn ? roomGrid(CONFIG.esotericInteriorSize + 2) : standardGrid;
   const { idx } = grid;
+  if (drawn && depth === 0) return topFloor(grid);
   if (drawn && depth === 1) return firstFloor(rng, grid);
   // the esoteric edition's toad is on its first floor
   const toadLevel = !drawn && depth === CONFIG.toadLevel;

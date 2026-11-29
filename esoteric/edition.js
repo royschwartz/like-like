@@ -17,6 +17,8 @@ const tiles = {
   corpse:    ['--blood-ink', TEXT.observe.corpse],
   toad:      ['--toad', TEXT.unit.who.toad], // "a deep olive green", asleep or awake
   mother:    ['--mother', TEXT.observe.mother], // "make it a purple color"
+  bed:       ['--chalk', TEXT.readout.who.bed],
+  chest:     ['--rope', TEXT.readout.who.chest], // wood, for now
 };
 
 // Grass by its kind: always the same sprigs, only their two colours change ("go back to
@@ -25,8 +27,9 @@ const tiles = {
 // grass is drawn as plain grass.
 const GRASS_INKS = { plain: ['--shoot', '--chalk'], purple: ['--grass-purple', '--shoot'] };
 
-// Items on the floor: the sword steel, the golden key gold, the worms pink.
-const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm' };
+// Items on the floor: the sword steel, the golden key gold, the worms pink. The chest's three
+// (November 28): the dagger steel, the spear wood, the torch gold, for now.
+const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur' };
 
 export function paintEsoteric(cell, x, y, env) {
   const bg = 'var(--unknown)';
@@ -71,7 +74,7 @@ export function paintEsoteric(cell, x, y, env) {
     return { ch: '', fg: dim(body), bg, mask, label, glints, glintInk: dim(tips) };
   }
   const terrain = kind === 'wall' || kind === 'floor';
-  const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key) : symbolMask(kind);
+  const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style) : symbolMask(kind);
   return { ch: '', fg, bg, mask, label };
 }
 

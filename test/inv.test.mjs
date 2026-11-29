@@ -35,7 +35,7 @@ test('the inventory screen: toggle, its view, inspect, use, back', () => {
   act(g, { type: 'use' });
   assert.deepEqual(said(g, from), [[TEXT.log.inHand(TEXT.thing.sword), 'plain']]);
   assert.equal(view(g).inv.items[0].state, TEXT.menu.inHand);
-  assert.equal(playerDamage(g), Math.max(1, Math.round(CONFIG.player.str * CONFIG.swordDamagePerStr)));
+  assert.equal(playerDamage(g), Math.max(1, Math.round(CONFIG.player.str * CONFIG.weaponDamagePerStr.sword)));
 
   // Nothing here takes time; wait, observe and choose do nothing.
   const before = view(g);

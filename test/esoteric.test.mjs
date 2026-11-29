@@ -9,6 +9,11 @@ import { CONFIG } from '../src/config.js';
 import { putToad } from './helpers.mjs';
 
 const visible = (t, thing = null) => ({ t, thing, state: 'visible' });
+// You wake with nothing (November 28); these take the chest's worn dagger, in hand.
+const armed = (g) => {
+  g.items.unshift({ key: 'dagger', inHand: true });
+  return g;
+};
 const env = () => ({ size: 3, key: 17, cells: Array.from({ length: 9 }, () => visible('floor')) });
 
 test('each drawn object has its own mark and the living toad is the font letter', () => {
@@ -121,14 +126,14 @@ test('grass is the same drawing whatever its kind; the toad room\'s is only colo
   }
 });
 
-test('the seven-by-seven opening keeps the drawn grass and entrance, and two ways out, on every seed and restart', () => {
-  const signs = { player: '@', grass: '"', door: '+', floor: '.', wall: '#' };
+test('the seven-by-seven first room keeps the drawn grass, has the stairs up from the top, and two ways out, on every seed and restart', () => {
+  const signs = { player: '@', grass: '"', door: '+', floor: '.', wall: '#', upstairs: '^' };
   const drawing = [
-    '#######',
-    '#""...#',
+    '###^###',
+    '#""@..#',
     '#""...#',
     '+.....+',
-    '#..@..#',
+    '#.....#',
     '#.....#',
     '#######',
   ];
@@ -140,13 +145,15 @@ test('the seven-by-seven opening keeps the drawn grass and entrance, and two way
       assert.equal(v.cells.length, 49);
       const symbols = v.cells.map(c => signs[c.thing?.kind ?? c.t]).join('');
       assert.equal(symbols, drawing.join(''));
-      // you stand on the entrance; the grass glows
-      assert.equal(g.level.rooms[0].t[4 * 7 + 3], 'entrance');
+      // you come in just inside the stairs up, where the hole was below the middle (the
+      // intro is gone, November 28); the grass glows
+      assert.ok(!g.level.rooms[0].t.includes('entrance'));
+      assert.deepEqual([g.x, g.y], [3, 1]);
       assert.ok(v.cells.filter((c) => c.t === 'grass').every((c) => c.grass === 'glowing'));
       assert.equal(view(newGame({ seed })).room.size, 11);
       if (run === 0) {
-        act(g, { type: 'move', dir: 'n' });
-        act(g, { type: 'move', dir: 'w' });
+        act(g, { type: 'move', dir: 's' });
+        act(g, { type: 'move', dir: 'e' });
         act(g, { type: 'menu', id: 'sys' });
         act(g, { type: 'choose', index: 0 });
       }
@@ -188,15 +195,14 @@ test('the first floor: the mother\'s room one way, the toad\'s room with the bus
 });
 
 function enterMotherRoom() {
-  const g = newGame({ edition: 'esoteric', seed: 19, opening: true });
-  act(g, { type: 'choose', index: 0 }); // jump into the hole
-  for (const dir of ['n', 'w', 'w', 'w']) act(g, { type: 'move', dir });
+  const g = armed(newGame({ edition: 'esoteric', seed: 19 }));
+  for (const dir of ['s', 's', 'w', 'w', 'w']) act(g, { type: 'move', dir });
   assert.equal(g.room, 1, 'through the west gap into her room');
   assert.deepEqual([g.x, g.y], [5, 3]);
   return g;
 }
 
-const motherChoices = ['what happened?', 'can I help you?', 'try to take her cloak', 'attack her', 'item', 'back'];
+const motherChoices = ['"what happened?"', '"can I help you?"', 'try to take her cloak', 'attack her', 'item', 'back'];
 const eventLabels = (g) => view(g).event.options.map((o) => o.label);
 const eventLines = (g) => view(g).event.lines.map((l) => l.text);
 
@@ -301,21 +307,21 @@ test('speaking to the woman and looking through items return to her choices, and
     'the woman looks up at you', 'her face is ghoulish', 'she is mumbling about her missing baby',
   ]);
   assert.deepEqual(eventLabels(g), motherChoices);
-  // what you say to her is set in capitals, and only that (November 23)
+  // what you say to her is marked as said, and only that (November 23); it is in quotes (28)
   assert.deepEqual(view(g).event.options.map((o) => !!o.said), [true, true, false, false, false, false]);
-  chooseLabel(g, 'what happened?');
+  chooseLabel(g, '"what happened?"');
   assert.deepEqual(eventLines(g), ['the mother looks at you as if offended']);
   assert.deepEqual(eventLabels(g), motherChoices);
-  chooseLabel(g, 'can I help you?');
-  assert.deepEqual(eventLines(g), ["A BABY'S FACE REFLECTS THE UNIVERSE"]);
+  chooseLabel(g, '"can I help you?"');
+  assert.deepEqual(eventLines(g), ['"a baby\'s face reflects the universe"']);
   assert.deepEqual(eventLabels(g), motherChoices);
   chooseLabel(g, 'item');
-  assert.deepEqual(eventLabels(g), [TEXT.thing.sword, TEXT.menu.back]);
-  chooseLabel(g, TEXT.thing.sword);
+  assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.menu.back]);
+  chooseLabel(g, TEXT.thing.dagger);
   chooseLabel(g, TEXT.context.inspect);
-  assert.ok(eventLines(g).includes(TEXT.slot.sword));
+  assert.ok(eventLines(g).includes(TEXT.slot.dagger));
   act(g, { type: 'back' });
-  assert.deepEqual(eventLabels(g), [TEXT.thing.sword, TEXT.menu.back]);
+  assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.menu.back]);
   chooseLabel(g, 'back');
   assert.deepEqual(eventLabels(g), motherChoices);
   chooseLabel(g, 'back');
@@ -329,7 +335,7 @@ test('speaking to the woman and looking through items return to her choices, and
   assert.deepEqual(eventLabels(g), motherChoices);
 });
 
-test('taking the cloak or attacking leads to her accusation and only die restarts the game', () => {
+test('taking the cloak or attacking leads to her accusation, and die wakes you in your bed at the top', () => {
   for (const choice of ['try to take her cloak', 'attack her']) {
     const g = enterMotherRoom();
     for (let i = 0; i < 5; i++) act(g, { type: 'move', dir: 'w' });
@@ -338,16 +344,23 @@ test('taking the cloak or attacking leads to her accusation and only die restart
     assert.deepEqual(eventLines(g), [
       'she seizes you with surprising strength',
       'her fingers enter you as a knife through butter',
-      'YOU DIDN’T CARE ABOUT MY BABY DID YOU',
+      '"you didn’t care about my baby did you"',
     ]);
     assert.deepEqual(eventLabels(g), ['die']);
     act(g, { type: 'back' });
     assert.deepEqual(eventLabels(g), ['die']);
     assert.deepEqual([g.room, g.x, g.y, g.turn], [1, 1, 3, turn]);
-    assert.ok(chooseLabel(g, 'die').some((e) => e.type === 'restart'));
-    assert.deepEqual(eventLabels(g), [TEXT.openingEsoteric.jump]);
-    assert.deepEqual([g.room, g.turn, g.hp], [0, 0, g.maxHp]);
-    assert.equal(g.observed['mother.room'], undefined, 'a new game: her room’s cold comes once more');
+    // "when you die you wake up in the last bed you slept in" (November 28): the same game
+    g.hp = 1;
+    assert.ok(chooseLabel(g, 'die').some((e) => e.type === 'death'));
+    assert.equal(view(g).event, null);
+    assert.deepEqual([g.depth, g.room, g.hp], [0, 0, g.maxHp]);
+    const { bed } = g.level.rooms[0];
+    assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y]);
+    assert.equal(g.observed['mother.room'], true, 'the same game: her room’s cold is not said again');
+    assert.equal(g.log.at(-1).text, TEXT.log.youDie);
+    // she is still in her gap, below
+    assert.ok(g.floors[1].rooms[1].mother);
   }
 });
 
@@ -356,7 +369,7 @@ const OPEN = ['floor', 'grass', 'entrance'];
 
 // Start one ordinary move from the encounter in the generated room.
 function besideEncounter(kind) {
-  const g = newGame({ edition: 'esoteric', seed: 7 });
+  const g = armed(newGame({ edition: 'esoteric', seed: 7 }));
   g.room = g.level.toadRoom;
   const room = g.level.rooms[g.room];
   const target = room[kind];
@@ -376,7 +389,7 @@ test('holding on the toad or the statue observes it; one tap from across the roo
     ['statue', 12, 'you pause next to the statue'],
   ]) {
     const g = newGame({ edition: 'esoteric', seed });
-    for (const dir of ['n', 'e', 'e', 'e']) act(g, { type: 'move', dir });
+    for (const dir of ['s', 's', 'e', 'e', 'e']) act(g, { type: 'move', dir });
     const { x, y } = g.level.rooms[g.room][kind];
     const { player, turn } = view(g);
     assert.ok(Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) > 2);
@@ -531,9 +544,9 @@ test('walking into the sleeping toad opens its encounter and grabbing the key ca
         assert.deepEqual(eventLines(g), ['the giant toad sleeps ruefully', 'its muscles are exposed']);
         assert.deepEqual(eventLabels(g), ['attack the toad', 'back']);
         chooseLabel(g, 'back');
-        // Leave the stolen locket on the floor, then kill the toad with the sword.
+        // Leave the stolen locket on the floor, then kill the toad with the dagger.
         toad.hp = playerDamage(g);
-        for (const item of [TEXT.thing.locket, TEXT.thing.sword]) {
+        for (const item of [TEXT.thing.locket, TEXT.thing.dagger]) {
           act(g, { type: 'menu', id: 'inv' });
           chooseLabel(g, item);
           chooseLabel(g, TEXT.item.throw);
@@ -649,8 +662,8 @@ test('the toad killed with its locket leaves it on its corpse, key inside', () =
 
 test('an offering wakes DEE, who answers exactly one question before teaching imbue', () => {
   const questions = [
-    ['where am I?', ["THE WORLD WAS DESTROYED, THAT'S TRUE"]],
-    ['who are you?', ['I AM DEE, YOUR OLD FRIEND', 'REMEMBER?', 'I SHOWED YOU THE HOLE']],
+    ['"where am I?"', ['"the world was destroyed, that\'s true"']],
+    ['"who are you?"', ['"I am DEE, your old friend"', '"remember?"', '"I showed you the hole"']],
   ];
   for (const [question, answer] of questions) {
     const { g, target, bump } = besideEncounter('statue');
@@ -685,20 +698,20 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
     }
     bump();
     chooseLabel(g, 'place an item in its arms');
-    assert.deepEqual(eventLabels(g), ['sword', 'back']);
+    assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, 'back']);
     chooseLabel(g, 'back');
     chooseLabel(g, 'place an item in its arms');
-    chooseLabel(g, 'sword');
+    chooseLabel(g, TEXT.thing.dagger);
     assert.deepEqual(eventLines(g), [
-      'the sword glows and the statue emits a low hum',
-      'I LIVE',
-      'THANK YOU',
-      'I AM DEE',
-      'WE USED TO KNOW EACH OTHER',
-      'I’VE BEEN ON YOUR SIDE SINCE DAY ONE',
+      `the ${TEXT.thing.dagger} glows and the statue emits a low hum`,
+      '"I live"',
+      '"thank you"',
+      '"I am DEE"',
+      '"we used to know each other"',
+      '"I’ve been on your side since day one"',
     ]);
     assert.deepEqual(eventLabels(g), questions.map(([label]) => label));
-    // what you ask DEE is said aloud: in capitals
+    // what you ask DEE is said aloud, in quotes
     assert.ok(view(g).event.options.every((o) => o.said));
     chooseLabel(g, question);
     assert.deepEqual(eventLines(g), answer);
@@ -706,7 +719,7 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
     act(g, { type: 'back' });
     assert.deepEqual(eventLabels(g), ['continue']);
     chooseLabel(g, 'continue');
-    assert.deepEqual(eventLines(g), ['DEE shudders', 'I AM GETTING SLEEPY', 'BRING ME SOMETHING ELSE', 'AND PUT SOME LOVE INTO IT']);
+    assert.deepEqual(eventLines(g), ['DEE shudders', '"I am getting sleepy"', '"bring me something else"', '"and put some love into it"']);
     assert.deepEqual(eventLabels(g), ['end']);
     chooseLabel(g, 'end');
     assert.equal(view(g).event, null);
@@ -721,7 +734,7 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
     g.items.push({ key: 'key' }, ...worms);
     bump();
     chooseLabel(g, 'place an item in its arms');
-    assert.deepEqual(eventLabels(g), [TEXT.thing.sword, TEXT.thing.key, TEXT.thing.worms, 'back']);
+    assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.thing.key, TEXT.thing.worms, 'back']);
     chooseLabel(g, TEXT.thing.key);
     assert.deepEqual(eventLabels(g), ['end']);
     assert.deepEqual(eventLines(g), [`the ${TEXT.thing.key} glows and the statue emits a low hum`]);
@@ -730,7 +743,7 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
 
     act(g, { type: 'menu', id: 'act' });
     chooseLabel(g, 'imbue');
-    chooseLabel(g, 'sword');
+    chooseLabel(g, TEXT.thing.dagger);
     assert.equal(playerDamage(g), damage + CONFIG.enchant.swordDamage);
     chooseLabel(g, 'back');
     act(g, { type: 'menu', id: 'act' });

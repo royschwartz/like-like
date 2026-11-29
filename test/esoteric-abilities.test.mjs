@@ -119,7 +119,7 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   // stepping off closes it
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).menu, null);
-  assert.deepEqual([g.x, g.y], [3, 4]);
+  assert.deepEqual([g.x, g.y], [g.level.entrance.x, g.level.entrance.y]);
   // the stairs are in the wall: a step into them goes down
   const { depth } = g;
   const { room, x, y, side } = g.level.stairs;
@@ -234,7 +234,8 @@ test('waiting beside a sleeping toad says nothing about it, and nothing blinks',
   assert.deepEqual(g.log.filter((l) => l.id >= from).map((l) => l.text), []);
   g.items.push({ key: 'key', inHand: false });
   act(g, { type: 'menu', id: 'inv' });
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.sword, TEXT.thing.key, TEXT.menu.back]);
+  // you wake with nothing (November 28)
+  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.key, TEXT.menu.back]);
 });
 
 test('observing yourself shows your numbers for a while', () => {

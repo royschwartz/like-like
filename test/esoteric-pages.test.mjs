@@ -4,6 +4,11 @@ import { newGame, act, view, currentRoom } from '../src/game.js';
 import { TEXT } from '../src/text.js';
 
 const start = () => newGame({ seed: 7, edition: 'esoteric' });
+// You wake with nothing (November 28); these take the chest's worn dagger, in hand.
+const armed = (g) => {
+  g.items.unshift({ key: 'dagger', inHand: true });
+  return g;
+};
 const menu = (g, id) => act(g, { type: 'menu', id });
 const back = (g) => act(g, { type: 'back' });
 const lines = (g) => view(g).event.lines.map((line) => line.text);
@@ -132,44 +137,58 @@ test('restarting from a library memory clears its return page; the original psy 
   assert.equal(original.menu.id, 'psy');
 });
 
-test('the esoteric opening: his two lines on a screen of their own, one way on, none back', () => {
+test('the game begins in bed at the top, on his page: rise, or sleep a little longer and dream', () => {
   for (const seed of [7, 19, 39]) {
-    const g = newGame({ seed, edition: 'esoteric', opening: true });
-    const v = view(g);
-    assert.equal(v.event.id, 'opening');
-    assert.deepEqual(lines(g), TEXT.openingEsoteric.lines);
-    // each its own paragraph
-    assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1]);
-    assert.deepEqual(v.event.options.map((o) => o.label), [TEXT.openingEsoteric.jump]);
-    // the log already has where you land, and nothing of the opening
-    assert.deepEqual(v.log.map((l) => l.text), [TEXT.log.descend[g.level.entrance.ground]]);
-    // no way back, and nothing moves you while it is up
-    const at = [g.x, g.y];
-    assert.deepEqual(back(g), []);
-    act(g, { type: 'move', dir: 's' });
-    assert.deepEqual([g.x, g.y], at);
-    assert.equal(view(g).event.id, 'opening');
-    // jumping into the hole: the room, with the stairs' cover, and no turn gone
-    const turn = g.turn;
-    const events = act(g, { type: 'choose', index: 0 });
-    assert.deepEqual(events, [{ type: 'descend' }]);
-    assert.equal(view(g).event, null);
-    assert.equal(g.turn, turn);
-    assert.equal(g.depth, 1);
+    for (const dream of [false, true]) {
+      const g = newGame({ seed, edition: 'esoteric', opening: true });
+      const v = view(g);
+      assert.equal(v.event.id, 'waking');
+      assert.deepEqual(lines(g), TEXT.waking.lines);
+      // each its own paragraph
+      assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1, 2, 3]);
+      assert.deepEqual(v.event.options.map((o) => o.label), [TEXT.waking.rise, TEXT.waking.sleep]);
+      // the top floor, its one room, and nothing in the log
+      assert.equal(g.depth, 0);
+      assert.equal(currentRoom(g).style, 'tiled');
+      assert.deepEqual(v.log, []);
+      // no way back, and nothing moves you while it is up
+      const at = [g.x, g.y];
+      assert.deepEqual(back(g), []);
+      act(g, { type: 'move', dir: 's' });
+      assert.deepEqual([g.x, g.y], at);
+      const turn = g.turn;
+      if (dream) {
+        act(g, { type: 'choose', index: 1 });
+        assert.equal(view(g).event.id, 'waking');
+        assert.deepEqual(lines(g), TEXT.waking.dream);
+        assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.waking.continue]);
+        assert.deepEqual(back(g), []);
+      }
+      // either way, beside the bed, with no turn gone
+      act(g, { type: 'choose', index: 0 });
+      assert.equal(view(g).event, null);
+      assert.equal(g.turn, turn);
+      const { bed } = currentRoom(g);
+      assert.equal(Math.max(Math.abs(g.x - bed.x), Math.abs(g.y - bed.y)), 1, 'next to the bed');
+      assert.deepEqual(g.bed, { depth: 0, room: 0 });
+      assert.deepEqual(g.items, []);
+    }
   }
 });
 
 test('the opening comes back on a restart, and never without being asked for', () => {
   const g = newGame({ seed: 7, edition: 'esoteric', opening: true });
-  act(g, { type: 'context' }); // the keys' choice: jump into the hole
+  act(g, { type: 'context' }); // the keys' choice: rise from your bed
   assert.equal(view(g).event, null);
   menu(g, 'sys');
   const restart = view(g).menu.options.findIndex((o) => o && o.label === TEXT.menu.restart);
   act(g, { type: 'choose', index: restart });
-  assert.equal(view(g).event?.id, 'opening');
-  // a game made without it starts in the room, and so does its restart
+  assert.equal(view(g).event?.id, 'waking');
+  assert.equal(g.depth, 0);
+  // a game made without it starts on the first floor, and so does its restart
   const plain = start();
   assert.equal(view(plain).event, null);
+  assert.equal(plain.depth, 1);
   menu(plain, 'sys');
   act(plain, { type: 'choose', index: restart });
   assert.equal(view(plain).event, null);
@@ -178,7 +197,7 @@ test('the opening comes back on a restart, and never without being asked for', (
 });
 
 test('the inventory is a page: its items listed, each its own page of choices', () => {
-  const g = start();
+  const g = armed(start());
   const turn = g.turn;
   g.items.push({ key: 'worms', inHand: false });
   assert.deepEqual(menu(g, 'inv'), [{ type: 'event', id: 'inventory' }]);
@@ -186,24 +205,24 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   assert.deepEqual(lines(g), [TEXT.button.inventory]);
   const options = () => view(g).event.options.map((o) => [o.label, o.kind]);
   // items are things listed, not choices; back is a choice
-  assert.deepEqual(options(), [[TEXT.thing.sword, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
-  // the sword's page: its name and how it is; inspect, unequip (it is in hand), throw, back
+  assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
+  // the dagger's page: its name and how it is; inspect, unequip (it is in hand), throw, back
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event.id, 'item');
-  assert.deepEqual(lines(g), [TEXT.thing.sword, TEXT.menu.inHand]);
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.inHand]);
   const labels = () => view(g).event.options.map((o) => o.label);
   assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.unequip, TEXT.item.throw, TEXT.menu.back]);
   assert.ok(view(g).event.options.every((o) => o.kind !== 'item'), 'all choices');
   act(g, { type: 'choose', index: 0 }); // inspect: what it is, under it
-  assert.deepEqual(lines(g), [TEXT.thing.sword, TEXT.menu.inHand, TEXT.slot.sword]);
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.inHand, TEXT.slot.dagger]);
   act(g, { type: 'choose', index: 1 }); // unequip
   assert.equal(g.items[0].inHand, false);
-  assert.deepEqual(lines(g), [TEXT.thing.sword, TEXT.slot.sword]);
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.slot.dagger]);
   assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.equip, TEXT.item.throw, TEXT.menu.back]);
-  assert.equal(view(g).log.at(-1).text, TEXT.log.putAway(TEXT.thing.sword));
+  assert.equal(view(g).log.at(-1).text, TEXT.log.putAway(TEXT.thing.dagger));
   act(g, { type: 'choose', index: 1 }); // equip
   assert.equal(g.items[0].inHand, true);
-  // back to the inventory, on the sword; the worms cannot be held; inspecting them starts
+  // back to the inventory, on the dagger; the worms cannot be held; inspecting them starts
   // their memory on its way back, and only then
   back(g);
   assert.equal(view(g).event.id, 'inventory');
@@ -254,32 +273,32 @@ function throwIt(g, i) {
 
 test('a thrown item lands in sight, takes the turn, closes the pages, and is picked up by stepping on it', () => {
   for (const seed of [7, 19, 39]) {
-    const g = newGame({ seed, edition: 'esoteric' });
+    const g = armed(newGame({ seed, edition: 'esoteric' }));
     const turn = g.turn;
     throwIt(g, 0);
     assert.equal(view(g).event, null);
     assert.equal(g.turn, turn + 1);
     assert.equal(g.items.length, 0);
-    assert.equal(view(g).log.at(-1).text, TEXT.log.throws(TEXT.thing.sword));
+    assert.equal(view(g).log.at(-1).text, TEXT.log.throws(TEXT.thing.dagger));
     const room = currentRoom(g);
     const [it] = room.loose;
-    assert.equal(it.key, 'sword');
+    assert.equal(it.key, 'dagger');
     const d = Math.max(Math.abs(it.x - g.x), Math.abs(it.y - g.y));
     assert.ok(d >= 1 && d <= 3, `${seed}: lands near (${d})`);
     const i = it.y * Math.sqrt(room.t.length) + it.x;
-    assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'sword' });
+    assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'dagger' });
     // walk there and it is yours again, not in hand
     act(g, { type: 'travel', x: it.x, y: it.y });
     for (let k = 0; k < 10 && view(g).going; k++) act(g, { type: 'continue' });
     assert.deepEqual([g.x, g.y], [it.x, it.y]);
     assert.equal(room.loose.length, 0);
-    assert.deepEqual(g.items, [{ key: 'sword', inHand: false }]);
-    assert.ok(view(g).log.some((l) => l.text === TEXT.log.pickUp(TEXT.thing.sword)));
+    assert.deepEqual(g.items, [{ key: 'dagger', inHand: false }]);
+    assert.ok(view(g).log.some((l) => l.text === TEXT.log.pickUp(TEXT.thing.dagger)));
   }
 });
 
-test('thrown at the toad in sight: it wakes, the sword wounds it, and lands where it is', () => {
-  const g = start();
+test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands where it is', () => {
+  const g = armed(start());
   const room = currentRoom(g);
   const { size } = { size: Math.sqrt(room.t.length) };
   // a toad two squares away in the open
@@ -291,8 +310,8 @@ test('thrown at the toad in sight: it wakes, the sword wounds it, and lands wher
   const toad = room.toad;
   assert.equal(toad.asleep, false);
   assert.ok(toad.hp < 20, 'wounded');
-  assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['sword', spot[0], spot[1]]]);
-  assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.thing.sword} hits the toad`)));
+  assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['dagger', spot[0], spot[1]]]);
+  assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.thing.dagger} hits the toad`)));
 });
 
 test('the psyche leads to the inventory, the memories and the options, and back to itself', () => {
