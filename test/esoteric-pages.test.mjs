@@ -279,7 +279,7 @@ test('a thrown item lands where you tap, takes the turn, closes the pages, and i
   for (const seed of [7, 19, 39]) {
     const g = armed(newGame({ seed, edition: 'esoteric' }));
     const turn = g.turn;
-    throwIt(g, 0, g.x, g.y + 2);
+    throwIt(g, 0, g.x, g.y - 2);
     assert.equal(view(g).event, null);
     assert.equal(g.turn, turn + 1);
     assert.equal(g.items.length, 0);
@@ -287,7 +287,7 @@ test('a thrown item lands where you tap, takes the turn, closes the pages, and i
     const room = currentRoom(g);
     const [it] = room.loose;
     assert.equal(it.key, 'dagger');
-    assert.deepEqual([it.x, it.y], [g.x, g.y + 2], `${seed}: where it was thrown`);
+    assert.deepEqual([it.x, it.y], [g.x, g.y - 2], `${seed}: where it was thrown`);
     const i = it.y * Math.sqrt(room.t.length) + it.x;
     assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'dagger' });
     // walk there and it is yours again, not in hand

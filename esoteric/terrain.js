@@ -647,7 +647,7 @@ function wallInk(line, k, c, upright) {
 // The floor's square, "this room is tiled (the squares)": his square, his pixels exactly,
 // one bit, cut from his sheet of drawings (from-roy/2026-11-29-icons.png), 51 by 54
 // from (1255, 338). The sheet is at the scale of his bed, so the square is on the
-// bed's square of 96: one to each square of the floor, centred, about half of it across
+// bed's square of 96: one to each square of the floor, in its middle and smaller than it
 // ("tiles should be smaller"), each lying its own way ("make them variable while using
 // inversion flips and so on"), as below.
 const TILE = `
@@ -712,12 +712,15 @@ const drawnSquare = (path) => inkMask(DRAWN, path);
 function gridMask(grid) {
   return drawnSquare(stamp(0, 0, grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n')));
 }
-// How each tile has his square: lying as drawn or turned on its side; whole, or in two
-// halves (left and right, or top and bottom), each half from his square flipped its own way,
-// so its lines break and meet in new places; moved up to 6 of his pixels each way from the
-// middle of its square (about 2 on the bed's scale, as it's a third the size); and one in
-// fourteen inverted, ink and none swapped across the drawing's own box, or, in halves, one in
-// fourteen with one half inverted: two or three in a room. All tuning, provisional.
+// Three kinds of tile. Most are "plain" tiles (November 29: "make the tiles smaller and more
+// uniform not the solid or half solid one, make them noted as "plain" tiles"): his square
+// whole, in the middle of its square, smaller than the others, lying as drawn or one of the
+// seven other ways a square can lie (turned on its side, flipped). The others are as they
+// were: one in fourteen "solid", inverted, ink and none swapped across the drawing's own box;
+// and, of those in two halves, one in fourteen "half solid", one half inverted: two or three
+// in a room. These two may be in halves (left and right, or top and bottom), each half from
+// his square flipped its own way, so its lines break and meet in new places, and are moved
+// up to 6 of his pixels each way from the middle of their square. All tuning, provisional.
 export const TILE_INVERTED = 14;
 const TILE_HALF_INVERTED = 14;
 const TILE_NUDGE = 6;
@@ -732,7 +735,10 @@ export function tileWay(x, y, roomKey) {
   else if (split && next(TILE_HALF_INVERTED) === 0) inverted = next(2) ? 'second' : 'first';
   const dx = next(2 * TILE_NUDGE + 1) - TILE_NUDGE;
   const dy = next(2 * TILE_NUDGE + 1) - TILE_NUDGE;
-  return { turned, split, a, b, inverted, dx, dy };
+  // the same choices as before for every square, so the solid and half solid ones stay where
+  // they were; a plain one keeps only how it lies
+  if (!inverted) return { kind: 'plain', turned, split: '', a, b: a, inverted, dx: 0, dy: 0 };
+  return { kind: inverted === 'whole' ? 'solid' : 'half solid', turned, split, a, b, inverted, dx, dy };
 }
 const flipGrid = (g, f) => {
   let out = g;
@@ -754,24 +760,26 @@ export function tileGrid(way) {
     return inv ? !on : on;
   }));
 }
-// The tile a third of the size ("make tiles much smaller / should be 1/3 size", "no not 3x3
+// The tile smaller than its square ("make tiles much smaller / should be 1/3 size", "no not 3x3
 // just one smaller square in the middle"): one to a square, in the middle, lying its own way.
-// It is drawn on a square of three times 96 of his pixels, so his square is shown a third the
-// size; pixels.js fits that to the screen with each of his lines kept at least a pixel wide,
-// never greyed and never lost.
-const TILE_SQUARE = DRAWN * 3;
+// The solid and half solid ones are drawn on a square of three times 96 of his pixels, so his
+// square is shown a third the size; the plain ones smaller still ("make the tiles smaller"),
+// on four times 96, a quarter the size (tuning, provisional). pixels.js fits each to the
+// screen with each of his lines kept at least a pixel wide, never greyed and never lost.
+export const TILE_SCALE = { plain: 4, solid: 3, 'half solid': 3 };
 const floorTiles = new Map();
 function floorTile(x, y, roomKey) {
   const way = tileWay(x, y, roomKey);
   const key = JSON.stringify(way);
   if (!floorTiles.has(key)) {
+    const square = DRAWN * TILE_SCALE[way.kind];
     const tile = tileGrid(way);
-    const grid = Array.from({ length: TILE_SQUARE }, () => Array(TILE_SQUARE).fill(false));
-    const left = Math.floor((TILE_SQUARE - tile[0].length) / 2) + way.dx;
-    const top = Math.floor((TILE_SQUARE - tile.length) / 2) + way.dy;
+    const grid = Array.from({ length: square }, () => Array(square).fill(false));
+    const left = Math.floor((square - tile[0].length) / 2) + way.dx;
+    const top = Math.floor((square - tile.length) / 2) + way.dy;
     tile.forEach((row, ty) => row.forEach((on, tx) => { if (on) grid[top + ty][left + tx] = true; }));
     const rows = grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n');
-    floorTiles.set(key, inkMask(TILE_SQUARE, stamp(0, 0, rows)));
+    floorTiles.set(key, inkMask(square, stamp(0, 0, rows)));
   }
   return floorTiles.get(key);
 }

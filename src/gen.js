@@ -395,22 +395,23 @@ function roomState(id, gx, gy, key, nb, t) {
 // The top of the dungeon (November 28): "you wake up in a room at the highest level". One
 // room, tiled ("this room is tiled (the squares)"), its walls "different than the lower
 // level", his bed (one square: "bed"), a chest ("there's a chest in the room containing a
-// worn dagger / wooden spear/torch"), and the stairs down. It is depth 0, so the floors
-// below keep their numbers. Nothing in it is random. Where each thing stands is Claude's:
-// the bed in a corner, the chest across from it, the stairs down in the far wall. You wake
-// beside the bed ("[begin next to the bed]"), at `wake`.
-// The hole (later on November 28: "create a hole in the room as well. there will also be a
-// rope in the hole"): below the middle, where the first room's hole was, and straight over
-// the same square of the first room, where you land; `out` is where you come up beside it.
+// worn dagger / wooden spear/torch"). It is depth 0, so the floors below keep their numbers.
+// Nothing in it is random. Where each thing stands is Claude's: the bed in a corner, the
+// chest across from it. You wake beside the bed ("[begin next to the bed]"), at `wake`.
+// The hole (later on November 28: "create a hole in the room as well"): below the middle,
+// where the first room's hole was, and straight over the same square of the first room,
+// where you land; `out` is where you come up beside it. It is the only way down: "remove
+// the exit stairs (there is only hole)" (November 29), so there are no stairs down, and
+// none up in the first room. And no rope in it yet: "remove the rope from the hole because
+// it's not in there yet". The rope's rules stay, for when it is.
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1, wake: { x: 2, y: 1 } },
   chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
-  stairs: 's',
 };
 
 function topFloor(grid) {
-  const { idx, doors } = grid;
+  const { idx } = grid;
   const none = { n: null, e: null, s: null, w: null };
   const t = emptyRoom(none, grid);
   const { bed, chest } = TOP_FLOOR;
@@ -418,28 +419,17 @@ function topFloor(grid) {
   t[idx(chest.x, chest.y)] = 'chest';
   const { hole } = TOP_FLOOR;
   t[idx(hole.x, hole.y)] = 'hole';
-  const side = TOP_FLOOR.stairs;
-  const [sx, sy] = doors[side];
-  t[idx(sx, sy)] = 'stairs';
   const room = roomState(0, 0, 0, 0x5eed, none, t);
   room.style = 'tiled';
   room.bed = { x: bed.x, y: bed.y, wake: { ...bed.wake } };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
   // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
   room.hole = {
-    x: hole.x, y: hole.y, out: { ...hole.out }, rope: 'loose', tiedTo: null,
+    x: hole.x, y: hole.y, out: { ...hole.out }, rope: null, tiedTo: null,
     below: { depth: 1, room: 0, x: hole.x, y: hole.y },
   };
   const entrance = { room: 0, x: bed.wake.x, y: bed.wake.y, ground: 'tiles' };
-  return { depth: 0, rooms: [room], entrance, stairs: { room: 0, x: sx, y: sy, side }, toadRoom: null };
-}
-
-// Where the stairs up go on the first floor: across the screen from the top floor's stairs
-// down, in the same column, facing the same way (decision 340).
-function firstFloorUp(grid) {
-  const side = TOP_FLOOR.stairs;
-  const [x, y] = grid.doors[OPP[side]];
-  return { x, y, side: OPP[side] };
+  return { depth: 0, rooms: [room], entrance, stairs: null, toadRoom: null };
 }
 
 // The esoteric edition's first floor (November 20): his drawn room, with only its grass and
@@ -449,8 +439,10 @@ function firstFloorUp(grid) {
 // the way out"); the other to the toad's room, with the bust, and the stairs behind the
 // golden door. The mother to the west, the toad and the bust to the east, where the bust
 // stood in the drawing. What lies past the mother isn't made yet: her gap leads nowhere.
-// Since November 28 you come in by the stairs up from the top floor, in the top wall, in
-// place of the hole below the middle you jumped into ("intro is gone").
+// Since November 28 you come down from the top floor, through its hole, onto the square
+// below the middle where you landed when you jumped into the hole before ("intro is gone").
+// It is floor: a hole is shown only with a rope coming down it (decision 496). Its stairs up
+// went with the top room's stairs down (November 29: "there is only hole").
 export const FIRST_FLOOR = { mother: 'w', toad: 'e' };
 
 function firstFloor(rng, grid) {
@@ -459,14 +451,11 @@ function firstFloor(rng, grid) {
   const ids = { [FIRST_FLOOR.mother]: 1, [FIRST_FLOOR.toad]: 2 };
   const salt = int(rng, 1, 1 << 20);
 
-  // the drawing: its grass in the corner, the stairs up, a gap either way
+  // the drawing: its grass in the corner, where you land under the hole, a gap either way
   const nb = { ...none, ...ids };
   const t = emptyRoom(nb, grid);
   for (const y of [1, 2]) for (const x of [1, 2]) t[idx(x, y)] = 'grass';
-  const up = firstFloorUp(grid);
-  t[idx(up.x, up.y)] = 'upstairs';
-  const [ex, ey] = insideStairs(up);
-  const entrance = { room: 0, x: ex, y: ey, ground: 'dirt' };
+  const entrance = { room: 0, x: TOP_FLOOR.hole.x, y: TOP_FLOOR.hole.y, ground: 'dirt' };
   const first = roomState(0, 0, 0, 0, nb, t);
   first.grass = 'glowing'; // "it looks like regular grass, except it is glowing"
 

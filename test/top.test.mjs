@@ -1,6 +1,6 @@
 // The top of the dungeon (November 28): you wake in bed in a tiled room, with a chest, and
-// stairs down; you sleep only when tired; when you die you wake beside the last bed you
-// slept in.
+// a hole, the only way down (November 29: "remove the exit stairs (there is only hole)"); you
+// sleep only when tired; when you die you wake beside the last bed you slept in.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ function risen(seed = 7) {
 const texts = (g) => g.log.map((l) => l.text);
 const labels = (g) => view(g).event.options.map((o) => o.label);
 
-test('the top room: tiled, the bed in its square, the chest, the stairs down in the wall, nothing random', () => {
+test('the top room: tiled, the bed in its square, the chest, the hole and no stairs, nothing random', () => {
   const rooms = [7, 19, 39].map((seed) => risen(seed).level.rooms[0].t.join());
   assert.equal(new Set(rooms).size, 1, 'the same room on every seed');
   const g = risen();
@@ -29,7 +29,10 @@ test('the top room: tiled, the bed in its square, the chest, the stairs down in 
   const at = (x, y) => room.t[y * 7 + x];
   assert.equal(at(TOP_FLOOR.bed.x, TOP_FLOOR.bed.y), 'bed');
   assert.equal(at(TOP_FLOOR.chest.x, TOP_FLOOR.chest.y), 'chest');
-  assert.deepEqual(room.t.filter((c) => c === 'stairs').length, 1);
+  assert.equal(room.t.filter((c) => c === 'stairs').length, 0, 'no stairs down: there is only hole');
+  assert.equal(at(TOP_FLOOR.hole.x, TOP_FLOOR.hole.y), 'hole');
+  assert.equal(g.level.stairs, null);
+  assert.equal(room.hole.rope, null, 'no rope in the hole yet');
   assert.deepEqual(room.nb, { n: null, e: null, s: null, w: null });
   assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.wake.x, TOP_FLOOR.bed.wake.y]);
   // the view says how the room is drawn, and its tiles and walls are not the caves'
@@ -130,27 +133,36 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
   assert.equal(g.log.at(-1).text, TEXT.log.notTired);
 });
 
-test('down the stairs to the first room, in by its stairs up, and back up to the bed', () => {
+test('down the hole to the first room, where you land on its floor under the hole, with no stairs up', () => {
   const g = risen();
-  const { stairs } = g.level;
-  act(g, { type: 'travel', x: stairs.x, y: stairs.y });
-  for (let i = 0; i < 10 && g.going; i++) act(g, { type: 'continue' });
+  const h = TOP_FLOOR.hole;
+  // the hole with no rope: no hole drawn, only a square with no tile; its page has no rope
+  const v = view(g);
+  const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
+  assert.equal(v.cells[h.y * 7 + h.x].rope, false);
+  assert.equal(paintEsoteric(v.cells[h.y * 7 + h.x], h.x, h.y, env).mask, undefined);
+  [g.x, g.y] = [h.out.x, h.out.y];
+  act(g, { type: 'move', dir: 'e' });
+  assert.equal(view(g).event.id, 'hole');
+  assert.deepEqual(labels(g), [TEXT.hole.jump, TEXT.menu.back]);
+  act(g, { type: 'choose', index: 0 });
   assert.equal(g.depth, 1);
   assert.equal(g.room, 0);
-  assert.deepEqual([g.x, g.y], [g.level.entrance.x, g.level.entrance.y]);
-  assert.equal(currentRoom(g).t[(g.y - 1) * 7 + g.x], 'upstairs', 'the stairs up just behind you');
+  assert.deepEqual([g.x, g.y], [h.x, h.y]);
+  assert.deepEqual([g.x, g.y], [g.level.entrance.x, g.level.entrance.y], 'where a game begins below');
+  const below = currentRoom(g);
+  assert.equal(below.t[h.y * 7 + h.x], 'floor', 'no rope comes down: floor');
+  assert.ok(!below.t.includes('upstairs'), 'no stairs back up');
+  assert.ok(!view(g).abilities.some((a) => a.id === 'climb'));
   assert.equal(g.log.at(-1).text, TEXT.log.descend.dirt);
-  act(g, { type: 'move', dir: 'n' });
-  assert.equal(g.depth, 0);
-  assert.equal(currentRoom(g).style, 'tiled');
-  assert.deepEqual([g.x, g.y], [stairs.x, stairs.y - 1]);
 });
 
 test('when you die you wake up beside the last bed you slept in, whole, on its floor', () => {
   const g = risen();
-  const { stairs } = g.level;
-  [g.x, g.y] = [stairs.x, stairs.y - 1];
-  act(g, { type: 'move', dir: 's' });
+  const h = TOP_FLOOR.hole;
+  [g.x, g.y] = [h.out.x, h.out.y];
+  act(g, { type: 'move', dir: 'e' });
+  act(g, { type: 'choose', index: labels(g).indexOf(TEXT.hole.jump) });
   assert.equal(g.depth, 1);
   // a toad beside you, awake, that cannot miss
   const hits = CONFIG.toad.hits;
@@ -203,8 +215,15 @@ const choose = (g, label) => {
   return act(g, { type: 'choose', index: k });
 };
 
+// There is no rope in the hole yet ("remove the rope from the hole because it's not in there
+// yet", November 29). Its rules stay for when it is, so these put it in first.
+const withRope = (g) => {
+  currentRoom(g).hole.rope = 'loose';
+  return g;
+};
+
 test('the hole: the rope in it, drawn only while a rope is there; take it, tie it to the bed, slink it down, climb back up', () => {
-  const g = risen();
+  const g = withRope(risen());
   const h = holeAt();
   const bed = TOP_FLOOR.bed;
   const cell = () => view(g).cells[h.y * 7 + h.x];
@@ -288,7 +307,7 @@ test('let go of, the rope’s end lies where you were, and stepping there takes 
   g.items.push({ key: 'rope', inHand: false });
   [g.x, g.y] = [bed.wake.x, bed.wake.y];
   act(g, { type: 'ability', id: 'tie:bed' });
-  // taking the stairs: too far, so let go first, by dying
+  // going too far: let go first, by dying
   g.hp = 1;
   [g.x, g.y] = [3, 3];
   const hits = CONFIG.toad.hits;
@@ -401,7 +420,7 @@ test('throw: from the abilities, choose a thing, then where; down the hole it sh
 });
 
 test('one large thing at a time without a pack: the spear and the rope', () => {
-  const g = risen();
+  const g = withRope(risen());
   const chest = currentRoom(g).chest;
   [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
   act(g, { type: 'move', dir: 'e' });
@@ -434,20 +453,29 @@ test('one large thing at a time without a pack: the spear and the rope', () => {
 });
 
 test('the top room’s tiles and walls vary every way, his pixels only, the same each time', async () => {
-  const { tileWay, tileGrid, wallLine, terrainMask } = await import('../esoteric/terrain.js');
+  const { tileWay, tileGrid, wallLine, terrainMask, TILE_SCALE } = await import('../esoteric/terrain.js');
   const ways = [];
   for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) ways.push(tileWay(x, y, 0x5eed + (x > 6 ? 1 : 0)));
-  const kinds = new Set(ways.map((w) => JSON.stringify([w.turned, w.split, w.a, w.b])));
-  assert.ok(kinds.size >= 40, 'tiles lie many ways');
-  assert.ok(ways.some((w) => w.split) && ways.some((w) => !w.split), 'some in halves, some whole');
-  const inverted = ways.filter((w) => w.inverted).length;
+  // plain tiles: whole, in the middle, lying one of the eight ways a square can
+  const plain = ways.filter((w) => w.kind === 'plain');
+  assert.ok(plain.every((w) => !w.split && !w.inverted && w.a === w.b && w.dx === 0 && w.dy === 0));
+  assert.equal(new Set(plain.map((w) => JSON.stringify([w.turned, w.a]))).size, 8, 'eight ways');
+  // the solid and half solid ones, a few, as they were: inverted whole or by half, in halves or not, moved
+  const solid = ways.filter((w) => w.kind === 'solid');
+  const half = ways.filter((w) => w.kind === 'half solid');
+  assert.ok(solid.every((w) => w.inverted === 'whole') && half.every((w) => w.split && ['first', 'second'].includes(w.inverted)));
+  const inverted = solid.length + half.length;
+  assert.equal(plain.length + inverted, ways.length);
+  assert.ok(solid.length && half.length, 'some of each');
   assert.ok(inverted >= 3 && inverted <= 25, `a few inverted: ${inverted}`);
   assert.ok(ways.every((w) => Math.abs(w.dx) <= 6 && Math.abs(w.dy) <= 6));
   assert.deepEqual(tileWay(2, 3, 0x5eed), tileWay(2, 3, 0x5eed), 'the same square always lies the same way');
   // As drawn, his square is his square.
-  const plain = tileGrid({ turned: false, split: '', a: 0, b: 0, inverted: '', dx: 0, dy: 0 });
-  assert.equal(plain.length, 54);
-  assert.equal(plain[0].length, 51);
+  const drawn = tileGrid({ kind: 'plain', turned: false, split: '', a: 0, b: 0, inverted: '', dx: 0, dy: 0 });
+  assert.equal(drawn.length, 54);
+  assert.equal(drawn[0].length, 51);
+  // plain tiles smaller than the solid and half solid
+  assert.ok(TILE_SCALE.plain > TILE_SCALE.solid && TILE_SCALE.solid === TILE_SCALE['half solid']);
   // Walls: strokes chosen afresh, never overlapping, the gaps between 12 and 24.
   const line = wallLine(0, true);
   assert.deepEqual(line, wallLine(0, true));
