@@ -42,11 +42,12 @@ export const TEXT = {
   // November 29, the waking and the dream as he rewrote them, in his paragraphs as he wrote
   // them (as the dream was before, it would run past the bottom of a phone a sentence to a
   // paragraph). Three slips set right with his yes (November 29: "yes apply all the grammer
-  // changes"): "is a figure", "the smiling figure", "there is a wound there".
+  // changes"): "is a figure", "the smiling figure", "there is a wound there". "but you know
+  // they're smiling" was "though" until he changed it (November 29).
   waking: {
     lines: ['awake sleeper', 'descend, descend', 'find each crown', 'and spell them well'],
     stir: [
-      "you feel yourself stir. you are between two worlds. in one you are laying on a cold hard bed, in another you are seated at a long table. on the other side is a figure you can't see really, though you know they're smiling. the figure speaks",
+      "you feel yourself stir. you are between two worlds. in one you are laying on a cold hard bed, in another you are seated at a long table. on the other side is a figure you can't see really, but you know they're smiling. the figure speaks",
       '"would you dare question what we have created?"',
       'you open your eyes, momentarily',
     ],

@@ -882,9 +882,19 @@ body {
   margin-top: var(--ev-inner);
 }
 /* a song a line to a paragraph: its lines as close as a verse's ("use a smaller margin
-   between all of these") */
+   between all of these"). Its paragraphs are kept together (render.js), as wide as its
+   widest line, so what is centred over it is centred over its lines. */
 .passage.sung + .passage.sung {
   margin-top: var(--ev-inner);
+}
+.song {
+  width: fit-content;
+  max-width: 100%;
+}
+.song + .passage,
+.passage + .song,
+.song + .song {
+  margin-top: var(--ev-gap);
 }
 .ev-line {
   overflow-wrap: anywhere;

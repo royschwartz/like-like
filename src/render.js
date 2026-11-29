@@ -639,16 +639,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     screen.removeAttribute('data-streaming');
   }
 
-  // The first new paragraph is already visible. Reveal the rest, then the choices,
-  // on the same clock. Hidden paragraphs and links reserve their space on the page.
-  function streamPassages(first) {
+  // The first new paragraph is already visible. Reveal the rest, `rest`, then the
+  // choices, on the same clock. Hidden paragraphs and links reserve their space on the page.
+  function streamPassages(rest = []) {
     screen.setAttribute('data-streaming', '');
-    let next = first?.nextElementSibling;
-    for (let p = next; p; p = p.nextElementSibling) p.style.visibility = 'hidden';
+    for (const p of rest) p.style.visibility = 'hidden';
+    let i = 0;
     function advance() {
-      if (!next) return stopPassages();
-      next.style.visibility = '';
-      next = next.nextElementSibling;
+      if (i >= rest.length) return stopPassages();
+      rest[i++].style.visibility = '';
       passageTimer = setTimeout(advance, passageMs);
     }
     passageTimer = setTimeout(advance, passageMs);
@@ -686,11 +685,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     }
     const doc = eventLines.ownerDocument;
     while (eventLines.firstChild) eventLines.removeChild(eventLines.firstChild);
-    // A song's first line and its last, across its paragraphs: a note before the one and after
-    // the other (the edition's songMark).
+    // A song's first line and its last, across its paragraphs: its notes above the one and
+    // below the other (the edition's songMark). Its paragraphs are kept together, as wide as
+    // its widest line, so the notes are centred over its lines.
     const order = groups.flatMap((group) => group || []);
     const sung = (k) => !!order[k]?.song;
     let at = 0;
+    let song = null;
     groups.forEach((group, n) => {
       const box = doc.createElement('div');
       box.className = 'passage ' + (n >= event.now ? 'now' : 'old') + (!paceChoices && n >= from ? ' enter' : '');
@@ -717,12 +718,22 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
           box.appendChild(el);
         }
       }
-      eventLines.appendChild(box);
+      if (box.classList.contains('sung')) {
+        if (!song) {
+          song = doc.createElement('div');
+          song.className = 'song';
+          eventLines.appendChild(song);
+        }
+        song.appendChild(box);
+      } else {
+        song = null;
+        eventLines.appendChild(box);
+      }
     });
     if (songMark) {
       for (const el of eventLines.querySelectorAll('.song-start, .song-end')) el.style.setProperty('--note', pixels ? morePicture(el, songMark) : songMark);
     }
-    if (paceChoices) streamPassages(eventLines.children[from]);
+    if (paceChoices) streamPassages([...eventLines.querySelectorAll('.passage')].slice(from + 1));
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
   }
