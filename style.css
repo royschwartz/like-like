@@ -881,6 +881,11 @@ body {
 .passage > * + * {
   margin-top: var(--ev-inner);
 }
+/* a song a line to a paragraph: its lines as close as a verse's ("use a smaller margin
+   between all of these") */
+.passage.sung + .passage.sung {
+  margin-top: var(--ev-inner);
+}
 .ev-line {
   overflow-wrap: anywhere;
 }

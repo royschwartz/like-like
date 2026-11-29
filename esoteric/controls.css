@@ -91,6 +91,26 @@
   image-rendering: pixelated;
 }
 #event-items .link::after { margin-left: .45em; }
+/* A song's note, where it starts and where it finishes (November 29: "ad music notes (similar
+   to scrolls in brogue) to denote this is a song and when it starts and finishes"), drawn in
+   esoteric/more.js, a pixel of it a pixel of the face. The first hangs in the song's indent,
+   so its lines stay in line; the last comes a space after the last word. */
+#event .ev-line.song-start::before,
+#event .ev-line.song-end::after {
+  content: "";
+  display: inline-block;
+  width: .75em;
+  height: .75em;
+  background: currentColor;
+  -webkit-mask: var(--note) center / 100% 100% no-repeat;
+  mask: var(--note) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+#event .ev-line.song-start::before {
+  margin-left: calc(var(--ev-indent) * -1);
+  margin-right: calc(var(--ev-indent) - .75em);
+}
+#event .ev-line.song-end::after { margin-left: .6em; }
 /* At the end of the stat row, his claw in place of the square (November 23): the way to the
    psyche, and from it the inventory, the memories and the options. Traced from his drawing
    in esoteric/icons.js. */

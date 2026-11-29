@@ -144,8 +144,10 @@ test('the game begins in bed at the top, on his page: rise, or sleep a little lo
       const v = view(g);
       assert.equal(v.event.id, 'waking');
       assert.deepEqual(lines(g), TEXT.waking.lines);
-      // each its own paragraph
+      // each its own paragraph, so they come one by one; a song (November 29), so they run
+      // close together and a note stands before the first and after the last
       assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1, 2, 3]);
+      assert.ok(v.event.lines.every((l) => l.song));
       assert.deepEqual(v.event.options.map((o) => o.label), [TEXT.waking.rise, TEXT.waking.sleep]);
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
@@ -161,6 +163,7 @@ test('the game begins in bed at the top, on his page: rise, or sleep a little lo
         act(g, { type: 'choose', index: 1 });
         assert.equal(view(g).event.id, 'waking');
         assert.deepEqual(lines(g), TEXT.waking.dream);
+        assert.ok(view(g).event.lines.every((l) => !l.song), 'the dream is told, not sung');
         assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.waking.continue]);
         assert.deepEqual(back(g), []);
       }

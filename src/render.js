@@ -22,12 +22,14 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // draws its own, so it turns these off.
 // moreMark: the esoteric edition's square for "more", a new version of it each call: given,
 // it is set as --more on each item listed as it is made. (The stat row ends in his claw.)
+// songMark: the esoteric edition's note, set as --note on the first line of a song and on its
+// last, to stand before the one and after the other.
 // stairs: the edition's way of going up and down stairs (esoteric/stairs.js), made with
 // { host, size, num, paint, pixels }; without it, taking stairs blacks the map for two frames.
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
 // drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
 // drawing on the map is made again whenever the squares change size on the screen.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, songMark = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -226,6 +228,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (measure() && shown) drawMap(shown);
     if (pixels && eventItems) {
       for (const link of eventItems.children) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
+    }
+    if (pixels && songMark && eventLines) {
+      for (const el of eventLines.querySelectorAll('.song-start, .song-end')) el.style.setProperty('--note', morePicture(el, songMark));
     }
   }
   if (pixels) {
@@ -681,14 +686,24 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     }
     const doc = eventLines.ownerDocument;
     while (eventLines.firstChild) eventLines.removeChild(eventLines.firstChild);
+    // A song's first line and its last, across its paragraphs: a note before the one and after
+    // the other (the edition's songMark).
+    const order = groups.flatMap((group) => group || []);
+    const sung = (k) => !!order[k]?.song;
+    let at = 0;
     groups.forEach((group, n) => {
       const box = doc.createElement('div');
       box.className = 'passage ' + (n >= event.now ? 'now' : 'old') + (!paceChoices && n >= from ? ' enter' : '');
+      // a paragraph that is all song: close under another (a song's lines run together)
+      if (group?.length && group.every((l) => l.song)) box.classList.add('sung');
       box.style.setProperty('--k', Math.max(0, n - from));
       let verse = null;
       for (const l of group || []) {
         const el = doc.createElement('div');
         el.className = l.slot ? 'ev-line slot' : 'ev-line';
+        if (l.song && !sung(at - 1)) el.classList.add('song-start');
+        if (l.song && !sung(at + 1)) el.classList.add('song-end');
+        at++;
         el.textContent = words(l.text);
         if (l.song) {
           if (!verse) {
@@ -704,6 +719,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       }
       eventLines.appendChild(box);
     });
+    if (songMark) {
+      for (const el of eventLines.querySelectorAll('.song-start, .song-end')) el.style.setProperty('--note', pixels ? morePicture(el, songMark) : songMark);
+    }
     if (paceChoices) streamPassages(eventLines.children[from]);
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;

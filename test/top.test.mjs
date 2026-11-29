@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, playerDamage } from '../src/game.js';
 import { TOP_FLOOR } from '../src/gen.js';
 import { paintEsoteric } from '../esoteric/edition.js';
+import { holeMask, symbolMask } from '../esoteric/symbols.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { putToad } from './helpers.mjs';
@@ -54,6 +55,9 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   // 37; the chest the box from his first drawing, 59 by 49
   assert.deepEqual(inkBox(bed.mask), [75, 37]);
   assert.deepEqual(inkBox(chest.mask), [59, 49]);
+  // the hole, Claude's: one bit, 58 by 28, finer than the old ring's square of 36
+  const hole = paintEsoteric(v.cells[TOP_FLOOR.hole.y * 7 + TOP_FLOOR.hole.x], TOP_FLOOR.hole.x, TOP_FLOOR.hole.y, env);
+  assert.deepEqual(inkBox(hole.mask), [58, 28]);
   // holding on them: their names; on the floor, its tiles
   act(g, { type: 'observe', x: TOP_FLOOR.bed.x, y: TOP_FLOOR.bed.y });
   assert.equal(g.log.at(-1).text, TEXT.readout.who.bed);
@@ -156,11 +160,14 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
 test('down the hole to the first room, where you land on its floor under the hole, with no stairs up', () => {
   const g = risen();
   const h = TOP_FLOOR.hole;
-  // the hole with no rope: no hole drawn, only a square with no tile; its page has no rope
+  // the hole with no rope: drawn, the ring, brown, in place of a tile ("the hole should be
+  // demarcated if possible"); its page has no rope
   const v = view(g);
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   assert.equal(v.cells[h.y * 7 + h.x].rope, false);
-  assert.equal(paintEsoteric(v.cells[h.y * 7 + h.x], h.x, h.y, env).mask, undefined);
+  const paint = paintEsoteric(v.cells[h.y * 7 + h.x], h.x, h.y, env);
+  assert.equal(paint.mask, holeMask());
+  assert.equal(paint.fg, 'var(--rope)');
   [g.x, g.y] = [h.out.x, h.out.y];
   act(g, { type: 'move', dir: 'e' });
   assert.equal(view(g).event.id, 'hole');
@@ -242,7 +249,7 @@ const withRope = (g) => {
   return g;
 };
 
-test('the hole: the rope in it, drawn only while a rope is there; take it, tie it to the bed, slink it down, climb back up', () => {
+test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, slink it down, climb back up', () => {
   const g = withRope(risen());
   const h = holeAt();
   const bed = TOP_FLOOR.bed;
@@ -251,9 +258,10 @@ test('the hole: the rope in it, drawn only while a rope is there; take it, tie i
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const abilities = () => view(g).abilities.map((a) => a.id);
   const list = () => { act(g, { type: 'menu', id: 'act' }); const l = labels(g); act(g, { type: 'back' }); return l; };
-  // the rope through the ring, the first room's old hole
+  // the hole is the ring with a rope in it too: "no rope only holes in ceilings with ropes get
+  // marked with rope"
   assert.equal(cell().rope, true);
-  assert.ok(paintEsoteric(cell(), h.x, h.y, env).mask);
+  assert.equal(paintEsoteric(cell(), h.x, h.y, env).mask, holeMask());
   act(g, { type: 'observe', x: h.x, y: h.y });
   assert.equal(g.log.at(-1).text, `${TEXT.readout.who.hole}, ${TEXT.readout.who.rope}`);
   atHole(g);
@@ -261,13 +269,13 @@ test('the hole: the rope in it, drawn only while a rope is there; take it, tie i
   assert.deepEqual(view(g).event.options.map((o) => [o.label, o.kind]), [
     [TEXT.thing.rope, 'item'], [TEXT.hole.jump, 'action'], [TEXT.menu.back, 'back'],
   ]);
-  // take it: no rope, no hole drawn
+  // take it: no rope, the hole as it was
   choose(g, TEXT.thing.rope);
   assert.ok(g.items.some((it) => it.key === 'rope'));
   assert.deepEqual(labels(g), [TEXT.hole.jump, TEXT.menu.back]);
   act(g, { type: 'back' });
   assert.equal(cell().rope, false);
-  assert.equal(paintEsoteric(cell(), h.x, h.y, env).mask, undefined);
+  assert.equal(paintEsoteric(cell(), h.x, h.y, env).mask, holeMask());
   // beside the chest: tie rope to chest is offered, and the chest is not secure!
   [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
   assert.ok(list().includes(TEXT.ability.tie(TEXT.readout.who.chest)));
@@ -299,6 +307,11 @@ test('the hole: the rope in it, drawn only while a rope is there; take it, tie i
   atHole(g);
   choose(g, TEXT.hole.jump);
   assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 0, h.x, h.y]);
+  // from below, the hole in the ceiling is marked with its rope: the old hole, the rope
+  // through a ring
+  const under = view(g);
+  const underEnv = { size: 7, key: under.room.key, style: under.room.style, cells: under.cells };
+  assert.equal(paintEsoteric({ ...under.cells[h.y * 7 + h.x], thing: null }, h.x, h.y, underEnv).mask, symbolMask('entrance'));
   assert.ok(abilities().includes('climb'));
   act(g, { type: 'ability', id: 'climb' });
   assert.deepEqual([g.depth, g.x, g.y], [0, h.out.x, h.out.y]);

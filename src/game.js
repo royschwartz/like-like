@@ -97,7 +97,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
   see(g);
   // Rise from your bed, or sleep a little longer and dream first: either way you begin
   // beside the bed ("[begin next to the bed]", eventChoose).
-  if (inBed) g.event = { id: 'waking', passages: paragraphs(TEXT.waking.lines), now: 0, cursor: 0 };
+  // his lines are a song (November 29), a line to a paragraph, so they still come one by one
+  if (inBed) g.event = { id: 'waking', passages: TEXT.waking.lines.map((line) => [sung(line)]), now: 0, cursor: 0 };
   return g;
 }
 

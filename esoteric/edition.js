@@ -1,5 +1,5 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask } from './symbols.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask } from './symbols.js';
 import { terrainMask, grassMasks } from './terrain.js';
 
 const tiles = {
@@ -18,8 +18,9 @@ const tiles = {
   toad:      ['--toad', TEXT.unit.who.toad], // "a deep olive green", asleep or awake
   mother:    ['--mother', TEXT.observe.mother], // "make it a purple color"
   bed:       ['--chalk', TEXT.readout.who.bed],
-  // a hole is drawn only while a rope comes down it: from above, the rope through it; from
-  // below, the rope ("holes should not be shown unless a rope is descending from them")
+  // a hole in the floor is always drawn, a ring, brown (November 29: "the hole should be
+  // demarcated if possible"); in a ceiling, only while a rope comes down it, as the rope
+  // ("only holes in ceilings with ropes get marked with rope")
   hole:      ['--rope', TEXT.readout.who.hole],
   rope:      ['--rope', TEXT.readout.who.rope],
   chest:     ['--rope', TEXT.readout.who.chest], // wood, for now
@@ -71,10 +72,12 @@ export function paintEsoteric(cell, x, y, env) {
     if (side) return { ch: '', fg, bg, label, mask: kind === 'stairs' ? stairsDownMask(side) : stairsUpMask(side) };
   }
 
-  // The hole and the rope below it are the first room's old hole, the rope through a ring
-  // ("I think your hole from above in the esoteric room was all right"). A hole with no rope
-  // is not drawn: in the top room it is a square with no tile.
-  if (kind === 'hole') return cell.rope ? { ch: '', fg, bg, label, mask: symbolMask('entrance') } : { ch: '', fg: bg, bg, label };
+  // The hole in the floor is a ring, in place of a tile, with or without a rope in it ("just
+  // use a hole similar to the one you drew in brown, a little more high def but still 1 bit",
+  // "no rope"). The rope below a hole in the ceiling is the first room's old hole, the rope
+  // through a ring ("I think your hole from above in the esoteric room was all right"):
+  // "only holes in ceilings with ropes get marked with rope".
+  if (kind === 'hole') return { ch: '', fg, bg, label, mask: holeMask() };
   if (kind === 'rope') return { ch: '', fg, bg, label, mask: symbolMask('entrance') };
 
   if (kind === 'grass') {
