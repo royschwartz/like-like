@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { paintEsoteric } from '../esoteric/edition.js';
+import { TOAD_T } from '../esoteric/symbols.js';
+import { stamp, inkMask } from '../esoteric/ink.js';
 import { newGame, act, view, playerDamage } from '../src/game.js';
 import { levelDistances } from '../src/gen.js';
 import { los } from '../src/fov.js';
@@ -23,10 +26,16 @@ test('each drawn object has its own mark and the living toad is the font letter'
   const masks = tiles.map(cell => paintEsoteric(cell, 1, 1, room).mask);
   assert.ok(masks.every(mask => mask.startsWith('url(')));
   assert.equal(new Set(masks).size, masks.length);
+  // the toad is the font's lowercase t, pixel for pixel, drawn as a sign so it is one bit
+  const strips = readFileSync(new URL('../esoteric/font/letters.py', import.meta.url), 'utf8');
+  const [, chars, strip] = strips.match(/\('(\w*t\w*)', """\n([^"]*)"""\)/);
+  const column = chars.indexOf('t');
+  const t = strip.trim().split('\n').map((row) => row.split(' ')[column]).slice(0, 10).join('\n');
+  assert.equal(t.trim(), TOAD_T.trim());
   for (const asleep of [false, true]) {
     const toad = paintEsoteric(visible('grass', { kind: 'toad', asleep }), 1, 1, room);
-    assert.equal(toad.ch, 't');
-    assert.equal(toad.mask, undefined);
+    assert.equal(toad.ch, '');
+    assert.equal(toad.mask, inkMask(34, stamp(10, 4, t, 2)));
   }
 });
 
@@ -42,15 +51,18 @@ test('living things hold still from turn to turn', () => {
   }
 });
 
-test('the spiral is two thirds of the 26 pixels it was traced at, every pixel kept', () => {
-  const mask = paintEsoteric(visible('floor', { kind: 'player' }), 1, 1, env()).mask;
-  const path = decodeURIComponent(mask).match(/ d="([^"]+)"/)[1];
+test('the spiral is his drawing, every pixel of it, two thirds of the size first traced', () => {
+  const mask = decodeURIComponent(paintEsoteric(visible('floor', { kind: 'player' }), 1, 1, env()).mask);
+  const square = +mask.match(/viewBox="0 0 ([\d.]+) /)[1];
+  const path = mask.match(/ d="([^"]+)"/)[1];
   const xs = [...path.matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)];
   const left = Math.min(...xs.map(m => +m[1]));
   const right = Math.max(...xs.map(m => +m[1] + +m[3]));
-  assert.ok(Math.abs(right - left - 26 * 2 / 3) < 0.01, `${right - left} across`);
-  assert.ok(Math.abs((left + right) / 2 - 18) < 0.01, 'centred');
-  assert.ok(xs.every(m => Math.abs(+m[4] - 2 / 3) < 0.01), 'each pixel two thirds of the square\'s');
+  assert.equal(right - left, 65, 'his 65 pixels across');
+  // about 17 of a 36-pixel square across, as decision 310 made it (two thirds of 26)
+  assert.ok(Math.abs((right - left) / square * 36 - 26 * 2 / 3) < 0.01, `${(right - left) / square * 36} of 36 across`);
+  assert.ok(Math.abs((left + right) / 2 - square / 2) < 0.01, 'centred');
+  assert.ok(xs.every(m => +m[4] === 1 && Number.isInteger(+m[1]) && Number.isInteger(+m[2])), 'each of his pixels whole, on the square\'s grid');
 });
 
 test('open doors are bare gaps and the locked gate keeps its gold mark', () => {
@@ -854,15 +866,19 @@ test('going down, you arrive just inside stairs up on the other side of the scre
   assert.equal(up, paintEsoteric(visible('stairs'), 3, 0, look).mask, 'up widens toward its edge');
 });
 
+// The square a stair mark is drawn on, in its own pixels.
+const stairSquare = (mask) => +decodeURIComponent(mask).match(/viewBox="0 0 ([\d.]+) /)[1];
+
 // The ink of a stair mark, in the square as drawn on the screen: each rectangle as its
 // depth in from the map's edge on that side and its span across.
 function stairInk(mask, side) {
   const svg = decodeURIComponent(mask.slice('url("data:image/svg+xml,'.length, -2));
+  const Q = stairSquare(mask);
   const transform = svg.match(/transform="([^"]*)"/)[1];
-  const turn = ([x, y]) => transform.startsWith('matrix') ? [x, 36 - y]
-    : transform.startsWith('rotate(90') ? [36 - y, x]
-      : transform.startsWith('rotate(-90') ? [y, 36 - x] : [x, y];
-  const depth = { n: ([, y]) => y, s: ([, y]) => 36 - y, w: ([x]) => x, e: ([x]) => 36 - x }[side];
+  const turn = ([x, y]) => transform.startsWith('matrix') ? [x, Q - y]
+    : transform.startsWith('rotate(90') ? [Q - y, x]
+      : transform.startsWith('rotate(-90') ? [y, Q - x] : [x, y];
+  const depth = { n: ([, y]) => y, s: ([, y]) => Q - y, w: ([x]) => x, e: ([x]) => Q - x }[side];
   const across = { n: ([x]) => x, s: ([x]) => x, w: ([, y]) => y, e: ([, y]) => y }[side];
   return [...svg.matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)].map((m) => {
     const [x, y, w, h] = m.slice(1).map(Number);
@@ -877,15 +893,17 @@ test('stairs shrink across and down, centred in the square: narrower at the edge
   const span = (ink) => Math.max(...ink.map((r) => r.to)) - Math.min(...ink.map((r) => r.from));
   for (const [x, y, side] of [[3, 6, 's'], [3, 0, 'n'], [0, 3, 'w'], [6, 3, 'e']]) {
     for (const kind of ['stairs', 'upstairs']) {
-      const ink = stairInk(paintEsoteric(visible(kind), x, y, look).mask, side);
+      const mask = paintEsoteric(visible(kind), x, y, look).mask;
+      const Q = stairSquare(mask);
+      const ink = stairInk(mask, side);
       const nearest = Math.min(...ink.map((r) => r.near));
       const farthest = Math.max(...ink.map((r) => r.far));
-      assert.ok(Math.abs(nearest - (36 - farthest)) < 0.01, `${kind} on ${side}: centred, as far from the edge as from the room`);
-      assert.ok(farthest - nearest < 23, `${kind} on ${side}: shorter than the 25 rows drawn`);
+      assert.ok(Math.abs(nearest - (Q - farthest)) < 0.01, `${kind} on ${side}: centred, as far from the edge as from the room`);
+      assert.ok(farthest - nearest < 37 * 0.9, `${kind} on ${side}: shorter than the 37 rows drawn`);
       const from = Math.min(...ink.map((r) => r.from)), to = Math.max(...ink.map((r) => r.to));
-      assert.ok(Math.abs(from - (36 - to)) < 0.01, `${kind} on ${side}: centred across`);
-      const edgeTread = span(ink.filter((r) => r.far < nearest + 6));
-      const roomTread = span(ink.filter((r) => r.near > farthest - 6));
+      assert.ok(Math.abs(from - (Q - to)) < 0.01, `${kind} on ${side}: centred across`);
+      const edgeTread = span(ink.filter((r) => r.far < nearest + Q / 6));
+      const roomTread = span(ink.filter((r) => r.near > farthest - Q / 6));
       if (kind === 'stairs') assert.ok(edgeTread < roomTread, `stairs down on ${side} narrow toward the edge`);
       else assert.ok(edgeTread > roomTread, `stairs up on ${side} widen toward the edge`);
     }

@@ -52,8 +52,9 @@ export function paintEsoteric(cell, x, y, env) {
   const color = `var(${ink})`;
   const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${color} 44%, ${bg})` : color;
   const label = (cell.label ?? name).replace(/[[\]]/g, '');
-  // The toad is the font's lowercase t. Living things hold still (decision 312).
-  if (kind === 'toad') return { ch: 't', fg, bg, label };
+  // The toad is the font's lowercase t, drawn in the font's pixels (symbols.js). Living
+  // things hold still (decision 312).
+  if (kind === 'toad') return { ch: '', fg, bg, label, mask: symbolMask('toad') };
   const edge = env.size - 1;
   if (kind === 'door') {
     // An ordinary room exit lies on an edge. An unlocked gold gate is inside.
