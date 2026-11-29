@@ -433,17 +433,35 @@ test('one large thing at a time without a pack: the spear and the rope', () => {
   assert.equal(g.log.at(-1).text, TEXT.log.tooLarge);
 });
 
-test('the top room’s tiles and walls each lie their own way, his pixels turned, flipped and sometimes inverted', async () => {
-  const { tileWay, strokeWay, terrainMask } = await import('../esoteric/terrain.js');
+test('the top room’s tiles and walls, and the caves, vary every way, his pixels only, the same each time', async () => {
+  const { tileWay, tileGrid, wallLine, roomTurn, dotWay, terrainMask } = await import('../esoteric/terrain.js');
   const ways = [];
-  for (let y = 1; y <= 5; y++) for (let x = 1; x <= 5; x++) ways.push(tileWay(x, y, 0));
-  assert.ok(new Set(ways.map((w) => w.way)).size >= 5, 'many of the eight ways');
-  assert.ok(ways.some((w) => w.inverted) && ways.some((w) => !w.inverted), 'some inverted, most not');
-  assert.deepEqual(tileWay(2, 3, 0), tileWay(2, 3, 0), 'the same square always lies the same way');
-  const strokes = Array.from({ length: 40 }, (_, n) => strokeWay(0, n, true));
-  assert.ok(strokes.some((s) => s.along) && strokes.some((s) => !s.along));
-  assert.ok(strokes.some((s) => s.across) && strokes.some((s) => !s.across));
-  assert.ok(strokes.some((s) => s.inverted) && strokes.some((s) => !s.inverted));
-  // A floor square's sign is the same each time it's asked for.
+  for (let y = 3; y < 18; y++) for (let x = 3; x < 18; x++) ways.push(tileWay(x, y, 0x5eed)); // a room's tiles, three to a square
+  const kinds = new Set(ways.map((w) => JSON.stringify([w.turned, w.split, w.a, w.b])));
+  assert.ok(kinds.size >= 40, 'tiles lie many ways');
+  assert.ok(ways.some((w) => w.split) && ways.some((w) => !w.split), 'some in halves, some whole');
+  const inverted = ways.filter((w) => w.inverted).length;
+  assert.ok(inverted >= 3 && inverted <= 25, `a few inverted: ${inverted}`);
+  assert.ok(ways.every((w) => Math.abs(w.dx) <= 6 && Math.abs(w.dy) <= 6));
+  assert.deepEqual(tileWay(2, 3, 0x5eed), tileWay(2, 3, 0x5eed), 'the same square always lies the same way');
+  // As drawn, his square is his square.
+  const plain = tileGrid({ turned: false, split: '', a: 0, b: 0, inverted: '', dx: 0, dy: 0 });
+  assert.equal(plain.length, 54);
+  assert.equal(plain[0].length, 51);
+  // Walls: strokes chosen afresh, never overlapping, the gaps between 12 and 24.
+  const line = wallLine(0, true);
+  assert.deepEqual(line, wallLine(0, true));
+  for (let i = 1; i < line.length; i++) {
+    const gap = line[i].start - (line[i - 1].start + line[i - 1].len);
+    assert.ok(gap >= 12 && gap <= 24, `gap ${gap}`);
+  }
+  const all = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => [...wallLine(n, true), ...wallLine(n, false)]);
+  for (const k of ['along', 'across', 'inverted']) assert.ok(all.some((s) => s[k]) && all.some((s) => !s[k]), k);
+  assert.ok(new Set(all.map((s) => s.src)).size === 2, 'both his strokes');
+  assert.ok(all.some((s) => s.len < 119), 'some only a length of one');
+  // The caves: the first room is his as drawn; others turned whole; dots scattered.
+  assert.equal(roomTurn(0), 0);
+  assert.ok(new Set(Array.from({ length: 40 }, (_, k) => roomTurn(k + 1))).size >= 6);
+  assert.deepEqual(dotWay(3, 3, 9), dotWay(3, 3, 9));
   assert.equal(terrainMask('floor', 2, 2, null, 7, 0, 'tiled'), terrainMask('floor', 2, 2, null, 7, 0, 'tiled'));
 });
