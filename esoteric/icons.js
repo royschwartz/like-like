@@ -1,4 +1,5 @@
 import { stamp, inkMask } from './ink.js';
+import { pixelMask, devicePx, onRatioChange } from './pixels.js';
 
 // The icons, from Roy's drawings. Below the room until November 23 (decision 254): an open book for
 // memories, a pot with a wide rim for the inventory, and three dots for the menu. Traced
@@ -174,12 +175,38 @@ const icons = {
 ........................................`,
 };
 
-export const iconMasks = Object.fromEntries(
-  Object.entries(icons).map(([name, rows]) => [name, inkMask(40, stamp(0, 0, rows.replace(/^\n/, '')))]),
-);
+// Each icon on its own square of pixels, 40 unless SQUARES says, centred.
+const SQUARES = {};
+function iconMask(name, rows) {
+  const drawing = rows.replace(/^\n/, '');
+  const square = SQUARES[name] ?? 40;
+  if (square === 40) return inkMask(40, stamp(0, 0, drawing));
+  const lines = drawing.split('\n');
+  const width = Math.max(...lines.map((line) => line.length));
+  return inkMask(square, stamp(Math.floor((square - width) / 2), Math.floor((square - lines.length) / 2), drawing));
+}
+export const iconMasks = Object.fromEntries(Object.entries(icons).map(([name, rows]) => [name, iconMask(name, rows)]));
 
+// One bit (esoteric/pixels.js): each icon as a picture at the size it is shown, made again
+// when that changes (the window, the screen, the size of the text). The claw is 1.4 of the
+// stat row's type (controls.css); the others are no longer shown (decision 419).
+const SHOWN = { claw: ['stats', 1.4] };
 if (typeof document !== 'undefined') {
-  for (const [name, mask] of Object.entries(iconMasks)) {
-    document.documentElement.style.setProperty(`--icon-${name}`, mask);
+  const root = document.documentElement;
+  const fit = () => {
+    for (const [name, mask] of Object.entries(iconMasks)) {
+      const [id, ems] = SHOWN[name] ?? [];
+      const host = id && document.getElementById(id);
+      const px = host ? parseFloat(getComputedStyle(host).fontSize) * ems : 0;
+      root.style.setProperty(`--icon-${name}`, px > 0 ? pixelMask(mask, devicePx(px)) : mask);
+    }
+  };
+  fit();
+  addEventListener('resize', fit);
+  onRatioChange(fit);
+  // the text size setting changes the stat row's type (brightness.js sets it on the screen)
+  const screen = document.getElementById('screen');
+  if (screen && typeof MutationObserver === 'function') {
+    new MutationObserver(fit).observe(screen, { attributes: true, attributeFilter: ['style'] });
   }
 }

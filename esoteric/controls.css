@@ -102,6 +102,7 @@
   background: currentColor;
   -webkit-mask: var(--icon-claw) center / contain no-repeat;
   mask: var(--icon-claw) center / contain no-repeat;
+  image-rendering: pixelated;
 }
 #stats.down { background: var(--paper); color: var(--slab); }
 #stats.down .stat .v { color: inherit; }

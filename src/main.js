@@ -66,7 +66,9 @@ const size = opening.room.size ?? Math.sqrt(opening.cells.length);
 const more = esoteric ? await import('../esoteric/more.js') : null;
 // going up and down stairs: the treads fold away and the screen rolls over (decision 346)
 const stairs = esoteric ? await import('../esoteric/stairs.js') : null;
-const renderer = createRenderer(document, { cellPainter: edition?.paintEsoteric, moreMark: more?.moreMark, size, stairs: stairs?.createStairs });
+// every drawing one bit, at the screen's own pixels ("keep it 1 bit", esoteric/pixels.js)
+const pixels = esoteric ? await import('../esoteric/pixels.js') : null;
+const renderer = createRenderer(document, { cellPainter: edition?.paintEsoteric, moreMark: more?.moreMark, size, stairs: stairs?.createStairs, pixels: pixels?.pixelMask });
 renderer.draw(opening);
 const timing = renderer.timing;
 
