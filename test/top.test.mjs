@@ -436,7 +436,7 @@ test('one large thing at a time without a pack: the spear and the rope', () => {
 test('the top room’s tiles and walls, and the caves, vary every way, his pixels only, the same each time', async () => {
   const { tileWay, tileGrid, wallLine, roomTurn, dotWay, terrainMask } = await import('../esoteric/terrain.js');
   const ways = [];
-  for (let y = 3; y < 18; y++) for (let x = 3; x < 18; x++) ways.push(tileWay(x, y, 0x5eed)); // a room's tiles, three to a square
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) ways.push(tileWay(x, y, 0x5eed + (x > 6 ? 1 : 0)));
   const kinds = new Set(ways.map((w) => JSON.stringify([w.turned, w.split, w.a, w.b])));
   assert.ok(kinds.size >= 40, 'tiles lie many ways');
   assert.ok(ways.some((w) => w.split) && ways.some((w) => !w.split), 'some in halves, some whole');

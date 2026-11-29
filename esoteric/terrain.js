@@ -1502,12 +1502,11 @@ function gridMask(grid) {
 // How each tile has his square: lying as drawn or turned on its side; whole, or in two
 // halves (left and right, or top and bottom), each half from his square flipped its own way,
 // so its lines break and meet in new places; moved up to 6 of his pixels each way from the
-// middle of its place (about 2 on the bed's scale, as it's a third the size); and one in
-// thirty inverted, ink and none swapped across the drawing's own box, or, in halves, one in
-// thirty with one half inverted: about ten among the two hundred tiles of a room. All tuning,
-// provisional.
-export const TILE_INVERTED = 30;
-const TILE_HALF_INVERTED = 30;
+// middle of its square (about 2 on the bed's scale, as it's a third the size); and one in
+// fourteen inverted, ink and none swapped across the drawing's own box, or, in halves, one in
+// fourteen with one half inverted: two or three in a room. All tuning, provisional.
+export const TILE_INVERTED = 14;
+const TILE_HALF_INVERTED = 14;
 const TILE_NUDGE = 6;
 export function tileWay(x, y, roomKey) {
   const next = chooser(stirred(x, y, roomKey | 0));
@@ -1542,28 +1541,22 @@ export function tileGrid(way) {
     return inv ? !on : on;
   }));
 }
-// The tiles a third of the size ("make tiles much smaller / should be 1/3 size"): a square of
-// the floor holds three by three of them, each in its own third of the square as one tile
-// was in the whole, and each lying its own way. They are drawn on a square of three times 96
-// of his pixels, so his square is shown a third the size; pixels.js fits that to the screen
-// with each of his lines kept at least a pixel wide, never greyed and never lost.
-export const TILES_ACROSS = 3;
-const TILE_CELL = DRAWN; // each tile's third of the square, in his pixels
-const TILE_SQUARE = DRAWN * TILES_ACROSS;
+// The tile a third of the size ("make tiles much smaller / should be 1/3 size", "no not 3x3
+// just one smaller square in the middle"): one to a square, in the middle, lying its own way.
+// It is drawn on a square of three times 96 of his pixels, so his square is shown a third the
+// size; pixels.js fits that to the screen with each of his lines kept at least a pixel wide,
+// never greyed and never lost.
+const TILE_SQUARE = DRAWN * 3;
 const floorTiles = new Map();
 function floorTile(x, y, roomKey) {
-  const key = `${x},${y},${roomKey | 0}`;
+  const way = tileWay(x, y, roomKey);
+  const key = JSON.stringify(way);
   if (!floorTiles.has(key)) {
+    const tile = tileGrid(way);
     const grid = Array.from({ length: TILE_SQUARE }, () => Array(TILE_SQUARE).fill(false));
-    for (let j = 0; j < TILES_ACROSS; j++) {
-      for (let i = 0; i < TILES_ACROSS; i++) {
-        const way = tileWay(x * TILES_ACROSS + i, y * TILES_ACROSS + j, roomKey);
-        const tile = tileGrid(way);
-        const left = i * TILE_CELL + Math.floor((TILE_CELL - tile[0].length) / 2) + way.dx;
-        const top = j * TILE_CELL + Math.floor((TILE_CELL - tile.length) / 2) + way.dy;
-        tile.forEach((row, ty) => row.forEach((on, tx) => { if (on) grid[top + ty][left + tx] = true; }));
-      }
-    }
+    const left = Math.floor((TILE_SQUARE - tile[0].length) / 2) + way.dx;
+    const top = Math.floor((TILE_SQUARE - tile.length) / 2) + way.dy;
+    tile.forEach((row, ty) => row.forEach((on, tx) => { if (on) grid[top + ty][left + tx] = true; }));
     const rows = grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n');
     floorTiles.set(key, inkMask(TILE_SQUARE, stamp(0, 0, rows)));
   }
