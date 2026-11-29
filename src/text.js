@@ -44,11 +44,12 @@ export const TEXT = {
   // paragraph). Three slips set right with his yes (November 29: "yes apply all the grammer
   // changes"): "is a figure", "the smiling figure", "there is a wound there". "but you know
   // they're smiling" was "though", "in the other" was "in another", and "facing you is a
-  // figure" was "on the other side is a figure", until he changed them (November 29).
+  // figure" was "on the other side is a figure", and "lying" was "laying", until he changed
+  // them (November 29).
   waking: {
     lines: ['awake sleeper', 'descend, descend', 'find each crown', 'and spell them well'],
     stir: [
-      "you feel yourself stir. you are between two worlds. in one you are laying on a cold hard bed, in the other you are seated at a long table. facing you is a figure you can't see really, but you know they're smiling. the figure speaks",
+      "you feel yourself stir. you are between two worlds. in one you are lying on a cold hard bed, in the other you are seated at a long table. facing you is a figure you can't see really, but you know they're smiling. the figure speaks",
       '"would you dare question what we have created?"',
       'you open your eyes, momentarily',
     ],
