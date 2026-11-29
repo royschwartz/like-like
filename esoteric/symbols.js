@@ -1,149 +1,85 @@
 import { stamp, inkMask } from './ink.js';
 
-// Object stamps, each on its own square of pixels (SQUARES; 36 unless it says), centred.
-// Dots leave the ground showing through. His drawings are his pixels exactly, each on the
-// square that keeps it the size it was: the spiral, DEE's frame and the stair treads.
+// Object stamps on a 36-pixel square. Dots leave the ground showing through.
+// The player is his spiral; the portrait and the cut stair treads follow marks in his room drawing.
 const stamps = {
-  // His spiral (decision 301), his pixels exactly: cut from his drawing
-  // (from-roy/2026-11-20-player-icon.png), his black on white turned white on the dark,
-  // wobbles and the small marks inside it as he drew them. 65 by 66 of his pixels.
+  // His spiral, drawn by hand (decision 301), traced as it is on the grid, wobbles and
+  // the small marks inside it kept. White on the dark, his black on white inverted.
   player: `
-.......................########..................................
-.....................##############..............................
-...................#######################.......................
-................#############################....................
-...............#################################.................
-.............#####################################...............
-............########################################.............
-...........##########################################...##.......
-..........###############..............###############...##......
-.........#############...................##############....#.....
-........#############.......................############.........
-.......###########...........................###########.........
-......###########...............................#########........
-......##########.................................#########.......
-.....##########...................................#########......
-....##########.....................................########......
-....########........................................#########....
-...#########...............##########................########....
-...########.............################.............########....
-..########.............###################...##.......#######....
-..#######.............###.#################.####......########...
-..######.............##.####..........##########.......#######...
-.#######............######..............#########.......######...
-.#######...........######................########.......######...
-.######...........######..................#######.......######...
-#######...........#####...................#######........#####...
-#######..........######...........##.......######......#.######..
-######...........#####..............#.......#####.......#######..
-######..........######...............#.......####........#######.
-######..........######......................#####.........######.
-######..........######........#.............#####.........#######
-######..........######.......#..............#####........########
-######..........######......##..............#####........########
-######..........######......##....##........#####........########
-######..........######.....##.....##........#####.........#######
-######..........######......#.....##........#####.........#######
-######..........######......#....##.........#####.........#######
-######..........######.......#..###.........#####.........#######
-######...........#####.........##...........####..........#######
-.#####...........######....................#####..........#######
-.######...........######...................#####..........######.
-.######...........######..................######.........#######.
-..######...........######................#######.........#######.
-..#######...........######..............########........#######..
-..#######............#######..........##########........########.
-...#######............#####################.###........########..
-...########............###################..###.......#######....
-...#########.............###############....###......#######.....
-....########................##########......###.....########.....
-.....########...............................####...########......
-.....#########..............................##############.......
-.....##########.............................#############........
-......##########.............................###########.........
-.......##########.........................##.##########..#.......
-........##########....................######..########...........
-.........##########............................######............
-..........##########.............................................
-...........##########............................................
-............##########...........................................
-.............###########............##...........................
-..............###########..........####..........................
-................#############......####........#.................
-..................###########################....................
-.....................#######################.....................
-......................###################........................
-...........................#############.........................`,
+..........##..............
+........#########.........
+......#############.......
+.....################.#...
+....#####.......######....
+...####...........#####...
+..####..............###...
+..###....#######.....###..
+.###.....##########..###..
+.###....##......####..##..
+###....##........###..###.
+###...###........###..###.
+###...###..#.....###..####
+###...###..#.##..###..####
+###...###..#.#...###..####
+.##....###.......##...###.
+.###....##......###...###.
+..##.....##########...###.
+..###.....######.##.####..
+..####...........######...
+...####........#######....
+....####...........##.....
+.....####.................
+......###########.........
+.........########.........
+...........#####..........`,
 
-  // His framed face for DEE, his pixels exactly, cut from his drawing of the first room
-  // (from-roy/2026-11-19-esoteric-room.png, which is drawn two screen pixels to each of his).
   statue: `
-.....#############.......
-.#####............#...#..
-#.................#...##.
-#.................#...##.
-#.................#...##.
-#.........#....#..#...##.
-#...#....###......#...##.
-.#..##...#####.....#..##.
-.#..##.....##......#..##.
-.#..##.............#.###.
-.#..###............#.###.
-.#..###......##....#.###.
-.#..###......##....#.###.
-.#..####..#..##....#####.
-#...####....####...#####.
-#...####...........#####.
-#...#####..........#####.
-#...#####..........######
-##..######........#######
-.#..#####################
-.#................#######
-.#................#######
-.###.............########
-....#####.....#######....
-.........#####...........`,
+....###########......
+.####.........##..#..
+##.............#..##.
+#..............#..##.
+#......##...#..#..##.
+#..#...###.....#..##.
+#..##...##.....#..##.
+#..##..........#..##.
+...##......##..#.###.
+...###.....##..#.###.
+#..###....###..#####.
+#..###.........#####.
+#..####........#####.
+#..####........#####.
+#..##################
+##.............######
+.##...........#######
+..####.......######..
+.....###########.....`,
 
-  // His yellow treads, his pixels exactly, from the same drawing: three treads, the top one
-  // narrowest.
   stairs: `
-....#######.####..######....
-....#######.####..######....
-....######...####.######....
-....######...####..#####....
-....######....###..#####....
-....######....####.#####....
-....#####.....##.#..####....
-....#####.....####..####....
-............................
-............................
-............................
-............................
-............................
-..#######...#########.####..
-..#######..########...####..
-..######...#######...#####..
-..#####....######...######..
-..#####..######....#######..
-..####...#####.....#######..
-..####..#####.....########..
-..###########....#########..
-............................
-............................
-............................
-............................
-............................
-............................
-######..####################
-#######......#####.#########
-########......####..########
-########......#####.########
-#########.....#####.########
-#########......####..#######
-#.#######......####..#######
-#..#######.....#####.#######
-#...######......####.#######
-####.######.....############`,
+...#####..##..####...
+...#####.####.####...
+...####...###.####...
+...####...###..###...
+...####...####.###...
+...####....###.###...
+.....................
+.....................
+.....................
+..#####..######.###..
+..#####..####..####..
+..####..####..#####..
+..###..####..######..
+..###.####..#######..
+..#######...#######..
+.....................
+.....................
+.....................
+#####..##############
+######....###.#######
+#######...###..######
+#######....###.######
+##.####....###.######
+###.####...###..#####
+########....##..#####`,
 
   // The entrance has one worn sill and a rope hanging through an open ring.
   entrance: `
@@ -374,39 +310,23 @@ const drawnMasks = Object.fromEntries(Object.entries(drawn).map(([kind, rows]) =
   return [kind, inkMask(DRAWN, stamp(left, top, rows.trim()))];
 }));
 
-// Each drawing's square, in its own pixels. His first room (2026-11-19) is a square to
-// every 47 of his pixels, so DEE's frame and the stairs are on 47. The spiral is drawn at two
-// thirds of the size it was first traced at (decision 310), about 17 of the 36 across: his
-// 65 pixels on a square of 135. The others are on 36.
-const SQUARES = { player: 135, statue: 47, stairs: 47 };
+// The spiral is drawn at two thirds of the size it was traced at (decision 310): about 17
+// of the square's 36 pixels across instead of 26, every pixel of the tracing kept, each
+// two thirds as large.
+const SCALES = { player: 2 / 3 };
 
-// A stamp centred in its square.
-function stampUrl(rows, square = 36) {
+// A stamp centred in a square of `square` pixels, its pixels `k` of the square's each.
+function stampUrl(rows, k = 1, square = 36) {
   const lines = rows.trim().split('\n');
   const width = Math.max(...lines.map((line) => line.length));
-  const left = Math.floor((square - width) / 2);
-  const top = Math.floor((square - lines.length) / 2);
-  return inkMask(square, stamp(left, top, rows.trim()));
+  const left = k === 1 ? Math.floor((square - width) / 2) : square / 2 - width * k / 2;
+  const top = k === 1 ? Math.floor((square - lines.length) / 2) : square / 2 - lines.length * k / 2;
+  const path = stamp(left, top, rows.trim(), k);
+  return inkMask(square, path);
 }
 
-const masks = Object.fromEntries(Object.entries(stamps).map(([kind, rows]) => [kind, stampUrl(rows, SQUARES[kind])]));
+const masks = Object.fromEntries(Object.entries(stamps).map(([kind, rows]) => [kind, stampUrl(rows, SCALES[kind])]));
 
-// The toad is Crooked Hand's lowercase t (decision 197), the font's own pixels
-// (font/letters.py), drawn as a sign rather than set as type, so it is one bit on every
-// screen ("keep it 1 bit"). Each of the font's pixels is two of a 34-pixel square, the size
-// the letter had on the map, and it stands where the letter stood.
-export const TOAD_T = `
-...##..
-..###..
-...##.#
-#######
-.#.##..
-...#...
-..##...
-..##...
-..##.#.
-...###.`;
-masks.toad = inkMask(34, stamp(10, 4, TOAD_T.trim(), 2));
 // His dagger, spear, sword and torch (November 29), his pixels exactly, one bit, cut from
 // his sheet of drawings (from-roy/2026-11-29-icons.png): the chest's three and the sword.
 // The sheet is drawn at the scale of his bed (the bed on it is the same 59 by 49), so they
@@ -723,7 +643,7 @@ const drawnItems = {
 ......####
 .......##`,
 };
-const drawnItemMasks = Object.fromEntries(Object.entries(drawnItems).map(([key, rows]) => [key, stampUrl(rows, DRAWN)]));
+const drawnItemMasks = Object.fromEntries(Object.entries(drawnItems).map(([key, rows]) => [key, stampUrl(rows, 1, DRAWN)]));
 const itemMasks = Object.fromEntries(Object.entries(items).map(([key, rows]) => [key, stampUrl(rows)]));
 
 // An item on the floor, by its key.
@@ -734,12 +654,11 @@ export function itemMask(key) {
 // Stairs in the wall (decision 251): treads that get smaller toward the edge go down;
 // bigger toward the edge go up (253). The drawn stair narrows toward its top, so it is
 // turned to narrow toward the side of the room it is in.
-const STAIRS = SQUARES.stairs;
 const STAIR_TURNS = {
   n: '',
-  s: `matrix(1 0 0 -1 0 ${STAIRS})`,
-  e: `rotate(90 ${STAIRS / 2} ${STAIRS / 2})`,
-  w: `rotate(-90 ${STAIRS / 2} ${STAIRS / 2})`,
+  s: 'matrix(1 0 0 -1 0 36)',
+  e: 'rotate(90 18 18)',
+  w: 'rotate(-90 18 18)',
 };
 // Each of the three treads, from the top of the drawing, is drawn smaller than the
 // drawing has it, across and down: gently (decision 281), the bottom one as much as the
@@ -750,7 +669,7 @@ const TREAD_SCALES = [0.8, 0.9, 0.9];
 const stairsPath = (() => {
   const lines = stamps.stairs.trim().split('\n');
   const width = Math.max(...lines.map((line) => line.length));
-  const middle = STAIRS / 2;
+  const middle = 18;
   const treads = [];
   let gap = 0;
   lines.forEach((row) => {
@@ -762,7 +681,7 @@ const stairsPath = (() => {
   treads.forEach((tread, i) => { tread.k = TREAD_SCALES[Math.min(i, TREAD_SCALES.length - 1)]; });
   const gapAbove = (tread, i) => (i ? tread.gapBefore * (tread.k + treads[i - 1].k) / 2 : 0);
   const height = treads.reduce((sum, tread, i) => sum + gapAbove(tread, i) + tread.rows.length * tread.k, 0);
-  let y = (STAIRS - height) / 2;
+  let y = (36 - height) / 2;
   let path = '';
   treads.forEach((tread, i) => {
     y += gapAbove(tread, i);
@@ -777,7 +696,7 @@ const stairsPath = (() => {
   });
   return path;
 })();
-const downMasks = Object.fromEntries(Object.entries(STAIR_TURNS).map(([side, turn]) => [side, inkMask(STAIRS, stairsPath, turn)]));
+const downMasks = Object.fromEntries(Object.entries(STAIR_TURNS).map(([side, turn]) => [side, inkMask(36, stairsPath, turn)]));
 
 // The stairs down in the wall on side 'n', 'e', 's' or 'w'.
 export function stairsDownMask(side) {

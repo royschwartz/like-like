@@ -1,7 +1,4 @@
 #screen {
-  /* Crooked Hand is drawn in pixels: show them as ink or none, never greyed at their edges
-     ("keep it 1 bit"). Browsers on a Mac do as asked; phones smooth type whatever is asked. */
-  -webkit-font-smoothing: none;
   --text-units: 4.9;
   /* --text-scale: the options page's text size ("an option to make ALL the text smaller",
      November 23), set by esoteric/brightness.js, with --text-weight: the smaller the text,

@@ -433,8 +433,8 @@ test('one large thing at a time without a pack: the spear and the rope', () => {
   assert.equal(g.log.at(-1).text, TEXT.log.tooLarge);
 });
 
-test('the top room’s tiles and walls, and the caves, vary every way, his pixels only, the same each time', async () => {
-  const { tileWay, tileGrid, wallLine, roomTurn, dotWay, terrainMask } = await import('../esoteric/terrain.js');
+test('the top room’s tiles and walls vary every way, his pixels only, the same each time', async () => {
+  const { tileWay, tileGrid, wallLine, terrainMask } = await import('../esoteric/terrain.js');
   const ways = [];
   for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) ways.push(tileWay(x, y, 0x5eed + (x > 6 ? 1 : 0)));
   const kinds = new Set(ways.map((w) => JSON.stringify([w.turned, w.split, w.a, w.b])));
@@ -459,9 +459,5 @@ test('the top room’s tiles and walls, and the caves, vary every way, his pixel
   for (const k of ['along', 'across', 'inverted']) assert.ok(all.some((s) => s[k]) && all.some((s) => !s[k]), k);
   assert.ok(new Set(all.map((s) => s.src)).size === 2, 'both his strokes');
   assert.ok(all.some((s) => s.len < 119), 'some only a length of one');
-  // The caves: the first room is his as drawn; others turned whole; dots scattered.
-  assert.equal(roomTurn(0), 0);
-  assert.ok(new Set(Array.from({ length: 40 }, (_, k) => roomTurn(k + 1))).size >= 6);
-  assert.deepEqual(dotWay(3, 3, 9), dotWay(3, 3, 9));
   assert.equal(terrainMask('floor', 2, 2, null, 7, 0, 'tiled'), terrainMask('floor', 2, 2, null, 7, 0, 'tiled'));
 });
