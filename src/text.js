@@ -41,19 +41,19 @@ export const TEXT = {
   // paragraph, sung (November 29: a note where it starts and where it finishes). Then, since
   // November 29, the waking and the dream as he rewrote them, in his paragraphs as he wrote
   // them (as the dream was before, it would run past the bottom of a phone a sentence to a
-  // paragraph). "is figure", "the smiling finger extends a finger" and "there is wound there"
-  // are as he wrote them.
+  // paragraph). Three slips set right with his yes (November 29: "yes apply all the grammer
+  // changes"): "is a figure", "the smiling figure", "there is a wound there".
   waking: {
     lines: ['awake sleeper', 'descend, descend', 'find each crown', 'and spell them well'],
     stir: [
-      "you feel yourself stir. you are between two worlds. in one you are laying on a cold hard bed, in another you are seated at a long table. on the other side is figure you can't see really, though you know they're smiling. the figure speaks",
+      "you feel yourself stir. you are between two worlds. in one you are laying on a cold hard bed, in another you are seated at a long table. on the other side is a figure you can't see really, though you know they're smiling. the figure speaks",
       '"would you dare question what we have created?"',
       'you open your eyes, momentarily',
     ],
     rise: 'rise from your bed',
     sleep: 'sleep a little longer',
     dream: [
-      'like a dart in the night you are plunged back into the dream. the smiling finger extends a finger across the whole of the table, into your body. there is wound there, which might be bigger than your body',
+      'like a dart in the night you are plunged back into the dream. the smiling figure extends a finger across the whole of the table, into your body. there is a wound there, which might be bigger than your body',
       "it is a dream so you have no choice what to do. you do not escape or fight back but allow the finger and then the whole figure, now flowing through the air like a ribbon, to enter your wound. then you wake up, and there's no going back to sleep",
     ],
     continue: 'continue',
