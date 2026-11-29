@@ -112,6 +112,13 @@
 }
 #event .ev-line.song-start::before { margin-bottom: var(--ev-gap); }
 #event .ev-line.song-end::after { margin-top: var(--ev-gap); }
+/* A song is centred, its notes and every line of it, with no indent ("fully center the top",
+   November 29). */
+#event .song {
+  width: auto;
+  text-align: center;
+}
+#event .song .verse { padding-left: 0; }
 /* At the end of the stat row, his claw in place of the square (November 23): the way to the
    psyche, and from it the inventory, the memories and the options. Traced from his drawing
    in esoteric/icons.js. */
