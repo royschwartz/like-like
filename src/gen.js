@@ -15,7 +15,7 @@ export const STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 export const OPP = { n: 's', e: 'w', s: 'n', w: 'e' };
 // Nothing walks onto a wall, the bust, a bed or a chest: you walk into them.
 // Stairs up in the wall (esoteric) are drawn with it, and walked into, not onto.
-const UNWALKABLE = new Set(['wall', 'statue', 'upstairs', 'void', 'bed', 'chest']);
+const UNWALKABLE = new Set(['wall', 'statue', 'upstairs', 'void', 'bed', 'chest', 'hole']);
 export const walkable = (t) => !UNWALKABLE.has(t);
 
 const isArrivalSpot = (x, y, grid) => DIRS.some((d) => grid.arrivals[d][0] === x && grid.arrivals[d][1] === y);
@@ -399,9 +399,13 @@ function roomState(id, gx, gy, key, nb, t) {
 // below keep their numbers. Nothing in it is random. Where each thing stands is Claude's:
 // the bed in a corner, the chest across from it, the stairs down in the far wall. You wake
 // beside the bed ("[begin next to the bed]"), at `wake`.
+// The hole (later on November 28: "create a hole in the room as well. there will also be a
+// rope in the hole"): below the middle, where the first room's hole was, and straight over
+// the same square of the first room, where you land; `out` is where you come up beside it.
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1, wake: { x: 2, y: 1 } },
   chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
+  hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
   stairs: 's',
 };
 
@@ -412,6 +416,8 @@ function topFloor(grid) {
   const { bed, chest } = TOP_FLOOR;
   t[idx(bed.x, bed.y)] = 'bed';
   t[idx(chest.x, chest.y)] = 'chest';
+  const { hole } = TOP_FLOOR;
+  t[idx(hole.x, hole.y)] = 'hole';
   const side = TOP_FLOOR.stairs;
   const [sx, sy] = doors[side];
   t[idx(sx, sy)] = 'stairs';
@@ -419,6 +425,11 @@ function topFloor(grid) {
   room.style = 'tiled';
   room.bed = { x: bed.x, y: bed.y, wake: { ...bed.wake } };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
+  // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
+  room.hole = {
+    x: hole.x, y: hole.y, out: { ...hole.out }, rope: 'loose', tiedTo: null,
+    below: { depth: 1, room: 0, x: hole.x, y: hole.y },
+  };
   const entrance = { room: 0, x: bed.wake.x, y: bed.wake.y, ground: 'tiles' };
   return { depth: 0, rooms: [room], entrance, stairs: { room: 0, x: sx, y: sy, side }, toadRoom: null };
 }

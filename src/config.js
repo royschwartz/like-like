@@ -43,6 +43,10 @@ export const CONFIG = {
   // you whole, and it is the bed you wake in when you die.
   sleep: { tiredAfter: 300, turns: 100 },
 
+  // "you cannot carry more than 1 large item at a time without a pack" (November 28). Which
+  // things are large is Claude's, for now.
+  carry: { large: ['sword', 'spear', 'rope'], largeWithoutPack: 1 },
+
   // Chance that your swing lands.
   playerHits: 0.85,
 

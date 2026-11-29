@@ -278,131 +278,329 @@ function wallEdges(x, y, cells, size) {
 }
 
 // ---- the top floor's room (November 28) ---------------------------------------------------
-// "this room is tiled (the squares)": each square of floor is his square, traced by hand
-// from his drawing, one bit ("keep it 1 bit"). Its walls are "different than the lower
-// level": his long double line, traced from the drawing he sent with the bed, where each
-// length of it is one square long. Two lengths of it, the two he drew, take turns along a
-// wall; a corner or a join is half lengths from the middle of the square out to the walls
-// beside it. On the map's 36-pixel square, as the signs are.
-const tileDrawing = `
-.#..###############...
-##.#..............##..
-#..................#..
-#..................#..
-#..................#..
-#..................##.
-#...................#.
-#...................#.
-##..................#.
-.#..................#.
-.#..................#.
-.#..................#.
-.#..................#.
-##..................#.
-#...................#.
-#..................##.
-#..................#..
-#..................#..
-##.................#..
-.####################.
-..###################.`;
+// On a square of 96 of his pixels, the scale of his drawing of the first room (as the bed in
+// symbols.js). Everything here is one bit ("keep it 1 bit") and his pixels exactly ("use my
+// art exactly ... flip lines around, invert, put in order"), but the floor's square.
+//
+// The walls: "the walls which are different than the lower level", the long double line
+// under the bed in his first drawing (from-roy/2026-11-28-bed.png), two strokes of 119 and
+// 120 pixels with a gap of 18 between, 18 across. They are put in order along every wall:
+// the strip runs on from square to square, the gap after the second stroke as long as the
+// one between them, so a wall is his two strokes again and again, unbroken by the squares.
+// Across the room it lies on its side (turned, the strip's rows becoming columns). A corner
+// is the half of each that meets it.
+const DRAWN = 96;
+const WALL_STRIP = `
+...........#......
+...........#.....#
+##.........#.....#
+##.........#.....#
+##.........#.....#
+##.........#.....#
+##.##......#.....#
+##..#............#
+##..#............#
+##..#............#
+##..#...........#.
+##..#...........#.
+##..#...........#.
+##..#...........#.
+##..#...........#.
+##..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#..#...........#.
+.#.#............#.
+.#.#............#.
+...#..............
+...#..............
+...#........#.....
+...#........#.....
+...#........#..#..
+...#........#..#..
+...#.......##..#..
+..##.......##..#..
+..##.......##..#..
+..##.......##..#..
+...#.......##..#..
+...#.......##..#..
+...#.......##..#..
+...#.......##..#..
+...........##..#..
+...........##..#..
+...#.......##..#..
+...#.......##..#..
+...#.......##..#..
+..#........##..#..
+..#........##..#..
+..#........##..#..
+..#........##..#..
+..#........##..#..
+..#........##..#..
+..#........##..#..
+..#........##.##..
+..#........##.##..
+..#........#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..##.......#..##..
+..###......#..##..
+..###......#..##..
+..###......#..##..
+..###......#...#..
+..###......#...#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..###..........#..
+..#.#..........#..
+..#.#..........#..
+..#.#..........##.
+..#.#..........##.
+..#.#..........##.
+..#.#..........##.
+..#.#..........##.
+.##.#..........##.
+.##.#..........##.
+.##.#..........##.
+.##.#..........##.
+.##.#.#.........#.
+.##.#.#.........#.
+.##.#.#.........#.
+.##.#.#......#..#.
+.#..#.#......#..#.
+.#..#.#......#...#
+.#..##.......#...#
+.#..##.......#...#
+.#..##.....#.#...#
+.#..##.....#.#...#
+.#..##.....#.#...#
+.#...#.....#.#...#
+.#...#.....#.#....
+.#...#.....#.#....
+.#...#.....#.#....
+.#...#.....#.#....
+.#...#....##.#....
+.#...#....##.#....
+.#...#....##.#....
+.#...#....##.#....
+.#...#....##.#....
+.#...#.......#....
+.#...........#....
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..................
+..............#...
+...#..........#...
+..##...#......#...
+..##...#......##..
+..##...#......##..
+..##...#......##..
+..#....#......##..
+..#....#......##..
+.......#.....#.#..
+.......#.....#.#..
+.......#.....#.#..
+.......#.....#.#..
+.......#.....##...
+.......#.....##...
+.......#.....##...
+.....#.#.....##...
+.....#.#.....##...
+.....#.#.....##...
+.....#.#.....##...
+.....#.......##...
+.....#.......##...
+.....#.......##...
+.....#......#.#...
+.....#......#.#...
+.....#......#.#...
+.....#......#.#...
+.....#......#.#...
+.....#......#.#...
+.....#......###...
+.....#......###...
+.....#......#.....
+.....#......#.....
+.....#......#.....
+.....#......#.....
+.....#.....##.....
+..##.#.....##.....
+...#.#.....##.....
+...###.....#......
+...###.....#......
+...###.....#......
+...###.....#......
+...###.....#......
+...###..#..#......
+...###..#..#......
+...###..#..#......
+..#.##..#..#......
+..#.##..#..#......
+..#.##..#..#......
+..#.##..#..#......
+..#.##..#..#......
+..#.##..#..#......
+..#.##..#..#......
+..#.##..#.##......
+..#.##...###......
+..#.#....###......
+..#.#....###......
+..#.#....###......
+..#......###......
+..#......###......
+..#......###......
+..#......###......
+..........##......
+...#......##......
+...#......##......
+...#......##......
+...#......##......
+...##....###......
+...##....###......
+...##....###......
+...##....###......
+...##....###......
+..#.#....###......
+..#.#....#........
+....#....#........
+....#.............
+....#.............
+....#.............
+....#.............
+....#...##........
+....#...##........
+....#...##........
+....#...##..#.....
+....#...##..#.....
+....#.......#.....
+....#.......##....
+....#.......##....
+....#........#....
+....#........#....
+....#........#....
+....#........##...
+....#........##...
+....#........##...
+....#........##...
+....#.......#.#...
+....#.......#.#...
+....#.......#.#...
+....#.......#.#...
+....#.......#.#...
+....#.........#...
+....#.........#...
+....#........##...
+....#........##...
+....#........##...
+....#.........##..
+....#.........##..
+....#..........#..
+....#..........#..
+....#..........#..
+..#.#..........#..
+..#.#..........#..
+..#.#..........#..
+..#.#..........#..
+..#.#.............
+.##.###...........
+.##.###...........
+.#.####...........
+.#.####...........
+.#.####...........
+....###...........
+....#.............`.trim().split('\n');
+const WALL_GAP = 18;
+const WALL_PERIOD = WALL_STRIP.length + WALL_GAP;
+const WALL_ACROSS = WALL_STRIP[0].length;
+const WALL_LEFT = Math.floor((DRAWN - WALL_ACROSS) / 2);
+const stripRow = (k) => WALL_STRIP[((k % WALL_PERIOD) + WALL_PERIOD) % WALL_PERIOD] ?? '';
 
-// The two lengths, as he drew them, top to bottom (rows 4 to 33, and 3 to 32, of 36).
-const lengths = [
-  [4, `...#.
-#..##
-##..#
-##..#
-##..#
-##..#
-##..#
-##..#
-.#.##
-##.##
-.#.##
-.#.##
-#..##
-#..##
-#..##
-##.##
-##.##
-##.##
-##.##
-##..#
-##..#
-##..#
-##..#
-##..#
-##..#
-##.##
-##.##
-##.##
-####.
-####.`],
-  [3, `#####
-#.###
-..###
-.###.
-.###.
-.#.#.
-.#.#.
-.#.#.
-.#.#.
-.#.#.
-.###.
-####.
-####.
-####.
-#.##.
-.###.
-.###.
-####.
-.#...
-.##..
-.###.
-.#.#.
-.#.#.
-.#.#.
-.#.#.
-.#.##
-.#..#
-##..#
-##...
-.#...`],
-];
+// The floor's square, "this room is tiled (the squares)": Claude's stand-in until his
+// drawing of it comes as a file (it came only as a picture), 24 across as his was, small
+// ("tiles should be smaller"), its strokes two pixels as his were.
+const TILE = 24;
+const tileGrid = Array.from({ length: TILE }, (_, y) => Array.from({ length: TILE }, (_, x) =>
+  (y < 2 || y >= TILE - 2 || x < 2 || x >= TILE - 2) && !(y < 2 && x >= 3 && x < 5)));
 
-const square = (path, transform) => inkMask(36, path, transform);
-const tileMask = (() => {
-  const rows = tileDrawing.trim().split('\n');
-  const width = Math.max(...rows.map((r) => r.length));
-  return square(stamp(Math.floor((36 - width) / 2), Math.floor((36 - rows.length) / 2), tileDrawing.trim()));
-})();
-// A length's rows from `from` to `to` (of 36), centred across the square, running north
-// to south: the whole of it, or the half on one side of the middle.
-function lengthPath([top, rows], from = 0, to = 36) {
-  const lines = rows.split('\n');
-  const left = 18 - Math.ceil(lines[0].length / 2);
-  return lines.map((row, k) => (top + k >= from && top + k < to ? stamp(left, top + k, row) : '')).join('');
+const drawnSquare = (path) => inkMask(DRAWN, path);
+// A one-bit grid of DRAWN squares, as rows of # and ., into a mask.
+function gridMask(grid) {
+  return drawnSquare(stamp(0, 0, grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n')));
 }
-const TURN = { n: '', e: 'rotate(90 18 18)', s: 'rotate(180 18 18)', w: 'rotate(-90 18 18)' };
-const builtStraight = lengths.map((l) => ({ ns: square(lengthPath(l)), ew: square(lengthPath(l), TURN.e) }));
-const builtJoins = new Map();
-function builtWall(edges, variation) {
-  const pick = variation & 1;
-  if (edges === (N | S)) return builtStraight[pick].ns;
-  if (edges === (E | W)) return builtStraight[pick].ew;
-  const key = `${edges}:${pick}`;
-  if (!builtJoins.has(key)) {
-    const half = lengthPath(lengths[pick], 0, 19);
-    const arms = [[N, 'n'], [E, 'e'], [S, 's'], [W, 'w']].filter(([bit]) => edges & bit);
-    // a wall on its own is one length, upright
-    const svgPaths = arms.length
-      ? arms.map(([, d]) => `<path fill="white" transform="${TURN[d]}" d="${half}"/>`).join('')
-      : `<path fill="white" d="${lengthPath(lengths[pick])}"/>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" preserveAspectRatio="none" shape-rendering="crispEdges">${svgPaths}</svg>`;
-    builtJoins.set(key, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
-  }
-  return builtJoins.get(key);
+const tileMask = (() => {
+  const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
+  const at = Math.floor((DRAWN - TILE) / 2);
+  tileGrid.forEach((row, y) => row.forEach((on, x) => { if (on) grid[at + y][at + x] = true; }));
+  return gridMask(grid);
+})();
+
+// A wall square at (x, y) with walls on the sides in `edges`: the strip running down a
+// column for north and south, across a row for east and west, each from the middle out.
+const builtWalls = new Map();
+function builtWall(x, y, edges) {
+  const key = `${x},${y},${edges}`;
+  if (builtWalls.has(key)) return builtWalls.get(key);
+  const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
+  const half = DRAWN / 2;
+  const down = (from, to) => {
+    for (let r = from; r < to; r++) {
+      const row = stripRow(y * DRAWN + r);
+      for (let c = 0; c < row.length; c++) if (row[c] === '#') grid[r][WALL_LEFT + c] = true;
+    }
+  };
+  const across = (from, to) => {
+    for (let c = from; c < to; c++) {
+      const row = stripRow(x * DRAWN + c);
+      for (let k = 0; k < row.length; k++) if (row[k] === '#') grid[WALL_LEFT + k][c] = true;
+    }
+  };
+  if (edges & N) down(0, half);
+  if (edges & S) down(half, DRAWN);
+  if (edges & W) across(0, half);
+  if (edges & E) across(half, DRAWN);
+  if (!edges) down(0, DRAWN); // a wall on its own: one length, upright
+  const mask = gridMask(grid);
+  builtWalls.set(key, mask);
+  return mask;
 }
 
 // A wall is shaped by the walls really beside it, seen or not, so what you see of it
@@ -415,8 +613,7 @@ export function terrainMask(tile, x, y, cells, size, roomKey, style = null) {
   if (style === 'tiled') {
     if (tile === 'floor') return tileMask;
     if (tile !== 'wall') return null;
-    // the two lengths take turns along a wall, as in his drawing
-    return builtWall(wallEdges(x, y, cells, size), (x + y) & 1);
+    return builtWall(x, y, wallEdges(x, y, cells, size));
   }
   if (tile === 'floor') return floorMasks[variation];
   if (tile !== 'wall') return null;

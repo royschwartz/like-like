@@ -9,6 +9,15 @@
 export const TEXT = {
   // HIS. The first line in the log. He asked for the two lines joined with a period.
   opening: ['you have been asked to retrieve the amulet of yendor. it is at the bottom of this dungeon, probably'],
+  // HIS (November 28). The hole's page: "you have the option to tie it to something in the
+  // room and slink it down the hole"; "jump into the hole" is his, from the opening it had
+  // before. The rope is listed on the page to take ("or you can take the rope with you").
+  // tie is also the top of the page where you choose what to tie it to.
+  hole: {
+    tie: 'tie it to something in the room',
+    jump: 'jump into the hole',
+  },
+
   // HIS (November 28). "intro is gone. instead you wake up in a room at the highest level":
   // the game begins in bed, on this page. Rise, and you begin beside the bed; or sleep a
   // little longer, and the dream, then continue. The page's lines a sentence each ("in
@@ -42,7 +51,8 @@ export const TEXT = {
   },
 
   // HIS. What the wide button says, by where you stand; inspect in the inventory.
-  context: { sense: 'sense', corpse: 'corpse', stairs: 'stairs', inspect: 'inspect' },
+  // [...]: climbing the rope back up out of the hole above (November 28), his to name.
+  context: { sense: 'sense', corpse: 'corpse', stairs: 'stairs', inspect: 'inspect', climb: '[climb the rope]' },
 
   // HIS: sword, corpse. [...]: the worms, his to name. The golden key and the locket that
   // holds it, from his lines for the locket ("you open the locket and find a golden key",
@@ -51,6 +61,8 @@ export const TEXT = {
   thing: {
     sword: 'sword', corpse: 'corpse', key: 'golden key', worms: '[worms]', locket: 'locket',
     dagger: 'worn dagger', spear: 'wooden spear', torch: 'torch',
+    // HIS (November 28): "there will also be a rope in the hole"
+    rope: 'rope',
   },
 
   // What inspect says about an item. [...]: his to write. HIS: the worms.
@@ -59,6 +71,7 @@ export const TEXT = {
     dagger: '[worn dagger]',
     spear: '[wooden spear]',
     torch: '[torch]',
+    rope: '[rope]',
     key: '[golden key, description]',
     worms: 'the worms look normal, but you cannot help but imagine them as limbless people',
   },
@@ -140,6 +153,10 @@ export const TEXT = {
       // HIS words (November 28): "bed", "chest". Also the top of the chest's page.
       bed: 'bed',
       chest: 'chest',
+      // HIS words (November 28): the hole in the top room, and its rope, also the top of
+      // the hole's page. Holding on the hole says "hole, rope" while the rope is in it.
+      hole: 'hole',
+      rope: 'rope',
     },
     modifier: { wounded: 'wounded' },
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
@@ -375,6 +392,15 @@ export const TEXT = {
     notTired: '[you are not tired]',
     sleep: '[you sleep]',
     tired: '[you are tired]',
+    // [...]. The rope tied and down the hole (November 28), his to write; {name} is what
+    // it is tied to.
+    tied: (name) => `[you tie the rope to the ${name} and slink it down the hole]`,
+    // [...]. A throw chosen, waiting for where (November 28), his to write.
+    throwWhere: '[throw it where?]',
+    // PLAIN, the stand-in for throwing with his "down the hole".
+    throwsDown: (name) => `you throw the ${name} down the hole`,
+    // [...]. "you cannot carry more than 1 large item at a time without a pack", his to write.
+    tooLarge: '[you cannot carry more than one large item without a pack]',
     // [...]: eating a corpse (esoteric), his to write.
     eat: '[you eat the corpse]',
     // said in place of the blow that kills you

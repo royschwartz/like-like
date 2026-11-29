@@ -550,6 +550,7 @@ test('walking into the sleeping toad opens its encounter and grabbing the key ca
           act(g, { type: 'menu', id: 'inv' });
           chooseLabel(g, item);
           chooseLabel(g, TEXT.item.throw);
+          act(g, { type: 'travel', x: toad.x, y: toad.y });
         }
         const room = g.level.rooms[g.room];
         assert.equal(room.toad, null);

@@ -54,6 +54,7 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     bed: esoteric ? { depth: 0, room: 0 } : null,
     wokeAt: 0, // the turn you last woke: CONFIG.sleep.tiredAfter turns on, you are tired
     toldTired: false, // the log has said you are tired since you last woke
+    aiming: null, // esoteric: an item chosen to throw, { item }, waiting for where (a tap)
     selfUntil: -1, //  you perceive your own numbers while turn < selfUntil
     sensedTurn: -1, // what pillars hide is drawn while turn === sensedTurn ...
     sensedRoom: -1, // ... in this room
@@ -225,7 +226,7 @@ function see(g) {
 // the bust, arrival cells. The only terrain that changes after a level is made is the
 // golden door opening, and both are blocked, so this is worked out once per room.
 const blockCache = new WeakMap();
-const CREATURE_BLOCKED = new Set(['wall', 'door', 'golddoor', 'opendoor', 'statue', 'upstairs', 'void', 'bed', 'chest']);
+const CREATURE_BLOCKED = new Set(['wall', 'door', 'golddoor', 'opendoor', 'statue', 'upstairs', 'void', 'bed', 'chest', 'hole']);
 function creatureBlocked(room) {
   const { idx } = terrainGrid(room.t);
   let b = blockCache.get(room);
@@ -408,16 +409,28 @@ function die(g, ev) {
 
 const bedRoom = (g) => (g.bed.depth === g.depth ? g.level : g.floors[g.bed.depth]).rooms[g.bed.room];
 
+// A floor kept as you left it, or the one you are on.
+const levelAt = (g, depth) => (depth === g.depth ? g.level : g.floors[depth]);
+
+// To (room, x, y) on floor `depth`, the floor you leave kept as it is.
+function goToFloor(g, depth, room, x, y) {
+  if (depth !== g.depth) {
+    g.floors[g.depth] = g.level;
+    g.level = g.floors[depth];
+    g.depth = depth;
+  }
+  g.room = room;
+  [g.x, g.y] = [x, y];
+  g.menu = null;
+  g.inv = null;
+  g.going = null;
+  g.aiming = null;
+}
+
 // Up (or down) to the floor of your bed, beside it, just woken.
 function wakeInBed(g) {
-  if (g.bed.depth !== g.depth) {
-    g.floors[g.depth] = g.level;
-    g.level = g.floors[g.bed.depth];
-    g.depth = g.bed.depth;
-  }
   const room = bedRoom(g);
-  g.room = room.id;
-  [g.x, g.y] = [room.bed.wake.x, room.bed.wake.y];
+  goToFloor(g, g.bed.depth, room.id, room.bed.wake.x, room.bed.wake.y);
   g.wokeAt = g.turn;
   g.toldTired = false;
   see(g);
@@ -453,6 +466,93 @@ function chestPassages(g, e) {
   e.passages = [[prose(TEXT.readout.who.chest)], ...(empty ? [[prose(TEXT.menu.nothing)]] : [])];
 }
 
+// ---- the hole and its rope (esoteric, November 28) ---------------------------------------
+// "create a hole in the room as well. there will also be a rope in the hole and you have the
+// option to tie it to something in the room and slink it down the hole, so you can get back
+// up. or you can take the rope with you." Walking into the hole opens its page: the rope, while
+// it is there, listed to take; tie it to something in the room, while it is loose there or
+// you carry it; jump into the hole; back. Tied, it hangs down into the room below, where you
+// can climb it back up. "holes should not be shown unless a rope is descending from them".
+
+function openHole(g, ev) {
+  openEvent(g, { id: 'hole', passages: [[prose(TEXT.readout.who.hole)]] }, ev);
+}
+
+// The square under the hole, on the floor below, and its room.
+function holeBelow(g, hole) {
+  const level = levelAt(g, hole.below.depth);
+  const room = level?.rooms[hole.below.room];
+  return room ? { level, room, i: terrainGrid(room.t).idx(hole.below.x, hole.below.y) } : null;
+}
+
+// The rope down the hole, or up out of it: the square below has the rope, or is floor again,
+// and knows where it leads up to.
+function ropeDown(g, room, down) {
+  const hole = room.hole;
+  const b = holeBelow(g, hole);
+  if (!b) return;
+  b.room.t[b.i] = down ? 'rope' : 'floor';
+  b.room.ropeUp = down ? { depth: g.depth, room: room.id, x: hole.out.x, y: hole.out.y } : null;
+}
+
+function tieRope(g, to) {
+  const room = currentRoom(g);
+  const hole = room.hole;
+  if (hole.rope !== 'loose') {
+    const k = g.items.findIndex((it) => it.key === 'rope');
+    if (k < 0) return;
+    g.items.splice(k, 1);
+  }
+  hole.rope = 'tied';
+  hole.tiedTo = to;
+  ropeDown(g, room, true);
+  say(g, TEXT.log.tied(TEXT.readout.who[to]), 'plain');
+}
+
+function takeRope(g) {
+  const room = currentRoom(g);
+  const hole = room.hole;
+  if (!hole.rope) return;
+  if (!canCarry(g, 'rope')) return say(g, TEXT.log.tooLarge, 'plain');
+  if (hole.rope === 'tied') ropeDown(g, room, false);
+  hole.rope = null;
+  hole.tiedTo = null;
+  gain(g, { key: 'rope' }, TEXT.log.take(TEXT.thing.rope));
+}
+
+// Down the hole: you land on the square under it, as down stairs, and nothing acts.
+function jumpDown(g, ev) {
+  const { below } = currentRoom(g).hole;
+  if (!levelAt(g, below.depth)) return;
+  goToFloor(g, below.depth, below.room, below.x, below.y);
+  sayDescend(g);
+  ev.push({ type: 'descend', by: 'hole' });
+  g.turn++;
+  pickUp(g, currentRoom(g));
+  see(g);
+  recallDue(g, ev);
+}
+
+// Up the rope, out beside the hole.
+function climbRope(g, ev) {
+  const up = currentRoom(g).ropeUp;
+  if (!up || !levelAt(g, up.depth)) return;
+  goToFloor(g, up.depth, up.room, up.x, up.y);
+  say(g, TEXT.log.ascend, 'story');
+  ev.push({ type: 'ascend', by: 'rope' });
+  g.turn++;
+  see(g);
+  recallDue(g, ev);
+}
+
+// ---- carrying (November 28) -------------------------------------------------------------
+// "you cannot carry more than 1 large item at a time without a pack".
+const isLarge = (key) => CONFIG.carry.large.includes(key);
+function canCarry(g, key) {
+  if (!isLarge(key) || g.edition !== 'esoteric' || hasItem(g, 'pack')) return true;
+  return g.items.filter((it) => isLarge(it.key)).length < CONFIG.carry.largeWithoutPack;
+}
+
 function toadGoesHome(g, room) {
   const t = room.toad;
   t.lastSeen = null;
@@ -480,6 +580,7 @@ function step(g, dx, dy, ev) {
   if (c === 'wall' || c === 'void') return; // no turn, nothing
   if (c === 'statue') return openBust(g, ev); // into the bust, never onto it: its event, no turn
   if (c === 'chest') return openChest(g, ev); // its page, no turn
+  if (c === 'hole') return openHole(g, ev); // its page, no turn
   if (c === 'bed') return intoBed(g, ev);
   // She stays in the gap. Walking into her opens the encounter without spending a turn.
   const mother = motherAt(room, x, y);
@@ -570,28 +671,90 @@ function wound(g, room, toad, dmg, ev) {
 const looseIn = (room) => (room.loose ??= []);
 const looseAt = (room, x, y) => looseIn(room).find((it) => it.x === x && it.y === y) ?? null;
 
-function throwItem(g, i, ev) {
-  const it = g.items[i];
-  if (!it) return;
+// ---- throwing (esoteric, November 28) -------------------------------------------------------
+// "there is a throw action in the abilities menu. you select an item to throw then where to
+// throw it. down the hole means it shows up there". Choosing an item to throw (from the
+// abilities, or its own page) leaves you aiming: the next tap on the map is where. It flies
+// in a straight line: it stops at the toad if the toad is in the way, and wakes and wounds it;
+// short of a wall or anything else in the way; and a hole it is thrown at, it goes down, and
+// shows up on the square under it. Tapping yourself, or doing anything else, puts it away.
+
+function startAim(g, i) {
+  if (!g.items[i]) return;
   g.event = null;
-  g.items.splice(i, 1);
+  g.aiming = { item: i };
+  say(g, TEXT.log.throwWhere, 'plain');
+}
+
+// The squares from (ax, ay) to (bx, by), the first left out (Bresenham).
+function lineFrom(ax, ay, bx, by) {
+  const out = [];
+  const dx = Math.abs(bx - ax);
+  const dy = -Math.abs(by - ay);
+  const sx = ax < bx ? 1 : -1;
+  const sy = ay < by ? 1 : -1;
+  let err = dx + dy;
+  let [x, y] = [ax, ay];
+  while (x !== bx || y !== by) {
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
+    out.push({ x, y });
+  }
+  return out;
+}
+
+const FLIES_OVER = new Set(['floor', 'grass', 'entrance', 'opendoor', 'rope', 'hole']);
+
+// Where a throw at (tx, ty) goes: { path, land, toad, down }. path: the squares it crosses,
+// to show while aiming.
+function throwLine(g, tx, ty) {
+  const room = currentRoom(g);
+  const { idx } = terrainGrid(room.t);
+  const path = [];
+  let land = { x: g.x, y: g.y };
+  for (const c of lineFrom(g.x, g.y, tx, ty)) {
+    const t = room.t[idx(c.x, c.y)];
+    if (!FLIES_OVER.has(t) || motherAt(room, c.x, c.y)) break;
+    path.push(c);
+    const toad = toadAt(room, c.x, c.y);
+    if (toad) return { path, land: c, toad, down: false };
+    if (t === 'hole') {
+      if (c.x === tx && c.y === ty) return { path, land: c, toad: null, down: true };
+      continue; // over it, not into it
+    }
+    land = c;
+  }
+  return { path, land, toad: null, down: false };
+}
+
+function throwAt(g, tx, ty, ev) {
+  const i = g.aiming.item;
+  g.aiming = null;
+  const it = g.items[i];
+  if (!it || (tx === g.x && ty === g.y)) return;
   const room = currentRoom(g);
   const name = TEXT.thing[it.key];
   const { inHand, ...rest } = it;
-  const t = room.toad;
-  if (t && los(room.t, g.x, g.y, t.x, t.y)) {
+  const line = throwLine(g, tx, ty);
+  g.items.splice(i, 1);
+  if (line.toad) {
+    const t = line.toad;
     looseIn(room).push({ ...rest, x: t.x, y: t.y });
     const dmg = HOLDABLE.has(it.key) ? weaponDamage(g, it) : 0;
     wake(g, t);
     ev.push({ type: 'attack', by: 'player', x: t.x, y: t.y, hit: true, dmg });
     say(g, TEXT.log.thrownHits(name, dmg), 'plain');
     if (dmg) wound(g, room, t, dmg, ev);
+  } else if (line.down) {
+    const b = holeBelow(g, room.hole);
+    if (b) looseIn(b.room).push({ ...rest, x: room.hole.below.x, y: room.hole.below.y });
+    say(g, TEXT.log.throwsDown(name), 'plain');
   } else {
-    const [x, y] = landing(g, room);
-    looseIn(room).push({ ...rest, x, y });
+    looseIn(room).push({ ...rest, x: line.land.x, y: line.land.y });
     say(g, TEXT.log.throws(name), 'plain');
   }
-  ev.push({ type: 'throw' });
+  ev.push({ type: 'throw', x: line.land.x, y: line.land.y });
   endTurn(g, ev);
 }
 
@@ -602,29 +765,22 @@ function weaponDamage(g, weapon) {
   return dmg;
 }
 
-// Where a thrown item lands with nothing to fly at: an open square in sight, two or three
-// steps away, else one, else your own.
-function landing(g, room) {
-  const { size, idx } = terrainGrid(room.t);
-  const vis = fov(room.t, g.x, g.y);
-  const open = (x, y) => ['floor', 'grass', 'entrance'].includes(room.t[idx(x, y)]) && vis[idx(x, y)];
-  for (const [near, far] of [[2, 3], [1, 1]]) {
-    const spots = [];
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const d = chebyshev(x, y, g.x, g.y);
-      if (d >= near && d <= far && open(x, y)) spots.push([x, y]);
-    }
-    if (spots.length) return pick(g.rng, spots);
-  }
-  return [g.x, g.y];
-}
-
 // Stepping onto items on the floor picks them up, as part of the step.
 function pickUp(g, room) {
   const here = looseIn(room).filter((it) => it.x === g.x && it.y === g.y);
   if (!here.length) return;
-  room.loose = room.loose.filter((it) => !here.includes(it));
-  for (const { x, y, ...it } of here) gain(g, it, TEXT.log.pickUp(TEXT.thing[it.key]));
+  let refused = false;
+  for (const it of here) {
+    // what is too large to carry with what you have stays where it is
+    if (!canCarry(g, it.key)) {
+      refused = true;
+      continue;
+    }
+    room.loose.splice(room.loose.indexOf(it), 1);
+    const { x, y, ...rest } = it;
+    gain(g, rest, TEXT.log.pickUp(TEXT.thing[it.key]));
+  }
+  if (refused) say(g, TEXT.log.tooLarge, 'plain');
 }
 
 function contextId(g) {
@@ -649,6 +805,8 @@ function variableIds(g) {
   if (ground === 'stairs') ids.push('stairs');
   if (corpseAt(room, g.x, g.y)) ids.push('corpse');
   if (ground === 'grass') ids.push('inspect');
+  // on the rope down from a hole: up it ("so you can get back up")
+  if (ground === 'rope' && room.ropeUp) ids.push('climb');
   const quiet = !awakeInSight(g);
   if (quiet && g.hp < g.maxHp) ids.push('rest');
   if (quiet && g.knowsWorms && canDig(g)) ids.push('dig');
@@ -662,6 +820,7 @@ function abilityIds(g, shortcutsOnly = false) {
     const ids = variableIds(g);
     if (shortcutsOnly) return ids.slice(0, 2);
     if (g.knowsImbue) ids.push('imbue');
+    if (g.items.length) ids.push('throw');
     ids.push('wait');
     if (!awakeInSight(g) && g.hp === g.maxHp) ids.push('rest');
     return ids;
@@ -680,6 +839,7 @@ function abilityIds(g, shortcutsOnly = false) {
 }
 
 function abilityLabel(id) {
+  if (id === 'throw') return TEXT.item.throw;
   return id === 'wait' ? TEXT.button.waitName : TEXT.context[id] ?? TEXT.menu[id];
 }
 
@@ -692,6 +852,13 @@ function runAbility(g, id, ev) {
     case 'rest': return rest(g, ev);
     case 'dig': return dig(g, ev);
     case 'inspect': return inspectGround(g, ev);
+    case 'climb': return climbRope(g, ev);
+    case 'throw': {
+      // what you carry, to choose one; then where (startAim)
+      const lines = [TEXT.item.throw];
+      if (!g.items.length) lines.push(TEXT.menu.nothing);
+      return openEvent(g, { id: 'throw', passages: paragraphs(lines) }, ev);
+    }
     case 'imbue': {
       const lines = [TEXT.menu.imbue];
       if (!g.items.some((it) => !it.enchanted)) lines.push(TEXT.menu.nothing);
@@ -1486,6 +1653,9 @@ function observableEsoteric(g, room, i, thing) {
   if (room.t[i] === 'golddoor') return one('golddoor', readout('readout.golddoor', [r.who.golddoor]));
   if (room.t[i] === 'bed') return one('bed', readout('readout.bed', [r.who.bed]));
   if (room.t[i] === 'chest') return one('chest', readout('readout.chest', [r.who.chest]));
+  // a hole is seen only while a rope comes down it (above, its rope; below, the rope)
+  if (room.t[i] === 'hole') return one('hole', readout('readout.hole', room.hole?.rope ? [r.who.hole, r.who.rope] : [r.who.hole]));
+  if (room.t[i] === 'rope') return one('rope', readout('readout.rope', [r.who.rope]));
   if (ground) return one(`ground.${ground}`, readout(`readout.ground.${ground}`, [ground]));
   const name = TERRAIN_NAME[room.t[i]];
   return { key: name, unit: null, list: sayings(name) };
@@ -1747,6 +1917,21 @@ function eventOptions(g) {
       list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'locketPut', arg: i });
     });
   }
+  if (e.id === 'hole') {
+    const hole = currentRoom(g).hole;
+    // the rope, while it is there: a thing to take, not a choice
+    if (hole.rope) list.push({ label: TEXT.thing.rope, kind: 'item', run: 'takeRope' });
+    if (hole.rope === 'loose' || (!hole.rope && hasItem(g, 'rope'))) list.push({ label: TEXT.hole.tie, kind: 'action', run: 'tieRope' });
+    list.push({ label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
+  }
+  if (e.id === 'tie') {
+    // what in the room the rope can be tied to: the bed, the chest
+    const room = currentRoom(g);
+    for (const key of ['bed', 'chest']) if (room[key]) list.push({ label: TEXT.readout.who[key], kind: 'item', run: 'tieTo', arg: key });
+  }
+  if (e.id === 'throw') {
+    g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'aim', arg: i }));
+  }
   if (e.id === 'chest') {
     currentRoom(g).chest.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'fromChest', arg: i }));
   }
@@ -1852,12 +2037,39 @@ function eventChoose(g, i, ev) {
       die(g, ev);
       break;
     case 'fromChest': {
-      const [it] = currentRoom(g).chest.items.splice(o.arg, 1);
+      const items = currentRoom(g).chest.items;
+      if (!canCarry(g, items[o.arg].key)) {
+        say(g, TEXT.log.tooLarge, 'plain');
+        break;
+      }
+      const [it] = items.splice(o.arg, 1);
       gain(g, it, TEXT.log.take(TEXT.thing[it.key]));
       chestPassages(g, e);
       e.cursor = Math.min(e.cursor, eventOptions(g).length - 1);
       break;
     }
+    case 'takeRope':
+      takeRope(g);
+      break;
+    case 'tieRope':
+      // what to tie it to, and back to the hole
+      e.cursor = i;
+      openEvent(g, { id: 'tie', passages: [[prose(TEXT.hole.tie)]] }, ev);
+      g.event.parentEvent = e;
+      break;
+    case 'tieTo':
+      tieRope(g, o.arg);
+      g.event = e.parentEvent;
+      g.event.cursor = 0;
+      ev.push({ type: 'event', id: g.event.id });
+      break;
+    case 'jumpHole':
+      g.event = null;
+      jumpDown(g, ev);
+      break;
+    case 'aim':
+      startAim(g, o.arg);
+      break;
     case 'ability':
       g.event = null;
       runAbility(g, o.arg, ev);
@@ -1898,6 +2110,11 @@ function eventChoose(g, i, ev) {
       changeSetting(g, o.run, ev);
       break;
     case 'take': {
+      const items = corpseHere(g)?.items ?? [];
+      if (items[o.arg] && !canCarry(g, items[o.arg].key)) {
+        say(g, TEXT.log.tooLarge, 'plain');
+        break;
+      }
       takeFromCorpse(g, o.arg);
       lootPassages(g, e);
       e.cursor = Math.min(e.cursor, eventOptions(g).length - 1);
@@ -1953,7 +2170,7 @@ function eventChoose(g, i, ev) {
       break;
     }
     case 'throw':
-      throwItem(g, e.item, ev);
+      startAim(g, e.item);
       break;
     case 'readMemory':
       e.cursor = i;
@@ -2170,7 +2387,7 @@ function chooseSlot(g, i, ev) {
 // you bump rather than step on (the bust, the locked golden door, a toad you can see)
 // it never steps: it stops beside it, and from there a travel to it is the bump.
 
-const PATH_STOPS = new Set(['wall', 'statue', 'golddoor', 'void', 'bed', 'chest']);
+const PATH_STOPS = new Set(['wall', 'statue', 'golddoor', 'void', 'bed', 'chest', 'hole']);
 
 // The way to (tx, ty): { bump, path }. bump: (tx, ty) is a bump one legal step away.
 // path: [{ x, y }] from the first step to where it stops; [] if there is no way, or you
@@ -2190,7 +2407,7 @@ function plan(g, tx, ty) {
   const pass = (i) => !PATH_STOPS.has(t[i]) && t[i] !== 'door' && t[i] !== 'upstairs' && !drawnToad(i);
   const targetToad = drawnToad(there);
   // the bed and the chest are walked into, as the bust is (November 28)
-  const furniture = t[there] === 'bed' || t[there] === 'chest';
+  const furniture = t[there] === 'bed' || t[there] === 'chest' || t[there] === 'hole';
   const isBump = t[there] === 'statue' || t[there] === 'golddoor' || furniture || targetToad;
   const encounter = g.edition === 'esoteric' && (t[there] === 'statue' || furniture || (targetToad && room.toad.asleep));
   if (isBump && isStep(t, g.x, g.y, tx, ty)) return { bump: true, encounter, path: [] };
@@ -2295,6 +2512,18 @@ export function act(g, a) {
   if (a.type !== 'continue') g.going = null;
   if (a.type === 'stop') return going ? [{ type: 'stop' }] : [];
   if (g.event) return eventAct(g, a, ev) ? ev : [];
+  // Aiming a throw: a tap is where it goes, and looking shows its flight. Holding on a thing
+  // still observes it; anything else puts the throw away (back, only that).
+  if (g.aiming) {
+    if (a.type === 'travel' || a.type === 'look') {
+      if (!inRoom(a.x, g) || !inRoom(a.y, g)) return [];
+      if (a.type === 'look') return [{ type: 'look', x: a.x, y: a.y, path: throwLine(g, a.x, a.y).path }];
+      throwAt(g, a.x, a.y, ev);
+      return ev;
+    }
+    if (a.type !== 'observe') g.aiming = null;
+    if (a.type === 'back') return [];
+  }
   switch (a.type) {
     case 'move':
       if (!DIRS.includes(a.dir)) return [];
@@ -2395,6 +2624,7 @@ export function view(g) {
       cell.more = !!o.unit && !!noticedIn(room)[o.unit] && hasNew(g, o.list);
     }
     if (room.t[i] === 'grass' && grassOf(room)) cell.grass = grassOf(room);
+    if (room.t[i] === 'hole') cell.rope = !!room.hole?.rope;
     cells.push(cell);
   }
   const ctx = contextId(g);
@@ -2437,6 +2667,7 @@ export function view(g) {
     depth: g.depth,
     turn: g.turn,
     going: !!g.going, // a travel is under way: the screen sends continue, or stop
+    aiming: !!g.aiming, // a throw waits for where: the next tap on the map
     look: g.look,
     outlines: g.outlines,
     room: { id: g.room, key: room.key, size: terrainGrid(room.t).size, style: room.style ?? null },

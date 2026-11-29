@@ -18,6 +18,10 @@ const tiles = {
   toad:      ['--toad', TEXT.unit.who.toad], // "a deep olive green", asleep or awake
   mother:    ['--mother', TEXT.observe.mother], // "make it a purple color"
   bed:       ['--chalk', TEXT.readout.who.bed],
+  // a hole is drawn only while a rope comes down it: from above, the rope through it; from
+  // below, the rope ("holes should not be shown unless a rope is descending from them")
+  hole:      ['--rope', TEXT.readout.who.hole],
+  rope:      ['--rope', TEXT.readout.who.rope],
   chest:     ['--rope', TEXT.readout.who.chest], // wood, for now
 };
 
@@ -29,7 +33,7 @@ const GRASS_INKS = { plain: ['--shoot', '--chalk'], purple: ['--grass-purple', '
 
 // Items on the floor: the sword steel, the golden key gold, the worms pink. The chest's three
 // (November 28): the dagger steel, the spear wood, the torch gold, for now.
-const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur' };
+const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
 export function paintEsoteric(cell, x, y, env) {
   const bg = 'var(--unknown)';
@@ -66,6 +70,12 @@ export function paintEsoteric(cell, x, y, env) {
     const side = wallSide(x, y, env);
     if (side) return { ch: '', fg, bg, label, mask: kind === 'stairs' ? stairsDownMask(side) : stairsUpMask(side) };
   }
+
+  // The hole and the rope below it are the first room's old hole, the rope through a ring
+  // ("I think your hole from above in the esoteric room was all right"). A hole with no rope
+  // is not drawn: in the top room it is a square with no tile.
+  if (kind === 'hole') return cell.rope ? { ch: '', fg, bg, label, mask: symbolMask('entrance') } : { ch: '', fg: bg, bg, label };
+  if (kind === 'rope') return { ch: '', fg, bg, label, mask: symbolMask('entrance') };
 
   if (kind === 'grass') {
     const { green: mask, white: glints } = grassMasks(x, y, env.cells, env.size, env.key);

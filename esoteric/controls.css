@@ -311,6 +311,14 @@
   margin: auto calc(var(--ev-side) * -1);
   padding-block: calc(var(--u) * 5);
 }
+/* A choice that runs to two lines ("tie it to something in the room") keeps its arrow on its
+   first line, and its row grows to hold it; one line sits in the middle of its row as before. */
+#event-links .link {
+  height: auto;
+  min-height: calc(var(--u) * 10);
+  align-items: first baseline;
+  padding-block: max(0px, calc((var(--u) * 10 - 1.2em) / 2));
+}
 /* Choices are in the regular face. What you say aloud ("literal dialogue from you") was in
    capitals (November 23); since November 28 it is in quotes and lower case, as all speech
    is ("this is how we're going to dialogue from now on. change all instances"), and the

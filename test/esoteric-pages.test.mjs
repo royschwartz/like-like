@@ -263,19 +263,23 @@ test('waiting, a memory on its way back may come sooner; it comes back only once
   assert.ok(sooner >= 35, `most waits bring it within 40 turns (${sooner} of 40)`);
 });
 
-// Open the item page of item i and throw it.
-function throwIt(g, i) {
+// Open the item page of item i, choose throw, and tap where (November 28: "you select an
+// item to throw then where to throw it").
+function throwIt(g, i, x, y) {
   menu(g, 'inv');
   act(g, { type: 'choose', index: i });
   const k = view(g).event.options.findIndex((o) => o.label === TEXT.item.throw);
-  return act(g, { type: 'choose', index: k });
+  act(g, { type: 'choose', index: k });
+  assert.equal(view(g).event, null, 'the map, to say where');
+  assert.equal(view(g).aiming, true);
+  return act(g, { type: 'travel', x, y });
 }
 
-test('a thrown item lands in sight, takes the turn, closes the pages, and is picked up by stepping on it', () => {
+test('a thrown item lands where you tap, takes the turn, closes the pages, and is picked up by stepping on it', () => {
   for (const seed of [7, 19, 39]) {
     const g = armed(newGame({ seed, edition: 'esoteric' }));
     const turn = g.turn;
-    throwIt(g, 0);
+    throwIt(g, 0, g.x, g.y + 2);
     assert.equal(view(g).event, null);
     assert.equal(g.turn, turn + 1);
     assert.equal(g.items.length, 0);
@@ -283,8 +287,7 @@ test('a thrown item lands in sight, takes the turn, closes the pages, and is pic
     const room = currentRoom(g);
     const [it] = room.loose;
     assert.equal(it.key, 'dagger');
-    const d = Math.max(Math.abs(it.x - g.x), Math.abs(it.y - g.y));
-    assert.ok(d >= 1 && d <= 3, `${seed}: lands near (${d})`);
+    assert.deepEqual([it.x, it.y], [g.x, g.y + 2], `${seed}: where it was thrown`);
     const i = it.y * Math.sqrt(room.t.length) + it.x;
     assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'dagger' });
     // walk there and it is yours again, not in hand
@@ -306,7 +309,7 @@ test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands whe
   let spot = null;
   for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!spot && open(g.x + dx, g.y + dy) && open(g.x + dx / 2, g.y + dy / 2)) spot = [g.x + dx, g.y + dy];
   room.toad = { x: spot[0], y: spot[1], home: { x: spot[0], y: spot[1] }, hp: 20, asleep: true, key: false, stirred: false, lastSeen: null };
-  throwIt(g, 0);
+  throwIt(g, 0, spot[0], spot[1]);
   const toad = room.toad;
   assert.equal(toad.asleep, false);
   assert.ok(toad.hp < 20, 'wounded');
