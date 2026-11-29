@@ -55,6 +55,9 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     wokeAt: 0, // the turn you last woke: CONFIG.sleep.tiredAfter turns on, you are tired
     toldTired: false, // the log has said you are tired since you last woke
     aiming: null, // esoteric: an item chosen to throw, { item }, waiting for where (a tap)
+    // esoteric: the rope tied to something: { depth, room, what, x, y, end: 'held' | 'down' |
+    // 'lying', ex, ey }, or null
+    tether: null,
     selfUntil: -1, //  you perceive your own numbers while turn < selfUntil
     sensedTurn: -1, // what pillars hide is drawn while turn === sensedTurn ...
     sensedRoom: -1, // ... in this room
@@ -386,6 +389,7 @@ function stepToward(g, room, toad, tx, ty) {
 // there. In the main game you wake beside the last bed you slept in, on its floor ("when you
 // die you wake up in the last bed you slept in", November 28), and you have slept.
 function die(g, ev) {
+  letGo(g);
   say(g, TEXT.log.youDie, 'bad');
   ev.push({ type: 'death' });
   g.hp = g.maxHp;
@@ -466,13 +470,23 @@ function chestPassages(g, e) {
   e.passages = [[prose(TEXT.readout.who.chest)], ...(empty ? [[prose(TEXT.menu.nothing)]] : [])];
 }
 
-// ---- the hole and its rope (esoteric, November 28) ---------------------------------------
+// ---- the hole and the rope (esoteric, November 28) -----------------------------------------
 // "create a hole in the room as well. there will also be a rope in the hole and you have the
 // option to tie it to something in the room and slink it down the hole, so you can get back
-// up. or you can take the rope with you." Walking into the hole opens its page: the rope, while
-// it is there, listed to take; tie it to something in the room, while it is loose there or
-// you carry it; jump into the hole; back. Tied, it hangs down into the room below, where you
-// can climb it back up. "holes should not be shown unless a rope is descending from them".
+// up. or you can take the rope with you." Then: "with the rope that should be an ability that
+// you get when you're near to something. you will get a tie rope to x option in abilities
+// menu. in this case it will be the bed. if you try to tie it to the chest it will say the
+// chest is not secure!" And "let's get all these physics right".
+//
+// The rope is in the hole to begin with (hole.rope 'loose'); its page lists it to take, and
+// "> jump into the hole". Carried, beside something, `*` offers to tie it there: the bed holds
+// it; the chest, which moves, is not secure. Tied (g.tether), you hold its other end, and can
+// go no farther from what it's tied to than its length. Beside the hole, holding it, you can
+// slink it down the hole (or jump in with it, and go down it); then it hangs into the room
+// below (hole.rope 'down'), where you can climb it back up. Let go of anywhere else (taking
+// stairs, leaving the room, dying), its end lies where you were, to pick up again by stepping
+// there. Beside what it's tied to, you can untie it: it comes back up and into your hands.
+// "holes should not be shown unless a rope is descending from them".
 
 function openHole(g, ev) {
   openEvent(g, { id: 'hole', passages: [[prose(TEXT.readout.who.hole)]] }, ev);
@@ -489,41 +503,99 @@ function holeBelow(g, hole) {
 // and knows where it leads up to.
 function ropeDown(g, room, down) {
   const hole = room.hole;
+  hole.rope = down ? 'down' : null;
   const b = holeBelow(g, hole);
   if (!b) return;
   b.room.t[b.i] = down ? 'rope' : 'floor';
   b.room.ropeUp = down ? { depth: g.depth, room: room.id, x: hole.out.x, y: hole.out.y } : null;
 }
 
-function tieRope(g, to) {
+// What the rope can be tied to, and whether it holds: the bed does; the chest, which moves,
+// does not ("the chest is not secure!").
+const TIES = { bed: true, chest: false };
+// What can be pushed and pulled ("you can also pull and push objects like the chest").
+const MOVABLE = new Set(['chest']);
+
+// The tied rope, if it's on this floor and in this room.
+const tetherHere = (g) => !!g.tether && g.tether.depth === g.depth && g.tether.room === g.room;
+const holding = (g) => tetherHere(g) && g.tether.end === 'held';
+const ropeReaches = (g, x, y) => !holding(g) || chebyshev(x, y, g.tether.x, g.tether.y) <= CONFIG.rope.length;
+
+// The squares round you, each way, with what's on them.
+function around(g) {
   const room = currentRoom(g);
-  const hole = room.hole;
-  if (hole.rope !== 'loose') {
-    const k = g.items.findIndex((it) => it.key === 'rope');
-    if (k < 0) return;
-    g.items.splice(k, 1);
+  const { idx, size } = terrainGrid(room.t);
+  const out = [];
+  for (const [dx, dy] of NEIGHBOURS) {
+    const [x, y] = [g.x + dx, g.y + dy];
+    if (x < 0 || y < 0 || x >= size || y >= size) continue;
+    out.push({ x, y, dx, dy, t: room.t[idx(x, y)], straight: !dx || !dy });
   }
-  hole.rope = 'tied';
-  hole.tiedTo = to;
-  ropeDown(g, room, true);
-  say(g, TEXT.log.tied(TEXT.readout.who[to]), 'plain');
+  return out;
 }
 
+function tieRope(g, what) {
+  if (!hasItem(g, 'rope') || !around(g).some((c) => c.t === what)) return;
+  if (!TIES[what]) return say(g, TEXT.rope.notSecure(TEXT.readout.who[what]), 'plain');
+  const at = around(g).find((c) => c.t === what);
+  g.items.splice(g.items.findIndex((it) => it.key === 'rope'), 1);
+  g.tether = { depth: g.depth, room: g.room, what, x: at.x, y: at.y, end: 'held' };
+  say(g, TEXT.log.tied(TEXT.readout.who[what]), 'plain');
+}
+
+// Holding it, beside the hole: down it goes.
+function slinkRope(g) {
+  const room = currentRoom(g);
+  if (!holding(g) || !room.hole || room.hole.rope) return;
+  g.tether.end = 'down';
+  ropeDown(g, room, true);
+  say(g, TEXT.log.slink, 'plain');
+}
+
+// Beside what it's tied to: untied, and in your hands, from wherever its end was.
+function untieRope(g) {
+  const t = g.tether;
+  if (!tetherHere(g) || chebyshev(g.x, g.y, t.x, t.y) !== 1) return;
+  if (!canCarry(g, 'rope')) return say(g, TEXT.log.tooLarge, 'plain');
+  if (t.end === 'down') ropeDown(g, currentRoom(g), false);
+  g.tether = null;
+  gain(g, { key: 'rope' }, TEXT.log.untie);
+}
+
+// You let go of its end where you are (leaving the room, taking stairs, dying).
+function letGo(g) {
+  if (!holding(g)) return;
+  Object.assign(g.tether, { end: 'lying', ex: g.x, ey: g.y });
+  say(g, TEXT.log.letGo, 'plain');
+}
+
+// On the hole's page: the rope in it, taken; or the rope down it, pulled up into your hands.
 function takeRope(g) {
   const room = currentRoom(g);
   const hole = room.hole;
-  if (!hole.rope) return;
+  if (hole.rope === 'down' && tetherHere(g)) {
+    if (!ropeReaches(g, g.x, g.y)) return;
+    ropeDown(g, room, false);
+    g.tether.end = 'held';
+    return say(g, TEXT.log.pullUp, 'plain');
+  }
+  if (hole.rope !== 'loose') return;
   if (!canCarry(g, 'rope')) return say(g, TEXT.log.tooLarge, 'plain');
-  if (hole.rope === 'tied') ropeDown(g, room, false);
   hole.rope = null;
-  hole.tiedTo = null;
   gain(g, { key: 'rope' }, TEXT.log.take(TEXT.thing.rope));
 }
 
-// Down the hole: you land on the square under it, as down stairs, and nothing acts.
+// Down the hole: you land on the square under it, as down stairs, and nothing acts. Holding
+// the rope, you go down it, and it stays down.
 function jumpDown(g, ev) {
-  const { below } = currentRoom(g).hole;
+  const room = currentRoom(g);
+  const { below } = room.hole;
   if (!levelAt(g, below.depth)) return;
+  if (holding(g) && !room.hole.rope) {
+    g.tether.end = 'down';
+    ropeDown(g, room, true);
+  }
+  letGo(g);
   goToFloor(g, below.depth, below.room, below.x, below.y);
   sayDescend(g);
   ev.push({ type: 'descend', by: 'hole' });
@@ -543,6 +615,107 @@ function climbRope(g, ev) {
   g.turn++;
   see(g);
   recallDue(g, ev);
+}
+
+// ---- pushing and pulling (esoteric, November 28) -----------------------------------------
+// "you can also pull and push objects like the chest. push which way, pull which way, after you
+// select". Beside a thing that moves, straight on (not from a corner), `*` offers push and pull;
+// then a page of which way. Pushing moves it one square away from you or to either side, and
+// you stay. Pulling, you step back or to either side and it comes after you, one square the same
+// way. It goes only onto open ground with nothing on it, or into a hole, and down it falls, with
+// what's in it, to the square below or the nearest open one there.
+
+const WAYS = ['n', 'e', 's', 'w'];
+
+// The thing that moves beside you, straight on: { what, x, y } or null.
+function movableBeside(g) {
+  const c = around(g).find((n) => n.straight && MOVABLE.has(n.t));
+  return c ? { what: c.t, x: c.x, y: c.y } : null;
+}
+
+// Can a thing be moved onto (x, y)? `you`: your square counts as free (you are leaving it).
+function openForThing(g, room, x, y, you = false) {
+  const { idx, size } = terrainGrid(room.t);
+  if (x < 0 || y < 0 || x >= size || y >= size) return false;
+  const t = room.t[idx(x, y)];
+  if (t === 'hole') return true;
+  if (t !== 'floor' && t !== 'grass') return false;
+  if (x === g.x && y === g.y && !you) return false;
+  if (toadAt(room, x, y) || motherAt(room, x, y) || looseAt(room, x, y) || corpseAt(room, x, y)) return false;
+  return !(tetherHere(g) && g.tether.end === 'lying' && g.tether.ex === x && g.tether.ey === y);
+}
+
+// Where a push or a pull that way would take it, and you: null if it can't go that way.
+function shovePlan(g, mode, way) {
+  const room = currentRoom(g);
+  const thing = movableBeside(g);
+  if (!thing) return null;
+  const [dx, dy] = STEP[way];
+  const away = dx * (thing.x - g.x) + dy * (thing.y - g.y); // 1 away, 0 to the side, -1 toward
+  const to = { x: thing.x + dx, y: thing.y + dy };
+  if (mode === 'push') {
+    if (away < 0 || !openForThing(g, room, to.x, to.y)) return null;
+    return { thing, to, you: { x: g.x, y: g.y } };
+  }
+  if (away > 0) return null;
+  const you = { x: g.x + dx, y: g.y + dy };
+  const { idx } = terrainGrid(room.t);
+  const ground = room.t[idx(you.x, you.y)];
+  if (!walkable(ground) || ground === 'stairs' || ground === 'door' || ground === 'golddoor') return null;
+  if (toadAt(room, you.x, you.y) || motherAt(room, you.x, you.y) || !ropeReaches(g, you.x, you.y)) return null;
+  if (!openForThing(g, room, to.x, to.y, true)) return null;
+  return { thing, to, you };
+}
+
+function openShove(g, mode, ev) {
+  const thing = movableBeside(g);
+  if (!thing) return;
+  const lines = [mode === 'push' ? TEXT.ability.pushWhich : TEXT.ability.pullWhich];
+  if (!WAYS.some((w) => shovePlan(g, mode, w))) lines.push(TEXT.menu.nothing);
+  openEvent(g, { id: 'shove', mode, passages: paragraphs(lines) }, ev);
+}
+
+function shove(g, mode, way, ev) {
+  const plan = shovePlan(g, mode, way);
+  if (!plan) return;
+  const room = currentRoom(g);
+  const { idx } = terrainGrid(room.t);
+  const { thing, to, you } = plan;
+  const chest = room.chest;
+  room.t[idx(thing.x, thing.y)] = chest.under ?? 'floor';
+  [g.x, g.y] = [you.x, you.y];
+  say(g, (mode === 'push' ? TEXT.log.push : TEXT.log.pull)(TEXT.readout.who[thing.what]), 'plain');
+  ev.push({ type: mode, x: to.x, y: to.y });
+  if (room.t[idx(to.x, to.y)] === 'hole') chestFalls(g, room);
+  else {
+    chest.under = room.t[idx(to.x, to.y)];
+    room.t[idx(to.x, to.y)] = 'chest';
+    [chest.x, chest.y] = [to.x, to.y];
+  }
+  pickUp(g, room);
+  endTurn(g, ev);
+}
+
+// Down the hole with it: on the square under it, or the nearest open one there.
+function chestFalls(g, room) {
+  const chest = room.chest;
+  room.chest = null;
+  say(g, TEXT.log.fallsDown(TEXT.readout.who.chest), 'plain');
+  const b = holeBelow(g, room.hole);
+  if (!b) return;
+  const { size, idx } = terrainGrid(b.room.t);
+  const { x: bx, y: by } = room.hole.below;
+  let best = null;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const t = b.room.t[idx(x, y)];
+    if (t !== 'floor' && t !== 'grass') continue;
+    if (toadAt(b.room, x, y) || looseAt(b.room, x, y) || corpseAt(b.room, x, y)) continue;
+    const d = chebyshev(x, y, bx, by);
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  if (!best || b.room.chest) return; // nowhere for it, or a chest there already: lost below
+  b.room.chest = { x: best.x, y: best.y, items: chest.items, under: b.room.t[idx(best.x, best.y)] };
+  b.room.t[idx(best.x, best.y)] = 'chest';
 }
 
 // ---- carrying (November 28) -------------------------------------------------------------
@@ -594,6 +767,7 @@ function step(g, dx, dy, ev) {
     // Stairs in the wall (esoteric, decisions 251, 257) are walked into, as a gap is, and
     // you go down or back up. Only a straight step reaches them.
     if (dx && dy) return;
+    letGo(g);
     return c === 'stairs' ? descend(g, ev) : ascend(g, ev);
   }
   const toad = toadAt(room, x, y);
@@ -606,12 +780,15 @@ function step(g, dx, dy, ev) {
     // a door is in the wall's ring: only a straight step reaches it
     const dir = DIRS.find((d) => STEP[d][0] === dx && STEP[d][1] === dy);
     if (!dir || room.nb[dir] === null) return;
+    letGo(g); // the rope's end stays in this room
     g.room = room.nb[dir];
     [g.x, g.y] = arrivals[OPP[dir]];
     ev.push({ type: 'room', dir });
     if (currentRoom(g).mother) sayUnbidden(g, 'mother.room', TEXT.mother.room);
     hearSounds(g);
   } else {
+    // holding a tied rope, no farther than its length from what it's tied to
+    if (!ropeReaches(g, x, y)) return say(g, TEXT.log.taut, 'plain');
     g.x = x;
     g.y = y;
     pickUp(g, room);
@@ -767,6 +944,11 @@ function weaponDamage(g, weapon) {
 
 // Stepping onto items on the floor picks them up, as part of the step.
 function pickUp(g, room) {
+  // the end of the tied rope, lying here: in your hands again
+  if (tetherHere(g) && g.tether.end === 'lying' && g.tether.ex === g.x && g.tether.ey === g.y) {
+    g.tether.end = 'held';
+    say(g, TEXT.log.holdRope, 'plain');
+  }
   const here = looseIn(room).filter((it) => it.x === g.x && it.y === g.y);
   if (!here.length) return;
   let refused = false;
@@ -807,6 +989,14 @@ function variableIds(g) {
   if (ground === 'grass') ids.push('inspect');
   // on the rope down from a hole: up it ("so you can get back up")
   if (ground === 'rope' && room.ropeUp) ids.push('climb');
+  // the rope, by what's beside you ("an ability that you get when you're near to something")
+  const near = around(g);
+  if (hasItem(g, 'rope')) for (const what of Object.keys(TIES)) if (near.some((c) => c.t === what)) ids.push(`tie:${what}`);
+  if (holding(g) && room.hole && !room.hole.rope && near.some((c) => c.t === 'hole')) ids.push('slink');
+  if (tetherHere(g) && chebyshev(g.x, g.y, g.tether.x, g.tether.y) === 1) ids.push('untie');
+  // a thing that moves, straight beside you
+  const thing = movableBeside(g);
+  if (thing) ids.push(`push:${thing.what}`, `pull:${thing.what}`);
   const quiet = !awakeInSight(g);
   if (quiet && g.hp < g.maxHp) ids.push('rest');
   if (quiet && g.knowsWorms && canDig(g)) ids.push('dig');
@@ -840,10 +1030,16 @@ function abilityIds(g, shortcutsOnly = false) {
 
 function abilityLabel(id) {
   if (id === 'throw') return TEXT.item.throw;
+  const [verb, what] = String(id ?? '').split(':');
+  if (what) return TEXT.ability[verb](TEXT.readout.who[what]);
+  if (id === 'slink' || id === 'untie') return TEXT.ability[id];
   return id === 'wait' ? TEXT.button.waitName : TEXT.context[id] ?? TEXT.menu[id];
 }
 
 function runAbility(g, id, ev) {
+  const [verb, what] = String(id ?? '').split(':');
+  if (verb === 'tie') return tieRope(g, what);
+  if (verb === 'push' || verb === 'pull') return openShove(g, verb, ev);
   switch (id) {
     case 'stairs': return descend(g, ev);
     case 'corpse': return openMenu(g, 'corpse');
@@ -853,6 +1049,8 @@ function runAbility(g, id, ev) {
     case 'dig': return dig(g, ev);
     case 'inspect': return inspectGround(g, ev);
     case 'climb': return climbRope(g, ev);
+    case 'slink': return slinkRope(g);
+    case 'untie': return untieRope(g);
     case 'throw': {
       // what you carry, to choose one; then where (startAim)
       const lines = [TEXT.item.throw];
@@ -1540,6 +1738,9 @@ function thingAt(g, room, i, vis, shown, sensed) {
   if (vis[i] && motherAt(room, x, y)) return { kind: 'mother' };
   const item = looseAt(room, x, y);
   if (item) return { kind: 'item', key: item.key };
+  // the tied rope's end, let go of here
+  const t = g.tether;
+  if (t && t.end === 'lying' && t.depth === g.depth && t.room === room.id && t.ex === x && t.ey === y) return { kind: 'item', key: 'rope' };
   if (vis[i] ? corpseAt(room, x, y) : room.memCorpse[i]) return { kind: 'corpse' };
   return null;
 }
@@ -1919,15 +2120,14 @@ function eventOptions(g) {
   }
   if (e.id === 'hole') {
     const hole = currentRoom(g).hole;
-    // the rope, while it is there: a thing to take, not a choice
-    if (hole.rope) list.push({ label: TEXT.thing.rope, kind: 'item', run: 'takeRope' });
-    if (hole.rope === 'loose' || (!hole.rope && hasItem(g, 'rope'))) list.push({ label: TEXT.hole.tie, kind: 'action', run: 'tieRope' });
+    // the rope, while it is in the hole or down it: a thing to take, or pull up, not a choice
+    if (hole.rope === 'loose' || (hole.rope === 'down' && tetherHere(g))) list.push({ label: TEXT.thing.rope, kind: 'item', run: 'takeRope' });
+    if (holding(g) && !hole.rope) list.push({ label: TEXT.ability.slink, kind: 'action', run: 'slink' });
     list.push({ label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
   }
-  if (e.id === 'tie') {
-    // what in the room the rope can be tied to: the bed, the chest
-    const room = currentRoom(g);
-    for (const key of ['bed', 'chest']) if (room[key]) list.push({ label: TEXT.readout.who[key], kind: 'item', run: 'tieTo', arg: key });
+  if (e.id === 'shove') {
+    // which way it can go, of the four
+    for (const way of WAYS) if (shovePlan(g, e.mode, way)) list.push({ label: TEXT.ability.ways[way], kind: 'action', run: 'shoveWay', arg: way });
   }
   if (e.id === 'throw') {
     g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'aim', arg: i }));
@@ -2051,17 +2251,12 @@ function eventChoose(g, i, ev) {
     case 'takeRope':
       takeRope(g);
       break;
-    case 'tieRope':
-      // what to tie it to, and back to the hole
-      e.cursor = i;
-      openEvent(g, { id: 'tie', passages: [[prose(TEXT.hole.tie)]] }, ev);
-      g.event.parentEvent = e;
+    case 'slink':
+      slinkRope(g);
       break;
-    case 'tieTo':
-      tieRope(g, o.arg);
-      g.event = e.parentEvent;
-      g.event.cursor = 0;
-      ev.push({ type: 'event', id: g.event.id });
+    case 'shoveWay':
+      g.event = null;
+      shove(g, e.mode, o.arg, ev);
       break;
     case 'jumpHole':
       g.event = null;

@@ -47,6 +47,10 @@ export const CONFIG = {
   // things are large is Claude's, for now.
   carry: { large: ['sword', 'spear', 'rope'], largeWithoutPack: 1 },
 
+  // The rope: tied to something, you can be this many squares from it, at most, holding its end.
+  // Three: from the bed it just reaches beside the hole, and not across the room.
+  rope: { length: 3 },
+
   // Chance that your swing lands.
   playerHits: 0.85,
 

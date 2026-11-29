@@ -9,13 +9,30 @@
 export const TEXT = {
   // HIS. The first line in the log. He asked for the two lines joined with a period.
   opening: ['you have been asked to retrieve the amulet of yendor. it is at the bottom of this dungeon, probably'],
-  // HIS (November 28). The hole's page: "you have the option to tie it to something in the
-  // room and slink it down the hole"; "jump into the hole" is his, from the opening it had
+  // HIS (November 28). The hole's page: "jump into the hole" is his, from the opening it had
   // before. The rope is listed on the page to take ("or you can take the rope with you").
-  // tie is also the top of the page where you choose what to tie it to.
   hole: {
-    tie: 'tie it to something in the room',
     jump: 'jump into the hole',
+  },
+
+  // HIS (November 28). Abilities by what's beside you: "you will get a tie rope to x option in
+  // abilities menu"; "slink it down the hole"; "you can also pull and push objects like the
+  // chest. push which way, pull which way, after you select". {name} is the thing's name.
+  // [...]: untying it, his to name. PLAIN: the four ways, as the screen is.
+  ability: {
+    tie: (name) => `tie rope to ${name}`,
+    slink: 'slink it down the hole',
+    untie: '[untie the rope]',
+    push: (name) => `push ${name}`,
+    pull: (name) => `pull ${name}`,
+    pushWhich: 'push which way',
+    pullWhich: 'pull which way',
+    ways: { n: 'up', e: 'right', s: 'down', w: 'left' },
+  },
+
+  // HIS (November 28): "if you try to tie it to the chest it will say the chest is not secure!"
+  rope: {
+    notSecure: (name) => `the ${name} is not secure!`,
   },
 
   // HIS (November 28). "intro is gone. instead you wake up in a room at the highest level":
@@ -392,9 +409,20 @@ export const TEXT = {
     notTired: '[you are not tired]',
     sleep: '[you sleep]',
     tired: '[you are tired]',
-    // [...]. The rope tied and down the hole (November 28), his to write; {name} is what
-    // it is tied to.
-    tied: (name) => `[you tie the rope to the ${name} and slink it down the hole]`,
+    // [...]. The rope (November 28), his to write: tied ({name} is what to), slunk down the
+    // hole, untied and back in your hands, pulled up out of the hole, let go of, its end
+    // taken up again, and pulled tight at its length.
+    tied: (name) => `[you tie the rope to the ${name}]`,
+    slink: '[you slink it down the hole]',
+    untie: '[you untie the rope]',
+    pullUp: '[you pull the rope up]',
+    letGo: '[you let go of the rope]',
+    holdRope: '[you take the end of the rope]',
+    taut: '[the rope is pulled tight]',
+    // [...]. Pushing and pulling (November 28), his to write; {name} is the thing.
+    push: (name) => `[you push the ${name}]`,
+    pull: (name) => `[you pull the ${name}]`,
+    fallsDown: (name) => `[the ${name} falls down the hole]`,
     // [...]. A throw chosen, waiting for where (November 28), his to write.
     throwWhere: '[throw it where?]',
     // PLAIN, the stand-in for throwing with his "down the hole".
