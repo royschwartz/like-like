@@ -112,11 +112,12 @@
 }
 #event .ev-line.song-start::before { margin-bottom: var(--ev-gap); }
 #event .ev-line.song-end::after { margin-top: var(--ev-gap); }
-/* A song is centred, its notes and every line of it, with no indent ("fully center the top",
-   November 29). */
+/* A song is set in the middle of the page as a block, its lines in line at its left, as wide
+   as its widest line, and its notes centred over it ("the song text should be center indented
+   not centered", November 29; for a moment before, "fully center the top", every line centred). */
 #event .song {
-  width: auto;
-  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
 }
 #event .song .verse { padding-left: 0; }
 /* At the end of the stat row, his claw in place of the square (November 23): the way to the
