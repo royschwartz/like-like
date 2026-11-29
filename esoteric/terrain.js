@@ -1018,7 +1018,7 @@ function wallEdges(x, y, cells, size) {
 // ---- the top floor's room (November 28) ---------------------------------------------------
 // On a square of 96 of his pixels, the scale of his drawing of the first room (as the bed in
 // symbols.js). Everything here is one bit ("keep it 1 bit") and his pixels exactly ("use my
-// art exactly ... flip lines around, invert, put in order"), but the floor's square.
+// art exactly ... flip lines around, invert, put in order").
 //
 // The walls: "the walls which are different than the lower level", the long double line
 // under the bed in his first drawing (from-roy/2026-11-28-bed.png), two strokes of 119 and
@@ -1292,12 +1292,67 @@ const WALL_ACROSS = WALL_STRIP[0].length;
 const WALL_LEFT = Math.floor((DRAWN - WALL_ACROSS) / 2);
 const stripRow = (k) => WALL_STRIP[((k % WALL_PERIOD) + WALL_PERIOD) % WALL_PERIOD] ?? '';
 
-// The floor's square, "this room is tiled (the squares)": Claude's stand-in until his
-// drawing of it comes as a file (it came only as a picture), 24 across as his was, small
-// ("tiles should be smaller"), its strokes two pixels as his were.
-const TILE = 24;
-const tileGrid = Array.from({ length: TILE }, (_, y) => Array.from({ length: TILE }, (_, x) =>
-  (y < 2 || y >= TILE - 2 || x < 2 || x >= TILE - 2) && !(y < 2 && x >= 3 && x < 5)));
+// The floor's square, "this room is tiled (the squares)": his square, his pixels exactly,
+// one bit, cut from his sheet of drawings (from-roy/2026-11-29-icons.png), 51 by 54
+// from (1255, 338). The sheet is at the scale of his bed, so the square is on the
+// bed's square of 96: one to each square of the floor, centred, about half of it across
+// ("tiles should be smaller").
+const TILE = `
+............##
+.......##########.............#######
+....#######..........#...............####....##
+...#######.................................#####
+............................................####
+.............................................###
+..............................................##
+...............................................#
+...............................................#
+
+.####
+.####
+.####
+.###
+.###
+.#
+
+.................................................#
+.................................................#
+.................................................#
+.................................................#
+.................................................#
+................................................##
+................................................##
+................................................##
+................................................##
+................................................##
+................................................##
+................................................##
+................................................##
+................................................##
+..#.............................................#
+.##.............................................#
+.##.............................................#
+.##
+.##
+.##
+.##
+.###
+.###
+.###
+####............................................#
+####...........................................##
+####...........................................##
+####...........................................###
+####...........................................###
+####...........................................###
+................................................###
+................................................###
+................................................###
+.................................................##
+........................####.....................##
+............################################.....#
+..###############..........############`.slice(1).split('\n');
+const TILE_WIDE = Math.max(...TILE.map((row) => row.length));
 
 const drawnSquare = (path) => inkMask(DRAWN, path);
 // A one-bit grid of DRAWN squares, as rows of # and ., into a mask.
@@ -1306,8 +1361,9 @@ function gridMask(grid) {
 }
 const tileMask = (() => {
   const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
-  const at = Math.floor((DRAWN - TILE) / 2);
-  tileGrid.forEach((row, y) => row.forEach((on, x) => { if (on) grid[at + y][at + x] = true; }));
+  const left = Math.floor((DRAWN - TILE_WIDE) / 2);
+  const top = Math.floor((DRAWN - TILE.length) / 2);
+  TILE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') grid[top + y][left + x] = true; }));
   return gridMask(grid);
 })();
 
