@@ -432,3 +432,18 @@ test('one large thing at a time without a pack: the spear and the rope', () => {
   assert.deepEqual(room.loose, [{ key: 'sword', x: 4, y: 3 }]);
   assert.equal(g.log.at(-1).text, TEXT.log.tooLarge);
 });
+
+test('the top room’s tiles and walls each lie their own way, his pixels turned, flipped and sometimes inverted', async () => {
+  const { tileWay, strokeWay, terrainMask } = await import('../esoteric/terrain.js');
+  const ways = [];
+  for (let y = 1; y <= 5; y++) for (let x = 1; x <= 5; x++) ways.push(tileWay(x, y, 0));
+  assert.ok(new Set(ways.map((w) => w.way)).size >= 5, 'many of the eight ways');
+  assert.ok(ways.some((w) => w.inverted) && ways.some((w) => !w.inverted), 'some inverted, most not');
+  assert.deepEqual(tileWay(2, 3, 0), tileWay(2, 3, 0), 'the same square always lies the same way');
+  const strokes = Array.from({ length: 40 }, (_, n) => strokeWay(0, n, true));
+  assert.ok(strokes.some((s) => s.along) && strokes.some((s) => !s.along));
+  assert.ok(strokes.some((s) => s.across) && strokes.some((s) => !s.across));
+  assert.ok(strokes.some((s) => s.inverted) && strokes.some((s) => !s.inverted));
+  // A floor square's sign is the same each time it's asked for.
+  assert.equal(terrainMask('floor', 2, 2, null, 7, 0, 'tiled'), terrainMask('floor', 2, 2, null, 7, 0, 'tiled'));
+});

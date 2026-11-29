@@ -1290,13 +1290,61 @@ const WALL_GAP = 18;
 const WALL_PERIOD = WALL_STRIP.length + WALL_GAP;
 const WALL_ACROSS = WALL_STRIP[0].length;
 const WALL_LEFT = Math.floor((DRAWN - WALL_ACROSS) / 2);
-const stripRow = (k) => WALL_STRIP[((k % WALL_PERIOD) + WALL_PERIOD) % WALL_PERIOD] ?? '';
+
+// Each length of wall lies its own way, as the floor's squares do ("same with the walls and
+// stuff. use my drawings remember"): each of his two strokes, wherever it falls along a wall,
+// is flipped along its length or not, flipped across or not, and now and then inverted, ink
+// and none swapped across its own 18 by its length. Which way is fixed by which wall it's on
+// and how far along, so a wall never changes. His strokes are the strip's runs of rows with
+// ink: the first 119 rows, then after the gap the next 120.
+const STROKES = (() => {
+  const runs = [];
+  WALL_STRIP.forEach((row, k) => {
+    const ink = row.includes('#');
+    const last = runs[runs.length - 1];
+    if (ink && last && last.end === k) last.end = k + 1;
+    else if (ink) runs.push({ start: k, end: k + 1 });
+  });
+  return runs;
+})();
+// One stroke in this many is inverted (tuning, provisional).
+export const WALL_INVERTED = 8;
+function stirred(a, b, c) {
+  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 7, 0x85ebca6b) ^ Math.imul(c + 3, 0xc2b2ae35);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+// The way the stroke `n` along wall `line` lies; `upright` tells a column's wall from a row's.
+export function strokeWay(line, n, upright) {
+  const h = stirred(line, n, upright ? 1 : 2);
+  return { along: !!(h & 1), across: !!(h & 2), inverted: (h >>> 2) % WALL_INVERTED === 0 };
+}
+// Ink at `k` along wall `line` (in his pixels from the room's corner), `c` across the strip.
+function wallInk(line, k, c, upright) {
+  const pair = Math.floor(k / WALL_PERIOD);
+  const p = k - pair * WALL_PERIOD;
+  const i = STROKES.findIndex((s) => p >= s.start && p < s.end);
+  if (i < 0) return false;
+  const stroke = STROKES[i];
+  const way = strokeWay(line, pair * STROKES.length + i, upright);
+  const r = way.along ? stroke.end - 1 - (p - stroke.start) : p;
+  const col = way.across ? WALL_ACROSS - 1 - c : c;
+  const ink = WALL_STRIP[r][col] === '#';
+  return way.inverted ? !ink : ink;
+}
 
 // The floor's square, "this room is tiled (the squares)": his square, his pixels exactly,
 // one bit, cut from his sheet of drawings (from-roy/2026-11-29-icons.png), 51 by 54
 // from (1255, 338). The sheet is at the scale of his bed, so the square is on the
 // bed's square of 96: one to each square of the floor, centred, about half of it across
-// ("tiles should be smaller").
+// ("tiles should be smaller"). Each square of the floor has it its own way ("make them
+// variable while using inversion flips and so on"): turned or flipped, one of the eight
+// ways a square can lie, and now and then inverted, ink and none swapped across the
+// drawing's own box. Which way is fixed by where the square is, so a floor never changes.
 const TILE = `
 ............##
 .......##########.............#######
@@ -1359,13 +1407,42 @@ const drawnSquare = (path) => inkMask(DRAWN, path);
 function gridMask(grid) {
   return drawnSquare(stamp(0, 0, grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n')));
 }
-const tileMask = (() => {
-  const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
-  const left = Math.floor((DRAWN - TILE_WIDE) / 2);
-  const top = Math.floor((DRAWN - TILE.length) / 2);
-  TILE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') grid[top + y][left + x] = true; }));
-  return gridMask(grid);
-})();
+// His square, one of eight ways: bit 1 flips it across, bit 2 flips it down, bit 4 turns it
+// on its side (rows becoming columns); `inverted` swaps ink and none inside its box.
+function tileGrid(way, inverted) {
+  let g = TILE.map((row) => Array.from({ length: TILE_WIDE }, (_, x) => row[x] === '#'));
+  if (way & 1) g = g.map((row) => [...row].reverse());
+  if (way & 2) g = [...g].reverse();
+  if (way & 4) g = g[0].map((_, x) => g.map((row) => row[x]));
+  if (inverted) g = g.map((row) => row.map((on) => !on));
+  return g;
+}
+const tileMasks = new Map();
+function tileMask(way, inverted) {
+  const key = `${way},${inverted}`;
+  if (!tileMasks.has(key)) {
+    const tile = tileGrid(way, inverted);
+    const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
+    const left = Math.floor((DRAWN - tile[0].length) / 2);
+    const top = Math.floor((DRAWN - tile.length) / 2);
+    tile.forEach((row, y) => row.forEach((on, x) => { if (on) grid[top + y][left + x] = true; }));
+    tileMasks.set(key, gridMask(grid));
+  }
+  return tileMasks.get(key);
+}
+// One square in this many is inverted (tuning, provisional).
+export const TILE_INVERTED = 6;
+// The way the tile at (x, y) lies: a hash of where it is, well stirred, so neighbours differ.
+export function tileWay(x, y, roomKey) {
+  let h = Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b) ^ Math.imul((roomKey | 0) + 1, 0xc2b2ae35);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b);
+  h ^= h >>> 16;
+  h >>>= 0;
+  return { way: h & 7, inverted: (h >>> 3) % TILE_INVERTED === 0 };
+}
 
 // A wall square at (x, y) with walls on the sides in `edges`: the strip running down a
 // column for north and south, across a row for east and west, each from the middle out.
@@ -1377,14 +1454,12 @@ function builtWall(x, y, edges) {
   const half = DRAWN / 2;
   const down = (from, to) => {
     for (let r = from; r < to; r++) {
-      const row = stripRow(y * DRAWN + r);
-      for (let c = 0; c < row.length; c++) if (row[c] === '#') grid[r][WALL_LEFT + c] = true;
+      for (let c = 0; c < WALL_ACROSS; c++) if (wallInk(x, y * DRAWN + r, c, true)) grid[r][WALL_LEFT + c] = true;
     }
   };
   const across = (from, to) => {
     for (let c = from; c < to; c++) {
-      const row = stripRow(x * DRAWN + c);
-      for (let k = 0; k < row.length; k++) if (row[k] === '#') grid[WALL_LEFT + k][c] = true;
+      for (let k = 0; k < WALL_ACROSS; k++) if (wallInk(y, x * DRAWN + c, k, false)) grid[WALL_LEFT + k][c] = true;
     }
   };
   if (edges & N) down(0, half);
@@ -1405,7 +1480,10 @@ export function terrainMask(tile, x, y, cells, size, roomKey, style = null) {
   const seed = Math.imul(x + 1, 179) ^ Math.imul(y + 1, 541) ^ (roomKey | 0);
   const variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
   if (style === 'tiled') {
-    if (tile === 'floor') return tileMask;
+    if (tile === 'floor') {
+      const { way, inverted } = tileWay(x, y, roomKey);
+      return tileMask(way, inverted);
+    }
     if (tile !== 'wall') return null;
     return builtWall(x, y, wallEdges(x, y, cells, size));
   }
