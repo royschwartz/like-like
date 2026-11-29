@@ -1,14 +1,30 @@
 import { stamp, inkMask } from './ink.js';
-import { stirred, chooser, tileWay } from '../src/tiles.js';
-
-export { tileWay, TILE_INVERTED } from '../src/tiles.js';
-
 // ---- variance -------------------------------------------------------------------------------
 // The same drawings many ways, all his pixels ("use your own judgement for this algorithm. you
-// can get variance in all sorts of ways do them all"): turned, flipped, put together from
-// flipped halves, moved a little, inverted, put in order with the gaps between them changed.
-// Every choice comes from where the thing is, so a room is the same every time it's drawn
-// (stirred and chooser, in src/tiles.js, since which tiles are plain is the game's to know).
+// can get variance in all sorts of ways do them all"): turned, flipped, put in order with the
+// gaps between them changed; never inverted (November 29: "the inverted walls and inversion in
+// general should not be used"). Every choice comes from where the thing is, so a room is the
+// same every time it's drawn.
+function stirred(a, b, c) {
+  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 7, 0x85ebca6b) ^ Math.imul(c + 3, 0xc2b2ae35);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+// A run of choices from one seed: each call, a whole number from 0 to n - 1.
+function chooser(seed) {
+  let s = seed >>> 0;
+  return (n) => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
+}
 
 // ---- the caves (November 19) ---------------------------------------------------------
 // Each brush block is a small piece of ink on a 32-pixel tile. The long
@@ -288,12 +304,13 @@ function wallEdges(x, y, cells, size) {
     (joins(x, y + 1) ? S : 0) | (joins(x - 1, y) ? W : 0);
 }
 // ---- the top floor's room (November 28) ---------------------------------------------------
-// On a square of 96 of his pixels, the scale of his drawing of the first room (as the bed in
-// symbols.js). Everything here is one bit ("keep it 1 bit") and his pixels exactly ("use my
-// art exactly ... flip lines around, invert, put in order").
+// On a square of 96 of his pixels, the scale of his drawing of the first room (as the bed and
+// chest in symbols.js). Everything here is one bit ("keep it 1 bit") and his pixels exactly
+// ("use my art exactly ... flip lines around, invert, put in order"), but never inverted:
+// "the inverted walls and inversion in general should not be used" (November 29).
 //
 // The walls: "the walls which are different than the lower level", the long double line
-// under the bed in his first drawing (from-roy/2026-11-28-bed.png), two strokes of 119 and
+// under the chest in his first drawing (from-roy/2026-11-28-bed.png), two strokes of 119 and
 // 120 pixels with a gap of 18 between, 18 across. They are put in order along every wall:
 // the strip runs on from square to square, the gap after the second stroke as long as the
 // one between them, so a wall is his two strokes again and again, unbroken by the squares.
@@ -565,12 +582,13 @@ const WALL_LEFT = Math.floor((DRAWN - WALL_ACROSS) / 2);
 
 // The walls vary ("same with the walls and stuff. use my drawings remember"). Along each wall
 // his strokes follow one another, each chosen afresh: either of his two strokes; one in six
-// only a length of one, at least 40 of its pixels; flipped along its length or not; flipped
-// across or not; moved a pixel to one side, the other, or not at all; and one in twelve
-// inverted, ink and none swapped across its own 18 by its length. The gaps between run from
-// 12 to 24 of his pixels (his was 18), and the first begins somewhere near the corner, so
-// walls side by side never start together. His strokes are the strip's runs of rows with ink:
-// the first 119 rows, then after his gap the next 120.
+// only a length of one, at least 40 of its pixels, cut from it, never stretched; flipped along
+// its length or not; flipped across or not; moved a pixel to one side, the other, or not at
+// all. Never inverted ("the inverted walls and inversion in general should not be used"). The
+// gaps between run from 12 to 24 of his pixels (his was 18), and the first begins somewhere
+// near the corner, so walls side by side never start together. His strokes are the strip's
+// runs of rows with ink: the first 119 rows, then after his gap the next 120. Every pixel of a
+// wall is a pixel of his strip, one for one.
 const STROKES = (() => {
   const runs = [];
   WALL_STRIP.forEach((row, k) => {
@@ -581,8 +599,7 @@ const STROKES = (() => {
   });
   return runs;
 })();
-export const WALL_INVERTED = 12; // tuning, provisional, as are the four below
-const WALL_PIECE = 6;
+const WALL_PIECE = 6; // tuning, provisional, as are the three below
 const WALL_PIECE_LEAST = 40;
 const WALL_GAPS = [12, 24];
 const WALL_SHIFT = 1;
@@ -609,8 +626,8 @@ export function wallLine(line, upright) {
       along: next(2) === 1,
       across: next(2) === 1,
       shift: next(2 * WALL_SHIFT + 1) - WALL_SHIFT,
-      inverted: next(WALL_INVERTED) === 0,
     });
+    next(12); // once whether it was inverted: passed over, so every stroke stays where it was
     k += len + WALL_GAPS[0] + next(WALL_GAPS[1] - WALL_GAPS[0] + 1);
   }
   wallLines.set(key, strokes);
@@ -624,16 +641,14 @@ function wallInk(line, k, c, upright) {
   if (col < 0 || col >= WALL_ACROSS) return false;
   const off = k - st.start;
   const r = STROKES[st.src].start + st.from + (st.along ? st.len - 1 - off : off);
-  const ink = WALL_STRIP[r][st.across ? WALL_ACROSS - 1 - col : col] === '#';
-  return st.inverted ? !ink : ink;
+  return WALL_STRIP[r][st.across ? WALL_ACROSS - 1 - col : col] === '#';
 }
 
 // The floor's square, "this room is tiled (the squares)": his square, his pixels exactly,
 // one bit, cut from his sheet of drawings (from-roy/2026-11-29-icons.png), 51 by 54
-// from (1255, 338). The sheet is at the scale of his bed, so the square is on the
-// bed's square of 96: one to each square of the floor, in its middle and smaller than it
-// ("tiles should be smaller"), each lying its own way ("make them variable while using
-// inversion flips and so on"), as below.
+// from (1255, 338). The sheet is at the scale of his first drawing, so the square is on its
+// square of 96: one to each square of the floor, in its middle and smaller than it ("tiles
+// should be smaller"), each lying its own way, as below.
 const TILE = `
 ............##
 .......##########.............#######
@@ -692,6 +707,20 @@ const TILE = `
 const TILE_WIDE = Math.max(...TILE.map((row) => row.length));
 
 const drawnSquare = (path) => inkMask(DRAWN, path);
+
+// Every tile is a "plain" tile (November 29: "make the tiles smaller and more uniform", "make
+// them noted as "plain" tiles"; then "the inverted walls and inversion in general should not
+// be used", so the solid and half solid ones are gone): his square whole, in the middle of its
+// square, a quarter its size, lying as drawn or one of the seven other ways a square can lie
+// (turned on its side, flipped). The choices are made as they were, so each square lies as it
+// did; those that once chose halves, inversion or a nudge are passed over.
+export function tileWay(x, y, roomKey) {
+  const next = chooser(stirred(x, y, roomKey | 0));
+  const turned = next(2) === 1;
+  next(3); // once whether it was in halves
+  const a = next(4);
+  return { turned, a };
+}
 // A one-bit grid of DRAWN squares, as rows of # and ., into a mask.
 function gridMask(grid) {
   return drawnSquare(stamp(0, 0, grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n')));
@@ -705,34 +734,24 @@ const flipGrid = (g, f) => {
 export function tileGrid(way) {
   let base = TILE.map((row) => Array.from({ length: TILE_WIDE }, (_, x) => row[x] === '#'));
   if (way.turned) base = base[0].map((_, x) => base.map((row) => row[x]));
-  const first = flipGrid(base, way.a);
-  const second = flipGrid(base, way.b);
-  const midX = Math.floor(base[0].length / 2);
-  const midY = Math.floor(base.length / 2);
-  return base.map((row, y) => row.map((_, x) => {
-    const isSecond = way.split === 'across' ? x >= midX : way.split === 'down' ? y >= midY : false;
-    const on = (isSecond ? second : first)[y][x];
-    const inv = way.inverted === 'whole' || way.inverted === (isSecond ? 'second' : 'first');
-    return inv ? !on : on;
-  }));
+  return flipGrid(base, way.a);
 }
 // The tile smaller than its square ("make tiles much smaller / should be 1/3 size", "no not 3x3
-// just one smaller square in the middle"): one to a square, in the middle, lying its own way.
-// The solid and half solid ones are drawn on a square of three times 96 of his pixels, so his
-// square is shown a third the size; the plain ones smaller still ("make the tiles smaller"),
-// on four times 96, a quarter the size (tuning, provisional). pixels.js fits each to the
-// screen with each of his lines kept at least a pixel wide, never greyed and never lost.
-export const TILE_SCALE = { plain: 4, solid: 3, 'half solid': 3 };
+// just one smaller square in the middle", "make the tiles smaller"): one to a square, in the
+// middle, lying its own way, drawn on a square of four times 96 of his pixels, so his square
+// is shown a quarter the size (tuning, provisional). pixels.js fits it to the screen with each
+// of his lines kept at least a pixel wide, never greyed and never lost.
+export const TILE_SCALE = 4;
 const floorTiles = new Map();
 function floorTile(x, y, roomKey) {
   const way = tileWay(x, y, roomKey);
   const key = JSON.stringify(way);
   if (!floorTiles.has(key)) {
-    const square = DRAWN * TILE_SCALE[way.kind];
+    const square = DRAWN * TILE_SCALE;
     const tile = tileGrid(way);
     const grid = Array.from({ length: square }, () => Array(square).fill(false));
-    const left = Math.floor((square - tile[0].length) / 2) + way.dx;
-    const top = Math.floor((square - tile.length) / 2) + way.dy;
+    const left = Math.floor((square - tile[0].length) / 2);
+    const top = Math.floor((square - tile.length) / 2);
     tile.forEach((row, ty) => row.forEach((on, tx) => { if (on) grid[top + ty][left + tx] = true; }));
     const rows = grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n');
     floorTiles.set(key, inkMask(square, stamp(0, 0, rows)));
@@ -741,11 +760,12 @@ function floorTile(x, y, roomKey) {
 }
 
 // A wall square at (x, y) with walls on the sides in `edges`: the strip running down a
-// column for north and south, across a row for east and west, each from the middle out.
-const builtWalls = new Map();
-function builtWall(x, y, edges) {
-  const key = `${x},${y},${edges}`;
-  if (builtWalls.has(key)) return builtWalls.get(key);
+// column for north and south, across a row for east and west, each from the middle out. A
+// corner ("I like the corners but for corners make sure that when you use half you're not
+// stretching but just taking a portion of the image I gave you") is the half of each line that
+// falls in its square: the same pixels a whole length of wall would have there, cut off at the
+// middle, never squeezed. As rows of booleans, DRAWN square.
+export function wallGrid(x, y, edges) {
   const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
   const half = DRAWN / 2;
   const down = (from, to) => {
@@ -763,9 +783,13 @@ function builtWall(x, y, edges) {
   if (edges & W) across(0, half);
   if (edges & E) across(half, DRAWN);
   if (!edges) down(0, DRAWN); // a wall on its own: one length, upright
-  const mask = gridMask(grid);
-  builtWalls.set(key, mask);
-  return mask;
+  return grid;
+}
+const builtWalls = new Map();
+function builtWall(x, y, edges) {
+  const key = `${x},${y},${edges}`;
+  if (!builtWalls.has(key)) builtWalls.set(key, gridMask(wallGrid(x, y, edges)));
+  return builtWalls.get(key);
 }
 
 // A wall is shaped by the walls really beside it, seen or not, so what you see of it

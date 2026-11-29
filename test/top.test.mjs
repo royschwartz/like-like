@@ -50,26 +50,34 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.ok(bed.mask.startsWith('url(') && chest.mask.startsWith('url('));
   assert.notEqual(bed.mask, chest.mask);
   assert.match(decodeURIComponent(bed.mask), /crispEdges/);
+  // "the bed and chest are swapped" (November 29): the bed is his small box with panels, 75 by
+  // 37; the chest the box from his first drawing, 59 by 49
+  assert.deepEqual(inkBox(bed.mask), [75, 37]);
+  assert.deepEqual(inkBox(chest.mask), [59, 49]);
   // holding on them: their names; on the floor, its tiles
   act(g, { type: 'observe', x: TOP_FLOOR.bed.x, y: TOP_FLOOR.bed.y });
   assert.equal(g.log.at(-1).text, TEXT.readout.who.bed);
   act(g, { type: 'observe', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
   assert.equal(g.log.at(-1).text, TEXT.readout.who.chest);
-  // a plain tile says so, one tile ("just plain tile, 1 tile"); a solid or half solid one, tile
-  const { tileKind } = await import('../src/tiles.js');
-  assert.equal(tileKind(4, 3, room.key), 'plain');
-  act(g, { type: 'observe', x: 4, y: 3 });
-  assert.equal(g.log.at(-1).text, 'plain tile');
-  assert.equal(tileKind(1, 3, room.key), 'solid');
-  act(g, { type: 'observe', x: 1, y: 3 });
-  assert.equal(g.log.at(-1).text, TEXT.readout.ground.tiles);
-  assert.equal(tileKind(4, 2, room.key), 'half solid');
-  act(g, { type: 'observe', x: 4, y: 2 });
-  assert.equal(g.log.at(-1).text, TEXT.readout.ground.tiles);
-  // the drawing's kinds are the game's
-  const { tileWay } = await import('../esoteric/terrain.js');
-  for (let y = 1; y < 6; y++) for (let x = 1; x < 6; x++) assert.equal(tileWay(x, y, room.key).kind, tileKind(x, y, room.key));
+  // every tile is a plain tile, one tile ("just plain tile, 1 tile")
+  for (const [x, y] of [[4, 3], [1, 3], [4, 2], [3, 1]]) {
+    act(g, { type: 'observe', x, y });
+    assert.equal(g.log.at(-1).text, 'plain tile');
+  }
 });
+
+// The width and height of a picture's ink, in its svg's units.
+function inkBox(mask) {
+  const svg = decodeURIComponent(mask);
+  const xs = [];
+  const ys = [];
+  for (const m of svg.matchAll(/M(-?[\d.]+) (-?[\d.]+)h(-?[\d.]+)v(-?[\d.]+)/g)) {
+    const [x, y, w, h] = m.slice(1, 5).map(Number);
+    xs.push(x, x + w);
+    ys.push(y, y + h);
+  }
+  return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+}
 
 test('the chest holds a worn dagger, a wooden spear and a torch, to take one at a time', () => {
   const g = risen();
@@ -464,30 +472,20 @@ test('one large thing at a time without a pack: the spear and the rope', () => {
   assert.equal(g.log.at(-1).text, TEXT.log.tooLarge);
 });
 
-test('the top room’s tiles and walls vary every way, his pixels only, the same each time', async () => {
-  const { tileWay, tileGrid, wallLine, terrainMask, TILE_SCALE } = await import('../esoteric/terrain.js');
+test('the top room’s tiles and walls vary by turning and flipping, never inverted, his pixels only, the same each time', async () => {
+  const { tileWay, tileGrid, wallLine, terrainMask } = await import('../esoteric/terrain.js');
   const ways = [];
   for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) ways.push(tileWay(x, y, 0x5eed + (x > 6 ? 1 : 0)));
-  // plain tiles: whole, in the middle, lying one of the eight ways a square can
-  const plain = ways.filter((w) => w.kind === 'plain');
-  assert.ok(plain.every((w) => !w.split && !w.inverted && w.a === w.b && w.dx === 0 && w.dy === 0));
-  assert.equal(new Set(plain.map((w) => JSON.stringify([w.turned, w.a]))).size, 8, 'eight ways');
-  // the solid and half solid ones, a few, as they were: inverted whole or by half, in halves or not, moved
-  const solid = ways.filter((w) => w.kind === 'solid');
-  const half = ways.filter((w) => w.kind === 'half solid');
-  assert.ok(solid.every((w) => w.inverted === 'whole') && half.every((w) => w.split && ['first', 'second'].includes(w.inverted)));
-  const inverted = solid.length + half.length;
-  assert.equal(plain.length + inverted, ways.length);
-  assert.ok(solid.length && half.length, 'some of each');
-  assert.ok(inverted >= 3 && inverted <= 25, `a few inverted: ${inverted}`);
-  assert.ok(ways.every((w) => Math.abs(w.dx) <= 6 && Math.abs(w.dy) <= 6));
+  // every tile plain: whole, in the middle, lying one of the eight ways a square can, no more
+  assert.ok(ways.every((w) => Object.keys(w).join() === 'turned,a'));
+  assert.equal(new Set(ways.map((w) => JSON.stringify(w))).size, 8, 'eight ways');
   assert.deepEqual(tileWay(2, 3, 0x5eed), tileWay(2, 3, 0x5eed), 'the same square always lies the same way');
-  // As drawn, his square is his square.
-  const drawn = tileGrid({ kind: 'plain', turned: false, split: '', a: 0, b: 0, inverted: '', dx: 0, dy: 0 });
+  // As drawn, his square is his square; every way, the same ink, never inverted.
+  const drawn = tileGrid({ turned: false, a: 0 });
   assert.equal(drawn.length, 54);
   assert.equal(drawn[0].length, 51);
-  // plain tiles smaller than the solid and half solid
-  assert.ok(TILE_SCALE.plain > TILE_SCALE.solid && TILE_SCALE.solid === TILE_SCALE['half solid']);
+  const ink = (g) => g.flat().filter(Boolean).length;
+  for (const w of ways) assert.equal(ink(tileGrid(w)), ink(drawn));
   // Walls: strokes chosen afresh, never overlapping, the gaps between 12 and 24.
   const line = wallLine(0, true);
   assert.deepEqual(line, wallLine(0, true));
@@ -496,8 +494,30 @@ test('the top room’s tiles and walls vary every way, his pixels only, the same
     assert.ok(gap >= 12 && gap <= 24, `gap ${gap}`);
   }
   const all = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => [...wallLine(n, true), ...wallLine(n, false)]);
-  for (const k of ['along', 'across', 'inverted']) assert.ok(all.some((s) => s[k]) && all.some((s) => !s[k]), k);
+  for (const k of ['along', 'across']) assert.ok(all.some((s) => s[k]) && all.some((s) => !s[k]), k);
+  assert.ok(all.every((s) => !('inverted' in s)), 'no stroke inverted');
   assert.ok(new Set(all.map((s) => s.src)).size === 2, 'both his strokes');
   assert.ok(all.some((s) => s.len < 119), 'some only a length of one');
   assert.equal(terrainMask('floor', 2, 2, null, 7, 0, 'tiled'), terrainMask('floor', 2, 2, null, 7, 0, 'tiled'));
+});
+
+test('a wall’s corner is a portion of the wall, never stretched: the same pixels a whole length has there', async () => {
+  // "for corners make sure that when you use half you're not stretching but just taking a
+  // portion of the image I gave you" (November 29)
+  const { wallGrid } = await import('../esoteric/terrain.js');
+  const [N, E, S, W] = [1, 2, 4, 8];
+  const half = 48;
+  for (const [x, y, edges] of [[0, 0, S | E], [6, 0, S | W], [0, 6, N | E], [6, 6, N | W]]) {
+    const corner = wallGrid(x, y, edges);
+    const upright = wallGrid(x, y, N | S);
+    const across = wallGrid(x, y, E | W);
+    const rows = edges & S ? [half, 96] : [0, half];
+    const cols = edges & E ? [half, 96] : [0, half];
+    for (let r = 0; r < 96; r++) for (let c = 0; c < 96; c++) {
+      const fromUpright = r >= rows[0] && r < rows[1] && upright[r][c];
+      const fromAcross = c >= cols[0] && c < cols[1] && across[r][c];
+      assert.equal(corner[r][c], fromUpright || fromAcross, `corner ${x},${y} at ${c},${r}`);
+    }
+    assert.ok(corner.flat().some(Boolean), 'the corner has ink');
+  }
 });

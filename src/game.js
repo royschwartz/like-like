@@ -8,7 +8,6 @@ import { makeRng, chance, pick, deriveSeed } from './rng.js';
 import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells } from './gen.js';
 import { fov, frame, los } from './fov.js';
 import { NEIGHBOURS, chebyshev, cutsCorner, isStep, stepsFrom, walkDown } from './path.js';
-import { tileKind } from './tiles.js';
 
 const SQUARE_MENUS = ['inv', 'act', 'psy', 'sys'];
 
@@ -1801,16 +1800,13 @@ function unitCycle(g, room, kind) {
 // wall is the ground it is beside ("gap in the wall will always be the same terrain it is
 // adjacent to", decision 393): the first of the four cells round it that has a word.
 const GAPS = new Set(['door', 'opendoor']);
-// The top room's floor is one tile to a square, and says which: "just plain tile, 1 tile"
-// (November 29) for a plain one; the solid and half solid ones say "tile" until he names them.
+// The top room's floor is one plain tile to a square: "just plain tile, 1 tile" (November 29).
 function groundWord(room, i) {
   const w = TEXT.readout.ground;
   const own = (k) => {
     if (room.t[k] === 'grass') return grassOf(room) === 'purple' ? w.purple : w.grass;
     if (room.t[k] !== 'floor') return null;
-    if (room.style !== 'tiled') return w.floor;
-    const size = terrainGrid(room.t).size;
-    return tileKind(k % size, Math.floor(k / size), room.key) === 'plain' ? w.plainTile : w.tiles;
+    return room.style === 'tiled' ? w.plainTile : w.floor;
   };
   if (!GAPS.has(room.t[i])) return own(i);
   const { size, idx } = terrainGrid(room.t);

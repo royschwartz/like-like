@@ -205,12 +205,14 @@ const items = {
 
 // His drawings for the top room (November 28), his pixels exactly, one bit ("keep it 1 bit",
 // "use my art exactly"), on a square of 96 of his pixels: the scale of his drawing of the
-// first room, where a square is about 96 pixels across, so the bed sits in its square as
-// his statue and stairs do in theirs. The bed is the box at the top of his first drawing
-// (from-roy/2026-11-28-bed.png), 59 by 49, cut out as it is.
+// first room, where a square is about 96 pixels across, so each sits in its square as his
+// statue and stairs do in theirs. The bed and the chest were the other way round until
+// November 29: "the bed and chest are swapped", "I mean they're just swapped actually".
 const DRAWN = 96;
 const drawn = {
-  bed: `
+  // His chest: the box at the top of his first drawing (from-roy/2026-11-28-bed.png), 59 by 49,
+  // cut out as it is; the same on his sheet of drawings. (Until November 29, the bed.)
+  chest: `
 ..####.............................############....####....
 .#####...###########.....######################....#####...
 .####.....#####################################.....####...
@@ -261,10 +263,11 @@ const drawn = {
 ..#####....................................................
 ......#....................................................`,
 
-  // His chest (November 29: “Yes, it's the chest”), cut from his sheet of drawings
-  // (from-roy/2026-11-29-icons.png), 75 by 37 from (355, 439), as it is. The sheet is at the
-  // bed's scale (its bed is this same 59 by 49).
-  chest: `
+  // His bed: the small box with panels on his sheet of drawings (from-roy/2026-11-29-icons.png),
+  // 75 by 37 from (355, 439), cut out as it is. The sheet is at the scale of his first drawing
+  // (its chest is the same 59 by 49). (From November 29, after “Yes, it's the chest”, until
+  // “they're just swapped”, the chest.)
+  bed: `
 .#####..........................................................##
 .######.........................................................##..##
 .######...........###################.............################..##
@@ -329,8 +332,8 @@ const masks = Object.fromEntries(Object.entries(stamps).map(([kind, rows]) => [k
 
 // His dagger, spear, sword and torch (November 29), his pixels exactly, one bit, cut from
 // his sheet of drawings (from-roy/2026-11-29-icons.png): the chest's three and the sword.
-// The sheet is drawn at the scale of his bed (the bed on it is the same 59 by 49), so they
-// are on the bed's square of 96, upright as he drew them, each centred.
+// The sheet is drawn at the scale of his first drawing (the chest on it is the same 59 by 49),
+// so they are on the chest's square of 96, upright as he drew them, each centred.
 const drawnItems = {
   // 14 by 63, from (1381, 717) of the sheet.
   dagger: `
