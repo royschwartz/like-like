@@ -154,3 +154,61 @@
 .stairway .map .c {
   cursor: default;
 }
+
+/* --- moving by whole screen pixels ("keep it 1 bit") ---
+   A drawing moved by part of a screen pixel is smoothed by the browser, grey at every edge,
+   for as long as it is moved. So the jolts move by whole screen pixels (--px, one of them, is
+   set by esoteric/pixels.js), and the rooms slide by moving the map's box, not by transforming
+   it, so every square lands on whole pixels at every step. The look cursor's rings are whole
+   screen pixels thick, so their edges are never grey either. */
+@supports (width: round(nearest, 1.5px, 1px)) {
+  #screen {
+    --jolt: round(nearest, var(--u), var(--px, 1px));
+    /* the look cursor's two rings round a square, each a whole number of screen pixels */
+    --ring-out: round(nearest, calc(var(--u) * 0.5), var(--px, 1px));
+    --ring-in: round(nearest, var(--u), var(--px, 1px));
+    --look-rings: inset 0 0 0 var(--ring-out) var(--box), inset 0 0 0 var(--ring-in) var(--box-in);
+  }
+  .c.aim {
+    box-shadow: var(--look-rings);
+  }
+  @keyframes fx-observe {
+    0% { box-shadow: var(--look-rings); }
+    25% { box-shadow: none; }
+    50% { box-shadow: var(--look-rings); }
+    75%,
+    100% { box-shadow: none; }
+  }
+  @keyframes fx-observe-still {
+    0% { box-shadow: var(--look-rings); }
+    50%,
+    100% { box-shadow: none; }
+  }
+  #screen.fx-hurt > * {
+    --hurt-x: round(nearest, calc(var(--u) * 2), var(--px, 1px));
+  }
+  #screen.fx-hurt > #map-wrap {
+    --hurt-x: round(nearest, min(calc(2 * var(--u)), calc(var(--board-side) / 72)), var(--px, 1px));
+  }
+  @keyframes fx-jolt {
+    0% { transform: translate(var(--jolt), var(--jolt)); }
+    33.33% { transform: translate(calc(-1 * var(--jolt)), calc(-1 * var(--jolt))); }
+    66.67%,
+    100% { transform: translate(var(--jolt), 0); }
+  }
+  @keyframes fx-hurt {
+    0% { transform: translate(var(--hurt-x), var(--jolt)); }
+    25% { transform: translate(calc(-1 * var(--hurt-x)), calc(-1 * var(--jolt))); }
+    50% { transform: translate(var(--hurt-x), 0); }
+    75%,
+    100% { transform: translate(calc(-1 * var(--jolt)), 0); }
+  }
+}
+@keyframes out-n { to { top: 100%; bottom: -100%; } }
+@keyframes in-n { from { top: -100%; bottom: 100%; } }
+@keyframes out-s { to { top: -100%; bottom: 100%; } }
+@keyframes in-s { from { top: 100%; bottom: -100%; } }
+@keyframes out-e { to { left: -100%; right: 100%; } }
+@keyframes in-e { from { left: 100%; right: -100%; } }
+@keyframes out-w { to { left: 100%; right: -100%; } }
+@keyframes in-w { from { left: -100%; right: 100%; } }

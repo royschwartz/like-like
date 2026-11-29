@@ -21,10 +21,13 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // withMarks: draw the marks round a held or aimed square (marks.js). The marks study
 // draws its own, so it turns these off.
 // moreMark: the esoteric edition's square for "more", a new version of it each call: given,
-// it is set as --more on the stat row once and on each item listed as it is made.
+// it is set as --more on each item listed as it is made. (The stat row ends in his claw.)
 // stairs: the edition's way of going up and down stairs (esoteric/stairs.js), made with
-// { host, size, num, paint }; without it, taking stairs blacks the map for two frames.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null } = {}) {
+// { host, size, num, paint, pixels }; without it, taking stairs blacks the map for two frames.
+// pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
+// drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
+// drawing on the map is made again whenever the squares change size on the screen.
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -50,9 +53,16 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const optButtons = [0, 1, 2, 3].map((i) => root.querySelector(`#options [data-choose="${i}"]`));
 
   screen.style.setProperty('--room-size', size);
-  if (moreMark) statRow.style.setProperty('--more', moreMark());
   const cells = buildMap(map, size);
   const lastPaint = new Array(size * size).fill(null);
+  // One bit on the screen: how many screen pixels a square is across, and a drawing as the
+  // picture for that (or the drawing itself, without the edition's pixels).
+  let cellPx = 0;
+  const picture = (svg, px = cellPx) => (pixels && svg && px > 0 ? pixels(svg, px) : svg);
+  const mores = new WeakMap(); // a listed item -> its square's drawing
+  const ratio = () => screen.ownerDocument.defaultView?.devicePixelRatio || 1;
+  // the square that means more, at the size it is shown: .75 of its line's type
+  const morePicture = (el, svg) => picture(svg, Math.round(parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize) * 0.75 * ratio()));
   const stats = buildStats(statRow);
   const logEls = new Map(); // Line.id -> { el, text, turn }
   let invKey = null; // what the inventory screen last showed
@@ -103,7 +113,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   let logBlink = null; // the lines blinking in: { els, t0, timer }
   let logUnseen = []; // lines that went in under an event page, to blink when it closes
   // going up and down stairs, if the edition has its own way (decision 346)
-  const stairs = makeStairs ? makeStairs({ host: mapHost, size, num, paint: cellPainter }) : null;
+  const stairs = makeStairs ? makeStairs({ host: mapHost, size, num, paint: cellPainter, pixels: (svg) => picture(svg) }) : null;
   // the marks round the square under a finger (--mark-* in style.css)
   const marks = withMarks ? createMarks(mapHost, { size, frameMs, num, dragCorners: !mapField }) : null;
   // The blink: about every two seconds, all in step. An item in the inventory goes white for
@@ -200,7 +210,43 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < size && y < size;
   }
 
+  // The squares' size on the screen, in its pixels. When it changes (the window, a zoom,
+  // another screen), every drawing on the map is made again for it.
+  function measure() {
+    if (!pixels) return false;
+    const across = map.getBoundingClientRect().width / size;
+    if (!(across > 0)) return false;
+    const px = Math.round(across * ratio());
+    if (px === cellPx) return false;
+    cellPx = px;
+    lastPaint.fill(null);
+    return true;
+  }
+  function remeasure() {
+    if (measure() && shown) drawMap(shown);
+    if (pixels && eventItems) {
+      for (const link of eventItems.children) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
+    }
+  }
+  if (pixels) {
+    const Observer = win.ResizeObserver;
+    if (Observer) new Observer(remeasure).observe(map);
+    win.addEventListener('resize', remeasure);
+    let query = null;
+    const watchRatio = () => {
+      query?.removeEventListener?.('change', onRatio);
+      query = win.matchMedia?.(`(resolution: ${ratio()}dppx)`);
+      query?.addEventListener?.('change', onRatio);
+    };
+    function onRatio() {
+      watchRatio();
+      remeasure();
+    }
+    watchRatio();
+  }
+
   function drawMap(view) {
+    measure();
     const list = Array.isArray(view.cells) ? view.cells : [];
     const p = view.player || { x: -99, y: -99 };
     const env = { look: view.look, px: p.x, py: p.y, key: view.room ? view.room.key : 0, style: view.room?.style ?? null, cells: list, size, turn: view.turn ?? 0 };
@@ -216,12 +262,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         else delete el.dataset.passage;
       }
       if (last?.mask !== paint.mask) {
-        if (paint.mask) el.style.setProperty('--drawing', paint.mask);
+        if (paint.mask) el.style.setProperty('--drawing', picture(paint.mask));
         else el.style.removeProperty('--drawing');
         el.toggleAttribute('data-drawing', !!paint.mask);
       }
       if (last?.glints !== paint.glints) {
-        if (paint.glints) el.style.setProperty('--glints', paint.glints);
+        if (paint.glints) el.style.setProperty('--glints', picture(paint.glints));
         else el.style.removeProperty('--glints');
         el.toggleAttribute('data-glints', !!paint.glints);
       }
@@ -682,10 +728,14 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         if (o.said) link.dataset.said = '';
         link.textContent = words(o.label);
         link.disabled = !!o.disabled;
-        if (o.kind === 'item' && moreMark) link.style.setProperty('--more', moreMark());
         // Items (and memories) are things in a list, under the text, not choices; the
         // choices, marked with an arrow, come after them (decision 305).
         (o.kind === 'item' && eventItems ? eventItems : eventLinks).appendChild(link);
+        if (o.kind === 'item' && moreMark) {
+          const mark = moreMark();
+          mores.set(link, mark);
+          link.style.setProperty('--more', pixels ? morePicture(link, mark) : mark);
+        }
       });
     }
     for (const link of [...(eventItems?.children ?? []), ...eventLinks.children]) {

@@ -7,11 +7,15 @@
 // is there. Screen code: it gets the two views and the two maps, never the game.
 // Its times are --stairs-* in edition.css, in frames of --f.
 
+import { sourceOf } from './pixels.js';
+
 const STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 
 // host: the box the map is in. num(name, fallback): a number from #screen's style.
 // paint: the edition's cell painter, for your square with you gone from it.
-export function createStairs({ host, size, num, paint }) {
+// pixels: a drawing's svg as the one-bit picture the map shows it as (render.js); without
+// it, the svg itself.
+export function createStairs({ host, size, num, paint, pixels = (svg) => svg }) {
   let run = null;
 
   function stop() {
@@ -27,8 +31,8 @@ export function createStairs({ host, size, num, paint }) {
   function play({ oldMap, newMap, before, after, way }) {
     stop();
     if (!before || before.event || before.inv || after.event || after.inv) return false;
-    const old = side(oldMap, before, way === 'down' ? 'stairs' : 'upstairs', size, paint);
-    const neu = side(newMap, after, way === 'down' ? 'upstairs' : 'stairs', size, paint);
+    const old = side(oldMap, before, way === 'down' ? 'stairs' : 'upstairs', size, paint, pixels);
+    const neu = side(newMap, after, way === 'down' ? 'upstairs' : 'stairs', size, paint, pixels);
     if (!old || !neu) return false;
     const frameMs = num('--f', 70);
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -94,7 +98,7 @@ function framesFor(old, neu, size, t) {
 }
 
 // One floor's copy and what the frames need of it, or null if its stairs aren't beside you.
-function side(map, view, stairsKind, size, paint) {
+function side(map, view, stairsKind, size, paint, pixels) {
   const me = view.player;
   const stairs = findStairs(view, me, stairsKind, size);
   if (!stairs) return null;
@@ -103,7 +107,8 @@ function side(map, view, stairsKind, size, paint) {
   const meAt = me.y * size + me.x;
   const at = stairs.y * size + stairs.x;
   const mask = cells[at].style.getPropertyValue('--drawing');
-  const m = readMask(mask);
+  // the stairs' drawing: the svg the picture on the screen was made from
+  const m = readMask(sourceOf(mask)?.svg ?? mask);
   return {
     el,
     cells,
@@ -111,12 +116,14 @@ function side(map, view, stairsKind, size, paint) {
     meAt,
     at,
     mask,
+    pixels,
+    square: m.square,
     transform: m.transform,
     treads: treadsOf(m.rects),
     // The stairs down narrow toward the edge, so their widest tread, the last drawn, is by
     // the room; the stairs up are the other way round.
     roomFirst: stairsKind === 'stairs' ? [2, 1, 0] : [0, 1, 2],
-    floor: floorOnly(cells[meAt], view, meAt, size, paint),
+    floor: floorOnly(cells[meAt], view, meAt, size, paint, pixels),
     original: null,
     patched: false,
     folded: null,
@@ -150,7 +157,7 @@ function findStairs(view, me, kind, size) {
 }
 
 // Your square drawn as if you had left it, as render.js would draw it.
-function floorOnly(cellEl, view, i, size, paint) {
+function floorOnly(cellEl, view, i, size, paint, pixels) {
   const cells = view.cells.map((c, k) => (k === i ? { ...c, thing: null } : c));
   const env = { look: view.look, px: -99, py: -99, key: view.room ? view.room.key : 0, cells, size, turn: view.turn ?? 0 };
   const p = paint(cells[i], i % size, Math.floor(i / size), env);
@@ -158,7 +165,7 @@ function floorOnly(cellEl, view, i, size, paint) {
   el.textContent = p.ch || '';
   el.style.setProperty('--fg', p.fg);
   el.style.setProperty('--bg', p.bg);
-  for (const [prop, value] of [['--drawing', p.mask], ['--glints', p.glints], ['--glint-ink', p.glintInk], ['--fill', p.fill]]) {
+  for (const [prop, value] of [['--drawing', pixels(p.mask)], ['--glints', pixels(p.glints)], ['--glint-ink', p.glintInk], ['--fill', p.fill]]) {
     if (value) el.style.setProperty(prop, value);
     else el.style.removeProperty(prop);
   }
@@ -172,13 +179,14 @@ function floorOnly(cellEl, view, i, size, paint) {
 
 // ---- the stair drawing, taken apart into its three treads ------------------------------
 
-// A mask's svg: its transform and its little rectangles, as [x, y, w, h].
+// A mask's svg: its square, its transform and its little rectangles, as [x, y, w, h].
 function readMask(url) {
   const svg = decodeURIComponent(String(url).replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\)$/, ''));
+  const square = Number((svg.match(/viewBox="0 0 ([\d.]+) /) || [])[1]) || 36;
   const transform = (svg.match(/transform="([^"]*)"/) || [])[1] || '';
   const d = (svg.match(/ d="([^"]+)"/) || [])[1] || '';
   const rects = [...d.matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)h-[\d.]+z/g)].map((m) => m.slice(1, 5).map(Number));
-  return { transform, rects };
+  return { square, transform, rects };
 }
 
 // The rectangles of each tread, from the top of the drawing as it is before it is turned:
@@ -195,9 +203,9 @@ function treadsOf(rects) {
   return groups.map((g) => rects.filter((r) => g.includes(r[1])));
 }
 
-function maskOf(transform, rects) {
+function maskOf(square, transform, rects) {
   const d = rects.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h-${w}z`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" preserveAspectRatio="none" shape-rendering="crispEdges"><path fill="white" transform="${transform}" d="${d}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${square} ${square}" preserveAspectRatio="none" shape-rendering="crispEdges"><path fill="white" transform="${transform}" d="${d}"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
@@ -217,7 +225,7 @@ function setFold(f, keep) {
   if (f.folded === key) return;
   const el = f.cells[f.at];
   if (keep === null) el.style.setProperty('--drawing', f.mask);
-  else el.style.setProperty('--drawing', maskOf(f.transform, keep.flatMap((t) => f.treads[t] || [])));
+  else el.style.setProperty('--drawing', f.pixels(maskOf(f.square, f.transform, keep.flatMap((t) => f.treads[t] || []))));
   f.folded = key;
 }
 
@@ -228,7 +236,11 @@ function apply(old, neu, size, f) {
   setFold(neu, f.fold?.n ?? null);
   old.el.style.visibility = f.show === 'o' || f.show === 'both' ? '' : 'hidden';
   neu.el.style.visibility = f.show === 'n' || f.show === 'both' ? '' : 'hidden';
-  const move = ([x, y]) => `translate(${(x * 100) / size}%, ${(y * 100) / size}%)`;
+  // by whole squares, each to a whole screen pixel: a move by part of one smooths the ink
+  const ratio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const square = (old.el.getBoundingClientRect().width || 0) / size;
+  const px = (k) => `${Math.round(k * square * ratio) / ratio}px`;
+  const move = ([x, y]) => (square > 0 ? `translate(${px(x)}, ${px(y)})` : `translate(${(x * 100) / size}%, ${(y * 100) / size}%)`);
   old.el.style.transform = f.shift ? move(f.shift[0]) : '';
   neu.el.style.transform = f.shift ? move(f.shift[1]) : '';
 }
