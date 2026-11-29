@@ -108,21 +108,3 @@ export function moreMark() {
   last = k;
   return MASKS[k];
 }
-
-// The note that marks a song, where it starts and where it ends (November 29: "ad music notes
-// (similar to scrolls in brogue) to denote this is a song and when it starts and finishes"; a
-// scroll in Brogue is ♪). Claude's, in the face's own pixels: on a field ten pixels a side, as a
-// letter is ten pixels tall above the line, so at .75 of the type, as the square is shown,
-// each of its pixels is one of the face's, and its foot sits on the line.
-const NOTE = `
-....##....
-....###...
-....##.#..
-....##..#.
-....##..#.
-....##.#..
-....##....
-..####....
-.#####....
-..###.....`;
-export const noteMark = inkMask(10, stamp(0, 0, NOTE.trim()));

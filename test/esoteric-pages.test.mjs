@@ -146,7 +146,7 @@ test('the game begins in bed at the top, on his page: rise, or sleep a little lo
       // his song, then the waking (November 29)
       assert.deepEqual(lines(g), [...TEXT.waking.lines, ...TEXT.waking.stir]);
       // each its own paragraph, so they come one by one; the song sung (November 29), so its
-      // lines run close together and a note stands before the first and after the last
+      // lines run close together, a block in the middle of the page
       assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1, 2, 3, 4, 5, 6]);
       assert.deepEqual(v.event.lines.map((l) => l.song), [true, true, true, true, false, false, false]);
       assert.deepEqual(v.event.options.map((o) => o.label), [TEXT.waking.rise, TEXT.waking.sleep]);
