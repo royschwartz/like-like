@@ -109,6 +109,13 @@
    are vertically", November 29). Over the song, the space the notes took: a note was 1.5 of
    the type tall, with a paragraph's gap under it. */
 #event .song.lowered { padding-top: calc(1.5em + var(--ev-gap)); }
+/* Its letters are spaced out by hand ("a w a k e !", November 30): every space of his is
+   kept. At the pages' own size the longest line is wider than the page, so a space is five of
+   the face's eight pixels across, not eight; the type and the lines' heights stay the same. */
+#event .song.lowered .ev-line {
+  white-space: pre-wrap;
+  word-spacing: -.225em;
+}
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }
