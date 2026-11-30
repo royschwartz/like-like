@@ -2,7 +2,8 @@
 #screen {
   /* The game is a phone, upright, 9.5 wide and 20 tall, whatever it is played on ("lock the
      app to the phone dimensions", November 23): as tall as the window and no wider than a
-     phone that tall. A phone narrower than that fills its own screen. */
+     phone that tall. On a phone itself it is as wide as the phone, and only its height gives
+     (the end of this file). */
   --app-h: 100dvh;
   --app-w: min(100vw, calc(var(--app-h) * 9.5 / 20));
   --side-units: 4;
@@ -14,23 +15,27 @@
   --min-control-height: min(32px, calc(var(--app-h) * .065));
   --min-footer: calc(3 * var(--min-control-height) + var(--footer-space));
   --min-log: calc(env(safe-area-inset-top, 0px) + 3 * var(--text-size));
-  /* Make the square as wide as possible with equal space above and below it.
-     Safe insets stay inside those bands so neither shifts the map's center. */
-  --board-side: min(var(--app-w), calc(var(--app-h) - 2 * max(var(--min-footer), var(--min-log))));
-  --room-margin: calc((var(--app-h) - var(--board-side)) / 2);
+  /* The square is as wide as the screen, unless that would leave the log and the buttons
+     less than their least. The space above and below it is equal, until the buttons need
+     more than half: then the log has what is left. Safe insets stay inside those bands so
+     neither shifts the map's center. */
+  --board-side: min(var(--app-w), calc(var(--app-h) - var(--min-footer) - var(--min-log)));
+  --below: max(calc((var(--app-h) - var(--board-side)) / 2), var(--min-footer));
+  --above: calc(var(--app-h) - var(--board-side) - var(--below));
   /* In a phone's browser the room is lifted to the middle of the whole screen (center.js),
      never so far that the log has less than its least. */
-  --lift: max(0px, min(var(--chrome-lift, 0px), calc(var(--room-margin) - var(--min-log))));
-  --control-height: min(max(44px, calc(10 * var(--u))), calc((var(--room-margin) - var(--footer-space)) / 3));
-  width: var(--board-side);
+  --lift: max(0px, min(var(--chrome-lift, 0px), calc(var(--above) - var(--min-log))));
+  --control-height: min(max(44px, calc(10 * var(--u))), calc((var(--below) - var(--footer-space)) / 3));
+  width: var(--app-w);
   height: var(--app-h);
-  /* one column, the square's width: a row too long for it never widens the screen */
+  /* one column, the screen's width: a row too long for it never widens the screen */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: calc(var(--room-margin) - var(--lift)) var(--board-side) calc(var(--control-height) + var(--control-gap)) minmax(0, 1fr);
+  grid-template-rows: calc(var(--above) - var(--lift)) var(--board-side) calc(var(--control-height) + var(--control-gap)) minmax(0, 1fr);
 }
 #map-wrap {
   grid-area: 2 / 1;
-  width: 100%;
+  justify-self: center;
+  width: var(--board-side);
   height: var(--board-side);
 }
 
@@ -415,4 +420,20 @@
 }
 #event[data-id="loot"] .passage:first-child {
   color: color-mix(in srgb, #ff7467 var(--text-brightness, 100%), black);
+}
+
+/* ---------- on a phone ----------
+   The game runs to both sides of the phone, however short the browser's bars leave the page:
+   "Game screen should extend to the ends in terms of width we can shorten it vertically . No
+   vertical bars on the sides" (November 30). The type goes by the width as well, but on a
+   page so short that it would crowd it (under 10 tall for 6 wide), by the height. */
+@media (orientation: portrait) and (max-width: 600px) {
+  #screen {
+    --app-w: 100vw;
+    --w: min(100vw, calc(var(--app-h) * 6 / 10));
+  }
+}
+/* And what is round the game on a phone, either way up, is black like the game. */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 550px) {
+  :root { --around: #000; }
 }
