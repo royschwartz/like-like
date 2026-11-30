@@ -11,16 +11,16 @@
 // Coming and going are worked out from the clock on every frame, never left to a transition,
 // so every variation can be cut short or played again, and a press can move the clock on to
 // the next line ("if the user clicks, the next line automatically comes"). Coming a line at a
-// time, a bar with no line can be put after one of them ("let's put a blank after descend",
-// "this should get the normal length of time a bar gets"). A music note can stand before each
-// line ("maybe also put music notes before the opening lines. (should be per line maybe)"),
-// or where captions put them: it is the game's (esoteric/note.js), a letter wide, and comes
-// and goes as a word of its line, or a letter. Three of the ways never show grey:
+// time, each line has its own wait after the one before it ("shorten the time between descend
+// and find", "increase the time slightly between crown and the next line"). A music note can
+// stand before each line, or where captions put them (note.js; the game has none): it is a
+// letter wide, and comes and goes as a word of its line, or a letter. Three of the ways never
+// show grey:
 // cut, blink, and the two fades of a pattern (dither, an ordered check; dissolve, in no
 // order), whose pattern is laid on the type's own pixels.
 
 import { TEXT } from '../../src/text.js';
-import { noteMark } from '../../esoteric/note.js';
+import { noteMark } from './note.js';
 import { pixelMask } from '../../esoteric/pixels.js';
 
 const CELL = 8; // a letter's width, in pixels of the type
@@ -125,8 +125,8 @@ export function createSong(screen) {
     letters = lines.map((line) => [...line.querySelectorAll('.sg-l')]);
     everything = [...lines, ...words.flat(), ...letters.flat()];
   }
-  // Where the notes go: before each line (the game), at both ends of each with two at the
-  // song's end (as captions mark what is sung), before each and one at the end, or none.
+  // Where the notes go: none (the game), before each line, at both ends of each with two at
+  // the song's end (as captions mark what is sung), or before each and one at the end.
   function setNotes(how) {
     lines.forEach((line, i) => {
       for (const node of Object.values(notes[i])) node.remove();
@@ -363,22 +363,22 @@ export function createSong(screen) {
       const line = nodes[0].closest('.sg-line');
       const head = i > 0 && inOrder && line !== last;
       if (head && s.comes !== 'by line') t += s.pause;
-      // a line at a time: after so many lines, so many bars with no line
-      if (head && s.comes === 'by line' && i === Number(s.restAfter)) t += s.rest * s.apart;
       last = line;
       const group = { nodes, t, head, line: lines.indexOf(line) };
-      t += s.apart;
+      // a line at a time, each has its own wait: to2 is from the first line to the second
+      t += (s.comes === 'by line' && s[`to${i + 2}`]) || s.apart;
       return group;
     });
   }
 
-  // How long coming and going take, in seconds: { there, gone, opening }.
+  // How long coming and going take, in seconds, and when each thing begins to come:
+  // { there, gone, opening, starts }.
   function timeline(s) {
     const groups = groupsFor(s);
     const each = s.each === 'cut' ? 0 : s.takes;
     const opening = s.opens > 0 && targets.some((t) => t.g !== 0 || t.w !== CELL);
     const there = Math.max(groups[groups.length - 1].t + each, opening ? s.after + s.holds + s.opens : 0);
-    return { there, gone: s.leaves === 'cut' ? 0 : s.goes, opening };
+    return { there, gone: s.leaves === 'cut' ? 0 : s.goes, opening, starts: groups.map((g) => g.t) };
   }
 
   function drawIn(a, t) {
@@ -437,7 +437,7 @@ export function createSong(screen) {
   }
 
   // A press while it is coming, the settings' way. The next line: the clock goes on to where
-  // it begins, a rest before it and all, and what was coming above it is that much farther
+  // it begins, however long the wait for it, and what was coming above it is that much farther
   // on. The next, whole: the same, and it and the lines above are all there at once. All of
   // it: everything there. With no line left to begin, all of it.
   function hurry() {
@@ -487,7 +487,6 @@ export function createSong(screen) {
     arriving: () => anim?.kind === 'in',
     leaving: () => anim?.kind === 'out',
     lines,
-    texts: parsed.map((p) => p.words.join(' ')),
     wrap,
   };
 }

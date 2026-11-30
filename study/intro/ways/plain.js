@@ -1,45 +1,33 @@
 // The game today, to compare the others with: plain words in larger type, each line in the
-// middle, where the game puts them, a music note before it; a line at a time, each in hard steps from black, with a
-// bar's rest after the second; a press brings the next line, and when it is all there sends
-// it off (config.js has the numbers). It is also a small example of a way.
+// middle, where the game puts them; a line at a time, each in hard steps from black, with
+// the longest wait after the second; a press brings the next line, and when it is all there
+// sends it off (config.js has the numbers). It is also a small example of a way.
 //
 // A way is `export default { id, name, says, start(kit) }`. start builds what it needs inside
 // kit.stage and returns { length, frame(t), press?(t), leave?, stop?() }: see play.js.
 
 import { CONFIG } from '../../../src/config.js';
-import { noteMark } from '../../../esoteric/note.js';
-import { pixelMask } from '../../../esoteric/pixels.js';
 
 export default {
   id: 'plain',
   name: 'as now',
-  says: 'the game today: a music note and a line at a time, each fading in in hard steps, with a rest after the second. a press brings the next line',
+  says: 'the game today: a line at a time, each fading in in hard steps, with the longest wait after the second. a press brings the next line',
   start(kit) {
-    const { bar, takes, steps, rest, goes } = CONFIG.song;
+    const { gaps, takes, steps, goes } = CONFIG.song;
     const block = document.createElement('div');
     block.style.cssText = `position:absolute;left:0;right:0;top:${20.7 * kit.u + kit.textSize * 1.5}px;text-align:center;white-space:nowrap;line-height:1.42`;
-    // the game's note, ten of the type's pixels square, at the screen's own pixels
-    const note = pixelMask(noteMark, Math.round(kit.textSize * 1.3 * 0.75 * kit.dpr));
     const lines = kit.song.map((line) => {
       const el = document.createElement('div');
       el.textContent = line.text;
       el.style.cssText = `font-size:1.3em;word-spacing:-.3em;margin-bottom:${2.5 * kit.u}px`;
-      const mark = document.createElement('span');
-      mark.style.cssText = `display:inline-block;width:.75em;height:.75em;margin-right:-.15em;background:currentColor;-webkit-mask:${note} center / 100% 100% no-repeat;mask:${note} center / 100% 100% no-repeat;image-rendering:pixelated`;
-      el.prepend(mark, ' ');
       block.append(el);
       return el;
     });
     kit.stage.append(block);
 
-    // when each line begins, a bar apart, with a bar of no line after `rest` of them
+    // when each line begins, its own wait after the one before it
     let at = 0;
-    const starts = lines.map((el, i) => {
-      if (i && i === rest) at += bar;
-      const start = at;
-      at += bar;
-      return start;
-    });
+    const starts = lines.map((el, i) => (at += i ? (gaps[i - 1] ?? gaps[0]) : 0));
     const end = starts[starts.length - 1] + takes;
     // a line, `p` of the way there: one of the steps
     const show = (el, p) => {

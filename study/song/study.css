@@ -30,7 +30,7 @@
 .sg-l { display: inline-block; }
 .sg-l + .sg-l { margin-left: calc(var(--fp) * var(--g, 5)); }
 .sg-word + .sg-word { margin-left: calc(var(--fp) * var(--w, 15) * var(--k, 1)); }
-/* a music note: the game's (esoteric/note.js), ten of the type's pixels square with the note
+/* a music note (note.js), ten of the type's pixels square with the note
    at its left, standing on the line, and a letter's width to what follows */
 .sg-note {
   width: .75em;

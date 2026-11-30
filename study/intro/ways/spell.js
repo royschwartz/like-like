@@ -1,4 +1,4 @@
-// Spelled. The song's last line is "and spell them well", so the song is spelled to you, not
+// Spelled. The song's last line is "spell them well", so the song is spelled to you, not
 // shown: one letter at a time, each as big as the phone. A letter of the face is 7 pixels
 // across and 13 down, very nearly a phone's own shape, so the phone is made one letter of the
 // type, each of its pixels a slab some 57 across. At that size a letter stops being a letter:

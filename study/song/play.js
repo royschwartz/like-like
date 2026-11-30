@@ -11,7 +11,6 @@ import { paintEsoteric } from '../../esoteric/edition.js';
 import { moreMark } from '../../esoteric/more.js';
 import { createStairs } from '../../esoteric/stairs.js';
 import { pixelMask } from '../../esoteric/pixels.js';
-import { noteMark } from '../../esoteric/note.js';
 import { createSong } from './song.js';
 import { createPanel } from './panel.js';
 
@@ -22,7 +21,7 @@ let game = make();
 const first = view(game);
 const size = first.room.size ?? Math.sqrt(first.cells.length);
 const screen = document.getElementById('screen');
-const renderer = createRenderer(document, { cellPainter: paintEsoteric, moreMark, noteMark, size, stairs: createStairs, pixels: pixelMask });
+const renderer = createRenderer(document, { cellPainter: paintEsoteric, moreMark, size, stairs: createStairs, pixels: pixelMask });
 const song = createSong(screen);
 
 let at = null; // 'song', or 'next': the game's second screen
@@ -57,8 +56,7 @@ function read(m) {
   const t = song.timeline(s);
   out.push(`${t.there > 0 ? `all there after ${s1(t.there)}` : 'all there at once'}; ${t.gone > 0 ? `gone ${s1(t.gone)} after a press` : 'gone at a press'}`);
   if (s.comes === 'by line') {
-    const after = song.texts[Number(s.restAfter) - 1];
-    out.push(s.rest > 0 && after ? `a rest of ${s1(s.rest * s.apart)} after “${after}”, with no line` : 'no rest');
+    out.push(`the lines begin at ${t.starts.map((v) => Number(v.toFixed(2))).join(', ')} s`);
   }
   if (s.opens > 0 && !t.opening) out.push('nothing to open: these letters are closed');
   if (panel.asNow && m.game) {

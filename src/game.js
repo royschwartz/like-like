@@ -1931,8 +1931,7 @@ function sayObserved(g, key, o) {
 // g.event: { id: 'toad' | 'dee' | 'bust' | 'memory', passages: [[{ text, song }]], now, over,
 //            cursor, heard (toad: verses heard), memory (memory: its id),
 //            page (waking: which screen), lowered (waking: its song stands lower),
-//            song (waking: its song comes a line at a time; rest, after how many lines a
-//            bar with no line) }
+//            song (waking: its song comes a line at a time) }
 // A passage is a paragraph. A choice puts new passages in place of the old ones, as a
 // page of a Twine story does; `now` is the first passage the latest choice brought.
 
@@ -1946,10 +1945,9 @@ const paragraphs = (lines) => lines.map((line) => [prose(line)]);
 // screen"); after the last you are beside the bed. The first is his song, a line to a
 // paragraph. It had three notes over it ("the first screen is real music notes 3"); they are
 // gone, and its lines stand where they stood under them ("can you remove the notes but keep
-// the lines where they are vertically", November 29): `lowered`. It comes a line at a time,
-// with a bar's rest after "descend descend" ("let's put a blank after descend", "there should
-// be a durational space before find each", November 30): `song`. How it comes is the
-// screen's business (render.js); this only says that it does, and where the rest is.
+// the lines where they are vertically", November 29): `lowered`. It comes a line at a time
+// (November 30): `song`. How it comes, and when each line does, is the screen's business
+// (render.js, by CONFIG.song); this only says that it does.
 const WAKING = ['lines', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
 function wakingPage(page, tried) {
   const w = TEXT.waking;
@@ -1962,7 +1960,7 @@ function wakingPage(page, tried) {
     page,
     passages: song ? lines.map((line) => [sung(line)]) : paragraphs(lines),
     lowered: song,
-    ...(song && { song: { rest: CONFIG.song.rest } }),
+    song,
     now: 0,
     cursor: 0,
   };
@@ -2887,7 +2885,7 @@ export function view(g) {
       lines: e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n }))),
       now: e.now,
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
-      ...(e.song && { song: { ...e.song } }), // its song comes a line at a time, with a rest
+      song: !!e.song, // its song comes a line at a time
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }) })),
       cursor: e.cursor,
     };

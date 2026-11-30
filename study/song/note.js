@@ -1,16 +1,16 @@
-// A music note, for the start of a line that is sung ("maybe also put music notes before the
-// opening lines. (should be per line maybe)", November 30): an eighth note in the type's own
+// A music note, for the start of a line that is sung: an eighth note in the type's own
 // pixels, as wide and as tall as a letter of Crooked Hand, seven by ten, standing on the
-// line. Claude's, until he draws one. Its field is ten pixels square and it is shown .75 of
-// the type across (controls.css), so each of its pixels is one of the type's.
+// line. Claude's. Its field is ten pixels square and it is shown .75 of the type across
+// (study.css), so each of its pixels is one of the type's. The game had one before each line
+// for a while ("maybe also put music notes before the opening lines. (should be per line
+// maybe)", then "remove the notes", November 30); only the song study has it now.
 //
 // How sung words are marked where it is done by rule, captions: a note at the start and at
 // the end of each line of a song, and two at the end of its last (the Described and Captioned
 // Media Program's Captioning Key); or, in British subtitles, a # at the start of each line
-// and at the end of the last. He asked for one before each line, which is what the game has;
-// the song study has the others.
+// and at the end of the last.
 
-import { stamp, inkMask } from './ink.js';
+import { stamp, inkMask } from '../../esoteric/ink.js';
 
 export const NOTE_FIELD = 10;
 const NOTE = `

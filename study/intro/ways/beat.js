@@ -5,8 +5,9 @@
 // standing still where the game puts it. Then the drum knocks once more, and stops.
 //
 // The meter is the song's own: two strong beats to a line, eight in all, evenly spaced.
-//   a-WAKE! SLEE-per / de-SCEND de-SCEND / FIND each CROWN / and SPELL them WELL
-// A word lands on its strong beat; "each", "and" and "them" fall half way between two.
+//   a-WAKE! SLEE-per / de-SCEND de-SCEND / FIND each CROWN / SPELL them WELL
+// A word lands on its strong beat; "each" and "them" fall half way between two. (Its last
+// line began with an "and", half a beat before "spell", until he took it out.)
 //
 // Nothing here is smooth: a frame is the game's 70 ms, every size is a whole number of the
 // type's pixels, and every change is a cut.
@@ -29,10 +30,9 @@ const SCORE = [
   [2, 0, 'c', LEAD + BEAT * 4, 0], //           find
   [2, 1, 'c', LEAD + BEAT * 4 + HALF, 0], //    each
   [2, 2, 'c', LEAD + BEAT * 5, 0], //           crown
-  [3, 0, 'd', LEAD + BEAT * 5 + HALF, 0], //    and
-  [3, 1, 'd', LEAD + BEAT * 6, 0], //           spell
-  [3, 2, 'd', LEAD + BEAT * 6 + HALF, 0], //    them
-  [3, 3, 'd', LEAD + BEAT * 7, 0], //           well
+  [3, 0, 'd', LEAD + BEAT * 6, 0], //           spell
+  [3, 1, 'd', LEAD + BEAT * 6 + HALF, 0], //    them
+  [3, 2, 'd', LEAD + BEAT * 7, 0], //           well
 ];
 const LAST = LEAD + BEAT * 8; // the ninth beat: no word comes, only the knock
 const END = LAST + 3; //         the knock is over, and it rests
@@ -90,9 +90,9 @@ export default {
     const key = (line, word) => line * 16 + word;
     const put = (card, line, word, x, y, s) => cards[card].set(key(line, word), { x, y, s, text: song[line].words[word] });
 
-    // The song is scored for the song he wrote: four lines of two, two, three and four words.
+    // The song is scored for the song he wrote: four lines of two, two, three and three words.
     // If he changes its shape, it is shown plainly, at once, until this is scored again.
-    const scored = song.length === 4 && [2, 2, 3, 4].every((n, i) => song[i].words.length === n);
+    const scored = song.length === 4 && [2, 2, 3, 3].every((n, i) => song[i].words.length === n);
 
     song.forEach((line, i) => {
       let x = blockLeft;

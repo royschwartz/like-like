@@ -4,7 +4,7 @@
 // and the floor goes: the screen itself drops down a shaft, a frame at a time and faster each
 // frame, as a 1986 game scrolls. The second "descend" is passed deeper down, torn off its
 // line by the fall. Then only the walls, for a second. Then the bottom, all at once, with a
-// jolt, and what was always down there: "find each crown / and spell them well". What was
+// jolt, and what was always down there: "find each crown / spell them well". What was
 // said at the top was falling too, slower than you, and it comes down after you and lands on
 // the rest, a thud each. The song comes to rest whole, in order, in a heap at the bottom of a
 // tall dark screen.

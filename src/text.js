@@ -51,7 +51,7 @@ export const TEXT = {
       'awake! sleeper',
       'descend descend',
       'find each crown',
-      'and spell them well',
+      'spell them well',
     ],
     stir: [
       'you stir, caught between two worlds. in one you are lying on a cold hard bed, in the other you are seated at a long table',
