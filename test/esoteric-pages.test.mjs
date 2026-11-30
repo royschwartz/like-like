@@ -176,7 +176,7 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       screen('lines', [], true);
       // every space is his
       assert.deepEqual(w.lines, [
-        'a w a k e !   s l e e p er',
+        'a w a k e !   s l e e p e r',
         'd e s c e n d   d e s c e n d',
         'f i n d    e a c h    c r o w n',
         'a n d   s p e l l   t h e m   w e l l',

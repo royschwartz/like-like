@@ -40,13 +40,13 @@ export const TEXT = {
   // out: "all these breaks are different screens. if there are no options clicking anywhere
   // brings you to the next screen". Each list here is a screen, in order, its paragraphs as he
   // wrote them: his song, its letters spaced out as he typed them (November 30: every space
-  // is his, and is kept; "p er" too); the waking; the voice; your eyes open, and
+  // is his, and is kept); the waking; the voice; your eyes open, and
   // rise, which begins the game beside the bed, or sleep a little longer; then the dream, with
   // its three choices, which all go on the same ("no matter what the choice is it follows this
   // way"); the figure; and awake, beside the bed.
   waking: {
     lines: [
-      'a w a k e !   s l e e p er',
+      'a w a k e !   s l e e p e r',
       'd e s c e n d   d e s c e n d',
       'f i n d    e a c h    c r o w n',
       'a n d   s p e l l   t h e m   w e l l',
