@@ -1,8 +1,9 @@
 // The song study: the screen the game begins on, drawn by the game's own code, with its song
 // taken out and the study's put in its place (song.js), spaced and timed the panel's way.
 // A press when the song is all there sends it off, and the game's next screen comes, drawn by
-// the game; a press there brings the song back. A press while it is coming shows it all.
-// Nothing here changes the game. Every word is his, from text.js.
+// the game; a press there brings the song back. A press while it is coming brings its next
+// line (or, by the panel, all of it). The panel's "as now" is the game as it is; nothing here
+// changes the game. Every word is his, from text.js.
 
 import { newGame, act, view } from '../../src/game.js';
 import { createRenderer } from '../../src/render.js';
@@ -53,6 +54,10 @@ function read(m) {
   out.push(`from ${Math.round(m.top)} to ${Math.round(m.bottom)} px down, of ${Math.round(m.height)}`);
   const t = song.timeline(s);
   out.push(`${t.there > 0 ? `all there after ${s1(t.there)}` : 'all there at once'}; ${t.gone > 0 ? `gone ${s1(t.gone)} after a press` : 'gone at a press'}`);
+  if (s.comes === 'by line') {
+    const after = song.texts[Number(s.restAfter) - 1];
+    out.push(s.rest > 0 && after ? `a rest of ${s1(s.rest * s.apart)} after “${after}”, with no line` : 'no rest');
+  }
   if (s.opens > 0 && !t.opening) out.push('nothing to open: these letters are closed');
   if (panel.asNow && m.game) {
     const off = Math.max(...m.game.flatMap((line, i) => [line.left - m.lines[i].left, line.right - m.lines[i].right, line.top - m.lines[i].top].map(Math.abs)));
@@ -83,7 +88,7 @@ function showNext() {
 function press() {
   if (at === 'next') return showSong(true);
   if (song.leaving()) return;
-  if (song.arriving()) return song.finish();
+  if (song.arriving()) return song.hurry();
   song.leave(panel.settings, showNext);
 }
 

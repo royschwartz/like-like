@@ -109,12 +109,15 @@
    are vertically", November 29). Over the song, the space the notes took: a note was 1.5 of
    the type tall, with a paragraph's gap under it. */
 #event .song.lowered { padding-top: calc(1.5em + var(--ev-gap)); }
-/* Its letters are spaced out by hand ("a w a k e !", November 30): every space of his is
-   kept. At the pages' own size the longest line is wider than the page, so a space is five of
-   the face's eight pixels across, not eight; the type and the lines' heights stay the same. */
+/* It is plain words in larger type, each line in the middle of the page ("ok I kind of like
+   this", November 30, his settings in the song study: closed, large, type size 130%, between
+   words 4 px, lined up centred): the type 1.3 of the pages', and a space between words four
+   of the face's eight pixels across. (For a day its letters were spaced out by hand, "a w a
+   k e !", and its lines in line at the left.) How it comes, a line at a time, is render.js's. */
 #event .song.lowered .ev-line {
-  white-space: pre-wrap;
-  word-spacing: -.225em;
+  font-size: 1.3em;
+  text-align: center;
+  word-spacing: -.3em;
 }
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */

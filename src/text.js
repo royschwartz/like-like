@@ -39,17 +39,18 @@ export const TEXT = {
   // the game begins in bed. Since November 29 the waking is a screen at a time, as he laid it
   // out: "all these breaks are different screens. if there are no options clicking anywhere
   // brings you to the next screen". Each list here is a screen, in order, its paragraphs as he
-  // wrote them: his song, its letters spaced out as he typed them (November 30: every space
-  // is his, and is kept); the waking; the voice; your eyes open, and
+  // wrote them: his song, as plain words (November 30: he typed its letters spaced out, then
+  // chose plain words in larger type in the song study; the "!" is his, and stays); the
+  // waking; the voice; your eyes open, and
   // rise, which begins the game beside the bed, or sleep a little longer; then the dream, with
   // its three choices, which all go on the same ("no matter what the choice is it follows this
   // way"); the figure; and awake, beside the bed.
   waking: {
     lines: [
-      'a w a k e !   s l e e p e r',
-      'd e s c e n d   d e s c e n d',
-      'f i n d    e a c h    c r o w n',
-      'a n d   s p e l l   t h e m   w e l l',
+      'awake! sleeper',
+      'descend descend',
+      'find each crown',
+      'and spell them well',
     ],
     stir: [
       'you stir, caught between two worlds. in one you are lying on a cold hard bed, in the other you are seated at a long table',

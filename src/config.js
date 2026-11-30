@@ -111,4 +111,10 @@ export const CONFIG = {
   // Esoteric: holding wait waits once, then again after firstMs, then every everyMs, until
   // you let go or something happens.
   holdWait: { firstMs: 400, everyMs: 220 },
+  // Esoteric: the song the game begins with comes a line at a time (November 30, his settings
+  // in the song study, in seconds). bar: from one line to the next. takes: how long a line
+  // takes to come, in `steps` hard steps from black. rest: after this many of its lines, a
+  // bar with no line ("let's put a blank after descend", "this should get the normal length
+  // of time a bar gets"). goes: how long the song takes to go at a press, in the same steps.
+  song: { bar: 1.61, takes: 3.65, steps: 16, rest: 2, goes: 0.45 },
 };

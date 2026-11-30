@@ -174,13 +174,11 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // his song, with no notes over it, standing where it stood under them ("remove the notes
       // but keep the lines where they are vertically"); then the waking a screen at a time
       screen('lines', [], true);
-      // every space is his
-      assert.deepEqual(w.lines, [
-        'a w a k e !   s l e e p e r',
-        'd e s c e n d   d e s c e n d',
-        'f i n d    e a c h    c r o w n',
-        'a n d   s p e l l   t h e m   w e l l',
-      ]);
+      // plain words, as he chose them in the song study, with his "!"
+      assert.deepEqual(w.lines, ['awake! sleeper', 'descend descend', 'find each crown', 'and spell them well']);
+      // it comes a line at a time, with a bar's rest after "descend descend" ("let's put a
+      // blank after descend", November 30); no other screen does
+      assert.deepEqual(view(g).event.song, { rest: 2 });
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
       assert.equal(currentRoom(g).style, 'tiled');

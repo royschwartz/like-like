@@ -253,7 +253,7 @@ function turn(repeated) {
   if (inPanel) return false;
   const { event, menu } = view(game);
   if (!event || event.options.length || menu) return false;
-  if (!repeated && !renderer.busy()) run({ type: 'next' });
+  if (!repeated) renderer.goOn(() => run({ type: 'next' }));
   return true;
 }
 

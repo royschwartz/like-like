@@ -71,6 +71,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   let eventKey = null; // what the event panel last showed
   let eventDrawn = { sig: null, texts: [] }; // the open event, and the text of each passage drawn
   let passageTimer = null;
+  let sung = null; // the song a page begins with, while it comes and goes (songComes)
   let linksKey = null;
   let roomKey = null;
   let canBlink = false;
@@ -667,9 +668,113 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     return out;
   }
 
+  // --- the song the game begins with: a line at a time, each in hard steps from black ---
+  // (November 30: "ok I kind of like this", his settings in the song study; the numbers are
+  // CONFIG.song.) A bar after the line before it, each line begins; after `rest` of them, a
+  // bar with no line ("let's put a blank after descend", "this should get the normal length
+  // of time a bar gets", "there should be a durational space before find each"). All of it
+  // is worked out from the clock on every frame, so a press can move the clock on: "if the
+  // user clicks, the next line automatically comes".
+  const SONG = CONFIG.song;
+  const seconds = () => win.performance.now() / 1000;
+
+  // Line `i`, `p` of the way there: under 0 not there, 1 and over all there, and between
+  // them one of the steps.
+  function songStep(a, i, p) {
+    const n = SONG.steps;
+    const k = p >= 1 ? n : p < 0 ? 0 : Math.floor(p * n);
+    if (a.shown[i] === k) return;
+    a.shown[i] = k;
+    const st = a.els[i].style;
+    st.visibility = k ? '' : 'hidden';
+    st.opacity = k && k < n ? String(k / n) : '';
+  }
+
+  function songFrame() {
+    const a = sung;
+    if (!a) return;
+    if (a.t0 === null) a.t0 = seconds(); // it begins when the page is first shown
+    const t = seconds() - a.t0;
+    if (a.kind === 'in') {
+      const there = t >= a.end;
+      a.els.forEach((el, i) => songStep(a, i, there ? 1 : (t - a.starts[i]) / SONG.takes));
+      if (there) {
+        a.kind = 'there';
+        return;
+      }
+    } else if (a.kind === 'out') {
+      const gone = t >= SONG.goes;
+      a.els.forEach((el, i) => songStep(a, i, gone ? -1 : 1 - t / SONG.goes));
+      if (gone) {
+        a.kind = 'gone';
+        a.then();
+        if (sung === a) stopSong(); // nothing came in its place: it is there again
+        return;
+      }
+    } else return;
+    a.raf = win.requestAnimationFrame(songFrame);
+  }
+
+  function stopSong() {
+    if (!sung) return;
+    win.cancelAnimationFrame(sung.raf);
+    sung.els.forEach((el, i) => songStep(sung, i, 1));
+    sung = null;
+  }
+
+  // The song's lines, `els`, begin to come. Where there are no frames to draw on, it is
+  // there at once.
+  function songComes(els, rest) {
+    stopSong();
+    if (!els.length || !win.requestAnimationFrame || !win.performance || !(SONG.takes > 0)) return;
+    let t = 0;
+    const starts = els.map((el, i) => {
+      if (i && i === rest) t += SONG.bar; // the bar with no line
+      const at = t;
+      t += SONG.bar;
+      return at;
+    });
+    sung = { els, starts, end: starts[starts.length - 1] + SONG.takes, kind: 'in', t0: null, shown: [], raf: 0, then: null };
+    els.forEach((el, i) => songStep(sung, i, -1));
+    sung.raf = win.requestAnimationFrame(songFrame);
+  }
+
+  // A press while it is coming: the clock goes on to where the next line begins, a rest
+  // before it and all; with every line begun, to the end.
+  function songNext() {
+    const a = sung;
+    const t = a.t0 === null ? 0 : seconds() - a.t0;
+    const next = a.starts.find((at) => at > t + 0.001);
+    a.t0 = seconds() - (next ?? a.end);
+    win.cancelAnimationFrame(a.raf);
+    songFrame();
+  }
+
+  // A press when it is all there: it goes, in the same steps, and `then`.
+  function songGoes(then) {
+    const a = sung;
+    a.kind = 'out';
+    a.t0 = seconds();
+    a.then = then;
+    a.raf = win.requestAnimationFrame(songFrame);
+  }
+
+  // A press anywhere, or a key, on a screen with no choices: `then` goes on to the next
+  // screen ("if there are no options clicking anywhere brings you to the next screen"), once
+  // this one is all there. A song still coming brings its next line instead, and one that is
+  // all there goes first.
+  function goOn(then) {
+    if (passageTimer !== null || stairs?.playing()) return;
+    if (sung?.kind === 'in') return songNext();
+    if (sung?.kind === 'there' && SONG.goes > 0) return songGoes(then);
+    if (sung) return; // going
+    then();
+  }
+
   function drawEvent(event) {
     if (!eventEl) return;
     if (!event) {
+      stopSong();
       eventEl.hidden = true;
       eventKey = null;
       eventDrawn = { sig: null, texts: [] };
@@ -679,6 +784,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     const key = JSON.stringify([event.id, event.now, lines]);
     if (key === eventKey) return;
     stopPassages();
+    stopSong();
     eventKey = key;
     setAttr(eventEl, 'data-id', event.id);
     const groups = [];
@@ -740,6 +846,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       }
     });
     if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
+    // the song this page begins with, a line at a time
+    const first = paceChoices && event.song && from === 0 ? eventLines.querySelector('.song') : null;
+    if (first) songComes([...first.children], event.song.rest);
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
   }
@@ -879,8 +988,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   }
 
   // Ignore presses until the stairs finish or the event choices appear.
-  return { draw, timing, showAim, clearAim, flashAim, showLook, dropLook, busy: () => passageTimer !== null || !!stairs?.playing(), stairs, destroy() {
+  return { draw, timing, showAim, clearAim, flashAim, showLook, dropLook, goOn, busy: () => passageTimer !== null || !!stairs?.playing(), stairs, destroy() {
     stopPassages();
+    stopSong();
     if (stairs) stairs.stop();
     clearTimeout(blinkNext);
     if (marks) marks.destroy();

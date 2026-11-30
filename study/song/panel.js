@@ -1,68 +1,76 @@
 // The song study's panel. Two things are chosen apart: how the song is spaced, and how it
-// comes and goes. Each has its variations, and each variation its own sliders, kept in
+// comes and goes. The first of each, "as now", is the game as it is. Each has its variations, and each variation its own sliders, kept in
 // localStorage. On a phone the whole screen is the game's: two thin rows at the very top step
 // through the variations, play it again and open the settings over the bottom half. While a
 // slider is held, only that slider shows. On a wide screen the panel stays open beside the game.
 
-const KEY = 'likelike.study.song.1';
+const KEY = 'likelike.study.song.2';
 
-// How it is spaced: the game today.
+// How it is spaced: the game today (November 30, the settings he sent: closed, large).
 export const LOOK = {
-  letters: 5, //      between letters, in pixels of the type (a letter is 8 wide)
-  words: 15, //       between words, the same
-  gaps: 'as typed', // as typed: his third line has a space more between its words; or even
+  letters: 0, //      between letters, in pixels of the type (a letter is 8 wide)
+  words: 4, //        between words, the same
   spaced: 'all four', // which lines are spaced out; the others are plain words
-  size: 100, //       the type, % of the pages'
+  size: 130, //       the type, % of the pages'
   lines: 1, //        the space between lines, times the game's
-  lined: 'block', //  block (in the middle, lines in line at the left), centred, left, one width
+  lined: 'centred', // centred, block (in the middle, lines in line at the left), left, one width
   stands: 'as now', // as now, middle (of the screen), or set by `down`
   down: 30, //        set: the song's middle, % down the screen
 };
 
-// How it comes and goes: the game today.
+// How it comes and goes: the game today (the settings he sent, and the rest he asked for).
 export const COME = {
-  comes: 'at once', // at once, by line, by word, by letter
+  comes: 'by line', // at once, by line, by word, by letter
   order: 'in order', // or scattered
-  each: 'cut', //     how each one comes: cut, fade, steps, dither, dissolve, blink
+  each: 'steps', //   how each one comes: cut, fade, steps, dither, dissolve, blink
   after: 0, //        seconds of black before the first
-  apart: 0.5, //      seconds from one to the next
-  takes: 1.2, //      seconds each takes to come
-  steps: 4, //        steps of a stepped fade or a pattern; blinks of a blink
+  apart: 1.61, //     seconds from one to the next: a bar
+  takes: 3.65, //     seconds each takes to come
+  steps: 16, //       steps of a stepped fade or a pattern; blinks of a blink
+  rest: 1, //         by line: bars with no line ("let's put a blank after descend")
+  restAfter: '2', //  after which line
+  press: 'next line', // a press while it is coming brings: next line; next, whole; all of it
   pause: 0, //        seconds more at the end of a line (by word, by letter)
   opens: 0, //        seconds the letters take to move apart from plain words (0: they don't)
   holds: 0.5, //      seconds the plain words hold before they open
-  leaves: 'cut', //   how it goes when you press: cut, fade, steps, dither, dissolve
-  goes: 0.8, //       seconds it takes to go
+  leaves: 'steps', // how it goes when you press: cut, fade, steps, dither, dissolve
+  goes: 0.45, //      seconds it takes to go
 };
 
 export const LOOKS = [
-  { id: 'now', name: 'as now', says: 'the game today. a letter is 8 pixels of the type wide, with 5 between letters and 15 between words', set: {} },
-  { id: 'closed', name: 'closed', says: 'no space between the letters: plain words, with the !', set: { letters: 0, words: 8, gaps: 'even' } },
-  { id: 'air', name: 'a little air', says: 'the letters a little apart: 2 pixels', set: { letters: 2, words: 12 } },
-  { id: 'wide', name: 'wide', says: 'a whole space between letters, as you typed it, in smaller type so it fits', set: { letters: 8, words: 24, size: 86 } },
-  { id: 'first', name: 'first line only', says: 'only the first line is spaced out. the other three are plain words', set: { spaced: 'first only' } },
+  { id: 'now', name: 'as now', says: 'the game today: plain words in larger type, each line in the middle. a letter is 8 pixels of the type wide, and a space 4', set: {} },
+  { id: 'smaller', name: 'smaller', says: 'the same at the pages’ own size', set: { size: 100 } },
+  { id: 'larger', name: 'larger', says: 'larger still', set: { size: 150 } },
+  { id: 'block', name: 'a block', says: 'the lines in line at the left, and the block in the middle', set: { lined: 'block' } },
   { id: 'width', name: 'one width', says: 'every line stretched to the width of the longest', set: { lined: 'one width' } },
-  { id: 'centred', name: 'centred', says: 'each line in the middle, not in line at the left', set: { lined: 'centred' } },
+  { id: 'air', name: 'a little air', says: 'the letters a little apart: 2 pixels', set: { letters: 2, words: 12, size: 110 } },
+  { id: 'spaced', name: 'spaced out', says: 'as it was for a day: the letters 5 pixels apart and the words 15, at the pages’ size', set: { letters: 5, words: 15, size: 100, lined: 'block' } },
+  { id: 'first', name: 'first line only', says: 'only the first line is spaced out. the other three are plain words', set: { letters: 5, words: 15, spaced: 'first only', size: 100 } },
   { id: 'apart', name: 'lines apart', says: 'three times the space between the lines', set: { lines: 3 } },
   { id: 'middle', name: 'in the middle', says: 'the song in the middle of the screen', set: { stands: 'middle' } },
-  { id: 'large', name: 'closed, large', says: 'plain words in larger type', set: { letters: 0, words: 8, gaps: 'even', size: 130 } },
 ];
 
+// How it came and went before November 30: what the older variations were made on.
+const WAS = { comes: 'at once', each: 'cut', apart: 0.5, takes: 1.2, steps: 4, leaves: 'cut', goes: 0.8 };
+const was = (set) => ({ ...WAS, ...set });
+
 export const COMES = [
-  { id: 'once', name: 'at once', says: 'the game today: all there at once, and gone at a press', set: {} },
-  { id: 'lines', name: 'line by line', says: 'a line, then the next', set: { comes: 'by line', apart: 0.7 } },
-  { id: 'typed', name: 'typed', says: 'a letter at a time, with a rest at the end of a line', set: { comes: 'by letter', apart: 0.05, pause: 0.3 } },
-  { id: 'scattered', name: 'scattered', says: 'a letter at a time, in no order', set: { comes: 'by letter', order: 'scattered', apart: 0.04 } },
-  { id: 'blink', name: 'blink', says: 'each line blinks in, as a new line in the log does', set: { comes: 'by line', each: 'blink', apart: 0.6, takes: 0.4, steps: 2 } },
-  { id: 'fade', name: 'fade', says: 'the whole song fades in, and fades out at a press', set: { each: 'fade', takes: 1.6, leaves: 'fade' } },
-  { id: 'fadelines', name: 'fade, by line', says: 'each line fades in, the next starting before the last is done', set: { comes: 'by line', each: 'fade', apart: 0.8, takes: 1.4, leaves: 'fade' } },
-  { id: 'fadeletters', name: 'fade, by letter', says: 'the letters fade in one after another, like a wave', set: { comes: 'by letter', each: 'fade', apart: 0.04, takes: 0.7, leaves: 'fade' } },
-  { id: 'steps', name: 'fade in steps', says: 'a fade in four hard steps of grey', set: { each: 'steps', takes: 0.6, steps: 4, leaves: 'steps', goes: 0.45 } },
-  { id: 'dither', name: 'dither', says: 'a fade with no grey: a checked pattern fills in, in hard steps', set: { each: 'dither', takes: 0.9, steps: 8, leaves: 'dither', goes: 0.6 } },
-  { id: 'dissolve', name: 'dissolve', says: 'a fade with no grey: the pixels come a few at a time, in no order', set: { each: 'dissolve', takes: 1.4, steps: 16, leaves: 'dissolve' } },
-  { id: 'dissolvelines', name: 'dissolve, by line', says: 'each line dissolves in, then the next', set: { comes: 'by line', each: 'dissolve', apart: 0.7, takes: 1, steps: 12, leaves: 'dissolve' } },
-  { id: 'opens', name: 'opens out', says: 'plain words at first. then the letters move apart, a pixel at a time', set: { opens: 1.2 } },
-  { id: 'fadeopen', name: 'fade and open', says: 'fades in while the letters move apart', set: { each: 'fade', takes: 1.8, opens: 1.8, holds: 0, leaves: 'fade' } },
+  { id: 'now', name: 'as now', says: 'the game today: a line at a time, each in sixteen hard steps from black, with a bar’s rest after the second', set: {} },
+  { id: 'norest', name: 'no rest', says: 'the same with no rest: each line a bar after the one before', set: { rest: 0 } },
+  { id: 'once', name: 'at once', says: 'as it was: all there at once, and gone at a press', set: was({}) },
+  { id: 'lines', name: 'line by line', says: 'a line, then the next, each whole', set: was({ comes: 'by line', apart: 0.7 }) },
+  { id: 'typed', name: 'typed', says: 'a letter at a time, with a rest at the end of a line', set: was({ comes: 'by letter', apart: 0.05, pause: 0.3 }) },
+  { id: 'scattered', name: 'scattered', says: 'a letter at a time, in no order', set: was({ comes: 'by letter', order: 'scattered', apart: 0.04 }) },
+  { id: 'blink', name: 'blink', says: 'each line blinks in, as a new line in the log does', set: was({ comes: 'by line', each: 'blink', apart: 0.6, takes: 0.4, steps: 2 }) },
+  { id: 'fade', name: 'fade', says: 'the whole song fades in, and fades out at a press', set: was({ each: 'fade', takes: 1.6, leaves: 'fade' }) },
+  { id: 'fadelines', name: 'fade, by line', says: 'each line fades in, the next starting before the last is done', set: was({ comes: 'by line', each: 'fade', apart: 0.8, takes: 1.4, leaves: 'fade' }) },
+  { id: 'fadeletters', name: 'fade, by letter', says: 'the letters fade in one after another, like a wave', set: was({ comes: 'by letter', each: 'fade', apart: 0.04, takes: 0.7, leaves: 'fade' }) },
+  { id: 'steps', name: 'fade in steps', says: 'the whole song in four hard steps of grey', set: was({ each: 'steps', takes: 0.6, steps: 4, leaves: 'steps', goes: 0.45 }) },
+  { id: 'dither', name: 'dither', says: 'a fade with no grey: a checked pattern fills in, in hard steps', set: was({ each: 'dither', takes: 0.9, steps: 8, leaves: 'dither', goes: 0.6 }) },
+  { id: 'dissolve', name: 'dissolve', says: 'a fade with no grey: the pixels come a few at a time, in no order', set: was({ each: 'dissolve', takes: 1.4, steps: 16, leaves: 'dissolve' }) },
+  { id: 'dissolvelines', name: 'dissolve, by line', says: 'each line dissolves in, then the next', set: was({ comes: 'by line', each: 'dissolve', apart: 0.7, takes: 1, steps: 12, leaves: 'dissolve' }) },
+  { id: 'opens', name: 'opens out', says: 'plain words at first. then the letters move apart, a pixel at a time (with a spacing that has them apart)', set: was({ opens: 1.2 }) },
+  { id: 'fadeopen', name: 'fade and open', says: 'fades in while the letters move apart (with a spacing that has them apart)', set: was({ each: 'fade', takes: 1.8, opens: 1.8, holds: 0, leaves: 'fade' }) },
 ];
 
 const RANGES = {
@@ -75,6 +83,7 @@ const RANGES = {
   apart: { min: 0, max: 2, step: 0.01 },
   takes: { min: 0.05, max: 4, step: 0.05 },
   steps: { min: 2, max: 16, step: 1 },
+  rest: { min: 0, max: 4, step: 0.25 },
   pause: { min: 0, max: 2, step: 0.05 },
   opens: { min: 0, max: 4, step: 0.1 },
   holds: { min: 0, max: 3, step: 0.1 },
@@ -82,13 +91,14 @@ const RANGES = {
 };
 
 const CHOICES = {
-  gaps: ['as typed', 'even'],
   spaced: ['all four', 'first only'],
   lined: ['block', 'centred', 'left', 'one width'],
   stands: ['as now', 'middle', 'set'],
   comes: ['at once', 'by line', 'by word', 'by letter'],
   order: ['in order', 'scattered'],
   each: ['cut', 'fade', 'steps', 'dither', 'dissolve', 'blink'],
+  restAfter: ['1', '2', '3'],
+  press: ['next line', 'next, whole', 'all of it'],
   leaves: ['cut', 'fade', 'steps', 'dither', 'dissolve'],
 };
 
@@ -97,7 +107,7 @@ const valid = (key, v) => (RANGES[key] ? (Number.isFinite(v) ? clamp(v, RANGES[k
 
 // What is kept: which two variations, and what was changed in each. { look, come, looks, comes }
 function load() {
-  const kept = { look: 'now', come: 'once', looks: {}, comes: {} };
+  const kept = { look: 'now', come: 'now', looks: {}, comes: {} };
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -220,7 +230,7 @@ export function createPanel({ screen, onChange, onAgain }) {
       row,
       draw(s) {
         input.value = s[key];
-        value.textContent = show(s[key]);
+        value.textContent = show(s[key], s);
       },
     });
     return row;
@@ -276,7 +286,6 @@ export function createPanel({ screen, onChange, onAgain }) {
     lookSays,
     slider('letters', 'between letters', px),
     slider('words', 'between words', px),
-    segments('gaps', 'word gaps'),
     segments('spaced', 'spaced lines'),
     slider('size', 'type size', (v) => `${v}%`),
     slider('lines', 'between lines', times),
@@ -293,6 +302,9 @@ export function createPanel({ screen, onChange, onAgain }) {
     slider('apart', 'one to the next', sec),
     slider('takes', 'each takes', sec),
     slider('steps', 'steps or blinks', String),
+    slider('rest', 'a rest of', (v) => `${v} bar${v === 1 ? '' : 's'}`),
+    segments('restAfter', 'after line'),
+    segments('press', 'a press brings'),
     slider('pause', 'rest at a line’s end', sec),
     slider('opens', 'letters open over', sec),
     slider('holds', 'closed for, first', sec),
@@ -324,6 +336,9 @@ export function createPanel({ screen, onChange, onAgain }) {
       apart: some,
       takes: s.each !== 'cut',
       steps: stepped(s.each) || stepped(s.leaves),
+      rest: s.comes === 'by line',
+      restAfter: s.comes === 'by line' && s.rest > 0,
+      press: some && s.order === 'in order',
       pause: some && s.comes !== 'by line' && s.order === 'in order',
       holds: s.opens > 0,
       goes: s.leaves !== 'cut',

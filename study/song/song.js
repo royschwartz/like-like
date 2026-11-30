@@ -2,13 +2,17 @@
 // of the game's own, so their spacing and the way they come and go can be tried. Nothing here
 // changes the game.
 //
-// His lines are typed with their letters spaced out ("a w a k e !   s l e e p e r"). Here each
-// is read back into its words and letters, and the spaces are drawn, so a slider can set them:
-// so many pixels of the type between letters and between words. A letter of Crooked Hand is 8
-// of its own pixels wide, and a pixel is .075 of its size.
+// His lines are plain words ("awake! sleeper"; for a day he typed their letters spaced out,
+// "a w a k e !   s l e e p e r", and either is read). Here each is taken into its words and
+// letters, and the spaces are drawn, so a slider can set them: so many pixels of the type
+// between letters and between words. A letter of Crooked Hand is 8 of its own pixels wide, and
+// a pixel is .075 of its size.
 //
 // Coming and going are worked out from the clock on every frame, never left to a transition,
-// so every variation can be cut short or played again. Three of the ways never show grey:
+// so every variation can be cut short or played again, and a press can move the clock on to
+// the next line ("if the user clicks, the next line automatically comes"). Coming a line at a
+// time, a bar with no line can be put after one of them ("let's put a blank after descend",
+// "this should get the normal length of time a bar gets"). Three of the ways never show grey:
 // cut, blink, and the two fades of a pattern (dither, an ordered check; dissolve, in no
 // order), whose pattern is laid on the type's own pixels.
 
@@ -85,7 +89,6 @@ export function createSong(screen) {
   wrap.append(song);
 
   const parsed = TEXT.waking.lines.map(parse);
-  const least = Math.min(3, ...parsed.flatMap((p) => p.gaps));
   const lines = parsed.map((p) => {
     const line = el('div', 'sg-line');
     p.words.forEach((word) => {
@@ -163,10 +166,8 @@ export function createSong(screen) {
     song.style.setProperty('--sg-size', String(s.size / 100));
     song.style.setProperty('--sg-lines', String(s.lines));
     song.dataset.lined = s.lined;
-    const even = s.gaps !== 'as typed';
     targets = parsed.map((p, i) => {
       const spaced = s.spaced === 'all four' || i === 0;
-      p.gaps.forEach((typed, k) => words[i][k + 1].style.setProperty('--k', String(even ? 1 : typed / least)));
       return { g: spaced ? s.letters : 0, w: spaced ? s.words : CELL };
     });
     // every line as wide as the widest: its gaps stretched, letters and words alike
@@ -174,7 +175,7 @@ export function createSong(screen) {
       const count = parsed.map((p) => ({
         letters: p.words.join('').length,
         inner: p.words.reduce((n, w) => n + w.length - 1, 0),
-        between: p.gaps.reduce((n, typed) => n + (even ? 1 : typed / least), 0),
+        between: p.gaps.length,
       }));
       const stretch = (i) => count[i].inner * targets[i].g + count[i].between * targets[i].w;
       const widest = Math.max(...targets.map((t, i) => count[i].letters * CELL + stretch(i)));
@@ -305,7 +306,8 @@ export function createSong(screen) {
 
   // ---- coming and going ------------------------------------------------------------------
 
-  // What comes together, in turn, each with the second it starts.
+  // What comes together, in turn, each with the second it starts, the line it is of, and
+  // whether it is the first of a line after the first (`head`: what a press brings).
   function groupsFor(s) {
     let groups;
     if (s.comes === 'by line') groups = lines.map((line) => [line]);
@@ -318,9 +320,12 @@ export function createSong(screen) {
     let last = null;
     return groups.map((nodes, i) => {
       const line = nodes[0].closest('.sg-line');
-      if (i && inOrder && s.comes !== 'by line' && line !== last) t += s.pause;
+      const head = i > 0 && inOrder && line !== last;
+      if (head && s.comes !== 'by line') t += s.pause;
+      // a line at a time: after so many lines, so many bars with no line
+      if (head && s.comes === 'by line' && i === Number(s.restAfter)) t += s.rest * s.apart;
       last = line;
-      const group = { nodes, t };
+      const group = { nodes, t, head, line: lines.indexOf(line) };
       t += s.apart;
       return group;
     });
@@ -339,7 +344,8 @@ export function createSong(screen) {
     const { s } = a;
     setGaps(a.opening ? clamp01((t - s.after - s.holds) / s.opens) : 1);
     for (const group of a.groups) {
-      const p = s.each === 'cut' ? (t >= group.t ? 1 : -1) : (t - group.t) / s.takes;
+      let p = s.each === 'cut' ? (t >= group.t ? 1 : -1) : (t - group.t) / s.takes;
+      if (group.line <= (a.whole ?? -1)) p = 1; // a press brought it whole
       for (const node of group.nodes) apply(node, s.each, p, s.steps);
     }
   }
@@ -389,6 +395,27 @@ export function createSong(screen) {
     anim.raf = requestAnimationFrame(frame);
   }
 
+  // A press while it is coming, the settings' way. The next line: the clock goes on to where
+  // it begins, a rest before it and all, and what was coming above it is that much farther
+  // on. The next, whole: the same, and it and the lines above are all there at once. All of
+  // it: everything there. With no line left to begin, all of it.
+  function hurry() {
+    const a = anim;
+    if (a?.kind !== 'in') return;
+    const { s } = a;
+    const t = (performance.now() - a.t0) / 1000;
+    const next = s.press === 'all of it' ? null : a.groups.find((g) => g.head && g.t > t + 0.001);
+    const whole = s.press === 'next, whole';
+    if (!next || (whole && next.line === lines.length - 1)) {
+      settle();
+      a.then?.();
+      return;
+    }
+    a.t0 = performance.now() - next.t * 1000;
+    if (whole) a.whole = next.line;
+    drawIn(a, next.t);
+  }
+
   // The song goes, the settings' way; `then` once it has.
   function leave(s, then) {
     settle();
@@ -415,9 +442,11 @@ export function createSong(screen) {
     still,
     timeline,
     finish: settle,
+    hurry,
     arriving: () => anim?.kind === 'in',
     leaving: () => anim?.kind === 'out',
     lines,
+    texts: parsed.map((p) => p.words.join(' ')),
     wrap,
   };
 }

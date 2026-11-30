@@ -249,11 +249,13 @@ function waited(action) {
 }
 
 // A press anywhere, or a key, on a screen with no choices: on to the next screen, once this
-// one is all there (a key held down goes no farther). False on any other screen.
+// one is all there (a key held down goes no farther). The song the game begins with brings
+// its next line at a press while it is coming, and goes before the next screen comes
+// (render.js). False on any other screen.
 function turn(repeated) {
   const { event, menu } = view(game);
   if (!event || event.options.length || menu) return false;
-  if (!repeated && !renderer.busy()) run({ type: 'next' });
+  if (!repeated) renderer.goOn(() => run({ type: 'next' }));
   return true;
 }
 
