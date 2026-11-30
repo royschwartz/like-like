@@ -60,7 +60,7 @@ export const TEXT = {
     escape: 'escape',
     fight: 'fight back',
     accept: 'accept the finger',
-    figure: ["this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike"],
+    figure: ["this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air"],
     awake: ['all enter you and you gasp with the weight', 'then you realize you are awake'],
   },
   repeated: (text, count) => `${text} ×${count > 9 ? '?' : count}`,
