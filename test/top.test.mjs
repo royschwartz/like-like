@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, playerDamage } from '../src/game.js';
 import { TOP_FLOOR } from '../src/gen.js';
 import { paintEsoteric } from '../esoteric/edition.js';
-import { holeMask, symbolMask } from '../esoteric/symbols.js';
+import { holeMask, symbolMask, drawn, HOLE } from '../esoteric/symbols.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { putToad } from './helpers.mjs';
@@ -53,12 +53,17 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.notEqual(bed.mask, chest.mask);
   assert.match(decodeURIComponent(bed.mask), /crispEdges/);
   // "the bed and chest are swapped" (November 29): the bed is his small box with panels, 75 by
-  // 37; the chest the box from his first drawing, 59 by 49
-  assert.deepEqual(inkBox(bed.mask), [75, 37]);
-  assert.deepEqual(inkBox(chest.mask), [59, 49]);
-  // the hole, Claude's: one bit, 58 by 28, finer than the old ring's square of 36
+  // 37; the chest the box from his first drawing, 59 by 49. Kept as he drew them, and shown
+  // three of his pixels to one ("make things more low res in the chamber"): 25 by 13, 21 by 16
+  const size = (rows) => [Math.max(...rows.trim().split('\n').map((row) => row.length)), rows.trim().split('\n').length];
+  assert.deepEqual(size(drawn.bed), [75, 37]);
+  assert.deepEqual(size(drawn.chest), [59, 49]);
+  assert.deepEqual(inkBox(bed.mask), [25, 13]);
+  assert.deepEqual(inkBox(chest.mask), [21, 16]);
+  // the hole, Claude's: one bit, drawn 58 by 28 and shown 20 by 10
   const hole = paintEsoteric(v.cells[TOP_FLOOR.hole.y * 7 + TOP_FLOOR.hole.x], TOP_FLOOR.hole.x, TOP_FLOOR.hole.y, env);
-  assert.deepEqual(inkBox(hole.mask), [58, 28]);
+  assert.deepEqual(size(HOLE), [58, 28]);
+  assert.deepEqual(inkBox(hole.mask), [20, 10]);
   // holding on them: their names; on the floor, its tiles
   act(g, { type: 'observe', x: TOP_FLOOR.bed.x, y: TOP_FLOOR.bed.y });
   assert.equal(g.log.at(-1).text, TEXT.readout.who.bed);
@@ -533,5 +538,95 @@ test('a wall’s corner is a portion of the wall, never stretched: the same pixe
       assert.equal(corner[r][c], fromUpright || fromAcross, `corner ${x},${y} at ${c},${r}`);
     }
     assert.ok(corner.flat().some(Boolean), 'the corner has ink');
+  }
+});
+
+test('the top room is shown three of his pixels to one, one bit, a square 32 across as the caves’ are', async () => {
+  // "make things more low res in the chamber matching the style better", "don't redo my art to
+  // any substantive degree, but just change the resolution and such", "make the liner thicker",
+  // "keep the images 1 bit or close to that, no blurring" (November 29)
+  const { COARSE, coarsen, changed, inkRows } = await import('../esoteric/coarse.js');
+  const { drawnItems, shownDrawing, itemMask } = await import('../esoteric/symbols.js');
+  const { wallGrid, shownWall, tileGrid, shownTile, tileWay, terrainMask } = await import('../esoteric/terrain.js');
+  assert.equal(COARSE, 3);
+  const [N, E, S, W] = [1, 2, 4, 8];
+  const ink = (g) => g.flat().filter(Boolean).length;
+
+  // every drawing of the room is on a square of 32, as the caves' walls and dots are
+  const cells = Array.from({ length: 49 }, (_, i) => ({ t: i % 7 === 0 || i % 7 === 6 || i < 7 || i >= 42 ? 'wall' : 'floor' }));
+  const masks = [
+    terrainMask('floor', 2, 2, cells, 7, 0, 'tiled'), terrainMask('wall', 3, 0, cells, 7, 0, 'tiled'),
+    terrainMask('wall', 0, 0, cells, 7, 0, 'tiled'), terrainMask('wall', 0, 3, cells, 7, 0, 'tiled'),
+    symbolMask('bed'), symbolMask('chest'), holeMask(),
+    ...Object.keys(drawnItems).map((key) => itemMask(key)),
+  ];
+  for (const mask of masks) assert.match(decodeURIComponent(mask), /viewBox="0 0 32 32"/);
+  for (const mask of [terrainMask('floor', 2, 2, cells, 7, 0), terrainMask('wall', 3, 0, cells, 7, 0)]) {
+    assert.match(decodeURIComponent(mask), /viewBox="0 0 32 32"/);
+  }
+
+  // a wall: a pixel is ink exactly where at least two of his nine under it are, so nothing is
+  // drawn that he didn't draw, and nothing is grey
+  for (const [x, y, edges] of [[3, 0, E | W], [0, 3, N | S], [0, 0, S | E], [6, 6, N | W]]) {
+    const his = wallGrid(x, y, edges);
+    const shown = shownWall(x, y, edges);
+    assert.equal(shown.length, 32);
+    assert.equal(shown[0].length, 32);
+    for (let r = 0; r < 32; r++) for (let c = 0; c < 32; c++) {
+      let under = 0;
+      for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) if (his[r * 3 + dy][c * 3 + dx]) under++;
+      assert.equal(shown[r][c], under >= 2, `wall ${x},${y} at ${c},${r}`);
+    }
+    assert.ok(ink(shown) > 0);
+  }
+  // a wall runs on from square to square: where his line crosses the edge, so does the coarse one
+  const [left, right] = [shownWall(2, 0, E | W), shownWall(3, 0, E | W)];
+  const [hisLeft, hisRight] = [wallGrid(2, 0, E | W), wallGrid(3, 0, E | W)];
+  for (let r = 0; r < 32; r++) {
+    const crosses = [0, 1, 2].filter((d) => hisLeft[r * 3 + d][95] && hisRight[r * 3 + d][0]).length;
+    if (crosses >= 2) assert.ok(left[r][31] && right[r][0], `the line at row ${r} crosses`);
+  }
+
+  // a line of his one pixel wide is kept, and a pixel by itself is not
+  const line = Array.from({ length: 9 }, () => [false, false, false, false, true, false, false, false, false]);
+  assert.deepEqual(coarsen(line).map((row) => row.join()), Array(3).fill('false,true,false'));
+  const speck = Array.from({ length: 9 }, (_, y) => Array.from({ length: 9 }, (_, x) => x === 4 && y === 4));
+  assert.equal(ink(coarsen(speck)), 0);
+
+  // each drawing that stands by itself: the coarse pixels laid, of their nine ways, the way
+  // that changes his drawing least
+  for (const [name, rows] of [...Object.entries(drawn), ['hole', HOLE], ...Object.entries(drawnItems)]) {
+    const his = inkRows(rows.trim());
+    let best = null;
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
+      const coarse = coarsen(his, 3, dx, dy);
+      const off = changed(his, coarse, 3, dx, dy);
+      if (!best || off < best.off) best = { coarse, off };
+    }
+    const shown = shownDrawing(rows);
+    assert.equal(ink(shown), ink(best.coarse), name);
+    assert.ok(shown[0].some(Boolean) && shown.at(-1).some(Boolean), `${name}: no empty edge`);
+    assert.ok(shown.length <= 32 && shown[0].length <= 32, `${name} fits its square`);
+    // a third the size each way: never more coarse pixels than his reach, laid any way, and
+    // never fewer than his less a line at each edge
+    for (const [got, was] of [[shown[0].length, his[0].length], [shown.length, his.length]]) {
+      assert.ok(got <= Math.ceil((was + 2) / 3) && got >= Math.floor(was / 3) - 1, `${name}: ${was} to ${got}`);
+    }
+  }
+
+  // the tile: his square of 51 by 54, a quarter the size, comes to 5 by 5; one coarse square,
+  // turned and flipped, so every way has the same ink
+  const tile = shownTile({ turned: false, a: 0 });
+  assert.deepEqual([tile[0].length, tile.length], [5, 5]);
+  const his = tileGrid({ turned: false, a: 0 });
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+    let under = 0;
+    for (let y = r * 12 - 3; y < r * 12 + 9; y++) for (let x = c * 12 - 4; x < c * 12 + 8; x++) if (his[y]?.[x]) under++;
+    assert.equal(tile[r][c], under >= 8, `tile at ${c},${r}`);
+  }
+  assert.ok(!tile[2][2] && !tile[1][1] && !tile[3][3], 'open in the middle, as his square is');
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+    const way = tileWay(x, y, 0x5eed);
+    assert.equal(ink(shownTile(way)), ink(tile));
   }
 });

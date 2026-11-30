@@ -1,4 +1,5 @@
 import { stamp, inkMask } from './ink.js';
+import { COARSE, coarsen, rowsOf } from './coarse.js';
 // ---- variance -------------------------------------------------------------------------------
 // The same drawings many ways, all his pixels ("use your own judgement for this algorithm. you
 // can get variance in all sorts of ways do them all"): turned, flipped, put in order with the
@@ -304,10 +305,13 @@ function wallEdges(x, y, cells, size) {
     (joins(x, y + 1) ? S : 0) | (joins(x - 1, y) ? W : 0);
 }
 // ---- the top floor's room (November 28) ---------------------------------------------------
-// On a square of 96 of his pixels, the scale of his drawing of the first room (as the bed and
-// chest in symbols.js). Everything here is one bit ("keep it 1 bit") and his pixels exactly
+// Kept on a square of 96 of his pixels, the scale of his drawing of the first room (as the bed
+// and chest in symbols.js). Everything here is one bit ("keep it 1 bit") and his pixels exactly
 // ("use my art exactly ... flip lines around, invert, put in order"), but never inverted:
-// "the inverted walls and inversion in general should not be used" (November 29).
+// "the inverted walls and inversion in general should not be used" (November 29). It is put
+// together from his pixels as before, and then shown three of them to one (coarse.js), a
+// square 32 across as the caves' are: "make things more low res in the chamber matching the
+// style better", "just change the resolution and such", "make the liner thicker".
 //
 // The walls: "the walls which are different than the lower level", the long double line
 // under the chest in his first drawing (from-roy/2026-11-28-bed.png), two strokes of 119 and
@@ -317,6 +321,7 @@ function wallEdges(x, y, cells, size) {
 // Across the room it lies on its side (turned, the strip's rows becoming columns). A corner
 // is the half of each that meets it.
 const DRAWN = 96;
+const SHOWN = DRAWN / COARSE; // a square as it is shown: 32 across
 const WALL_STRIP = `
 ...........#......
 ...........#.....#
@@ -588,7 +593,7 @@ const WALL_LEFT = Math.floor((DRAWN - WALL_ACROSS) / 2);
 // gaps between run from 12 to 24 of his pixels (his was 18), and the first begins somewhere
 // near the corner, so walls side by side never start together. His strokes are the strip's
 // runs of rows with ink: the first 119 rows, then after his gap the next 120. Every pixel of a
-// wall is a pixel of his strip, one for one.
+// wall is a pixel of his strip, one for one, before it is shown three to one (shownWall).
 const STROKES = (() => {
   const runs = [];
   WALL_STRIP.forEach((row, k) => {
@@ -706,7 +711,7 @@ const TILE = `
 ..###############..........############`.slice(1).split('\n');
 const TILE_WIDE = Math.max(...TILE.map((row) => row.length));
 
-const drawnSquare = (path) => inkMask(DRAWN, path);
+const shownSquare = (path) => inkMask(SHOWN, path);
 
 // Every tile is a "plain" tile (November 29: "make the tiles smaller and more uniform", "make
 // them noted as "plain" tiles"; then "the inverted walls and inversion in general should not
@@ -721,9 +726,9 @@ export function tileWay(x, y, roomKey) {
   const a = next(4);
   return { turned, a };
 }
-// A one-bit grid of DRAWN squares, as rows of # and ., into a mask.
+// A one-bit grid of a square as it is shown, SHOWN across, into a mask.
 function gridMask(grid) {
-  return drawnSquare(stamp(0, 0, grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n')));
+  return shownSquare(stamp(0, 0, rowsOf(grid)));
 }
 const flipGrid = (g, f) => {
   let out = g;
@@ -731,30 +736,43 @@ const flipGrid = (g, f) => {
   if (f & 2) out = [...out].reverse();
   return out;
 };
-export function tileGrid(way) {
-  let base = TILE.map((row) => Array.from({ length: TILE_WIDE }, (_, x) => row[x] === '#'));
+// A square lying the way `way` says: turned on its side or not, then flipped.
+function lying(base, way) {
   if (way.turned) base = base[0].map((_, x) => base.map((row) => row[x]));
   return flipGrid(base, way.a);
 }
+// His square, his pixels, lying its way.
+export function tileGrid(way) {
+  return lying(TILE.map((row) => Array.from({ length: TILE_WIDE }, (_, x) => row[x] === '#')), way);
+}
 // The tile smaller than its square ("make tiles much smaller / should be 1/3 size", "no not 3x3
 // just one smaller square in the middle", "make the tiles smaller"): one to a square, in the
-// middle, lying its own way, drawn on a square of four times 96 of his pixels, so his square
-// is shown a quarter the size (tuning, provisional). pixels.js fits it to the screen with each
-// of his lines kept at least a pixel wide, never greyed and never lost.
+// middle, lying its own way, a quarter the size (tuning, provisional). So twelve of his pixels
+// go to one of the room's, a quarter of three to one, and his square of 51 by 54 comes to 5 by
+// 5: it is made coarse once, as he drew it, the 5 by 5 centred on it, and that is what is
+// turned and flipped, so every tile is the same square lying a different way. Its sides are
+// where his are, and so are the breaks in them.
 export const TILE_SCALE = 4;
+const TILE_K = COARSE * TILE_SCALE;
+const COARSE_TILE = (() => {
+  const across = Math.ceil(TILE_WIDE / TILE_K);
+  const down = Math.ceil(TILE.length / TILE_K);
+  const tile = tileGrid({ turned: false, a: 0 });
+  return coarsen(tile, TILE_K, Math.floor((across * TILE_K - TILE_WIDE) / 2), Math.floor((down * TILE_K - TILE.length) / 2));
+})();
+// The tile as it is shown, lying its way: 5 by 5.
+export function shownTile(way) {
+  return lying(COARSE_TILE, way);
+}
 const floorTiles = new Map();
 function floorTile(x, y, roomKey) {
   const way = tileWay(x, y, roomKey);
   const key = JSON.stringify(way);
   if (!floorTiles.has(key)) {
-    const square = DRAWN * TILE_SCALE;
-    const tile = tileGrid(way);
-    const grid = Array.from({ length: square }, () => Array(square).fill(false));
-    const left = Math.floor((square - tile[0].length) / 2);
-    const top = Math.floor((square - tile.length) / 2);
-    tile.forEach((row, ty) => row.forEach((on, tx) => { if (on) grid[top + ty][left + tx] = true; }));
-    const rows = grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n');
-    floorTiles.set(key, inkMask(square, stamp(0, 0, rows)));
+    const tile = shownTile(way);
+    const left = Math.floor((SHOWN - tile[0].length) / 2);
+    const top = Math.floor((SHOWN - tile.length) / 2);
+    floorTiles.set(key, shownSquare(stamp(left, top, rowsOf(tile))));
   }
   return floorTiles.get(key);
 }
@@ -785,10 +803,16 @@ export function wallGrid(x, y, edges) {
   if (!edges) down(0, DRAWN); // a wall on its own: one length, upright
   return grid;
 }
+// The wall square as it is shown: put together from his pixels, then three of them to one.
+// The coarse pixels' edges are the squares' edges too, so a wall still runs on from square to
+// square unbroken.
+export function shownWall(x, y, edges) {
+  return coarsen(wallGrid(x, y, edges));
+}
 const builtWalls = new Map();
 function builtWall(x, y, edges) {
   const key = `${x},${y},${edges}`;
-  if (!builtWalls.has(key)) builtWalls.set(key, gridMask(wallGrid(x, y, edges)));
+  if (!builtWalls.has(key)) builtWalls.set(key, gridMask(shownWall(x, y, edges)));
   return builtWalls.get(key);
 }
 

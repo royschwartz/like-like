@@ -1,4 +1,5 @@
 import { stamp, inkMask } from './ink.js';
+import { COARSE, inkRows, rowsOf, coarseDrawing } from './coarse.js';
 
 // Object stamps on a 36-pixel square. Dots leave the ground showing through.
 // The player is his spiral; the portrait and the cut stair treads follow marks in his room drawing.
@@ -208,8 +209,24 @@ const items = {
 // first room, where a square is about 96 pixels across, so each sits in its square as his
 // statue and stairs do in theirs. The bed and the chest were the other way round until
 // November 29: "the bed and chest are swapped", "I mean they're just swapped actually".
+// They are kept here as he drew them and shown three of his pixels to one (coarse.js), on a
+// square 32 across as the caves' walls are: "make things more low res in the chamber matching
+// the style better", "don't redo my art to any substantive degree, but just change the
+// resolution and such", "make the liner thicker" (November 29).
 const DRAWN = 96;
-const drawn = {
+const SHOWN = DRAWN / COARSE;
+// A drawing of the top room as it is shown: rows of true and false, three of its pixels to one.
+export function shownDrawing(rows) {
+  return coarseDrawing(inkRows(rows.trim()));
+}
+// And as a mask, in the middle of its square.
+function shownMask(rows) {
+  const grid = shownDrawing(rows);
+  const left = Math.floor((SHOWN - grid[0].length) / 2);
+  const top = Math.floor((SHOWN - grid.length) / 2);
+  return inkMask(SHOWN, stamp(left, top, rowsOf(grid)));
+}
+export const drawn = {
   // His chest: the box at the top of his first drawing (from-roy/2026-11-28-bed.png), 59 by 49,
   // cut out as it is; the same on his sheet of drawings. (Until November 29, the bed.)
   chest: `
@@ -311,8 +328,9 @@ const drawn = {
 // not his: the ring of the old hole from above (the entrance below), its line followed round and
 // smoothed, drawn on a square of 96 pixels rather than 36, so finer; the far side of the rim
 // heavier, where you see down into it. No rope ("no rope only holes in ceilings with ropes get
-// marked with rope"). 58 by 28, in the middle of its square.
-const HOLE = `
+// marked with rope"). 58 by 28, in the middle of its square. Shown three pixels to one with the
+// rest of the room, so about as coarse as the old hole again.
+export const HOLE = `
 .........................########.........................
 .....................#################....................
 ..................#######################.................
@@ -341,23 +359,13 @@ const HOLE = `
 ........################################..................
 ............#########################.....................
 .................###########..............................`;
-const holeDrawn = (() => {
-  const lines = HOLE.trim().split('\n');
-  const left = Math.floor((DRAWN - Math.max(...lines.map((line) => line.length))) / 2);
-  const top = Math.floor((DRAWN - lines.length) / 2);
-  return inkMask(DRAWN, stamp(left, top, HOLE.trim()));
-})();
+const holeDrawn = shownMask(HOLE);
 // A hole in the floor, seen from above.
 export function holeMask() {
   return holeDrawn;
 }
 
-const drawnMasks = Object.fromEntries(Object.entries(drawn).map(([kind, rows]) => {
-  const lines = rows.trim().split('\n');
-  const left = Math.floor((DRAWN - Math.max(...lines.map((line) => line.length))) / 2);
-  const top = Math.floor((DRAWN - lines.length) / 2);
-  return [kind, inkMask(DRAWN, stamp(left, top, rows.trim()))];
-}));
+const drawnMasks = Object.fromEntries(Object.entries(drawn).map(([kind, rows]) => [kind, shownMask(rows)]));
 
 // The spiral is drawn at two thirds of the size it was traced at (decision 310): about 17
 // of the square's 36 pixels across instead of 26, every pixel of the tracing kept, each
@@ -379,8 +387,9 @@ const masks = Object.fromEntries(Object.entries(stamps).map(([kind, rows]) => [k
 // His dagger, spear, sword and torch (November 29), his pixels exactly, one bit, cut from
 // his sheet of drawings (from-roy/2026-11-29-icons.png): the chest's three and the sword.
 // The sheet is drawn at the scale of his first drawing (the chest on it is the same 59 by 49),
-// so they are on the chest's square of 96, upright as he drew them, each centred.
-const drawnItems = {
+// so they are on the chest's square of 96, upright as he drew them, each centred, and shown
+// three of his pixels to one as the chest is.
+export const drawnItems = {
   // 14 by 63, from (1381, 717) of the sheet.
   dagger: `
 ......#
@@ -692,7 +701,7 @@ const drawnItems = {
 ......####
 .......##`,
 };
-const drawnItemMasks = Object.fromEntries(Object.entries(drawnItems).map(([key, rows]) => [key, stampUrl(rows, 1, DRAWN)]));
+const drawnItemMasks = Object.fromEntries(Object.entries(drawnItems).map(([key, rows]) => [key, shownMask(rows)]));
 const itemMasks = Object.fromEntries(Object.entries(items).map(([key, rows]) => [key, stampUrl(rows)]));
 
 // An item on the floor, by its key.
