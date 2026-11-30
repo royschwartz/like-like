@@ -22,12 +22,14 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // draws its own, so it turns these off.
 // moreMark: the esoteric edition's square for "more", a new version of it each call: given,
 // it is set as --more on each item listed as it is made. (The stat row ends in his claw.)
+// noteMark: the esoteric edition's music note: given, one stands before each line of the song
+// the game begins with, set as --note.
 // stairs: the edition's way of going up and down stairs (esoteric/stairs.js), made with
 // { host, size, num, paint, pixels }; without it, taking stairs blacks the map for two frames.
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
 // drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
 // drawing on the map is made again whenever the squares change size on the screen.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, noteMark = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -65,6 +67,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // is .75 of it (controls.css)
   const typePicture = (el, svg, ems) => picture(svg, Math.round(parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize) * ems * ratio()));
   const morePicture = (el, svg) => typePicture(el, svg, 0.75);
+  // the music note before a sung line: ten of the type's pixels square, .75 of its type
+  const drawNotes = () => {
+    if (!noteMark || !eventLines) return;
+    for (const note of eventLines.querySelectorAll('.note')) note.style.setProperty('--note', pixels ? typePicture(note, noteMark, 0.75) : noteMark);
+  };
   const stats = buildStats(statRow);
   const logEls = new Map(); // Line.id -> { el, text, turn }
   let invKey = null; // what the inventory screen last showed
@@ -230,6 +237,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (pixels && eventItems) {
       for (const link of eventItems.children) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
     }
+    drawNotes();
   }
   if (pixels) {
     const Observer = win.ResizeObserver;
@@ -819,6 +827,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         const el = doc.createElement('div');
         el.className = l.slot ? 'ev-line slot' : 'ev-line';
         el.textContent = words(l.text);
+        // a music note before each line of the song the page begins with ("maybe also put
+        // music notes before the opening lines. (should be per line maybe)", November 30)
+        if (l.song && event.song && noteMark) {
+          const note = doc.createElement('span');
+          note.className = 'note';
+          el.prepend(note, ' ');
+        }
         if (l.song) {
           if (!verse) {
             verse = doc.createElement('div');
@@ -846,6 +861,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       }
     });
     if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
+    drawNotes();
     // the song this page begins with, a line at a time
     const first = paceChoices && event.song && from === 0 ? eventLines.querySelector('.song') : null;
     if (first) songComes([...first.children], event.song.rest);

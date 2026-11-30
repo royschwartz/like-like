@@ -119,6 +119,20 @@
   text-align: center;
   word-spacing: -.3em;
 }
+/* A music note before each of its lines ("maybe also put music notes before the opening
+   lines. (should be per line maybe)", November 30): drawn in esoteric/note.js in the type's
+   own pixels, ten square, standing on the line as a letter does, and as far from the first
+   word as a word is from the next. render.js sets it as --note. */
+#event .song .note {
+  display: inline-block;
+  width: .75em;
+  height: .75em;
+  margin-right: -.15em;
+  background: currentColor;
+  -webkit-mask: var(--note) center / 100% 100% no-repeat;
+  mask: var(--note) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }

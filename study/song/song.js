@@ -12,11 +12,16 @@
 // so every variation can be cut short or played again, and a press can move the clock on to
 // the next line ("if the user clicks, the next line automatically comes"). Coming a line at a
 // time, a bar with no line can be put after one of them ("let's put a blank after descend",
-// "this should get the normal length of time a bar gets"). Three of the ways never show grey:
+// "this should get the normal length of time a bar gets"). A music note can stand before each
+// line ("maybe also put music notes before the opening lines. (should be per line maybe)"),
+// or where captions put them: it is the game's (esoteric/note.js), a letter wide, and comes
+// and goes as a word of its line, or a letter. Three of the ways never show grey:
 // cut, blink, and the two fades of a pattern (dither, an ordered check; dissolve, in no
 // order), whose pattern is laid on the type's own pixels.
 
 import { TEXT } from '../../src/text.js';
+import { noteMark } from '../../esoteric/note.js';
+import { pixelMask } from '../../esoteric/pixels.js';
 
 const CELL = 8; // a letter's width, in pixels of the type
 const FP = 0.075; // a pixel of the type, in em
@@ -99,9 +104,40 @@ export function createSong(screen) {
     song.append(line);
     return line;
   });
-  const words = lines.map((line) => [...line.children]);
-  const letters = lines.map((line) => [...line.querySelectorAll('.sg-l')]);
-  const everything = [...lines, ...words.flat(), ...letters.flat()];
+  // Music notes, each a word of one letter (or two): its letter takes the patterns a letter
+  // does, and the note's own drawing is inside it.
+  const noteWord = (count) => {
+    const w = el('span', 'sg-word sg-notes');
+    for (let k = 0; k < count; k++) {
+      const letter = el('span', 'sg-l sg-note');
+      letter.append(el('i'));
+      w.append(letter);
+    }
+    return w;
+  };
+  const notes = lines.map(() => ({ lead: noteWord(1), trail: noteWord(1), two: noteWord(2) }));
+  // a line's words and letters, its notes among them, as they stand now
+  let words = [];
+  let letters = [];
+  let everything = [];
+  function collect() {
+    words = lines.map((line) => [...line.children]);
+    letters = lines.map((line) => [...line.querySelectorAll('.sg-l')]);
+    everything = [...lines, ...words.flat(), ...letters.flat()];
+  }
+  // Where the notes go: before each line (the game), at both ends of each with two at the
+  // song's end (as captions mark what is sung), before each and one at the end, or none.
+  function setNotes(how) {
+    lines.forEach((line, i) => {
+      for (const node of Object.values(notes[i])) node.remove();
+      const last = i === lines.length - 1;
+      if (how !== 'none') line.prepend(notes[i].lead);
+      if (how === 'both ends') line.append(last ? notes[i].two : notes[i].trail);
+      if (how === 'before, end' && last) line.append(notes[i].trail);
+    });
+    collect();
+  }
+  collect();
 
   let targets = parsed.map(() => ({ g: 5, w: 15 })); // each line's gaps when it is all open
   let gapsKey = '';
@@ -162,6 +198,7 @@ export function createSong(screen) {
   // The settings' spacing and standing, with everything there. Returns what it measured.
   function place(s) {
     stop();
+    setNotes(s.notes);
     clearAll();
     song.style.setProperty('--sg-size', String(s.size / 100));
     song.style.setProperty('--sg-lines', String(s.lines));
@@ -170,12 +207,13 @@ export function createSong(screen) {
       const spaced = s.spaced === 'all four' || i === 0;
       return { g: spaced ? s.letters : 0, w: spaced ? s.words : CELL };
     });
-    // every line as wide as the widest: its gaps stretched, letters and words alike
+    // every line as wide as the widest: its gaps stretched, letters and words alike (a note
+    // is a letter wide)
     if (s.lined === 'one width') {
-      const count = parsed.map((p) => ({
-        letters: p.words.join('').length,
-        inner: p.words.reduce((n, w) => n + w.length - 1, 0),
-        between: p.gaps.length,
+      const count = words.map((line, i) => ({
+        letters: letters[i].length,
+        inner: line.reduce((n, w) => n + w.children.length - 1, 0),
+        between: line.length - 1,
       }));
       const stretch = (i) => count[i].inner * targets[i].g + count[i].between * targets[i].w;
       const widest = Math.max(...targets.map((t, i) => count[i].letters * CELL + stretch(i)));
@@ -200,6 +238,9 @@ export function createSong(screen) {
 
     // what a pixel of the type is, and where its rows fall in a line
     fpPx = parseFloat(getComputedStyle(song).fontSize) * FP;
+    // the notes' drawing, at the screen's own pixels: ten of the type's square
+    const note = pixelMask(noteMark, Math.round(fpPx * 10 * (window.devicePixelRatio || 1)));
+    song.style.setProperty('--note', note);
     const probe = el('span', 'sg-probe');
     lines[0].append(probe);
     const base = probe.getBoundingClientRect().top - lines[0].getBoundingClientRect().top;
@@ -207,8 +248,8 @@ export function createSong(screen) {
     phasePx = Number((base % fpPx).toFixed(3));
 
     const rects = lines.map((line, i) => {
-      const first = letters[i][0].getBoundingClientRect();
-      const last = letters[i][letters[i].length - 1].getBoundingClientRect();
+      const first = words[i][0].getBoundingClientRect();
+      const last = words[i][words[i].length - 1].getBoundingClientRect();
       const r = line.getBoundingClientRect();
       return { left: first.left - origin.left, right: last.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top };
     });

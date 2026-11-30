@@ -44,7 +44,8 @@ export const TEXT = {
   // waking; the voice; your eyes open, and
   // rise, which begins the game beside the bed, or sleep a little longer; then the dream, with
   // its three choices, which all go on the same ("no matter what the choice is it follows this
-  // way"); the figure; and awake, beside the bed.
+  // way"); the figure, into whom "the form enters you" (November 30, "put this below
+  // ribbonlike"); and awake, "(next screen)", beside the bed.
   waking: {
     lines: [
       'awake! sleeper',
@@ -67,8 +68,14 @@ export const TEXT = {
     escape: 'escape',
     fight: 'fight back',
     accept: 'accept the finger',
-    figure: ["this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air"],
-    awake: ['all enter you and you gasp with the weight', 'then you realize you are awake'],
+    figure: [
+      "this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air",
+      'the form enters you and you gasp with the weight',
+    ],
+    // if you chose to escape, the figure's first paragraph reads this way instead (November
+    // 30: "switch the intro text to so you can’t escape …. if you try to take that option")
+    escaped: 'this is the kind of dream where things just happen, so you can’t escape. the figure pushes their finger into you, then follows behind, ribbonlike in the air',
+    awake: ['you realize you’re awake'],
   },
   repeated: (text, count) => `${text} ×${count > 9 ? '?' : count}`,
 

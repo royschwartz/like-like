@@ -11,6 +11,7 @@ import { paintEsoteric } from '../../esoteric/edition.js';
 import { moreMark } from '../../esoteric/more.js';
 import { createStairs } from '../../esoteric/stairs.js';
 import { pixelMask } from '../../esoteric/pixels.js';
+import { noteMark } from '../../esoteric/note.js';
 import { createSong } from './song.js';
 import { createPanel } from './panel.js';
 
@@ -21,7 +22,7 @@ let game = make();
 const first = view(game);
 const size = first.room.size ?? Math.sqrt(first.cells.length);
 const screen = document.getElementById('screen');
-const renderer = createRenderer(document, { cellPainter: paintEsoteric, moreMark, size, stairs: createStairs, pixels: pixelMask });
+const renderer = createRenderer(document, { cellPainter: paintEsoteric, moreMark, noteMark, size, stairs: createStairs, pixels: pixelMask });
 const song = createSong(screen);
 
 let at = null; // 'song', or 'next': the game's second screen
@@ -52,6 +53,7 @@ function read(m) {
       (spare >= 0 ? `fits, ${Math.round(m.left)} from the left and ${Math.round(m.width - m.right)} from the right` : `${Math.round(-spare)} px too wide`),
   );
   out.push(`from ${Math.round(m.top)} to ${Math.round(m.bottom)} px down, of ${Math.round(m.height)}`);
+  out.push({ none: 'no music notes', before: 'a music note before each line', 'both ends': 'a music note at each end of a line, two at the end of the song', 'before, end': 'a music note before each line, and one at the end of the song' }[s.notes]);
   const t = song.timeline(s);
   out.push(`${t.there > 0 ? `all there after ${s1(t.there)}` : 'all there at once'}; ${t.gone > 0 ? `gone ${s1(t.gone)} after a press` : 'gone at a press'}`);
   if (s.comes === 'by line') {

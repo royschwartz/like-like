@@ -1951,8 +1951,11 @@ const paragraphs = (lines) => lines.map((line) => [prose(line)]);
 // be a durational space before find each", November 30): `song`. How it comes is the
 // screen's business (render.js); this only says that it does, and where the rest is.
 const WAKING = ['lines', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
-function wakingPage(page) {
-  const lines = TEXT.waking[page];
+function wakingPage(page, tried) {
+  const w = TEXT.waking;
+  // the figure, when you tried to escape: "so you can't escape" (November 30, "switch the
+  // intro text ... if you try to take that option"); its other paragraphs as they are
+  const lines = page === 'figure' && tried === 'escape' ? [w.escaped, ...w.figure.slice(1)] : w[page];
   const song = page === 'lines';
   return {
     id: 'waking',
@@ -1966,10 +1969,11 @@ function wakingPage(page) {
 }
 
 // On to the event's next screen. After its last, up, beside the bed; no turn passes.
-function turnPage(g) {
+// `tried`: the choice that brought it, where the next screen reads differently for it.
+function turnPage(g, tried) {
   const at = WAKING.indexOf(g.event.page);
   const next = at < 0 ? null : WAKING[at + 1];
-  g.event = next ? wakingPage(next) : null;
+  g.event = next ? wakingPage(next, tried) : null;
 }
 
 function openEvent(g, e, ev, keepMenu = false) {
@@ -2120,11 +2124,12 @@ function eventOptions(g) {
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
   // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
   // back or accept the finger, which all go on the same ("no matter what the choice is it
-  // follows this way"). Its other screens have none. No way back.
+  // follows this way"), but that trying to escape is told "so you can't escape" (November
+  // 30). Its other screens have none. No way back.
   if (e.id === 'waking') {
     const w = TEXT.waking;
     if (e.page === 'open') return [{ label: w.rise, kind: 'action', run: 'rise' }, { label: w.sleep, kind: 'action', run: 'turnPage' }];
-    if (e.page === 'dream') return [w.escape, w.fight, w.accept].map((label) => ({ label, kind: 'action', run: 'turnPage' }));
+    if (e.page === 'dream') return ['escape', 'fight', 'accept'].map((key) => ({ label: w[key], kind: 'action', run: 'turnPage', arg: key }));
     return [];
   }
   if (!e.over && e.id === 'dee') return [{ label: TEXT.dee.ask, kind: 'action', run: 'ask' }];
@@ -2267,7 +2272,7 @@ function eventChoose(g, i, ev) {
       g.event = null;
       break;
     case 'turnPage':
-      turnPage(g);
+      turnPage(g, o.arg);
       break;
     case 'die':
       die(g, ev);

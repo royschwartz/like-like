@@ -4,7 +4,7 @@
 // through the variations, play it again and open the settings over the bottom half. While a
 // slider is held, only that slider shows. On a wide screen the panel stays open beside the game.
 
-const KEY = 'likelike.study.song.2';
+const KEY = 'likelike.study.song.3';
 
 // How it is spaced: the game today (November 30, the settings he sent: closed, large).
 export const LOOK = {
@@ -14,6 +14,8 @@ export const LOOK = {
   size: 130, //       the type, % of the pages'
   lines: 1, //        the space between lines, times the game's
   lined: 'centred', // centred, block (in the middle, lines in line at the left), left, one width
+  notes: 'before', // music notes: none; before (each line); both ends (of each line, and two
+  //                  at the song's end, as captions mark what is sung); before, end
   stands: 'as now', // as now, middle (of the screen), or set by `down`
   down: 30, //        set: the song's middle, % down the screen
 };
@@ -38,7 +40,10 @@ export const COME = {
 };
 
 export const LOOKS = [
-  { id: 'now', name: 'as now', says: 'the game today: plain words in larger type, each line in the middle. a letter is 8 pixels of the type wide, and a space 4', set: {} },
+  { id: 'now', name: 'as now', says: 'the game today: plain words in larger type, each line in the middle, a music note before it. a letter is 8 pixels of the type wide, and a space 4', set: {} },
+  { id: 'nonotes', name: 'no notes', says: 'the same with no music notes', set: { notes: 'none' } },
+  { id: 'captions', name: 'as captions', says: 'the notes where captions put them: one at each end of a line, and two at the end of the song', set: { notes: 'both ends' } },
+  { id: 'ended', name: 'a note to end', says: 'a note before each line, and one more after the last', set: { notes: 'before, end' } },
   { id: 'smaller', name: 'smaller', says: 'the same at the pages’ own size', set: { size: 100 } },
   { id: 'larger', name: 'larger', says: 'larger still', set: { size: 150 } },
   { id: 'block', name: 'a block', says: 'the lines in line at the left, and the block in the middle', set: { lined: 'block' } },
@@ -93,6 +98,7 @@ const RANGES = {
 const CHOICES = {
   spaced: ['all four', 'first only'],
   lined: ['block', 'centred', 'left', 'one width'],
+  notes: ['none', 'before', 'both ends', 'before, end'],
   stands: ['as now', 'middle', 'set'],
   comes: ['at once', 'by line', 'by word', 'by letter'],
   order: ['in order', 'scattered'],
@@ -290,6 +296,7 @@ export function createPanel({ screen, onChange, onAgain }) {
     slider('size', 'type size', (v) => `${v}%`),
     slider('lines', 'between lines', times),
     segments('lined', 'lined up'),
+    segments('notes', 'music notes'),
     segments('stands', 'stands'),
     slider('down', 'how far down', (v) => `${v}%`),
     section('comes'),

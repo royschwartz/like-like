@@ -150,15 +150,15 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       const { turn } = g;
       const at = [g.x, g.y];
       // A screen: its words, its choices, and no way back. Nothing moves you while it is up.
-      const screen = (page, labels = [], lowered = false) => {
+      const screen = (page, labels = [], lowered = false, words = w[page]) => {
         const v = view(g);
         assert.equal(v.event.id, 'waking');
-        assert.deepEqual(lines(g), w[page]);
+        assert.deepEqual(lines(g), words);
         assert.equal(v.event.lowered, lowered);
         assert.ok(!('notes' in v.event), 'no music notes');
         assert.deepEqual(v.event.options.map((o) => o.label), labels);
         // its paragraphs as he wrote them; only the song is sung
-        assert.deepEqual(v.event.lines.map((l) => l.passage), w[page].map((_, n) => n));
+        assert.deepEqual(v.event.lines.map((l) => l.passage), words.map((_, n) => n));
         assert.ok(v.event.lines.every((l) => l.song === (page === 'lines')));
         assert.deepEqual(back(g), []);
         act(g, { type: 'move', dir: 's' });
@@ -169,7 +169,7 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
           act(g, { type: 'context' });
           act(g, { type: 'choose', index: 0 });
         }
-        assert.deepEqual(lines(g), w[page], 'still there');
+        assert.deepEqual(lines(g), words, 'still there');
       };
       // his song, with no notes over it, standing where it stood under them ("remove the notes
       // but keep the lines where they are vertically"); then the waking a screen at a time
@@ -193,10 +193,17 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       else {
         act(g, { type: 'choose', index: 1 });
         screen('dream', [w.escape, w.fight, w.accept]);
-        // whichever you choose, the same
+        // whichever you choose, it goes on the same; but if you tried to escape, "so you can't
+        // escape" ("switch the intro text ... if you try to take that option", November 30)
         act(g, { type: 'choose', index: ['escape', 'fight', 'accept'].indexOf(way) });
-        screen('figure');
+        assert.equal(w.figure.length, 2);
+        assert.match(w.figure[0], /so you don't try to escape or fight back\. the figure pushes/);
+        assert.equal(w.figure[1], 'the form enters you and you gasp with the weight', 'below "ribbonlike"');
+        assert.equal(w.escaped, w.figure[0].replace("so you don't try to escape or fight back", 'so you can’t escape'));
+        screen('figure', [], false, way === 'escape' ? [w.escaped, w.figure[1]] : w.figure);
         next(g);
+        // "(next screen)"
+        assert.deepEqual(w.awake, ['you realize you’re awake']);
         screen('awake');
         next(g);
       }
