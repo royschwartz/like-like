@@ -1,0 +1,236 @@
+/* The song study. First its song (song.js builds it: a line, its words, their letters, with
+   the gaps between set in pixels of the type), then the panel: flat, hard-edged and mono,
+   like the other studies'. */
+
+/* the game's own song stays on the page, out of sight, to be measured against */
+#event.sg #event-lines > .song.sg-game { display: none; }
+#event.sg #event-lines { overflow: visible; }
+
+/* where the game's song stands: under the space its notes took */
+.sg-wrap[data-stands="now"] { padding-top: calc(1.5em + var(--ev-gap)); }
+.sg-wrap[hidden] { display: none; }
+
+.sg-song {
+  --fp: .075em; /* a pixel of the type: a letter is eight wide */
+  width: fit-content;
+  margin: 0 auto;
+  font-size: calc(1em * var(--sg-size, 1));
+  color: var(--ev-song);
+  white-space: nowrap;
+}
+.sg-song[data-lined="left"] { margin-left: 0; }
+.sg-song[data-lined="centred"] { width: auto; }
+.sg-song[data-lined="centred"] .sg-line {
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+}
+.sg-line + .sg-line { margin-top: calc(var(--ev-inner) * var(--sg-lines, 1)); }
+.sg-word,
+.sg-l { display: inline-block; }
+.sg-l + .sg-l { margin-left: calc(var(--fp) * var(--g, 5)); }
+.sg-word + .sg-word { margin-left: calc(var(--fp) * var(--w, 15) * var(--k, 1)); }
+/* a pattern over a line, a word or a letter is laid in whole pixels */
+.sg-line,
+.sg-word,
+.sg-l { image-rendering: pixelated; }
+/* marks the line the letters stand on */
+.sg-probe {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: baseline;
+}
+
+/* --- the panel --- */
+#study {
+  --st-bg: #000;
+  --st-ink: #c9c3b4;
+  --st-quiet: #6f6a5f;
+  --st-line: #4a463e;
+  --st-bright: #fff;
+  font-family: Monaco, Menlo, "Courier New", monospace;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--st-ink);
+}
+#study button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.st-panel {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: var(--st-bg);
+  padding: 6px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--st-line);
+}
+#study.side .st-panel {
+  border-top: 0;
+  border-right: 1px solid var(--st-line);
+  justify-content: center;
+}
+#study.side .st-panel > :first-child {
+  margin-top: auto;
+}
+#study.side .st-panel > :last-child {
+  margin-bottom: auto;
+}
+#study.closed .st-panel {
+  display: none;
+}
+.st-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--st-quiet);
+}
+.st-head-buttons {
+  display: flex;
+  gap: 4px;
+}
+.st-small {
+  padding: 4px 6px !important;
+  border: 1px solid var(--st-line) !important;
+  color: var(--st-quiet) !important;
+}
+
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.st-say {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.st-go-btn {
+  flex: 1 0 auto;
+  min-height: 32px;
+  padding: 0 6px !important;
+  color: var(--st-bright) !important;
+  border: 1px solid var(--st-ink) !important;
+}
+.st-note:empty {
+  display: none;
+}
+.st-note {
+  color: var(--st-quiet);
+}
+.st-section {
+  margin-top: 4px;
+  color: var(--st-bright);
+  border-bottom: 1px solid var(--st-line);
+}
+.st-label {
+  flex: 0 0 9.5em;
+  color: var(--st-quiet);
+}
+.st-seg {
+  flex: 1;
+  min-height: 26px;
+  border: 1px solid var(--st-line) !important;
+}
+.st-seg.on {
+  color: var(--st-bg) !important;
+  background: var(--st-ink) !important;
+  border-color: var(--st-ink) !important;
+}
+.st-slider input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--st-ink);
+}
+.st-value {
+  flex: 0 0 5.5em;
+  text-align: right;
+}
+.st-readout,
+.st-now {
+  white-space: pre-line;
+  color: var(--st-quiet);
+}
+.st-readout {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--st-line);
+}
+
+[hidden].st-row { display: none; }
+.st-grid { flex-wrap: wrap; }
+.st-grid .st-seg {
+  flex: 1 0 auto;
+  min-height: 32px;
+  padding: 0 7px !important;
+}
+.st-says {
+  min-height: 2.5em;
+  color: var(--st-quiet);
+}
+.st-panel > .st-readout {
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+  color: var(--st-ink);
+}
+.st-label { flex-basis: 12.5em; }
+.st-value { flex-basis: 3.5em; }
+
+/* --- the bar, on a phone: two rows, the spacings in turn and the ways of coming in turn --- */
+.st-bar {
+  position: fixed;
+  z-index: 22;
+  color: var(--st-quiet);
+}
+.st-bar-row {
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+}
+.st-bar .st-step { flex: 0 0 52px; }
+.st-bar .st-name {
+  flex: 1;
+  align-self: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.st-bar .st-open { flex: 0 0 84px; }
+#study.side .st-bar,
+#study.side .st-hide { display: none; }
+
+/* --- a slider held, on a phone: it alone, so the page behind the panel can be seen --- */
+#study.holding:not(.side) .st-panel {
+  background: none;
+  border-color: transparent;
+}
+#study.holding:not(.side) .st-panel > :not(.held) { visibility: hidden; }
+#study.holding:not(.side) .st-panel > .held { background: var(--st-bg); }
+
+/* a row of choices, which run on to a second line beside their label */
+.st-pick { align-items: flex-start; }
+.st-pick .st-label { padding-top: 6px; }
+.st-segs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+}
+.st-segs .st-seg {
+  flex: 1 0 auto;
+  padding: 0 6px !important;
+}

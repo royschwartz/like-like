@@ -1,0 +1,382 @@
+// The song study's panel. Two things are chosen apart: how the song is spaced, and how it
+// comes and goes. Each has its variations, and each variation its own sliders, kept in
+// localStorage. On a phone the whole screen is the game's: two thin rows at the very top step
+// through the variations, play it again and open the settings over the bottom half. While a
+// slider is held, only that slider shows. On a wide screen the panel stays open beside the game.
+
+const KEY = 'likelike.study.song.1';
+
+// How it is spaced: the game today.
+export const LOOK = {
+  letters: 5, //      between letters, in pixels of the type (a letter is 8 wide)
+  words: 15, //       between words, the same
+  gaps: 'as typed', // as typed: his third line has a space more between its words; or even
+  spaced: 'all four', // which lines are spaced out; the others are plain words
+  size: 100, //       the type, % of the pages'
+  lines: 1, //        the space between lines, times the game's
+  lined: 'block', //  block (in the middle, lines in line at the left), centred, left, one width
+  stands: 'as now', // as now, middle (of the screen), or set by `down`
+  down: 30, //        set: the song's middle, % down the screen
+};
+
+// How it comes and goes: the game today.
+export const COME = {
+  comes: 'at once', // at once, by line, by word, by letter
+  order: 'in order', // or scattered
+  each: 'cut', //     how each one comes: cut, fade, steps, dither, dissolve, blink
+  after: 0, //        seconds of black before the first
+  apart: 0.5, //      seconds from one to the next
+  takes: 1.2, //      seconds each takes to come
+  steps: 4, //        steps of a stepped fade or a pattern; blinks of a blink
+  pause: 0, //        seconds more at the end of a line (by word, by letter)
+  opens: 0, //        seconds the letters take to move apart from plain words (0: they don't)
+  holds: 0.5, //      seconds the plain words hold before they open
+  leaves: 'cut', //   how it goes when you press: cut, fade, steps, dither, dissolve
+  goes: 0.8, //       seconds it takes to go
+};
+
+export const LOOKS = [
+  { id: 'now', name: 'as now', says: 'the game today. a letter is 8 pixels of the type wide, with 5 between letters and 15 between words', set: {} },
+  { id: 'closed', name: 'closed', says: 'no space between the letters: plain words, with the !', set: { letters: 0, words: 8, gaps: 'even' } },
+  { id: 'air', name: 'a little air', says: 'the letters a little apart: 2 pixels', set: { letters: 2, words: 12 } },
+  { id: 'wide', name: 'wide', says: 'a whole space between letters, as you typed it, in smaller type so it fits', set: { letters: 8, words: 24, size: 86 } },
+  { id: 'first', name: 'first line only', says: 'only the first line is spaced out. the other three are plain words', set: { spaced: 'first only' } },
+  { id: 'width', name: 'one width', says: 'every line stretched to the width of the longest', set: { lined: 'one width' } },
+  { id: 'centred', name: 'centred', says: 'each line in the middle, not in line at the left', set: { lined: 'centred' } },
+  { id: 'apart', name: 'lines apart', says: 'three times the space between the lines', set: { lines: 3 } },
+  { id: 'middle', name: 'in the middle', says: 'the song in the middle of the screen', set: { stands: 'middle' } },
+  { id: 'large', name: 'closed, large', says: 'plain words in larger type', set: { letters: 0, words: 8, gaps: 'even', size: 130 } },
+];
+
+export const COMES = [
+  { id: 'once', name: 'at once', says: 'the game today: all there at once, and gone at a press', set: {} },
+  { id: 'lines', name: 'line by line', says: 'a line, then the next', set: { comes: 'by line', apart: 0.7 } },
+  { id: 'typed', name: 'typed', says: 'a letter at a time, with a rest at the end of a line', set: { comes: 'by letter', apart: 0.05, pause: 0.3 } },
+  { id: 'scattered', name: 'scattered', says: 'a letter at a time, in no order', set: { comes: 'by letter', order: 'scattered', apart: 0.04 } },
+  { id: 'blink', name: 'blink', says: 'each line blinks in, as a new line in the log does', set: { comes: 'by line', each: 'blink', apart: 0.6, takes: 0.4, steps: 2 } },
+  { id: 'fade', name: 'fade', says: 'the whole song fades in, and fades out at a press', set: { each: 'fade', takes: 1.6, leaves: 'fade' } },
+  { id: 'fadelines', name: 'fade, by line', says: 'each line fades in, the next starting before the last is done', set: { comes: 'by line', each: 'fade', apart: 0.8, takes: 1.4, leaves: 'fade' } },
+  { id: 'fadeletters', name: 'fade, by letter', says: 'the letters fade in one after another, like a wave', set: { comes: 'by letter', each: 'fade', apart: 0.04, takes: 0.7, leaves: 'fade' } },
+  { id: 'steps', name: 'fade in steps', says: 'a fade in four hard steps of grey', set: { each: 'steps', takes: 0.6, steps: 4, leaves: 'steps', goes: 0.45 } },
+  { id: 'dither', name: 'dither', says: 'a fade with no grey: a checked pattern fills in, in hard steps', set: { each: 'dither', takes: 0.9, steps: 8, leaves: 'dither', goes: 0.6 } },
+  { id: 'dissolve', name: 'dissolve', says: 'a fade with no grey: the pixels come a few at a time, in no order', set: { each: 'dissolve', takes: 1.4, steps: 16, leaves: 'dissolve' } },
+  { id: 'dissolvelines', name: 'dissolve, by line', says: 'each line dissolves in, then the next', set: { comes: 'by line', each: 'dissolve', apart: 0.7, takes: 1, steps: 12, leaves: 'dissolve' } },
+  { id: 'opens', name: 'opens out', says: 'plain words at first. then the letters move apart, a pixel at a time', set: { opens: 1.2 } },
+  { id: 'fadeopen', name: 'fade and open', says: 'fades in while the letters move apart', set: { each: 'fade', takes: 1.8, opens: 1.8, holds: 0, leaves: 'fade' } },
+];
+
+const RANGES = {
+  letters: { min: 0, max: 10, step: 1 },
+  words: { min: 4, max: 40, step: 1 },
+  size: { min: 60, max: 160, step: 2 },
+  lines: { min: 0, max: 6, step: 0.1 },
+  down: { min: 10, max: 90, step: 1 },
+  after: { min: 0, max: 3, step: 0.1 },
+  apart: { min: 0, max: 2, step: 0.01 },
+  takes: { min: 0.05, max: 4, step: 0.05 },
+  steps: { min: 2, max: 16, step: 1 },
+  pause: { min: 0, max: 2, step: 0.05 },
+  opens: { min: 0, max: 4, step: 0.1 },
+  holds: { min: 0, max: 3, step: 0.1 },
+  goes: { min: 0.05, max: 3, step: 0.05 },
+};
+
+const CHOICES = {
+  gaps: ['as typed', 'even'],
+  spaced: ['all four', 'first only'],
+  lined: ['block', 'centred', 'left', 'one width'],
+  stands: ['as now', 'middle', 'set'],
+  comes: ['at once', 'by line', 'by word', 'by letter'],
+  order: ['in order', 'scattered'],
+  each: ['cut', 'fade', 'steps', 'dither', 'dissolve', 'blink'],
+  leaves: ['cut', 'fade', 'steps', 'dither', 'dissolve'],
+};
+
+const clamp = (v, { min, max, step }) => Number((Math.round(Math.min(max, Math.max(min, Number(v))) / step) * step).toFixed(2));
+const valid = (key, v) => (RANGES[key] ? (Number.isFinite(v) ? clamp(v, RANGES[key]) : undefined) : CHOICES[key]?.includes(v) ? v : undefined);
+
+// What is kept: which two variations, and what was changed in each. { look, come, looks, comes }
+function load() {
+  const kept = { look: 'now', come: 'once', looks: {}, comes: {} };
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  } catch (e) {
+    saved = null;
+  }
+  if (!saved || typeof saved !== 'object') return kept;
+  if (LOOKS.some((l) => l.id === saved.look)) kept.look = saved.look;
+  if (COMES.some((c) => c.id === saved.come)) kept.come = saved.come;
+  for (const [list, base, into] of [[LOOKS, LOOK, 'looks'], [COMES, COME, 'comes']]) {
+    for (const { id } of list) {
+      const edits = saved[into]?.[id];
+      if (!edits || typeof edits !== 'object') continue;
+      for (const key of Object.keys(base)) {
+        const v = valid(key, edits[key]);
+        if (v !== undefined) (kept[into][id] ||= {})[key] = v;
+      }
+    }
+  }
+  return kept;
+}
+
+function store(kept) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(kept));
+  } catch (e) {
+    // storage unavailable: nothing to do
+  }
+}
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+const button = (cls, text, onClick) => {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+};
+
+// onChange(what): the settings changed; what is 'look' (its spacing) or 'come' (its coming
+// and going). onAgain: play it again.
+export function createPanel({ screen, onChange, onAgain }) {
+  const kept = load();
+  const root = el('div', 'closed');
+  root.id = 'study';
+  const panel = el('div', 'st-panel');
+
+  const lookNow = () => LOOKS.find((l) => l.id === kept.look);
+  const comeNow = () => COMES.find((c) => c.id === kept.come);
+  const settings = () => ({ ...LOOK, ...lookNow().set, ...kept.looks[kept.look], ...COME, ...comeNow().set, ...kept.comes[kept.come] });
+  const isLook = (key) => key in LOOK;
+  const set = (key, value) => {
+    const [into, id] = isLook(key) ? ['looks', kept.look] : ['comes', kept.come];
+    (kept[into][id] ||= {})[key] = value;
+    changed(isLook(key) ? 'look' : 'come');
+  };
+  const stepLook = (by) => {
+    kept.look = LOOKS[(LOOKS.indexOf(lookNow()) + by + LOOKS.length) % LOOKS.length].id;
+    changed('look');
+  };
+  const stepCome = (by) => {
+    kept.come = COMES[(COMES.indexOf(comeNow()) + by + COMES.length) % COMES.length].id;
+    changed('come');
+  };
+
+  // ---- the bar, on a phone ----
+  const bar = el('div', 'st-bar');
+  const row = (name, back, on, last) => {
+    const r = el('div', 'st-bar-row');
+    const b = button('st-step', '<', back);
+    const o = button('st-step', '>', on);
+    b.setAttribute('aria-label', 'the one before');
+    o.setAttribute('aria-label', 'the next');
+    r.append(b, name, o, last);
+    return r;
+  };
+  const lookName = el('span', 'st-name');
+  const comeName = el('span', 'st-name');
+  bar.append(
+    row(lookName, () => stepLook(-1), () => stepLook(1), button('st-open', 'settings', () => setOpen(root.classList.contains('closed')))),
+    row(comeName, () => stepCome(-1), () => stepCome(1), button('st-open', 'again', () => onAgain())),
+  );
+
+  const head = el('div', 'st-head');
+  const headButtons = el('span', 'st-head-buttons');
+  headButtons.append(
+    button('st-small', 'again', () => onAgain()),
+    button('st-small', 'defaults', () => {
+      delete kept.looks[kept.look];
+      delete kept.comes[kept.come];
+      changed('come');
+    }),
+    button('st-small st-hide', 'hide', () => setOpen(false)),
+  );
+  head.append(el('span', 'st-title', 'song study'), headButtons);
+
+  // ---- rows ----
+  const rows = new Map(); // key -> { row, draw }
+  const slider = (key, label, show) => {
+    const r = RANGES[key];
+    const row = el('label', 'st-row st-slider');
+    const input = el('input');
+    Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
+    const value = el('span', 'st-value');
+    input.addEventListener('input', () => set(key, clamp(input.value, r)));
+    // held: only this slider shows, so the song can be seen behind the panel
+    const hold = (held) => {
+      root.classList.toggle('holding', held);
+      row.classList.toggle('held', held);
+    };
+    input.addEventListener('pointerdown', () => hold(true));
+    for (const kind of ['pointerup', 'pointercancel', 'change', 'blur']) input.addEventListener(kind, () => hold(false));
+    row.append(el('span', 'st-label', label), input, value);
+    rows.set(key, {
+      row,
+      draw(s) {
+        input.value = s[key];
+        value.textContent = show(s[key]);
+      },
+    });
+    return row;
+  };
+  const segments = (key, label) => {
+    const row = el('div', 'st-row st-pick');
+    const segs = el('span', 'st-segs');
+    row.append(el('span', 'st-label', label), segs);
+    const buttons = CHOICES[key].map((c) => {
+      const b = button('st-seg', c, () => set(key, c));
+      segs.append(b);
+      return [c, b];
+    });
+    rows.set(key, {
+      row,
+      draw(s) {
+        for (const [c, b] of buttons) b.classList.toggle('on', s[key] === c);
+      },
+    });
+    return row;
+  };
+  const section = (text) => el('div', 'st-section', text);
+  const grid = (list, pick) => {
+    const row = el('div', 'st-row st-grid');
+    const buttons = list.map((item) => {
+      const b = button('st-seg', item.name, () => pick(item.id));
+      row.append(b);
+      return [item.id, b];
+    });
+    return { row, buttons };
+  };
+
+  const looks = grid(LOOKS, (id) => {
+    kept.look = id;
+    changed('look');
+  });
+  const comes = grid(COMES, (id) => {
+    kept.come = id;
+    changed('come');
+  });
+  const lookSays = el('div', 'st-says');
+  const comeSays = el('div', 'st-says');
+  const readout = el('div', 'st-readout');
+  const px = (v) => `${v} px`;
+  const sec = (v) => `${v} s`;
+  const times = (v) => `${v}x`;
+
+  panel.append(
+    head,
+    readout,
+    section('spacing'),
+    looks.row,
+    lookSays,
+    slider('letters', 'between letters', px),
+    slider('words', 'between words', px),
+    segments('gaps', 'word gaps'),
+    segments('spaced', 'spaced lines'),
+    slider('size', 'type size', (v) => `${v}%`),
+    slider('lines', 'between lines', times),
+    segments('lined', 'lined up'),
+    segments('stands', 'stands'),
+    slider('down', 'how far down', (v) => `${v}%`),
+    section('comes'),
+    comes.row,
+    comeSays,
+    segments('comes', 'comes'),
+    segments('order', 'order'),
+    segments('each', 'each one'),
+    slider('after', 'black before it', sec),
+    slider('apart', 'one to the next', sec),
+    slider('takes', 'each takes', sec),
+    slider('steps', 'steps or blinks', String),
+    slider('pause', 'rest at a line’s end', sec),
+    slider('opens', 'letters open over', sec),
+    slider('holds', 'closed for, first', sec),
+    section('goes, at a press'),
+    segments('leaves', 'goes'),
+    slider('goes', 'takes', sec),
+  );
+  root.append(bar, panel);
+  // the panel's keys and presses are its own, never the screen's
+  for (const kind of ['keydown', 'pointerdown', 'click']) root.addEventListener(kind, (e) => e.stopPropagation());
+  document.body.append(root);
+
+  function draw() {
+    const s = settings();
+    const look = lookNow();
+    const come = comeNow();
+    lookName.textContent = `${LOOKS.indexOf(look) + 1}/${LOOKS.length} ${look.name}`;
+    comeName.textContent = `${COMES.indexOf(come) + 1}/${COMES.length} ${come.name}`;
+    lookSays.textContent = look.says;
+    comeSays.textContent = come.says;
+    for (const [id, b] of looks.buttons) b.classList.toggle('on', id === look.id);
+    for (const [id, b] of comes.buttons) b.classList.toggle('on', id === come.id);
+    for (const r of rows.values()) r.draw(s);
+    const some = s.comes !== 'at once';
+    const stepped = (how) => ['steps', 'dither', 'dissolve', 'blink'].includes(how);
+    const show = {
+      down: s.stands === 'set',
+      order: some && s.comes !== 'by line',
+      apart: some,
+      takes: s.each !== 'cut',
+      steps: stepped(s.each) || stepped(s.leaves),
+      pause: some && s.comes !== 'by line' && s.order === 'in order',
+      holds: s.opens > 0,
+      goes: s.leaves !== 'cut',
+    };
+    for (const [key, on] of Object.entries(show)) rows.get(key).row.hidden = !on;
+  }
+
+  function changed(what) {
+    store(kept);
+    draw();
+    onChange(what);
+  }
+
+  function setOpen(open) {
+    root.classList.toggle('closed', !open);
+    fitPanel();
+  }
+
+  // Beside the game if there's room (and open); else over its bottom half.
+  let wasSide = null;
+  function fitPanel() {
+    const slab = screen.getBoundingClientRect();
+    const side = slab.left >= 290;
+    if (side !== wasSide) {
+      wasSide = side;
+      root.classList.toggle('side', side);
+      root.classList.toggle('closed', !side);
+    }
+    Object.assign(bar.style, { left: `${slab.left}px`, width: `${slab.width}px`, top: `${slab.top}px` });
+    if (side) {
+      const width = Math.min(360, slab.left - 16);
+      Object.assign(panel.style, { left: `${slab.left - width - 8}px`, width: `${width}px`, top: '0px', bottom: '0px', maxHeight: 'none' });
+    } else {
+      Object.assign(panel.style, { left: `${slab.left}px`, width: `${slab.width}px`, top: 'auto', bottom: '0px', maxHeight: '52%' });
+    }
+  }
+  addEventListener('resize', fitPanel);
+  if (window.ResizeObserver) new ResizeObserver(fitPanel).observe(screen);
+  fitPanel();
+  draw();
+
+  return {
+    get settings() {
+      return settings();
+    },
+    // is the spacing the game's own, nothing changed?
+    get asNow() {
+      const s = settings();
+      return Object.keys(LOOK).every((key) => key === 'down' || s[key] === LOOK[key]);
+    },
+    root,
+    read(lines) {
+      readout.textContent = lines.join('\n');
+    },
+  };
+}
