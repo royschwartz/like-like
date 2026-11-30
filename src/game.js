@@ -2103,13 +2103,13 @@ function eventOptions(g) {
   if (e.id === 'psyche') return [...PSYCHE_CHOICES.map(({ key, run }) => ({ label: TEXT.button[key], kind: 'action', run })), BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
-  // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape or
-  // fight back, which are the same ("things just happen"). Its other screens have none. No
-  // way back.
+  // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
+  // back or accept the finger, which all go on the same ("no matter what the choice is it
+  // follows this way"). Its other screens have none. No way back.
   if (e.id === 'waking') {
     const w = TEXT.waking;
     if (e.page === 'open') return [{ label: w.rise, kind: 'action', run: 'rise' }, { label: w.sleep, kind: 'action', run: 'turnPage' }];
-    if (e.page === 'dream') return [w.escape, w.fight].map((label) => ({ label, kind: 'action', run: 'turnPage' }));
+    if (e.page === 'dream') return [w.escape, w.fight, w.accept].map((label) => ({ label, kind: 'action', run: 'turnPage' }));
     return [];
   }
   if (!e.over && e.id === 'dee') return [{ label: TEXT.dee.ask, kind: 'action', run: 'ask' }];

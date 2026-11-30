@@ -41,20 +41,25 @@ export const TEXT = {
   // brings you to the next screen". Each list here is a screen, in order, its paragraphs as he
   // wrote them: his song, under three music notes; the waking; the voice; your eyes open, and
   // rise, which begins the game beside the bed, or sleep a little longer; then the dream, with
-  // its two choices, both of which go on; the figure; and awake, beside the bed.
+  // its three choices, which all go on the same ("no matter what the choice is it follows this
+  // way"); the figure; and awake, beside the bed.
   waking: {
     lines: ['awake sleeper', 'descend descend', 'find each crown', 'and spell them well'],
     stir: [
-      'you stir, between two worlds. in one you are lying on a cold hard bed, in the other you are seated at a long table',
+      'you stir, caught between two worlds. in one you are lying on a cold hard bed, in the other you are seated at a long table',
       "facing you is a figure you can't make out, but you know they're smiling. the figure speaks",
     ],
     voice: ['"would you dare question what we have created?"'],
     open: ['you open your eyes, momentarily'],
     rise: 'rise from your bed',
     sleep: 'sleep a little longer',
-    dream: ['like a dart in the night you are plunged back into the dream--the smiling figure extends a finger across the whole of the table, into your body'],
+    dream: [
+      'like a dart in the night you are plunged back into the dream',
+      'the smiling figure extends a finger across the whole of the table, into your body',
+    ],
     escape: 'escape',
     fight: 'fight back',
+    accept: 'accept the finger',
     figure: ["this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike"],
     awake: ['all enter you and you gasp with the weight', 'then you realize you are awake'],
   },

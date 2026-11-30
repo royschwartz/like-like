@@ -145,7 +145,7 @@ const wakeUp = (g) => ['stir', 'voice', 'open'].forEach(() => next(g));
 test('the game begins in bed at the top, a screen at a time: rise, or sleep a little longer and dream', () => {
   const w = TEXT.waking;
   for (const seed of [7, 19, 39]) {
-    for (const way of ['rise', 'escape', 'fight']) {
+    for (const way of ['rise', 'escape', 'fight', 'accept']) {
       const g = newGame({ seed, edition: 'esoteric', opening: true });
       const { turn } = g;
       const at = [g.x, g.y];
@@ -186,9 +186,9 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       if (way === 'rise') act(g, { type: 'choose', index: 0 });
       else {
         act(g, { type: 'choose', index: 1 });
-        screen('dream', [w.escape, w.fight]);
-        // either way, the same
-        act(g, { type: 'choose', index: way === 'escape' ? 0 : 1 });
+        screen('dream', [w.escape, w.fight, w.accept]);
+        // whichever you choose, the same
+        act(g, { type: 'choose', index: ['escape', 'fight', 'accept'].indexOf(way) });
         screen('figure');
         next(g);
         screen('awake');
