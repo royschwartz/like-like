@@ -1,0 +1,86 @@
+/* The intro study. The stage a way draws on, over the game's first screen; then the bar and
+   the list of ways: flat, hard-edged and mono, like the other studies'. */
+
+#intro-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  overflow: hidden;
+  background: #000;
+  color: var(--reading-ink, #fff);
+  font-size: var(--text-size);
+  line-height: 1.42;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+#intro-stage[hidden] { display: none; }
+/* The game hides everything on the screen but its event page while one is up (style.css);
+   the stage is over that page, and is seen. */
+#screen[data-screen] > #intro-stage { visibility: visible; }
+.st-error {
+  margin: 40px 8px 0;
+  font: 10px/1.3 Monaco, Menlo, monospace;
+  color: #c9c3b4;
+  white-space: pre-wrap;
+}
+
+#study {
+  --st-bg: #000;
+  --st-ink: #c9c3b4;
+  --st-quiet: #6f6a5f;
+  --st-line: #4a463e;
+  font-family: Monaco, Menlo, "Courier New", monospace;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--st-ink);
+}
+#study button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.st-bar {
+  position: fixed;
+  z-index: 22;
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  color: var(--st-quiet);
+}
+.st-bar .st-step { flex: 0 0 52px; }
+.st-bar .st-name {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.st-bar .st-open { flex: 0 0 72px; }
+
+/* the list: every way with what it does, opened by its name in the bar */
+.st-list {
+  position: fixed;
+  z-index: 21;
+  box-sizing: border-box;
+  display: none;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--st-bg);
+  border-bottom: 1px solid var(--st-line);
+}
+.st-list.open { display: flex; }
+#study .st-way {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  text-align: left;
+  border-top: 1px solid var(--st-line);
+}
+#study .st-way.on .st-way-name { color: #fff; }
+.st-way-says { color: var(--st-quiet); }

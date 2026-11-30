@@ -68,6 +68,7 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | `study/log/` | a study of how new lines in the log show: lit, blinking, spaced. [Play it](https://royschwartz.github.io/like-like/study/log/) |
 | `study/text/` | a study of where a page's text and choices go on the screen. [Play it](https://royschwartz.github.io/like-like/study/text/) |
 | `study/song/` | a study of the first screen's song: how it is spaced, and how it comes and goes. [Play it](https://royschwartz.github.io/like-like/study/song/) |
+| `study/intro/` | a study of radically different ways for the first screen to bring its song. [Play it](https://royschwartz.github.io/like-like/study/intro/) |
 | `test/` | tests for the simulation |
 
 The same seed and the same presses always give the same game.
