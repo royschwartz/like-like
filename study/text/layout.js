@@ -26,7 +26,7 @@ export function createLayout(screen) {
   const links = screen.querySelector('#event-links');
   const range = document.createRange();
 
-  // The ink of some elements: the words' own boxes, and the notes', from the page's top.
+  // The ink of some elements: the words' own boxes, from the page's top.
   function ink(els) {
     const origin = ev.getBoundingClientRect();
     const box = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
@@ -44,7 +44,6 @@ export function createLayout(screen) {
         range.selectNodeContents(walk.currentNode);
         for (const r of range.getClientRects()) add(r);
       }
-      for (const note of el.querySelectorAll('.notes span')) add(note.getBoundingClientRect());
     }
     return box.bottom > box.top ? { ...box, height: box.bottom - box.top } : null;
   }
@@ -77,11 +76,7 @@ export function createLayout(screen) {
   function pageHeight(page) {
     return probe((box) => {
       const song = page === 'lines';
-      const into = song ? div('song', box) : box;
-      if (song) {
-        const notes = div('notes', into);
-        for (let k = 0; k < 3; k++) notes.appendChild(document.createElement('span'));
-      }
+      const into = song ? div('song lowered', box) : box;
       for (const text of TEXT.waking[page]) {
         const p = div(song ? 'passage now sung' : 'passage now', into);
         div('ev-line', song ? div('verse', p) : p, text);

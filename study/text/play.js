@@ -7,7 +7,6 @@ import { createRenderer } from '../../src/render.js';
 import { bindInput } from '../../src/input.js';
 import { paintEsoteric } from '../../esoteric/edition.js';
 import { moreMark } from '../../esoteric/more.js';
-import { noteMark } from '../../esoteric/note.js';
 import { createStairs } from '../../esoteric/stairs.js';
 import { pixelMask } from '../../esoteric/pixels.js';
 import { createLayout } from './layout.js';
@@ -21,7 +20,7 @@ let game = make(true);
 const first = view(game);
 const size = first.room.size ?? Math.sqrt(first.cells.length);
 const screen = document.getElementById('screen');
-const renderer = createRenderer(document, { cellPainter: paintEsoteric, moreMark, noteMark, size, stairs: createStairs, pixels: pixelMask });
+const renderer = createRenderer(document, { cellPainter: paintEsoteric, moreMark, size, stairs: createStairs, pixels: pixelMask });
 const timing = renderer.timing;
 
 // ---- study: the layout and its panel -----------------------------------------------------

@@ -99,24 +99,11 @@
   margin-right: auto;
 }
 #event .song .verse { padding-left: 0; }
-/* Three music notes over the song the game begins with, centred over its lines ("the first
-   screen is real music notes 3 / followed by the text", November 29), and none under it. The
-   note is drawn in esoteric/note.js; render.js sets it as --note. */
-#event .notes {
-  display: flex;
-  justify-content: center;
-  gap: .6em;
-  margin-bottom: var(--ev-gap);
-}
-#event .notes span {
-  flex: none;
-  width: 1.5em;
-  height: 1.5em;
-  background: currentColor;
-  -webkit-mask: var(--note) center / 100% 100% no-repeat;
-  mask: var(--note) center / 100% 100% no-repeat;
-  image-rendering: pixelated;
-}
+/* The song the game begins with had three music notes over it; they are gone, and its lines
+   stand where they stood under them ("can you remove the notes but keep the lines where they
+   are vertically", November 29). Over the song, the space the notes took: a note was 1.5 of
+   the type tall, with a paragraph's gap under it. */
+#event .song.lowered { padding-top: calc(1.5em + var(--ev-gap)); }
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }

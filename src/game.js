@@ -1930,7 +1930,7 @@ function sayObserved(g, key, o) {
 // An event is a screen of its own: text, and choices as links. Nothing in it takes time.
 // g.event: { id: 'toad' | 'dee' | 'bust' | 'memory', passages: [[{ text, song }]], now, over,
 //            cursor, heard (toad: verses heard), memory (memory: its id),
-//            page (waking: which screen), notes (waking: how many over its song) }
+//            page (waking: which screen), lowered (waking: its song stands lower) }
 // A passage is a paragraph. A choice puts new passages in place of the old ones, as a
 // page of a Twine story does; `now` is the first passage the latest choice brought.
 
@@ -1942,12 +1942,14 @@ const paragraphs = (lines) => lines.map((line) => [prose(line)]);
 // its screens in order, each a list in TEXT.waking. A screen with no choices goes on to the
 // next at a press anywhere ("if there are no options clicking anywhere brings you to the next
 // screen"); after the last you are beside the bed. The first is his song, a line to a
-// paragraph, with three notes over it ("the first screen is real music notes 3").
+// paragraph. It had three notes over it ("the first screen is real music notes 3"); they are
+// gone, and its lines stand where they stood under them ("can you remove the notes but keep
+// the lines where they are vertically", November 29): `lowered`.
 const WAKING = ['lines', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
 function wakingPage(page) {
   const lines = TEXT.waking[page];
   const song = page === 'lines';
-  return { id: 'waking', page, passages: song ? lines.map((line) => [sung(line)]) : paragraphs(lines), notes: song ? 3 : 0, now: 0, cursor: 0 };
+  return { id: 'waking', page, passages: song ? lines.map((line) => [sung(line)]) : paragraphs(lines), lowered: song, now: 0, cursor: 0 };
 }
 
 // On to the event's next screen. After its last, up, beside the bed; no turn passes.
@@ -2866,7 +2868,7 @@ export function view(g) {
       id: e.id,
       lines: e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n }))),
       now: e.now,
-      notes: e.notes ?? 0, // how many music notes stand over its song
+      lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }) })),
       cursor: e.cursor,
     };

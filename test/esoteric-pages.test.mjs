@@ -150,11 +150,12 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       const { turn } = g;
       const at = [g.x, g.y];
       // A screen: its words, its choices, and no way back. Nothing moves you while it is up.
-      const screen = (page, labels = [], notes = 0) => {
+      const screen = (page, labels = [], lowered = false) => {
         const v = view(g);
         assert.equal(v.event.id, 'waking');
         assert.deepEqual(lines(g), w[page]);
-        assert.equal(v.event.notes, notes);
+        assert.equal(v.event.lowered, lowered);
+        assert.ok(!('notes' in v.event), 'no music notes');
         assert.deepEqual(v.event.options.map((o) => o.label), labels);
         // its paragraphs as he wrote them; only the song is sung
         assert.deepEqual(v.event.lines.map((l) => l.passage), w[page].map((_, n) => n));
@@ -170,8 +171,9 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         }
         assert.deepEqual(lines(g), w[page], 'still there');
       };
-      // three notes over his song, then the waking a screen at a time (November 29)
-      screen('lines', [], 3);
+      // his song, with no notes over it, standing where it stood under them ("remove the notes
+      // but keep the lines where they are vertically"); then the waking a screen at a time
+      screen('lines', [], true);
       assert.deepEqual(w.lines, ['awake sleeper', 'descend descend', 'find each crown', 'and spell them well']);
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
