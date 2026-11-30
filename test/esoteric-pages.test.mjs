@@ -137,51 +137,80 @@ test('restarting from a library memory clears its return page; the original psy 
   assert.equal(original.menu.id, 'psy');
 });
 
-test('the game begins in bed at the top, on his page: rise, or sleep a little longer and dream', () => {
+// On to the next screen, on one with no choices.
+const next = (g) => act(g, { type: 'next' });
+// The waking up to where you open your eyes.
+const wakeUp = (g) => ['stir', 'voice', 'open'].forEach(() => next(g));
+
+test('the game begins in bed at the top, a screen at a time: rise, or sleep a little longer and dream', () => {
+  const w = TEXT.waking;
   for (const seed of [7, 19, 39]) {
-    for (const dream of [false, true]) {
+    for (const way of ['rise', 'escape', 'fight']) {
       const g = newGame({ seed, edition: 'esoteric', opening: true });
-      const v = view(g);
-      assert.equal(v.event.id, 'waking');
-      // his song, then the waking (November 29)
-      assert.deepEqual(lines(g), [...TEXT.waking.lines, ...TEXT.waking.stir]);
-      // each its own paragraph, so they come one by one; the song sung (November 29), so its
-      // lines run close together, a block in the middle of the page
-      assert.deepEqual(v.event.lines.map((l) => l.passage), [0, 1, 2, 3, 4, 5, 6]);
-      assert.deepEqual(v.event.lines.map((l) => l.song), [true, true, true, true, false, false, false]);
-      assert.deepEqual(v.event.options.map((o) => o.label), [TEXT.waking.rise, TEXT.waking.sleep]);
+      const { turn } = g;
+      const at = [g.x, g.y];
+      // A screen: its words, its choices, and no way back. Nothing moves you while it is up.
+      const screen = (page, labels = [], notes = 0) => {
+        const v = view(g);
+        assert.equal(v.event.id, 'waking');
+        assert.deepEqual(lines(g), w[page]);
+        assert.equal(v.event.notes, notes);
+        assert.deepEqual(v.event.options.map((o) => o.label), labels);
+        // its paragraphs as he wrote them; only the song is sung
+        assert.deepEqual(v.event.lines.map((l) => l.passage), w[page].map((_, n) => n));
+        assert.ok(v.event.lines.every((l) => l.song === (page === 'lines')));
+        assert.deepEqual(back(g), []);
+        act(g, { type: 'move', dir: 's' });
+        act(g, { type: 'move', dir: 'n' });
+        assert.deepEqual([g.x, g.y], at);
+        if (labels.length) assert.deepEqual(next(g), [], 'a screen with choices waits for one');
+        else {
+          act(g, { type: 'context' });
+          act(g, { type: 'choose', index: 0 });
+        }
+        assert.deepEqual(lines(g), w[page], 'still there');
+      };
+      // three notes over his song, then the waking a screen at a time (November 29)
+      screen('lines', [], 3);
+      assert.deepEqual(w.lines, ['awake sleeper', 'descend descend', 'find each crown', 'and spell them well']);
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
       assert.equal(currentRoom(g).style, 'tiled');
-      assert.deepEqual(v.log, []);
-      // no way back, and nothing moves you while it is up
-      const at = [g.x, g.y];
-      assert.deepEqual(back(g), []);
-      act(g, { type: 'move', dir: 's' });
-      assert.deepEqual([g.x, g.y], at);
-      const turn = g.turn;
-      if (dream) {
+      assert.deepEqual(view(g).log, []);
+      next(g);
+      screen('stir');
+      next(g);
+      screen('voice');
+      next(g);
+      screen('open', [w.rise, w.sleep]);
+      if (way === 'rise') act(g, { type: 'choose', index: 0 });
+      else {
         act(g, { type: 'choose', index: 1 });
-        assert.equal(view(g).event.id, 'waking');
-        assert.deepEqual(lines(g), TEXT.waking.dream);
-        assert.ok(view(g).event.lines.every((l) => !l.song), 'the dream is told, not sung');
-        assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.waking.continue]);
-        assert.deepEqual(back(g), []);
+        screen('dream', [w.escape, w.fight]);
+        // either way, the same
+        act(g, { type: 'choose', index: way === 'escape' ? 0 : 1 });
+        screen('figure');
+        next(g);
+        screen('awake');
+        next(g);
       }
-      // either way, beside the bed, with no turn gone
-      act(g, { type: 'choose', index: 0 });
+      // beside the bed, with no turn gone
       assert.equal(view(g).event, null);
       assert.equal(g.turn, turn);
       const { bed } = currentRoom(g);
       assert.equal(Math.max(Math.abs(g.x - bed.x), Math.abs(g.y - bed.y)), 1, 'next to the bed');
       assert.deepEqual(g.bed, { depth: 0, room: 0 });
       assert.deepEqual(g.items, []);
+      // and there, there is no next screen
+      assert.deepEqual(next(g), []);
+      assert.equal(g.turn, turn);
     }
   }
 });
 
 test('the opening comes back on a restart, and never without being asked for', () => {
   const g = newGame({ seed: 7, edition: 'esoteric', opening: true });
+  wakeUp(g);
   act(g, { type: 'context' }); // the keys' choice: rise from your bed
   assert.equal(view(g).event, null);
   menu(g, 'sys');

@@ -23,7 +23,11 @@ const KEY_DIRS = { ArrowUp: 'n', ArrowRight: 'e', ArrowDown: 's', ArrowLeft: 'w'
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'AltGraph', 'OS']);
 
 // timing: { graceMs, lookMs }. The times are read when used, so a caller can change them later.
-export function bindInput(root, dispatch, timing = {}, size = CONFIG.roomSize) {
+// turn: on a screen with no choices a press anywhere goes on to the next ("if there are no
+// options clicking anywhere brings you to the next screen", November 29), and so does any of
+// the keys. Called at every press and key, first (with true for a key held down, repeating);
+// it answers true on such a screen, and then the press or key is nothing else.
+export function bindInput(root, dispatch, timing = {}, size = CONFIG.roomSize, turn = null) {
   const doc = root.ownerDocument || root;
   const held = new Map(); // pointerId -> the pressed button
   const repeats = new Map(); // pointerId -> the timer of a held button that repeats (wait)
@@ -36,8 +40,12 @@ export function bindInput(root, dispatch, timing = {}, size = CONFIG.roomSize) {
   function onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (MODIFIERS.has(e.key)) return;
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) return;
     const action = keyAction(e.key);
+    if (action && turn?.(e.repeat)) {
+      e.preventDefault();
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) return;
     if (!action) {
       dispatch({ type: 'interrupt' });
       return;
@@ -201,6 +209,14 @@ export function bindInput(root, dispatch, timing = {}, size = CONFIG.roomSize) {
     cancelGesture();
   }
 
+  // Anywhere: the black round the game too, and before anything under the press hears it.
+  if (turn) {
+    doc.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary === false || (e.button != null && e.button !== 0) || !turn(false)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
   root.addEventListener('pointerdown', onPointerDown);
   root.addEventListener('pointerup', onPointerEnd);
   root.addEventListener('pointercancel', onPointerEnd);

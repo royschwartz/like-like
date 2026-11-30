@@ -64,11 +64,13 @@ const opening = view(game);
 const size = opening.room.size ?? Math.sqrt(opening.cells.length);
 // the square that means more, a new version of it each time one is made (esoteric)
 const more = esoteric ? await import('../esoteric/more.js') : null;
+// the music notes over the song the game begins with (esoteric)
+const note = esoteric ? await import('../esoteric/note.js') : null;
 // going up and down stairs: the treads fold away and the screen rolls over (decision 346)
 const stairs = esoteric ? await import('../esoteric/stairs.js') : null;
 // every drawing one bit, at the screen's own pixels ("keep it 1 bit", esoteric/pixels.js)
 const pixels = esoteric ? await import('../esoteric/pixels.js') : null;
-const renderer = createRenderer(document, { cellPainter: edition?.paintEsoteric, moreMark: more?.moreMark, size, stairs: stairs?.createStairs, pixels: pixels?.pixelMask });
+const renderer = createRenderer(document, { cellPainter: edition?.paintEsoteric, moreMark: more?.moreMark, noteMark: note?.noteMark, size, stairs: stairs?.createStairs, pixels: pixels?.pixelMask });
 renderer.draw(opening);
 const timing = renderer.timing;
 
@@ -248,7 +250,16 @@ function waited(action) {
   return !over && !v.event && !v.menu && !v.inv && v.fresh === before;
 }
 
-bindInput(document.getElementById('screen'), dispatch, { graceMs: timing.graceMs, lookMs: timing.lookMs }, size);
+// A press anywhere, or a key, on a screen with no choices: on to the next screen, once this
+// one is all there (a key held down goes no farther). False on any other screen.
+function turn(repeated) {
+  const { event, menu } = view(game);
+  if (!event || event.options.length || menu) return false;
+  if (!repeated && !renderer.busy()) run({ type: 'next' });
+  return true;
+}
+
+bindInput(document.getElementById('screen'), dispatch, { graceMs: timing.graceMs, lookMs: timing.lookMs }, size, turn);
 
 // Hidden, nothing goes on by itself: no fast move. (input.js drops a gesture under way.)
 document.addEventListener('visibilitychange', () => {

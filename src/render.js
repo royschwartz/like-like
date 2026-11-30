@@ -22,12 +22,13 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // draws its own, so it turns these off.
 // moreMark: the esoteric edition's square for "more", a new version of it each call: given,
 // it is set as --more on each item listed as it is made. (The stat row ends in his claw.)
+// noteMark: the esoteric edition's music note's drawing, for the notes over a song.
 // stairs: the edition's way of going up and down stairs (esoteric/stairs.js), made with
 // { host, size, num, paint, pixels }; without it, taking stairs blacks the map for two frames.
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
 // drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
 // drawing on the map is made again whenever the squares change size on the screen.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, noteMark = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -61,8 +62,10 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const picture = (svg, px = cellPx) => (pixels && svg && px > 0 ? pixels(svg, px) : svg);
   const mores = new WeakMap(); // a listed item -> its square's drawing
   const ratio = () => screen.ownerDocument.defaultView?.devicePixelRatio || 1;
-  // the square that means more, at the size it is shown: .75 of its line's type
-  const morePicture = (el, svg) => picture(svg, Math.round(parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize) * 0.75 * ratio()));
+  // a drawing set with the type, `ems` of its line's type across: the square that means more
+  // is .75 of it, a music note 1.5 (controls.css)
+  const typePicture = (el, svg, ems) => picture(svg, Math.round(parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize) * ems * ratio()));
+  const morePicture = (el, svg) => typePicture(el, svg, 0.75);
   const stats = buildStats(statRow);
   const logEls = new Map(); // Line.id -> { el, text, turn }
   let invKey = null; // what the inventory screen last showed
@@ -227,6 +230,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (pixels && eventItems) {
       for (const link of eventItems.children) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
     }
+    drawNotes();
+  }
+  // the notes over a song, each the note's drawing at the size it is shown
+  function drawNotes() {
+    if (!noteMark || !eventLines) return;
+    for (const row of eventLines.querySelectorAll('.notes')) row.style.setProperty('--note', typePicture(row, noteMark, 1.5));
   }
   if (pixels) {
     const Observer = win.ResizeObserver;
@@ -728,6 +737,14 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
           song = doc.createElement('div');
           song.className = 'song';
           eventLines.appendChild(song);
+          // its music notes, in a row over it
+          if (noteMark && n === 0 && event.notes) {
+            const row = doc.createElement('div');
+            row.className = 'notes';
+            row.setAttribute('aria-hidden', 'true');
+            for (let k = 0; k < event.notes; k++) row.appendChild(doc.createElement('span'));
+            song.appendChild(row);
+          }
         }
         song.appendChild(box);
       } else {
@@ -735,6 +752,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         eventLines.appendChild(box);
       }
     });
+    drawNotes();
     if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;

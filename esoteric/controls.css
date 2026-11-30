@@ -93,14 +93,30 @@
 #event-items .link::after { margin-left: .45em; }
 /* A song is set in the middle of the page as a block, its lines in line at its left, as wide
    as its widest line ("the song text should be center indented not centered", November 29; for
-   a moment before, "fully center the top", every line centred). No notes over it or under it:
-   "i kind of like this format instead of centered notes, just center indented. remove the
-   music notes" (November 29). */
+   a moment before, "fully center the top", every line centred). */
 #event .song {
   margin-left: auto;
   margin-right: auto;
 }
 #event .song .verse { padding-left: 0; }
+/* Three music notes over the song the game begins with, centred over its lines ("the first
+   screen is real music notes 3 / followed by the text", November 29), and none under it. The
+   note is drawn in esoteric/note.js; render.js sets it as --note. */
+#event .notes {
+  display: flex;
+  justify-content: center;
+  gap: .6em;
+  margin-bottom: var(--ev-gap);
+}
+#event .notes span {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  background: currentColor;
+  -webkit-mask: var(--note) center / 100% 100% no-repeat;
+  mask: var(--note) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }

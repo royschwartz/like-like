@@ -15,6 +15,7 @@ import { putToad } from './helpers.mjs';
 // A game in bed at the top, risen.
 function risen(seed = 7) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
+  for (let k = 0; k < 3; k++) act(g, { type: 'next' }); // to where you open your eyes
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
   return g;

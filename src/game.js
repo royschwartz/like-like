@@ -96,10 +96,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
   if (!inBed) sayDescend(g);
   see(g);
   // Rise from your bed, or sleep a little longer and dream first: either way you begin
-  // beside the bed ("[begin next to the bed]", eventChoose).
-  // his song (November 29), a line to a paragraph, so its lines still come one by one; then the
-  // waking, in his paragraphs
-  if (inBed) g.event = { id: 'waking', passages: [...TEXT.waking.lines.map((line) => [sung(line)]), ...paragraphs(TEXT.waking.stir)], now: 0, cursor: 0 };
+  // beside the bed ("[begin next to the bed]", turnPage).
+  if (inBed) g.event = wakingPage(WAKING[0]);
   return g;
 }
 
@@ -1931,13 +1929,33 @@ function sayObserved(g, key, o) {
 // ---- events ----------------------------------------------------------------
 // An event is a screen of its own: text, and choices as links. Nothing in it takes time.
 // g.event: { id: 'toad' | 'dee' | 'bust' | 'memory', passages: [[{ text, song }]], now, over,
-//            cursor, heard (toad: verses heard), memory (memory: its id) }
+//            cursor, heard (toad: verses heard), memory (memory: its id),
+//            page (waking: which screen), notes (waking: how many over its song) }
 // A passage is a paragraph. A choice puts new passages in place of the old ones, as a
 // page of a Twine story does; `now` is the first passage the latest choice brought.
 
 const prose = (text) => ({ text, song: false });
 const sung = (text) => ({ text, song: true });
 const paragraphs = (lines) => lines.map((line) => [prose(line)]);
+
+// The waking, a screen at a time ("all these breaks are different screens", November 29):
+// its screens in order, each a list in TEXT.waking. A screen with no choices goes on to the
+// next at a press anywhere ("if there are no options clicking anywhere brings you to the next
+// screen"); after the last you are beside the bed. The first is his song, a line to a
+// paragraph, with three notes over it ("the first screen is real music notes 3").
+const WAKING = ['lines', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
+function wakingPage(page) {
+  const lines = TEXT.waking[page];
+  const song = page === 'lines';
+  return { id: 'waking', page, passages: song ? lines.map((line) => [sung(line)]) : paragraphs(lines), notes: song ? 3 : 0, now: 0, cursor: 0 };
+}
+
+// On to the event's next screen. After its last, up, beside the bed; no turn passes.
+function turnPage(g) {
+  const at = WAKING.indexOf(g.event.page);
+  const next = at < 0 ? null : WAKING[at + 1];
+  g.event = next ? wakingPage(next) : null;
+}
 
 function openEvent(g, e, ev, keepMenu = false) {
   if (!keepMenu) g.menu = null;
@@ -2085,11 +2103,14 @@ function eventOptions(g) {
   if (e.id === 'psyche') return [...PSYCHE_CHOICES.map(({ key, run }) => ({ label: TEXT.button[key], kind: 'action', run })), BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
-  // Waking at the top: rise, or sleep a little longer and dream, then go on. No way back.
+  // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape or
+  // fight back, which are the same ("things just happen"). Its other screens have none. No
+  // way back.
   if (e.id === 'waking') {
     const w = TEXT.waking;
-    if (e.dreamt) return [{ label: w.continue, kind: 'action', run: 'rise' }];
-    return [{ label: w.rise, kind: 'action', run: 'rise' }, { label: w.sleep, kind: 'action', run: 'dream' }];
+    if (e.page === 'open') return [{ label: w.rise, kind: 'action', run: 'rise' }, { label: w.sleep, kind: 'action', run: 'turnPage' }];
+    if (e.page === 'dream') return [w.escape, w.fight].map((label) => ({ label, kind: 'action', run: 'turnPage' }));
+    return [];
   }
   if (!e.over && e.id === 'dee') return [{ label: TEXT.dee.ask, kind: 'action', run: 'ask' }];
   if (e.id === 'mother') {
@@ -2230,11 +2251,8 @@ function eventChoose(g, i, ev) {
       // up, beside the bed; no turn passes
       g.event = null;
       break;
-    case 'dream':
-      // "sleep a little longer": the dream, on the same page, then continue
-      e.passages = paragraphs(TEXT.waking.dream);
-      e.now = 0;
-      e.dreamt = true;
+    case 'turnPage':
+      turnPage(g);
       break;
     case 'die':
       die(g, ev);
@@ -2494,6 +2512,12 @@ function eventAct(g, a, ev) {
   }
   const options = eventOptions(g);
   const n = options.length;
+  // A screen with no choices only goes on to the next one, and only a screen with none does.
+  if (!n || a.type === 'next') {
+    if (n || a.type !== 'next') return false;
+    turnPage(g);
+    return true;
+  }
   switch (a.type) {
     case 'move':
       if (!DIRS.includes(a.dir)) return false;
@@ -2842,6 +2866,7 @@ export function view(g) {
       id: e.id,
       lines: e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n }))),
       now: e.now,
+      notes: e.notes ?? 0, // how many music notes stand over its song
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }) })),
       cursor: e.cursor,
     };
