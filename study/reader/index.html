@@ -97,8 +97,8 @@ let done=store.get('done',{}),kept=store.get('kept',{}),notes=store.get('notes',
 const pdfs={};
 async function getJSON(u){try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)return null;return await r.json()}catch(e){return null}}
 async function boot(){
-  const [aion,red,texts,shelf]=await Promise.all([getJSON('data/aion.json'),getJSON('data/redbook.json'),getJSON('data/texts.json'),getJSON('data/shelf.json')]);
-  [['aion',aion],['redbook',red]].forEach(([id,j])=>{if(!j)return;SRC.push({id,label:j.book,by:j.by||'',kind:'pdf',pdf:j.pdf,off:j.off,ratio:j.ratio||'371/589',np:j.np,edition:j.edition});j.passages.forEach(p=>ITEMS.push({...p,src:id,kind:'pdf',group:p.group||groupOf(p)}))});
+  const [aion,red,amd,texts,shelf]=await Promise.all([getJSON('data/aion.json'),getJSON('data/redbook.json'),getJSON('data/amduat.json'),getJSON('data/texts.json'),getJSON('data/shelf.json')]);
+  [['aion',aion],['redbook',red],['amduat',amd]].forEach(([id,j])=>{if(!j)return;SRC.push({id,label:j.book,by:j.by||'',kind:'pdf',pdf:j.pdf,off:j.off,ratio:j.ratio||'371/589',np:j.np,edition:j.edition});j.passages.forEach(p=>ITEMS.push({...p,src:id,kind:'pdf',group:p.group||groupOf(p)}))});
   if(texts){SRC.push({id:'texts',label:'Full texts',kind:'text'});texts.passages.forEach(p=>ITEMS.push({...p,src:'texts',kind:'text',group:p.work}))}
   if(shelf){SRC.push({id:'shelf',label:'Where to look',kind:'shelf',data:shelf})}
   if(tab!=='all'&&!SRC.find(s=>s.id===tab))tab='all';
