@@ -1,5 +1,5 @@
 """Serves the imagery reader on http://localhost:5176, for this computer only.
-Run:  python3 research/reader/serve.py
+Run:  python3 study/reader/serve.py   (from the repository's folder)
 It answers byte-range requests, so a page of a large PDF opens without loading the whole book."""
 import http.server, os, re, functools
 
