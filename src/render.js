@@ -674,10 +674,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // --- the song the game begins with: a line at a time, each in hard steps from black ---
   // (November 30: "ok I kind of like this", his settings in the song study; the numbers are
   // CONFIG.song.) The first line comes by itself, and each after it at a press ("it require
-  // user input to go to the next line", December 1). The screen after it fades in the same
-  // way, slower ("then when it goes to the paragraph that should fade in to, but take
-  // longer"): all of it at once, and a press brings it all there. All of it is worked out
-  // from the clock on every frame.
+  // user input to go to the next line", December 1). The screen after the title fades in the
+  // same way, slower ("then when it goes to the paragraph that should fade in to, but take
+  // longer"): all of it at once, and a press brings it all there ("player can tap through
+  // that if they want it to load quicker", December 2). All of it is worked out from the
+  // clock on every frame.
   const SONG = CONFIG.song;
   const seconds = () => win.performance.now() / 1000;
 
@@ -747,16 +748,17 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // The song's lines, `els`, begin to come: the first now, each other at a press (`oneByOne`),
   // or all at once. `takes`: how long each takes, or a list, one for each; `goes`: how long
   // it takes to go at a press, or 0 for at once. `locked`: a press does nothing until it is
-  // all there ("the screen is locked until everything is faded in", December 1). `fades`:
+  // all there ("the screen is locked until everything is faded in", December 1; nothing is
+  // locked since December 2, "player can tap through that"). `fades`:
   // with each line after the first, the one before it goes, taking this long; 0 for not at
   // all. Where there are no frames to draw on, it is there at once.
   // `after`: with them all at once, how long each waits before it begins, or nothing.
-  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false, blank = false, fades = 0, after = [] } = {}) {
+  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false, fades = 0, after = [] } = {}) {
     stopSong();
     if (!els.length || !win.requestAnimationFrame || !win.performance || !([takes].flat().every((k) => k > 0))) return;
     const starts = els.map((el, i) => (i && oneByOne ? null : after[i] ?? 0));
     const ends = els.map(() => null);
-    sung = { els, starts, ends, takes, goes, locked, blank, fades, kind: 'in', t0: null, shown: [], raf: 0, then: null };
+    sung = { els, starts, ends, takes, goes, locked, fades, kind: 'in', t0: null, shown: [], raf: 0, then: null };
     els.forEach((el, i) => songStep(sung, i, -1));
     sung.raf = win.requestAnimationFrame(songFrame);
   }
@@ -787,20 +789,14 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // A press anywhere, or a key, on a screen with no choices: `then` goes on to the next
   // screen ("if there are no options clicking anywhere brings you to the next screen"), once
   // this one is all there. A song still coming brings its next line instead, and one that is
-  // all there goes first.
+  // all there goes first. After the song comes the title, where a blank screen was ("make the
+  // screen go full black immediately", December 1; "for the blank black screen it should say
+  // in big letters LIKE LIKE", December 2).
   function goOn(then) {
     if (passageTimer !== null || stairs?.playing()) return;
     if (sung?.kind === 'in') return sung.locked ? undefined : songNext();
     if (sung?.kind === 'there' && sung.goes > 0) return songGoes(then);
-    // the song all there: a press leaves a blank screen, and the next goes on ("make the
-    // screen go full black immediately", "before that is just a blank screen that you have
-    // to click through", December 1)
-    if (sung?.kind === 'there' && sung.blank) {
-      sung.els.forEach((el, i) => songStep(sung, i, -1));
-      sung.kind = 'blank';
-      return;
-    }
-    if (sung?.kind === 'there' || sung?.kind === 'blank') stopSong();
+    if (sung?.kind === 'there') stopSong();
     if (sung) return; // going
     then();
   }
@@ -821,6 +817,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     stopSong();
     eventKey = key;
     setAttr(eventEl, 'data-id', event.id);
+    setAttr(eventEl, 'data-page', event.page ?? '');
     const groups = [];
     for (const l of lines) {
       const n = Number.isInteger(l.passage) && l.passage >= 0 ? l.passage : 0;
@@ -852,6 +849,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       for (const l of group || []) {
         const el = doc.createElement('div');
         el.className = l.slot ? 'ev-line slot' : l.title ? 'ev-line title' : 'ev-line';
+        if (l.look) el.classList.add(l.look); // the title's: name, version, instructions
         // where a thing you carry is, in brackets (December 1: "sneakers [worn]")
         el.textContent = l.bracket ? `[${words(l.text)}]` : words(l.text);
         if (l.song) {
@@ -883,11 +881,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
     // the song this page begins with, a line at a time
     const first = paceChoices && event.song && from === 0 ? eventLines.querySelector('.song') : null;
-    if (first) songComes([...first.children], { blank: true, fades: SONG.fades });
+    if (first) songComes([...first.children], { fades: SONG.fades });
     // the screen after it, all at once and slower
     else if (paceChoices && event.fades && from === 0) {
-      // just the words "you stir" fast, the rest slower, and nothing goes on until all of it
-      // is there ("the screen is locked until everything is faded in")
+      // just the words "you stir" fast, the rest slower; a press brings all of it there, and
+      // the next goes on (December 2: "player can tap through that if they want it to load
+      // quicker"; until then "the screen is locked until everything is faded in")
       const els = [...eventLines.querySelectorAll('.passage')];
       const line = els[0]?.querySelector('.ev-line');
       const fast = event.fast ? words(event.fast) : '';
@@ -905,7 +904,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       // the rest of its first paragraph a while after "you stir" ("there should be a 1 second
       // delay before it starts coming in")
       const after = els.map((el, i) => (fast && i === 1 ? SONG.restAfter : fast && i > 1 ? SONG.paragraphAfter : 0));
-      songComes(els, { oneByOne: false, takes, after, goes: 0, locked: true });
+      songComes(els, { oneByOne: false, takes, after, goes: 0 });
     }
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;

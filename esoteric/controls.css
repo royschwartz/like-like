@@ -120,6 +120,23 @@
   text-align: center;
   word-spacing: -.3em;
 }
+/* The title, after the song, where the blank black screen was (December 2: "in big letters
+   LIKE LIKE / smaller letters a space below / (version number ...) / then below that /
+   INSTRUCTIONS: tap to move, hold to observe"): in the middle of the page, each line centred,
+   a paragraph's space between them. The name three times the pages' type. */
+#event[data-page="title"] #event-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+#event[data-page="title"] .passage + .passage { margin-top: var(--ev-gap); }
+#event[data-page="title"] .ev-line.name {
+  font-size: 3em;
+  line-height: 1.1;
+}
+#event[data-page="title"] .ev-line.instructions { text-wrap: balance; }
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }

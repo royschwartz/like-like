@@ -141,7 +141,7 @@ test('restarting from a library memory clears its return page; the original psy 
 // On to the next screen, on one with no choices.
 const next = (g) => act(g, { type: 'next' });
 // The waking up to where you open your eyes.
-const wakeUp = (g) => ['stir', 'voice', 'open'].forEach(() => next(g));
+const wakeUp = (g) => ['title', 'stir', 'voice', 'open'].forEach(() => next(g));
 
 test('the game begins in bed at the top, a screen at a time: rise, or sleep a little longer and dream', () => {
   const w = TEXT.waking;
@@ -189,6 +189,14 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       assert.equal(g.depth, 0);
       assert.equal(currentRoom(g).style, 'tiled');
       assert.deepEqual(view(g).log, []);
+      next(g);
+      // the title, where the blank black screen was (December 2): LIKE LIKE in big letters,
+      // the version smaller a space below, then the instructions, verbatim
+      screen('title');
+      assert.deepEqual(w.title, ['LIKE LIKE', 'v .1', 'INSTRUCTIONS: tap to move, hold to observe']);
+      assert.equal(view(g).event.page, 'title');
+      assert.deepEqual(view(g).event.lines.map((l) => l.look), ['name', 'version', 'instructions']);
+      assert.equal(view(g).event.fades, false);
       next(g);
       assert.equal(view(g).event.fades, true, 'the paragraph fades in');
       assert.equal(view(g).event.fast, 'you stir', 'just the words you stir fast');

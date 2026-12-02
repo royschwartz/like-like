@@ -60,6 +60,11 @@ export const TEXT = {
       'you stir, caught between two worlds. in one you are lying on a cold hard bed, in the other you are seated at a long table',
       "facing you is a figure you can't make out, but you know they're smiling. the figure speaks",
     ],
+    // the title, after the song, where the blank black screen was (December 2: "for the blank
+    // black screen it should say in big letters / LIKE LIKE / smaller letters a space below /
+    // (version number let's start using start at v .1) / then below that / verbatim /
+    // INSTRUCTIONS: tap to move, hold to observe")
+    title: ['LIKE LIKE', 'v .1', 'INSTRUCTIONS: tap to move, hold to observe'],
     voice: ['"would you dare question what we have created?"'],
     open: ['you open your eyes, momentarily'],
     rise: 'rise from your bed',

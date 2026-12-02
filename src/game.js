@@ -2193,7 +2193,12 @@ const paragraphs = (lines) => lines.map((line) => [prose(line)]);
 // the lines where they are vertically", November 29): `lowered`. It comes a line at a time
 // (November 30): `song`. How it comes, and when each line does, is the screen's business
 // (render.js, by CONFIG.song); this only says that it does.
-const WAKING = ['lines', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
+// After the song, the title, where the blank black screen was (December 2: "for the blank black
+// screen it should say in big letters LIKE LIKE").
+const WAKING = ['lines', 'title', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
+// The title's three lines, each as it looks: the name big, the version smaller a space below,
+// the instructions below that.
+const TITLE_LOOKS = ['name', 'version', 'instructions'];
 function wakingPage(page, tried) {
   const w = TEXT.waking;
   // the figure, when you tried to escape: "so you can't escape" (November 30, "switch the
@@ -2205,14 +2210,16 @@ function wakingPage(page, tried) {
   return {
     id: 'waking',
     page,
-    passages: song ? lines.map((line) => [sung(line)]) : paragraphs(lines),
+    passages: song ? lines.map((line) => [sung(line)])
+      : page === 'title' ? lines.map((line, i) => [{ ...prose(line), look: TITLE_LOOKS[i] }])
+      : paragraphs(lines),
     lowered: song,
     song,
     // the screen after the song fades in, slower ("then when it goes to the paragraph that
     // should fade in to, but take longer", December 1), but for its first words: "just the
     // words you stir should fade in fast", the first paragraph's words up to its comma
-    fades: page === WAKING[1],
-    fast: page === WAKING[1] ? lines[0].split(',')[0] : null,
+    fades: page === 'stir',
+    fast: page === 'stir' ? lines[0].split(',')[0] : null,
     now: 0,
     cursor: 0,
   };
@@ -3151,9 +3158,10 @@ export function view(g) {
       id: e.id,
       lines: [
         ...title,
-        ...e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n + shift, ...(l.bracket && { bracket: true }) }))),
+        ...e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n + shift, ...(l.bracket && { bracket: true }), ...(l.look && { look: l.look }) }))),
       ],
       now: e.now > 0 ? e.now + shift : e.now,
+      page: e.page ?? null, // which of its screens, where it has several (the waking)
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
