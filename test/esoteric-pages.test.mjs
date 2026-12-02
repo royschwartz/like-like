@@ -176,7 +176,7 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // but keep the lines where they are vertically"); then the waking a screen at a time
       screen('lines', [], true);
       // plain words, as he chose them in the song study, with his "!"
-      assert.deepEqual(w.lines, ['awake! sleeper', 'descend descend', 'find each crown', 'spell them well']);
+      assert.deepEqual(w.lines, ['awake! sleeper', 'descend descend', 'find the crowns', 'spell them well']);
       // it comes a line at a time, each after the first at a press (December 1); the screen
       // after it fades in, slower
       assert.equal(view(g).event.song, true);
@@ -208,12 +208,12 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         assert.match(w.figure[0], /so you don't try to escape or fight back\. the figure pushes/);
         // "remove - the form - replace with there is a wound, it is growing, so all may enter"
         // (December 1)
-        assert.equal(w.figure[1], 'there is a wound, it is growing, so all may enter', 'below "ribbonlike"');
+        assert.equal(w.figure[1], 'there is a wound, it is growing, all may enter', 'below "ribbonlike"'); // "remove so before 'all may enter'"
         assert.equal(w.escaped, w.figure[0].replace("so you don't try to escape or fight back", 'so you can’t escape or fight back'));
         screen('figure', [], false, way === 'escape' ? [w.escaped, w.figure[1]] : w.figure);
         next(g);
         // "--- (next page)": the form entering your wound, then awake, on one screen
-        assert.deepEqual(w.awake, ['as the form enters your wound you gasp with the weight', 'you realize you’re awake']);
+        assert.deepEqual(w.awake, ['as the form enters your wound you gasp with the weight', 'you are awake']);
         screen('awake');
         next(g);
       }
@@ -330,12 +330,12 @@ function throwIt(g, i, x, y) {
 
 // No weapon breaks while `fn` runs.
 function unbreakable(fn) {
-  const was = CONFIG.breaks.thrown;
-  CONFIG.breaks.thrown = {};
+  const was = CONFIG.wears.thrown;
+  CONFIG.wears.thrown = {};
   try {
     fn();
   } finally {
-    CONFIG.breaks.thrown = was;
+    CONFIG.wears.thrown = was;
   }
 }
 

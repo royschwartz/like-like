@@ -412,7 +412,7 @@ function roomState(id, gx, gy, key, nb, t) {
 // sneakers"), a few of them in it in each game (fillCloset).
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1 },
-  chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
+  chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
   closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
 };
@@ -440,7 +440,7 @@ function topFloor(grid) {
   const room = roomState(0, 0, 0, 0x5eed, none, t);
   room.style = 'tiled';
   room.bed = { x: bed.x, y: bed.y };
-  room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
+  room.chest = { x: chest.x, y: chest.y, items: chest.items.map((it) => ({ ...it })) };
   room.closet = { x: closet.x, y: closet.y, open: false, items: [] };
   // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
   room.hole = {

@@ -32,7 +32,7 @@ export const CONFIG = {
   // In hand: the sword (the archived original's), and the chest's three (November 28).
   weaponDamagePerStr: {
     sword: 0.2, //  10 str -> 2
-    dagger: 0.15, // worn: 10 str -> 2
+    dagger: 0.2, // 10 str -> 2; the chest's, diminished, as before (0.15)
     spear: 0.25, // 10 str -> 3
     torch: 0.1, //  no better than bare hands: 10 str -> 1
   },
@@ -83,10 +83,15 @@ export const CONFIG = {
   // most `most`, each as likely; the chance one of them is touched is Claude's.
   wardrobe: { most: 2, touched: 0.5 },
 
-  // Throwing a weapon can break it (December 1: "throwing a weapon can break it depending on
-  // the kind of weapon. throwing down a hole can break it even more"): the chance it breaks,
-  // by weapon, and how many times more likely down a hole. Claude's numbers.
-  breaks: { thrown: { sword: 0.1, dagger: 0.15, spear: 0.25, torch: 0.3 }, downHole: 2 },
+  // Throwing a weapon can wear it, and nothing thrown is ever gone (December 2: "thrown weapons
+  // and items don't gone, just go to ruined or diminished - according to some calculus"; until
+  // then it could break and be gone, December 1: "throwing a weapon can break it depending on
+  // the kind of weapon. throwing down a hole can break it even more"). A thing is whole, then
+  // diminished, then ruined, and stays ruined. The calculus, Claude's: a throw wears it a step
+  // with the chance for its kind (`thrown`; a thing not listed, never), `downHole` times as
+  // likely down a hole; `hard` of those times, two steps. A weapon's blows are `damage` times
+  // what they are whole, by how it is: whole, diminished, ruined.
+  wears: { thrown: { sword: 0.1, dagger: 0.15, spear: 0.25, torch: 0.3 }, downHole: 2, hard: 0.25, damage: [1, 0.75, 0.5] },
 
   // Jumping down a hole (December 1: "jumping down holes can lead you to sprains or breaking
   // bones (afflictions)"): the chance you break a bone, and otherwise the chance of a sprain.

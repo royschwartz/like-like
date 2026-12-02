@@ -46,13 +46,14 @@ export const TEXT = {
   // its three choices, which all go on the same ("no matter what the choice is it follows this
   // way"); the figure, and under it the wound (December 1: "remove - the form - replace with
   // there is a wound, it is growing, so all may enter"); and, "--- (next page)", the form
-  // entering your wound, and awake. You begin on the bed ("everytime you wake up you should
+  // entering your wound, and awake. December 2: "'find the crowns'", "remove so before 'all
+  // may enter'", "'you realize' replcae with you are awake". You begin on the bed ("everytime you wake up you should
   // just start on the bed").
   waking: {
     lines: [
       'awake! sleeper',
       'descend descend',
-      'find each crown',
+      'find the crowns',
       'spell them well',
     ],
     stir: [
@@ -72,7 +73,7 @@ export const TEXT = {
     accept: 'accept the finger',
     figure: [
       "this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air",
-      'there is a wound, it is growing, so all may enter',
+      'there is a wound, it is growing, all may enter',
     ],
     // if you chose to escape, the figure's first paragraph reads this way instead (November
     // 30: "switch the intro text to so you can’t escape …. if you try to take that option")
@@ -80,7 +81,7 @@ export const TEXT = {
     escaped: 'this is the kind of dream where things just happen, so you can’t escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air',
     awake: [
       'as the form enters your wound you gasp with the weight',
-      'you realize you’re awake',
+      'you are awake',
     ],
   },
   repeated: (text, count) => `${text} ×${count > 9 ? '?' : count}`,
@@ -107,10 +108,14 @@ export const TEXT = {
   // "take the golden key", November 23).
   // HIS (November 28): the chest's worn dagger, wooden spear and torch. The dagger renamed
   // (December 1: "we need to find something new for worn dagger - we could used diminished,
-  // ruined / broken"), as "worn" now says what you wear: his first, diminished.
+  // ruined / broken"), as "worn" now says what you wear: his first, diminished, which since
+  // December 2 is how it is (`ruin`, below), so it is a dagger, diminished.
+  // HIS (December 2): how a thing is, before its name, as it wears: "thrown weapons and items
+  // don't gone, just go to ruined or diminished". Whole has no word.
+  ruin: { diminished: 'diminished', ruined: 'ruined' },
   thing: {
     sword: 'sword', corpse: 'corpse', key: 'golden key', worms: '[worms]', locket: 'locket',
-    dagger: 'diminished dagger', spear: 'wooden spear', torch: 'torch',
+    dagger: 'dagger', spear: 'wooden spear', torch: 'torch',
     // HIS (November 28): "there will also be a rope in the hole"
     rope: 'rope',
     // HIS (December 1), the closet's clothes: "a shirt / belt + holster (...) / pants (with
@@ -122,7 +127,11 @@ export const TEXT = {
   // What inspect says about an item. [...]: his to write. HIS: the worms.
   slot: {
     sword: '[sword]',
-    dagger: '[diminished dagger]',
+    dagger: '[dagger]',
+    // [...]: what inspecting it adds when it is diminished or ruined (December 2: "the
+    // description will feature more info"), his to write.
+    diminished: '[diminished]',
+    ruined: '[ruined]',
     spear: '[wooden spear]',
     torch: '[torch]',
     rope: '[rope]',
@@ -497,8 +506,9 @@ export const TEXT = {
     // to write. And what you held put in the chest or closet in place of what you took.
     handsFull: '[your hands are full]',
     putIn: (name, box) => `[you put the ${name} in the ${box}]`,
-    // [...]. A thrown weapon broken ("throwing a weapon can break it"), his to write.
-    breaks: (name) => `[the ${name} breaks]`,
+    // [...]. A thrown weapon worn a step (December 2: "thrown weapons and items don't gone,
+    // just go to ruined or diminished"), his to write: its name, and how it is now.
+    wears: (name, how) => `[the ${name} is ${how}]`,
     // PLAIN. Putting a thing down where you stand.
     drops: (name) => `you put down the ${name}`,
     // [...]: eating a corpse (esoteric), his to write.

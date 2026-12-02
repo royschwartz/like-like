@@ -504,9 +504,9 @@ function fromBox(g, box, name, i) {
     g.items.splice(g.items.indexOf(other), 1);
     const { inHand, at, ...put } = other;
     items.splice(i, 1, put);
-    say(g, TEXT.log.putIn(TEXT.thing[other.key], name), 'plain');
+    say(g, TEXT.log.putIn(nameOf(other), name), 'plain');
   } else items.splice(i, 1);
-  gain(g, it, TEXT.log.take(TEXT.thing[it.key]));
+  gain(g, it, TEXT.log.take(nameOf(it)));
 }
 
 // ---- the hole and the rope (esoteric, November 28) -----------------------------------------
@@ -1053,15 +1053,18 @@ function throwAt(g, tx, ty, ev) {
   const it = g.items[i];
   if (!it || (tx === g.x && ty === g.y)) return;
   const room = currentRoom(g);
-  const name = TEXT.thing[it.key];
+  const name = nameOf(it);
   const { inHand, at, ...rest } = it;
   const line = throwLine(g, tx, ty);
   g.items.splice(i, 1);
-  // a weapon may break where it lands, more likely down a hole (December 1)
-  const broke = g.edition === 'esoteric' && breaks(g, it.key, line.down);
+  // a weapon may wear where it lands, more likely down a hole; it never goes (December 2:
+  // "thrown weapons and items don't gone, just go to ruined or diminished")
+  const was = it.ruin ?? 0;
+  const ruin = g.edition === 'esoteric' ? Math.min(RUIN.length - 1, was + wearing(g, it.key, line.down)) : was;
+  const landed = ruin ? { ...rest, ruin } : rest;
   if (line.toad) {
     const t = line.toad;
-    if (!broke) looseIn(room).push({ ...rest, x: t.x, y: t.y });
+    looseIn(room).push({ ...landed, x: t.x, y: t.y });
     const dmg = HOLDABLE.has(it.key) ? weaponDamage(g, it) : 0;
     wake(g, t);
     ev.push({ type: 'attack', by: 'player', x: t.x, y: t.y, hit: true, dmg });
@@ -1069,24 +1072,39 @@ function throwAt(g, tx, ty, ev) {
     if (dmg) wound(g, room, t, dmg, ev);
   } else if (line.down) {
     const b = holeBelow(g, room.hole);
-    if (b && !broke) looseIn(b.room).push({ ...rest, x: room.hole.below.x, y: room.hole.below.y });
+    if (b) looseIn(b.room).push({ ...landed, x: room.hole.below.x, y: room.hole.below.y });
     say(g, TEXT.log.throwsDown(name), 'plain');
   } else {
-    if (!broke) looseIn(room).push({ ...rest, x: line.land.x, y: line.land.y });
+    looseIn(room).push({ ...landed, x: line.land.x, y: line.land.y });
     say(g, TEXT.log.throws(name), 'plain');
   }
-  if (broke) say(g, TEXT.log.breaks(name), 'plain');
+  // what wore where you can see it is said; down the hole, you find out when you get there
+  if (ruin > was && !line.down) say(g, TEXT.log.wears(TEXT.thing[it.key], TEXT.ruin[RUIN[ruin]]), 'plain');
   ev.push({ type: 'throw', x: line.land.x, y: line.land.y });
   endTurn(g, ev);
 }
 
-// Whether a thrown thing breaks: only a weapon, by its kind ("throwing a weapon can break it
-// depending on the kind of weapon"), and more likely down a hole ("throwing down a hole can
-// break it even more").
-function breaks(g, key, down) {
-  const p = CONFIG.breaks.thrown[key];
-  if (!p) return false;
-  return chance(g.fateRng, Math.min(1, p * (down ? CONFIG.breaks.downHole : 1)));
+// How a thing is: whole, then diminished, then ruined, where it stays (December 2: "go to
+// ruined or diminished"). An item's `ruin` is its place in this list; whole has none.
+const RUIN = ['', 'diminished', 'ruined'];
+
+// A thing's name, with how it is before it ("diminished dagger"), as a modifier comes before
+// a name in a readout ("toad can be preceded by an additional modifier, like wounded").
+export function nameOf(it) {
+  const word = TEXT.ruin[RUIN[it?.ruin ?? 0]];
+  return word ? `${word} ${TEXT.thing[it.key]}` : TEXT.thing[it.key];
+}
+
+// How many steps a thrown thing wears, "according to some calculus" (December 2), Claude's:
+// only a weapon, by its kind ("throwing a weapon can break it depending on the kind of
+// weapon", December 1), more likely down a hole ("throwing down a hole can break it even
+// more"), and a hard landing, a share of those, two steps.
+function wearing(g, key, down) {
+  const { thrown, downHole, hard } = CONFIG.wears;
+  const p = Math.min(1, (thrown[key] ?? 0) * (down ? downHole : 1));
+  if (!p) return 0;
+  const r = float(g.fateRng);
+  return r < p * hard ? 2 : r < p ? 1 : 0;
 }
 
 // Your strength in a blow: less with a broken bone.
@@ -1097,7 +1115,8 @@ function strength(g) {
 
 // What a weapon does in a blow, held or thrown: strength times its own number.
 function weaponDamage(g, weapon) {
-  let dmg = Math.max(1, Math.round(strength(g) * CONFIG.weaponDamagePerStr[weapon.key]));
+  const k = CONFIG.wears.damage[weapon.ruin ?? 0]; // less as it wears
+  let dmg = Math.max(1, Math.round(strength(g) * CONFIG.weaponDamagePerStr[weapon.key] * k));
   if (weapon.enchanted) dmg += CONFIG.enchant.swordDamage * (weapon.strong ? 2 : 1);
   return dmg;
 }
@@ -1120,7 +1139,7 @@ function pickUp(g, room) {
     }
     room.loose.splice(room.loose.indexOf(it), 1);
     const { x, y, ...rest } = it;
-    gain(g, rest, TEXT.log.pickUp(TEXT.thing[it.key]));
+    gain(g, rest, TEXT.log.pickUp(nameOf(it)));
   }
   if (refused) say(g, TEXT.log.handsFull, 'plain');
 }
@@ -1649,7 +1668,7 @@ function entries(g, menu) {
         ];
       }
       if (items.length === 0) return [{ label: TEXT.menu.nothing, kind: 'info', disabled: true }];
-      return items.map((it, i) => ({ label: TEXT.thing[it.key], kind: 'item', disabled: false, run: 'take', arg: i }));
+      return items.map((it, i) => ({ label: nameOf(it), kind: 'item', disabled: false, run: 'take', arg: i }));
     }
   }
   return [];
@@ -1691,7 +1710,7 @@ function menuTitle(g, menu) {
 
 function takeFromCorpse(g, i) {
   const [it] = corpseHere(g).items.splice(i, 1);
-  gain(g, it, TEXT.log.take(TEXT.thing[it.key]));
+  gain(g, it, TEXT.log.take(nameOf(it)));
 }
 
 function lootPassages(g, e) {
@@ -1805,7 +1824,7 @@ function useItem(g, it) {
   it.inHand = !it.inHand;
   // one thing in hand at a time (esoteric): what was there is put away
   if (it.inHand && g.edition === 'esoteric') for (const other of g.items) if (other !== it) other.inHand = false;
-  const name = TEXT.thing[it.key];
+  const name = nameOf(it);
   const line = it.inHand ? TEXT.log.inHand(name) : TEXT.log.putAway(name);
   say(g, line, 'plain');
   return line;
@@ -1815,7 +1834,7 @@ function useItem(g, it) {
 // fits; or out of them, into a holster or the pack (or wherever it fits), if one has room.
 // What it said, or null.
 function wield(g, it) {
-  const name = TEXT.thing[it.key];
+  const name = nameOf(it);
   let line;
   if (atOf(it) === 'hand') {
     const to = putAwayTo(g, it);
@@ -1849,7 +1868,7 @@ function drop(g, i, ev) {
   g.items.splice(i, 1);
   const { inHand, at, ...rest } = it;
   looseIn(currentRoom(g)).push({ ...rest, x: g.x, y: g.y });
-  say(g, TEXT.log.drops(TEXT.thing[it.key]), 'plain');
+  say(g, TEXT.log.drops(nameOf(it)), 'plain');
   g.event = null;
   endTurn(g, ev);
 }
@@ -1876,7 +1895,7 @@ function openInventory(g, ev, cursor = 0) {
 function itemPassages(it, shown) {
   const place = placeWord(it);
   return [
-    [prose(TEXT.thing[it.key])],
+    [prose(nameOf(it))],
     ...(place ? [[{ text: place, song: false, bracket: true }]] : []),
     ...(it.enchanted ? [[prose(TEXT.menu.enchanted)]] : []),
     ...(shown ? paragraphs(described(it)) : []),
@@ -1890,11 +1909,13 @@ const placeWord = (it) => TEXT.menu.at[atOf(it)] ?? null;
 // What inspecting an item says, a paragraph a line. The locket (November 23): its engraving,
 // then the first time it opens and you find its key; afterwards what it holds, or that it is
 // empty.
+// How it is follows what it is (December 2: "the description will feature more info").
 function described(it) {
-  if (it.key !== 'locket') return [TEXT.slot[it.key]];
+  const ruin = RUIN[it.ruin ?? 0];
+  if (it.key !== 'locket') return [TEXT.slot[it.key], ...(ruin ? [TEXT.slot[ruin]] : [])];
   const l = TEXT.locket;
   if (!it.opened && it.holds?.key === 'key') return [l.engraved, l.opens];
-  return [l.engraved, it.holds ? l.contains(TEXT.thing[it.holds.key]) : l.empty];
+  return [l.engraved, it.holds ? l.contains(nameOf(it.holds)) : l.empty];
 }
 
 function openItem(g, i, ev) {
@@ -1960,7 +1981,7 @@ function thingAt(g, room, i, vis, shown, sensed) {
   // vision", November 22).
   if (vis[i] && motherAt(room, x, y)) return { kind: 'mother' };
   const item = looseAt(room, x, y);
-  if (item) return { kind: 'item', key: item.key };
+  if (item) return item.ruin ? { kind: 'item', key: item.key, ruin: item.ruin } : { kind: 'item', key: item.key };
   // the tied rope's end, let go of here
   const t = g.tether;
   if (t && t.end === 'lying' && t.depth === g.depth && t.room === room.id && t.ex === x && t.ey === y) return { kind: 'item', key: 'rope' };
@@ -2071,7 +2092,7 @@ function observableEsoteric(g, room, i, thing) {
   if (thing?.kind === 'mother') {
     return one('mother', readout('readout.mother', [room.mother.met ? r.who.motherKnown : r.who.mother, r.doing.awake, ground]));
   }
-  if (thing?.kind === 'item') return one('item', readout(`readout.item.${thing.key}`, [TEXT.thing[thing.key], ground]));
+  if (thing?.kind === 'item') return one('item', readout(`readout.item.${thing.key}`, [nameOf(thing), ground]));
   if (thing?.kind === 'corpse') return one('corpse', readout('readout.corpse', [TEXT.thing.corpse, ground]));
   if (thing?.kind === 'player') return { key: 'you', unit: null, list: sayings('you') };
   if (room.t[i] === 'statue') return one('statue', readout('readout.statue', [room.statue?.spoke ? r.who.statueKnown : r.who.statue]));
@@ -2098,7 +2119,7 @@ function observable(g, room, i, thing) {
   if (thing?.kind === 'toad') return { key: 'toad', unit: 'toad', list: unitCycle(g, room, 'toad') };
   if (thing?.kind === 'mother') return { key: 'mother', unit: null, list: sayings(room.mother.met ? 'motherKnown' : 'mother') };
   // an item on the floor: its name
-  if (thing?.kind === 'item') return { key: 'item', unit: null, list: [{ id: `item.${thing.key}`, text: TEXT.thing[thing.key] }] };
+  if (thing?.kind === 'item') return { key: 'item', unit: null, list: [{ id: `item.${thing.key}`, text: nameOf(thing) }] };
   if (thing) {
     const name = thing.kind === 'player' ? 'you' : 'corpse';
     return { key: name, unit: null, list: sayings(name) };
@@ -2248,8 +2269,9 @@ function statuePage(g, stage, lines, ev) {
 function carriedChoices(g, run) {
   const choices = new Map();
   for (const [i, it] of g.items.entries()) {
-    if (choices.has(it.key) || (run === 'imbueItem' && it.enchanted)) continue;
-    choices.set(it.key, { label: TEXT.thing[it.key], kind: 'item', run, arg: i });
+    const one = `${it.key}/${it.ruin ?? 0}`; // a diminished dagger is not a whole one
+    if (choices.has(one) || (run === 'imbueItem' && it.enchanted)) continue;
+    choices.set(one, { label: nameOf(it), kind: 'item', run, arg: i });
   }
   return [...choices.values(), BACK];
 }
@@ -2390,7 +2412,7 @@ function eventOptions(g) {
     g.items.forEach((it, i) => {
       if (!fitsLocket(it) || kinds.has(it.key)) return;
       kinds.add(it.key);
-      list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'locketPut', arg: i });
+      list.push({ label: nameOf(it), kind: 'item', run: 'locketPut', arg: i });
     });
   }
   if (e.id === 'hole') {
@@ -2405,22 +2427,22 @@ function eventOptions(g) {
     for (const way of WAYS) if (shovePlan(g, e.mode, way)) list.push({ label: TEXT.ability.ways[way], kind: 'action', run: 'shoveWay', arg: way });
   }
   if (e.id === 'throw') {
-    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'aim', arg: i }));
+    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'aim', arg: i }));
   }
   if (e.id === 'chest' || e.id === 'closet') {
-    currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'fromChest', arg: i }));
+    currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i }));
   }
   if (e.id === 'loot') {
-    (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'take', arg: i }));
+    (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'take', arg: i }));
   }
   if (e.id === 'inventory') {
-    g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'item', arg: i, place: placeWord(it) }));
+    g.items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'item', arg: i, place: placeWord(it) }));
   }
   if (e.id === 'item') {
     const it = g.items[e.item];
     // the locket, once open and inspected here: take out what it holds, or put something in
     if (it?.key === 'locket' && e.shown && it.opened) {
-      if (it.holds) list.push({ label: TEXT.locket.take(TEXT.thing[it.holds.key]), kind: 'action', run: 'locketTake' });
+      if (it.holds) list.push({ label: TEXT.locket.take(nameOf(it.holds)), kind: 'action', run: 'locketTake' });
       else list.push({ label: TEXT.locket.place, kind: 'action', run: 'locketPlace' });
     }
     list.push({ label: TEXT.context.inspect, kind: 'action', run: 'inspectItem' });
@@ -2437,7 +2459,7 @@ function eventOptions(g) {
   }
   if (!e.over && e.id === 'bust') {
     // The bust's opening: what you carry, by name.
-    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'give', arg: i }));
+    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'give', arg: i }));
   }
   if (!e.over && e.id === 'toad') {
     const toad = currentRoom(g).toad;
@@ -2476,7 +2498,7 @@ function eventChoose(g, i, ev) {
     }
     case 'place': {
       const { key } = g.items[o.arg];
-      const glow = statue.glow(TEXT.thing[key], key === 'worms');
+      const glow = statue.glow(nameOf(g.items[o.arg]), key === 'worms');
       if (room.statue.spoke) statuePage(g, 'again', [glow], ev);
       else {
         room.statue.spoke = true;
@@ -2602,7 +2624,7 @@ function eventChoose(g, i, ev) {
       const it = g.items[e.item];
       const held = it.holds;
       it.holds = null;
-      gain(g, held, TEXT.log.take(TEXT.thing[held.key]));
+      gain(g, held, TEXT.log.take(nameOf(held)));
       e.passages = itemPassages(it, true);
       e.now = e.passages.length - 1;
       break;
@@ -3144,7 +3166,7 @@ export function view(g) {
       title: TEXT.button.inv,
       items: g.items.map((it) => ({
         key: it.key,
-        name: TEXT.thing[it.key],
+        name: nameOf(it),
         state: itemState(it),
         // something to find out by inspecting it: it blinks in the list (decision 117)
         more: g.edition !== 'esoteric' && !g.inspected[it.key],

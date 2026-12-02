@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, view, currentRoom, playerDamage } from '../src/game.js';
+import { newGame, act, view, currentRoom, playerDamage, nameOf } from '../src/game.js';
 import { TOP_FLOOR } from '../src/gen.js';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { holeMask, symbolMask, drawn, HOLE } from '../esoteric/symbols.js';
@@ -108,12 +108,12 @@ function wearing(g, key, gives) {
 
 // No weapon breaks while `fn` runs.
 function unbreakable(fn) {
-  const was = CONFIG.breaks.thrown;
-  CONFIG.breaks.thrown = {};
+  const was = CONFIG.wears.thrown;
+  CONFIG.wears.thrown = {};
   try {
     return fn();
   } finally {
-    CONFIG.breaks.thrown = was;
+    CONFIG.wears.thrown = was;
   }
 }
 
@@ -168,36 +168,39 @@ test('the squares beside listed things are gone; a memory keeps its square', () 
 test('the chest holds a dagger, a wooden spear and a torch, to take one at a time', () => {
   const g = risen();
   const turn = g.turn;
+  // the dagger is diminished (December 2: how it is, before its name)
+  const dagger = nameOf({ key: 'dagger', ruin: 1 });
+  assert.equal(dagger, `${TEXT.ruin.diminished} ${TEXT.thing.dagger}`);
   act(g, { type: 'travel', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
   for (let i = 0; i < 8 && g.going; i++) act(g, { type: 'continue' });
   const v = view(g);
   assert.equal(v.event.id, 'chest');
   assert.deepEqual(v.event.lines.map((l) => l.text), ['CHEST']);
   assert.deepEqual(v.event.options.map((o) => [o.label, o.kind]), [
-    [TEXT.thing.dagger, 'item'], [TEXT.thing.spear, 'item'], [TEXT.thing.torch, 'item'], [TEXT.menu.back, 'back'],
+    [dagger, 'item'], [TEXT.thing.spear, 'item'], [TEXT.thing.torch, 'item'], [TEXT.menu.back, 'back'],
   ]);
   const walked = g.turn - turn;
   // the dagger, into your hands
   act(g, { type: 'choose', index: 0 });
-  assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }]);
-  assert.equal(g.log.at(-1).text, TEXT.log.take(TEXT.thing.dagger));
+  assert.deepEqual(g.items, [{ key: 'dagger', ruin: 1, at: 'hand', inHand: true }]);
+  assert.equal(g.log.at(-1).text, TEXT.log.take(dagger));
   assert.equal(view(g).log.at(-1).link.key, 'dagger', 'its name underlined');
   // "you can only carry one weapon at a time": the spear, and the dagger goes in its place
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(g.items, [{ key: 'spear', at: 'hand', inHand: true }]);
-  assert.deepEqual(texts(g).slice(-2), [TEXT.log.putIn(TEXT.thing.dagger, TEXT.readout.who.chest), TEXT.log.take(TEXT.thing.spear)]);
-  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.thing.torch, TEXT.menu.back]);
+  assert.deepEqual(texts(g).slice(-2), [TEXT.log.putIn(dagger, TEXT.readout.who.chest), TEXT.log.take(TEXT.thing.spear)]);
+  assert.deepEqual(labels(g), [dagger, TEXT.thing.torch, TEXT.menu.back]);
   // "torch counts as weapon"
   act(g, { type: 'choose', index: 1 });
   assert.deepEqual(g.items.map((it) => it.key), ['torch']);
-  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.thing.spear, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [dagger, TEXT.thing.spear, TEXT.menu.back]);
   act(g, { type: 'choose', index: 2 });
   assert.equal(view(g).event, null);
   assert.equal(g.turn - turn, walked, 'opening it and taking from it take no turn');
   // walking into it again: the two you left
   [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
   act(g, { type: 'move', dir: 'e' });
-  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.thing.spear, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [dagger, TEXT.thing.spear, TEXT.menu.back]);
 });
 
 test('carrying: hands hold one thing; pockets small things and many tiny; a holster on a belt one medium thing; a pack', () => {
@@ -688,33 +691,58 @@ test('the rope is large: with a weapon in your hands it stays in the hole; with 
   undo();
 });
 
-test('a thrown weapon may break, by its kind, and more often down a hole; nothing else breaks', () => {
+test('a thrown weapon may wear, by its kind, more often down a hole, and is never gone; nothing else wears', () => {
+  const throwOnce = (seed, key, down, ruin = 0) => {
+    const g = risen(seed);
+    const h = holeAt();
+    const it = ruin ? { key, ruin, at: 'hand', inHand: true } : { key, at: 'hand', inHand: true };
+    g.items.push(it);
+    [g.x, g.y] = down ? [h.out.x - 1, h.out.y] : [1, 3];
+    act(g, { type: 'menu', id: 'act' });
+    choose(g, TEXT.item.throw);
+    choose(g, nameOf(it));
+    act(g, { type: 'travel', x: down ? h.x : 5, y: down ? h.y : 3 });
+    const landed = [...(currentRoom(g).loose ?? []), ...(g.floors[1].rooms[0].loose ?? [])];
+    assert.equal(landed.length, 1, `${seed}: never gone`);
+    return { g, ruin: landed[0].ruin ?? 0 };
+  };
+  const said = (g, key) => ['diminished', 'ruined'].some((w) => g.log.some((l) => l.text === TEXT.log.wears(TEXT.thing[key], TEXT.ruin[w])));
   const count = (key, down) => {
-    let broke = 0;
+    let one = 0;
+    let two = 0;
     for (let seed = 1; seed <= 200; seed++) {
-      const g = risen(seed);
-      const h = holeAt();
-      g.items.push({ key, at: 'hand', inHand: true });
-      [g.x, g.y] = down ? [h.out.x - 1, h.out.y] : [1, 3];
-      act(g, { type: 'menu', id: 'act' });
-      choose(g, TEXT.item.throw);
-      choose(g, TEXT.thing[key]);
-      act(g, { type: 'travel', x: down ? h.x : 5, y: down ? h.y : 3 });
-      const gone = !currentRoom(g).loose?.length && !g.floors[1].rooms[0].loose?.length;
-      if (gone) {
-        broke++;
-        assert.equal(g.log.at(-1).text, TEXT.log.breaks(TEXT.thing[key]));
-      }
+      const { g, ruin } = throwOnce(seed, key, down);
+      if (ruin === 1) one++;
+      if (ruin === 2) two++;
+      // seen to land, it is said; down the hole, you find out when you get there
+      assert.equal(said(g, key), !!ruin && !down, `${seed}: said`);
     }
-    return broke / 200;
+    return { worn: (one + two) / 200, two: two / 200 };
   };
   const spear = count('spear', false);
   const torch = count('torch', false);
   const spearDown = count('spear', true);
-  assert.ok(Math.abs(spear - CONFIG.breaks.thrown.spear) < 0.07, `spear ${spear}`);
-  assert.ok(torch > spear - 0.05, `torch ${torch}`);
-  assert.ok(spearDown > spear + 0.1, `down a hole ${spearDown}`);
-  assert.equal(count('worms', false), 0, 'not a weapon');
+  assert.ok(Math.abs(spear.worn - CONFIG.wears.thrown.spear) < 0.07, `spear ${spear.worn}`);
+  assert.ok(torch.worn > spear.worn - 0.05, `torch ${torch.worn}`);
+  assert.ok(spearDown.worn > spear.worn + 0.1, `down a hole ${spearDown.worn}`);
+  assert.ok(spearDown.two > 0 && spearDown.two < spearDown.worn / 2, `two steps, now and then ${spearDown.two}`);
+  assert.equal(count('worms', false).worn, 0, 'not a weapon');
+  // ruined stays ruined
+  for (let seed = 1; seed <= 40; seed++) assert.equal(throwOnce(seed, 'spear', true, 2).ruin, 2);
+  // it does less as it wears; its name and its page say how it is
+  const g = risen();
+  const blows = [0, 1, 2].map((ruin) => {
+    g.items = [{ key: 'spear', ruin, at: 'hand', inHand: true }];
+    return playerDamage(g);
+  });
+  assert.ok(blows[0] > blows[1] && blows[1] > blows[2], `${blows}`);
+  assert.equal(nameOf({ key: 'spear', ruin: 2 }), `${TEXT.ruin.ruined} ${TEXT.thing.spear}`);
+  assert.equal(nameOf({ key: 'spear' }), TEXT.thing.spear);
+  act(g, { type: 'menu', id: 'inv' });
+  choose(g, nameOf(g.items[0]));
+  choose(g, TEXT.context.inspect);
+  const lines = view(g).event.lines.map((l) => l.text);
+  assert.deepEqual(lines.slice(-2), [TEXT.slot.spear, TEXT.slot.ruined]);
 });
 
 test('jumping down the hole: a sprain or a broken bone, now and then; they slow you, carry on past death, and heal', () => {
