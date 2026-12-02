@@ -152,5 +152,10 @@ export const CONFIG = {
   // it was and still slower than "you stir" ("have the rest of that first paragraph fade in
   // twice as fast, still should be slower than you stir": 7.3 to 3.65, so "you stir" went
   // from 3.65 to 2.4); paragraph, the rest ("the other parts are slower"). Claude's numbers.
-  song: { takes: 3.65, steps: 16, goes: 0, fast: 2.4, rest: 3.65, paragraph: 7.3 },
+  // fades: how long a line takes to go when the next is pressed for ("every time you press it
+  // fades out the line that came before it", December 1), in the same steps; Claude's number.
+  // rest, then twice as fast again, 1.825, beginning restAfter after "you stir" ("with you
+  // stir, make the rest of the paragraph fade in faster 2x as fast!", "but there should be a
+  // 1 second delay before it starts coming in"), so it is all there just after "you stir".
+  song: { takes: 3.65, steps: 16, goes: 0, fades: 1.8, fast: 2.4, rest: 1.825, restAfter: 1, paragraph: 7.3 },
 };

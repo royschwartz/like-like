@@ -685,6 +685,21 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // them one of the steps.
   const takesOf = (a, i) => (Array.isArray(a.takes) ? a.takes[i] : a.takes);
 
+  // How far line `i` is there at `t`: coming from its start, and going from its end (the
+  // press that brought the line after it, December 1: "every time you press it fades out the
+  // line that came before it"), from however far it had come by then.
+  function songLevel(a, i, t) {
+    const at = a.starts[i];
+    if (at === null) return -1;
+    const come = (t - at) / takesOf(a, i);
+    const end = a.ends[i];
+    if (end === null) return come;
+    const had = Math.min(1, Math.max(0, (end - at) / takesOf(a, i)));
+    return a.fades > 0 ? had * (1 - (t - end) / a.fades) : -1;
+  }
+  // When line `i` is done changing: all there, or all gone.
+  const settles = (a, i) => (a.starts[i] === null ? Infinity : a.ends[i] === null ? a.starts[i] + takesOf(a, i) : a.ends[i] + a.fades);
+
   function songStep(a, i, p) {
     const n = SONG.steps;
     const k = p >= 1 ? n : p < 0 ? 0 : Math.floor(p * n);
@@ -701,14 +716,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (a.t0 === null) a.t0 = seconds(); // it begins when the page is first shown
     const t = seconds() - a.t0;
     if (a.kind === 'in') {
-      const done = a.starts.map((at, i) => (at === null ? Infinity : at + takesOf(a, i)));
-      const there = t >= Math.max(...done);
-      a.els.forEach((el, i) => songStep(a, i, there ? 1 : a.starts[i] === null ? -1 : (t - a.starts[i]) / takesOf(a, i)));
-      if (there) {
+      const done = a.els.map((el, i) => settles(a, i));
+      a.els.forEach((el, i) => songStep(a, i, songLevel(a, i, t)));
+      if (t >= Math.max(...done)) {
         a.kind = 'there';
         return;
       }
-      // every line begun is all there, and the next waits for a press: nothing to draw
+      // every line begun is done changing, and the next waits for a press: nothing to draw
       if (t >= Math.max(...done.filter((d) => d < Infinity))) return;
     } else if (a.kind === 'out') {
       const gone = t >= a.goes;
@@ -733,25 +747,30 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // The song's lines, `els`, begin to come: the first now, each other at a press (`oneByOne`),
   // or all at once. `takes`: how long each takes, or a list, one for each; `goes`: how long
   // it takes to go at a press, or 0 for at once. `locked`: a press does nothing until it is
-  // all there ("the screen is locked until everything is faded in", December 1). Where there
-  // are no frames to draw on, it is there at once.
-  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false, blank = false } = {}) {
+  // all there ("the screen is locked until everything is faded in", December 1). `fades`:
+  // with each line after the first, the one before it goes, taking this long; 0 for not at
+  // all. Where there are no frames to draw on, it is there at once.
+  // `after`: with them all at once, how long each waits before it begins, or nothing.
+  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false, blank = false, fades = 0, after = [] } = {}) {
     stopSong();
     if (!els.length || !win.requestAnimationFrame || !win.performance || !([takes].flat().every((k) => k > 0))) return;
-    const starts = els.map((el, i) => (i && oneByOne ? null : 0));
-    sung = { els, starts, takes, goes, locked, blank, kind: 'in', t0: null, shown: [], raf: 0, then: null };
+    const starts = els.map((el, i) => (i && oneByOne ? null : after[i] ?? 0));
+    const ends = els.map(() => null);
+    sung = { els, starts, ends, takes, goes, locked, blank, fades, kind: 'in', t0: null, shown: [], raf: 0, then: null };
     els.forEach((el, i) => songStep(sung, i, -1));
     sung.raf = win.requestAnimationFrame(songFrame);
   }
 
-  // A press while it is coming: the next line begins; with every line begun, all of it is
-  // there.
+  // A press while it is coming: the next line begins, and the one before it goes; with
+  // every line begun, all of it is done.
   function songNext() {
     const a = sung;
     const t = a.t0 === null ? 0 : seconds() - a.t0;
     const next = a.starts.indexOf(null);
-    if (next >= 0) a.starts[next] = t;
-    else a.t0 = seconds() - Math.max(...a.starts.map((at, i) => at + takesOf(a, i)));
+    if (next >= 0) {
+      a.starts[next] = t;
+      if (a.fades > 0 && next > 0) a.ends[next - 1] = t;
+    } else a.t0 = seconds() - Math.max(t, ...a.els.map((el, i) => settles(a, i)));
     win.cancelAnimationFrame(a.raf);
     songFrame();
   }
@@ -863,7 +882,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
     // the song this page begins with, a line at a time
     const first = paceChoices && event.song && from === 0 ? eventLines.querySelector('.song') : null;
-    if (first) songComes([...first.children], { blank: true });
+    if (first) songComes([...first.children], { blank: true, fades: SONG.fades });
     // the screen after it, all at once and slower
     else if (paceChoices && event.fades && from === 0) {
       // just the words "you stir" fast, the rest slower, and nothing goes on until all of it
@@ -882,7 +901,10 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         els.splice(0, 1, ...parts);
       }
       const takes = els.map((el, i) => (fast && i === 0 ? SONG.fast : fast && i === 1 ? SONG.rest : SONG.paragraph));
-      songComes(els, { oneByOne: false, takes, goes: 0, locked: true });
+      // the rest of its first paragraph a while after "you stir" ("there should be a 1 second
+      // delay before it starts coming in")
+      const after = els.map((el, i) => (fast && i === 1 ? SONG.restAfter : 0));
+      songComes(els, { oneByOne: false, takes, after, goes: 0, locked: true });
     }
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
