@@ -159,5 +159,8 @@ export const CONFIG = {
   // 1 second delay before it starts coming in"); then "no make it fade in over 3.8 seconds".
   // paragraph, the second paragraph, beginning paragraphAfter in: "second paragrah starts at
   // 2 seconds and lasts til 4.8". Then both from the start: "start at 0 but fade in over 4.8".
-  song: { takes: 3.65, steps: 16, goes: 0, fades: 1.8, fast: 2.4, rest: 4.8, restAfter: 0, paragraph: 4.8, paragraphAfter: 0 },
+  // Then every fade-in halved: "decrease the fade in time of all text by 50%", "all shoot come
+  // much faster" (takes 3.65, fast 2.4, rest and paragraph 4.8 before). How long a line takes
+  // to go (fades) is as it was.
+  song: { takes: 1.825, steps: 16, goes: 0, fades: 1.8, fast: 1.2, rest: 2.4, restAfter: 0, paragraph: 2.4, paragraphAfter: 0 },
 };
