@@ -895,9 +895,12 @@ function step(g, dx, dy, ev) {
   if (c === 'hole') return openHole(g, ev); // its page, no turn
   if (c === 'bed') return intoBed(g, x, y, ev);
   // She stays in the gap. Walking into her opens the encounter without spending a turn.
+  // Her page is titled CLOAKED WOMAN until she has spoken of her baby, on its first screen,
+  // and MOTHER after ("it correctly changes CLOAKED WOMAN to MOTHER after she talks about
+  // her baby", December 2).
   const mother = motherAt(room, x, y);
   if (mother) {
-    const passages = paragraphs(TEXT.mother.opening(mother.met));
+    const passages = paragraphs(TEXT.mother.opening);
     const title = mother.met ? TEXT.readout.who.motherKnown : TEXT.readout.who.mother;
     mother.met = true;
     return openEvent(g, { id: 'mother', title, passages }, ev);
@@ -2398,9 +2401,11 @@ function eventOptions(g) {
   if (e.id === 'mother') {
     const o = TEXT.mother.options;
     if (e.over) return [{ label: o.die, kind: 'action', run: g.bed ? 'die' : 'restart' }];
+    // A question you have asked her, and she has answered, goes away, then and after
+    // ("question goes away - this is a new principle", December 2).
+    const asked = currentRoom(g).mother?.asked ?? {};
     return [
-      spoken(o.happened, 'motherAnswers', 'happened'),
-      spoken(o.help, 'motherAnswers', 'help'),
+      ...['happened', 'help'].filter((key) => !asked[key]).map((key) => spoken(o[key], 'motherAnswers', key)),
       { label: o.cloak, kind: 'action', run: 'motherSeizes' },
       { label: o.attack, kind: 'action', run: 'motherSeizes' },
       { label: o.item, kind: 'action', run: 'inventory' },
@@ -2499,6 +2504,8 @@ function eventChoose(g, i, ev) {
   const room = currentRoom(g);
   const toad = room.toad;
   const statue = TEXT.statueEsoteric;
+  // she has spoken of her baby on her first screen: MOTHER from the next on
+  if (e.id === 'mother') e.title = TEXT.readout.who.motherKnown;
   switch (o.run) {
     case 'offer': {
       const lines = [statue.offer];
@@ -2585,7 +2592,8 @@ function eventChoose(g, i, ev) {
       }
       break;
     case 'motherAnswers':
-      e.passages = [[prose(TEXT.mother.answers[o.arg])]];
+      e.passages = paragraphs(TEXT.mother.answers[o.arg]);
+      if (room.mother) (room.mother.asked ??= {})[o.arg] = true;
       break;
     case 'motherSeizes':
       e.passages = TEXT.mother.death.map((line) => [prose(line)]);

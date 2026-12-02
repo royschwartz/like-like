@@ -330,23 +330,21 @@ export const TEXT = {
   // offended" replaces "the mother looks at you with great offense" ("the mothers", fixed
   // with his yes).
   // talk, "she keeps mumbling about her baby", was what talking said; not used now, kept for
-  // him to place. What is said is in quotes and lower case (November 28, as DEE's).
+  // him to place. What is said is in quotes and lower case (November 28, as DEE's); "MY" is
+  // his emphasis. December 2, his rewrite of her page: the opening, both answers and the
+  // seizing. A question you ask her goes away once she has answered it ("this is a new
+  // principle"). Her answer to "can I help you?" is a paragraph a sentence (decision 406).
   mother: {
     room: 'the room is cold and you are suddenly afraid',
-    opening: (met) => [
-      met ? 'the mother looks up at you' : 'the woman looks up at you',
-      'her face is ghoulish',
-      'she is mumbling about her missing baby',
-    ],
+    opening: ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"'],
     talk: 'she keeps mumbling about her baby',
     answers: {
-      happened: 'the mother looks at you as if offended',
-      help: '"a baby\'s face reflects the universe"',
+      happened: ['she looks at you as if offended'],
+      help: ['"it\'s ok, I see my baby where there is light"', '"a baby\'s face reflects the universe"'],
     },
     death: [
-      'she seizes you with surprising strength',
-      'her fingers enter you as a knife through butter',
-      '"you didn’t care about my baby did you"',
+      'as you move towards her she seizes you, hands passing through your body as if it were butter',
+      '"you didn’t care about my baby, I knew it"',
     ],
     options: { happened: '"what happened?"', help: '"can I help you?"', cloak: 'try to take her cloak', attack: 'attack her', item: 'item', die: 'die' },
   },

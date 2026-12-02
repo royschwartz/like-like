@@ -443,11 +443,12 @@ test('what is said is in quotes and lower case, never in capitals', () => {
   const speech = [
     ...TEXT.statueEsoteric.greeting, ...TEXT.statueEsoteric.world, ...TEXT.statueEsoteric.friend,
     ...TEXT.statueEsoteric.farewell.slice(1), TEXT.statueEsoteric.where, TEXT.statueEsoteric.who,
-    TEXT.mother.answers.help, TEXT.mother.death.at(-1), TEXT.mother.options.happened, TEXT.mother.options.help,
+    ...TEXT.mother.opening.slice(1), ...TEXT.mother.answers.help, TEXT.mother.death.at(-1), TEXT.mother.options.happened, TEXT.mother.options.help,
   ];
   for (const line of speech) {
     assert.match(line, /^".*"$/, line);
-    assert.equal(line.replace(/\bI\b|\bDEE\b|I’ve/g, ''), line.replace(/\bI\b|\bDEE\b|I’ve/g, '').toLowerCase(), line);
+    // "MY" is his emphasis (December 2: "it was MY baby, you know")
+    assert.equal(line.replace(/\bI\b|\bDEE\b|I’ve|\bMY\b/g, ''), line.replace(/\bI\b|\bDEE\b|I’ve|\bMY\b/g, '').toLowerCase(), line);
   }
 });
 

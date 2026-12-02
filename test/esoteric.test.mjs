@@ -306,18 +306,24 @@ test('speaking to the woman and looking through items return to her choices, and
   act(g, { type: 'travel', x: 0, y: 3 }); // one tap from across the room
   for (let i = 0; i < 7 && g.going; i++) act(g, { type: 'continue' });
   assert.equal(g.going, null);
-  assert.deepEqual(eventLines(g), [
-    'the woman looks up at you', 'her face is ghoulish', 'she is mumbling about her missing baby',
-  ]);
+  // his rewrite of her page (December 2)
+  const title = () => view(g).event.lines.find((l) => l.title)?.text;
+  assert.equal(title(), 'CLOAKED WOMAN');
+  assert.deepEqual(eventLines(g), ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"']);
   assert.deepEqual(eventLabels(g), motherChoices);
   // what you say to her is marked as said, and only that (November 23); it is in quotes (28)
   assert.deepEqual(view(g).event.options.map((o) => !!o.said), [true, true, false, false, false, false]);
+  // "it correctly changes CLOAKED WOMAN to MOTHER after she talks about her baby"; a question
+  // she has answered goes away ("this is a new principle")
   chooseLabel(g, '"what happened?"');
-  assert.deepEqual(eventLines(g), ['the mother looks at you as if offended']);
-  assert.deepEqual(eventLabels(g), motherChoices);
+  assert.equal(title(), 'MOTHER');
+  assert.deepEqual(eventLines(g), ['she looks at you as if offended']);
+  assert.deepEqual(eventLabels(g), motherChoices.slice(1));
   chooseLabel(g, '"can I help you?"');
-  assert.deepEqual(eventLines(g), ['"a baby\'s face reflects the universe"']);
-  assert.deepEqual(eventLabels(g), motherChoices);
+  assert.equal(title(), 'MOTHER');
+  assert.deepEqual(eventLines(g), ['"it\'s ok, I see my baby where there is light"', '"a baby\'s face reflects the universe"']);
+  const unasked = motherChoices.slice(2);
+  assert.deepEqual(eventLabels(g), unasked);
   chooseLabel(g, 'item');
   assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.menu.back]);
   chooseLabel(g, TEXT.thing.dagger);
@@ -326,16 +332,27 @@ test('speaking to the woman and looking through items return to her choices, and
   act(g, { type: 'back' });
   assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.menu.back]);
   chooseLabel(g, 'back');
-  assert.deepEqual(eventLabels(g), motherChoices);
+  assert.deepEqual(eventLabels(g), unasked);
+  assert.equal(title(), 'MOTHER');
   chooseLabel(g, 'back');
   assert.equal(view(g).event, null);
   assert.deepEqual([g.room, g.x, g.y, g.turn], [1, 1, 3, turn]);
   act(g, { type: 'observe', x: 0, y: 3 });
   assert.equal(view(g).log.at(-1).text, 'mother, awake, dirt');
   assert.equal(view(g).cells[3 * 7].label, 'mother, awake, dirt');
+  // back to her: MOTHER from the first screen, and what she answered stays asked
   act(g, { type: 'move', dir: 'w' });
-  assert.equal(eventLines(g)[0], 'the mother looks up at you');
-  assert.deepEqual(eventLabels(g), motherChoices);
+  assert.equal(title(), 'MOTHER');
+  assert.deepEqual(eventLines(g), ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"']);
+  assert.deepEqual(eventLabels(g), unasked);
+});
+
+test('a question she has answered goes away by itself, the other stays', () => {
+  const g = enterMotherRoom();
+  for (let i = 0; i < 5; i++) act(g, { type: 'move', dir: 'w' });
+  chooseLabel(g, '"can I help you?"');
+  assert.deepEqual(eventLabels(g), motherChoices.filter((l) => l !== '"can I help you?"'));
+  assert.deepEqual(view(g).event.options.map((o) => !!o.said), [true, false, false, false, false]);
 });
 
 test('taking the cloak or attacking leads to her accusation, and die wakes you in your bed at the top', () => {
@@ -344,10 +361,10 @@ test('taking the cloak or attacking leads to her accusation, and die wakes you i
     for (let i = 0; i < 5; i++) act(g, { type: 'move', dir: 'w' });
     const turn = g.turn;
     chooseLabel(g, choice);
+    assert.equal(view(g).event.lines.find((l) => l.title)?.text, 'MOTHER');
     assert.deepEqual(eventLines(g), [
-      'she seizes you with surprising strength',
-      'her fingers enter you as a knife through butter',
-      '"you didn’t care about my baby did you"',
+      'as you move towards her she seizes you, hands passing through your body as if it were butter',
+      '"you didn’t care about my baby, I knew it"',
     ]);
     assert.deepEqual(eventLabels(g), ['die']);
     act(g, { type: 'back' });
