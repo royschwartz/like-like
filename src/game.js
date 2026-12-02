@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 import { terrainGrid } from './grid.js';
 import { TEXT, isSlot } from './text.js';
 import { makeRng, chance, float, pick, deriveSeed } from './rng.js';
-import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells } from './gen.js';
+import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells, fillCloset } from './gen.js';
 import { fov, frame, los } from './fov.js';
 import { NEIGHBOURS, chebyshev, cutsCorner, isStep, stepsFrom, walkDown } from './path.js';
 
@@ -22,6 +22,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
   // tests) begins on the floor below, where you arrive down the stairs.
   const first = makeLevel(rng, 1, edition);
   const top = esoteric ? makeLevel(rng, 0, edition) : null;
+  // the closet's clothes, from their own rng
+  if (top) fillCloset(top.rooms[0].closet, makeRng((seed ^ 0xc105e7) >>> 0));
   const inBed = esoteric && opening;
   const level = inBed ? top : first;
   const g = {
@@ -498,7 +500,7 @@ function fromBox(g, box, name, i) {
   if (!it) return;
   if (!canCarry(g, it.key)) {
     const other = g.edition === 'esoteric' ? held(g) : null;
-    if (!other || !placesFor(it.key).includes('hand')) return say(g, TEXT.log.handsFull, 'plain');
+    if (!other || !placesFor(it.key).includes('hand') || wornOf(other.key)) return say(g, TEXT.log.handsFull, 'plain');
     g.items.splice(g.items.indexOf(other), 1);
     const { inHand, at, ...put } = other;
     items.splice(i, 1, put);
@@ -654,8 +656,10 @@ function jumpDown(g, ev) {
 
 function land(g) {
   const f = CONFIG.fall;
+  // what you wear may soften it (the sneakers)
+  const soft = worn(g).reduce((m, w) => m * (w.falls ?? 1), 1);
   const r = float(g.fateRng);
-  const id = r < f.broken ? 'broken' : r < f.broken + f.sprain ? 'sprain' : null;
+  const id = r < f.broken * soft ? 'broken' : r < (f.broken + f.sprain) * soft ? 'sprain' : null;
   if (!id) return;
   afflict(g, id);
   say(g, id === 'broken' ? TEXT.affliction.gotBroken : TEXT.affliction.gotSprain, 'bad');
@@ -798,50 +802,67 @@ function chestFalls(g, room) {
 // "there are extra large items, large, medium, and small , and tiny", "small you can put in
 // your pockets if you have them", "weapons are too big for pockets, you need to find a
 // holster/scabbard + a belt or a backpack", "so you can only carry one weapon at a time. torch
-// counts as weapon". Each thing you carry is somewhere (`at`): in your hands, which hold one
-// thing; in a pocket, one small thing each; in a sheath, one weapon each, while you wear a
-// belt; in a pack; worn; or kept, if it is tiny. What has nowhere to go stays where it is. The
-// pockets, belt, sheaths and pack come from what you wear (CONFIG.carry.wear). Claude's rules.
-// The archived original carries anything.
+// counts as weapon"; then "holsters can hold a medium size items like most weapons and a torch
+// - so not spear", "the belt + holster allows you to carry a medium sized object. pockets allow
+// you to hold certain small objects and many tiny". Each thing you carry is somewhere (`at`):
+// in your hands, which hold one thing; in a pocket, one small thing or a few tiny ones each; in
+// a holster, one medium thing, while you wear a belt; in a pack; or worn. What has nowhere to
+// go stays where it is. The pockets, belt, holsters and pack come from what you wear
+// (CONFIG.carry.wear). Claude's rules. The archived original carries anything ('kept').
 
 const sizeOf = (key) => CONFIG.carry.size[key] ?? 'medium';
 const wornOf = (key) => CONFIG.carry.wear[key] ?? null;
 // Where a thing is; one without a place (made before December 1, or by a test) is kept.
 const atOf = (it) => it.at ?? (it.inHand ? 'hand' : 'kept');
+const worn = (g) => g.items.filter((it) => atOf(it) === 'worn').map((it) => wornOf(it.key) ?? {});
 
 // Where each kind of thing may go, in the order it goes there.
 function placesFor(key) {
   if (wornOf(key)) return ['worn'];
   const size = sizeOf(key);
   if (size === 'extra large') return [];
-  if (HOLDABLE.has(key)) return ['hand', 'sheath', 'pack'];
-  if (size === 'tiny') return ['kept'];
-  if (size === 'small') return ['pocket', 'hand', 'pack'];
+  if (size === 'tiny') return ['pocket', 'hand', 'pack'];
+  if (size === 'small') return CONFIG.carry.notInPockets.includes(key) ? ['hand', 'pack'] : ['pocket', 'hand', 'pack'];
+  if (size === 'medium') return ['hand', 'holster', 'pack'];
   return ['hand', 'pack'];
 }
 
-// How many things each place holds, by what you wear.
+// How much each place holds, by what you wear.
 function capacity(g) {
-  const worn = g.items.filter((it) => atOf(it) === 'worn').map((it) => wornOf(it.key) ?? {});
-  const sum = (k) => worn.reduce((n, w) => n + (w[k] ?? 0), 0);
+  const on = worn(g);
+  const sum = (k) => on.reduce((n, w) => n + (w[k] ?? 0), 0);
   return {
     hand: CONFIG.carry.hands,
     pocket: sum('pockets'),
-    sheath: worn.some((w) => w.belt) ? sum('sheaths') : 0,
+    holster: on.some((w) => w.belt) ? sum('holsters') : 0,
     pack: sum('pack'),
     worn: Infinity,
     kept: Infinity,
   };
 }
-const hasRoom = (g, at, but = null) => g.items.filter((it) => it !== but && atOf(it) === at).length < capacity(g)[at];
+
+// How much of a place these things take: one each, but tiny things in pockets go many to one.
+function taken(at, keys) {
+  if (at !== 'pocket') return keys.length;
+  const tiny = keys.filter((k) => sizeOf(k) === 'tiny').length;
+  return keys.length - tiny + Math.ceil(tiny / CONFIG.carry.tinyPerPocket);
+}
+
+// Whether `key` fits in place `at` beside what is there now, `but` aside.
+function fits(g, at, key, but = null) {
+  const there = g.items.filter((it) => it !== but && atOf(it) === at).map((it) => it.key);
+  return taken(at, [...there, key]) <= capacity(g)[at];
+}
 
 // Where a thing would go if you took it now, or null: nowhere.
 function placeFor(g, key) {
   if (g.edition !== 'esoteric') return 'kept';
-  return placesFor(key).find((at) => hasRoom(g, at)) ?? null;
+  return placesFor(key).find((at) => fits(g, at, key)) ?? null;
 }
 const canCarry = (g, key) => !!placeFor(g, key);
 const held = (g) => g.items.find((it) => atOf(it) === 'hand') ?? null;
+// Where what is in your hands could go out of them, `free` (a place it might leave) aside, or null.
+const putAwayTo = (g, it, free = null) => placesFor(it.key).find((at) => at !== 'hand' && fits(g, at, it.key, free)) ?? null;
 
 function toadGoesHome(g, room) {
   const t = room.toad;
@@ -1789,33 +1810,36 @@ function useItem(g, it) {
   return line;
 }
 
-// Esoteric: a weapon into your hands, what was there going where it was; or out of them, into
-// a sheath or the pack, if one has room. What it said, or null.
+// Esoteric: a weapon into your hands, what was there going where it was, or anywhere else it
+// fits; or out of them, into a holster or the pack (or wherever it fits), if one has room.
+// What it said, or null.
 function wield(g, it) {
   const name = TEXT.thing[it.key];
   let line;
   if (atOf(it) === 'hand') {
-    const to = canPutAway(g, it);
+    const to = putAwayTo(g, it);
     if (!to) return null;
     Object.assign(it, { at: to, inHand: false });
     line = TEXT.log.putAway(name);
   } else {
     const other = held(g);
     const from = atOf(it);
-    if (other && !(placesFor(other.key).includes(from) && (from === 'kept' || from === 'worn' || hasRoom(g, from, it)))) {
-      say(g, TEXT.log.handsFull, 'plain');
-      return TEXT.log.handsFull;
+    let to = null;
+    if (other) {
+      // what is in your hands goes where this was, or anywhere else it fits
+      to = from === 'kept' ? 'kept' : putAwayTo(g, other, it);
+      if (!to) {
+        say(g, TEXT.log.handsFull, 'plain');
+        return TEXT.log.handsFull;
+      }
+      Object.assign(other, { at: to, inHand: false });
     }
-    if (other) Object.assign(other, { at: from, inHand: false });
     Object.assign(it, { at: 'hand', inHand: true });
     line = TEXT.log.inHand(name);
   }
   say(g, line, 'plain');
   return line;
 }
-
-// Where a weapon in your hands could be put away: a sheath or the pack with room, or null.
-const canPutAway = (g, it) => ['sheath', 'pack'].find((at) => hasRoom(g, at, it)) ?? null;
 
 // Esoteric: put it down where you stand.
 function drop(g, i, ev) {
@@ -2370,7 +2394,7 @@ function eventOptions(g) {
     for (const way of WAYS) if (shovePlan(g, e.mode, way)) list.push({ label: TEXT.ability.ways[way], kind: 'action', run: 'shoveWay', arg: way });
   }
   if (e.id === 'throw') {
-    g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'aim', arg: i }));
+    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'aim', arg: i }));
   }
   if (e.id === 'chest' || e.id === 'closet') {
     currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'fromChest', arg: i }));
@@ -2392,14 +2416,17 @@ function eventOptions(g) {
     if (HOLDABLE.has(it?.key)) {
       // esoteric: put away only where there is somewhere to put it (December 1)
       const inHands = g.edition === 'esoteric' ? atOf(it) === 'hand' : it.inHand;
-      if (!inHands || g.edition !== 'esoteric' || canPutAway(g, it)) list.push({ label: inHands ? TEXT.item.unequip : TEXT.item.equip, kind: 'action', run: 'equip' });
+      if (!inHands || g.edition !== 'esoteric' || putAwayTo(g, it)) list.push({ label: inHands ? TEXT.item.unequip : TEXT.item.equip, kind: 'action', run: 'equip' });
     }
-    list.push({ label: TEXT.item.throw, kind: 'action', run: 'throw' });
-    if (g.edition === 'esoteric') list.push({ label: TEXT.item.drop, kind: 'action', run: 'drop' });
+    // what you wear stays on, for now
+    if (atOf(it) !== 'worn') {
+      list.push({ label: TEXT.item.throw, kind: 'action', run: 'throw' });
+      if (g.edition === 'esoteric') list.push({ label: TEXT.item.drop, kind: 'action', run: 'drop' });
+    }
   }
   if (!e.over && e.id === 'bust') {
     // The bust's opening: what you carry, by name.
-    g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'give', arg: i }));
+    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'give', arg: i }));
   }
   if (!e.over && e.id === 'toad') {
     const toad = currentRoom(g).toad;

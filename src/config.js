@@ -47,22 +47,41 @@ export const CONFIG = {
   // "small you can put in your pockets if you have them", "weapons are too big for pockets, you
   // need to find a holster/scabbard + a belt or a backpack", "so you can only carry one weapon at
   // a time. torch counts as weapon" (December 1; before, "you cannot carry more than 1 large item
-  // at a time without a pack", November 28). Claude's, provisional: your hands hold one thing;
-  // a pocket holds one small thing; a sheath (scabbard or holster) holds one weapon while you
-  // wear a belt; a pack holds as many things as it says; tiny things you can always keep; extra
-  // large things can't be carried. Each thing's size is Claude's, for now.
+  // at a time without a pack", November 28). Then, the same day: "holsters can hold a medium size
+  // items like most weapons and a torch - so not spear", "the belt + holster allows you to carry a
+  // medium sized object. pockets allow you to hold certain small objects and many tiny".
+  // Claude's, provisional: your hands hold one thing; a pocket holds one small thing, or
+  // `tinyPerPocket` tiny ones; a holster holds one medium thing while you wear a belt; a pack
+  // holds as many things as it says; extra large things can't be carried. Each thing's size is
+  // Claude's, for now: the sword medium, as "most weapons".
   carry: {
     size: {
       key: 'tiny', locket: 'tiny',
       worms: 'small',
-      dagger: 'medium', torch: 'medium',
-      sword: 'large', spear: 'large', rope: 'large',
+      dagger: 'medium', torch: 'medium', sword: 'medium',
+      spear: 'large', rope: 'large',
     },
     hands: 1,
-    // What each thing you wear gives, by its key: { pockets: n, belt: true, sheaths: n, pack: n }.
-    // Taken, it is worn at once. Empty until he writes the clothes ("I'll add items of clothing").
-    wear: {},
+    tinyPerPocket: 6, // "many tiny"
+    notInPockets: [], // small things too big for a pocket ("certain small objects"): none yet
+    // What each thing you wear gives, by its key: { pockets: n, belt: true, holsters: n, pack: n,
+    // falls: x }. Taken, it is worn at once, and stays on. His clothes (December 1): "a shirt /
+    // belt + holster (...) / pants (with pockets) / shirt (with pockets) / sneakers". How many
+    // pockets, and what the plain shirt and the sneakers do, are Claude's: the sneakers make a
+    // bad landing this many times as likely (falls).
+    wear: {
+      shirt: {},
+      belt: { belt: true, holsters: 1 },
+      pants: { pockets: 2 },
+      pocketShirt: { pockets: 1 },
+      sneakers: { falls: 0.5 },
+    },
   },
+  // The closet's clothes (December 1): "For now the closet should contain 0-2 items of clothing,
+  // this is randomized", and "there's a chance that one of these items will be touched, meaning
+  // connected to your past life and have a memory attached to it" ("i'll write that later"). At
+  // most `most`, each as likely; the chance one of them is touched is Claude's.
+  wardrobe: { most: 2, touched: 0.5 },
 
   // Throwing a weapon can break it (December 1: "throwing a weapon can break it depending on
   // the kind of weapon. throwing down a hole can break it even more"): the chance it breaks,

@@ -407,14 +407,25 @@ function roomState(id, gx, gy, key, nb, t) {
 // it's not in there yet". The rope's rules stay, for when it is.
 // The closet (December 1: "add a closet to the chamber", "I'll add items of clothing it might
 // contain"): against the top wall, in the middle, between the bed and the chest, its doors
-// opening into the room as he drew them. Closed until you walk into it; empty until he
-// writes its clothes.
+// opening into the room as he drew them. Closed until you walk into it. Its clothes are his
+// ("can contain a shirt / belt + holster (...) / pants (with pockets) / shirt (with pockets) /
+// sneakers"), a few of them in it in each game (fillCloset).
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1 },
   chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
-  closet: { x: 3, y: 1, items: [] },
+  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
 };
+
+// What the closet holds in a game: "0-2 items of clothing, this is randomized", none twice,
+// and perhaps one of them touched ("connected to your past life and have a memory attached to
+// it"; what it remembers is his to write). From its own rng, so it changes no other luck.
+export function fillCloset(closet, rng) {
+  const { most, touched } = CONFIG.wardrobe;
+  const items = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => ({ key }));
+  if (items.length && chance(rng, touched)) pick(rng, items).touched = true;
+  closet.items = items;
+}
 
 function topFloor(grid) {
   const { idx } = grid;
@@ -430,7 +441,7 @@ function topFloor(grid) {
   room.style = 'tiled';
   room.bed = { x: bed.x, y: bed.y };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
-  room.closet = { x: closet.x, y: closet.y, open: false, items: closet.items.map((key) => ({ key })) };
+  room.closet = { x: closet.x, y: closet.y, open: false, items: [] };
   // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
   room.hole = {
     x: hole.x, y: hole.y, out: { ...hole.out }, rope: null, tiedTo: null,

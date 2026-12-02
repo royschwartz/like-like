@@ -413,24 +413,26 @@ export function holeMask() {
 // The closets are kept apart: they are drawn at the caves' own resolution, not at 96 to a square.
 const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !kind.startsWith('closet')).map(([kind, rows]) => [kind, shownMask(rows)]));
 
-// The closet (December 1: "add a closet to the chamber"), his drawing as it is, one of his
-// pixels to one of the room's: he drew it at the caves' size, 36 across, a little wider than a
-// square (32), and open 42. So it is drawn on a square twice the size, 64, centred on its own
-// (render.js, edition.css), over the edges of the squares beside it. Closed, it stands in the
-// middle of its square; open, its body stays where it was and its doors swing out round it.
-const CLOSET_SQUARE = SHOWN * 2;
-function closetMaskOf(rows, left, top) {
-  const grid = inkRows(rows.trim());
-  return inkMask(CLOSET_SQUARE, stamp(SHOWN / 2 + left, SHOWN / 2 + top, rowsOf(grid)));
-}
-const CLOSET_LEFT = Math.floor((SHOWN - 36) / 2); // -2: the closed one, 36 across
-const CLOSET_TOP = Math.floor((SHOWN - 16) / 2); // 8: the closed one, 16 down
+// The closet (December 1: "add a closet to the chamber"). He drew it at the caves' size, 36
+// across, a little wider than a square (32), and open 42: until "closet should be smaller" (the
+// same day) it was drawn one of his pixels to one, over the edges of the squares beside it. Now
+// two of his pixels to one each way, by coarse.js's rule (a pixel ink where his ink would make
+// a line of his across it; one bit, never grey), so it stands inside its square: 19 by 8
+// closed, 21 by 11 open. Closed, it is in the middle of its square; open, its body stays where
+// it was and its doors swing out round it.
+const CLOSET_HALVED = 2;
+const closetDrawn = (rows) => coarseDrawing(inkRows(rows.trim()), CLOSET_HALVED);
+const closedGrid = closetDrawn(drawn.closetClosed);
+const openGrid = closetDrawn(drawn.closetOpen);
+const CLOSET_LEFT = Math.floor((SHOWN - closedGrid[0].length) / 2);
+const CLOSET_TOP = Math.floor((SHOWN - closedGrid.length) / 2);
+// the open one's body begins a pixel in from its left edge, by as much as its doors stand out
+const OPEN_LEFT = CLOSET_LEFT - (openGrid[0].length - closedGrid[0].length) / 2;
 const closetMasks = {
-  closed: closetMaskOf(drawn.closetClosed, CLOSET_LEFT, CLOSET_TOP),
-  // the open one's body begins 3 in from its left edge
-  open: closetMaskOf(drawn.closetOpen, CLOSET_LEFT - 3, CLOSET_TOP),
+  closed: inkMask(SHOWN, stamp(CLOSET_LEFT, CLOSET_TOP, rowsOf(closedGrid))),
+  open: inkMask(SHOWN, stamp(OPEN_LEFT, CLOSET_TOP, rowsOf(openGrid))),
 };
-// The closet, open or closed, on its square of 64.
+// The closet, open or closed, on its square.
 export function closetMask(open) {
   return open ? closetMasks.open : closetMasks.closed;
 }

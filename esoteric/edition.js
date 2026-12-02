@@ -80,8 +80,8 @@ export function paintEsoteric(cell, x, y, env) {
   // "only holes in ceilings with ropes get marked with rope".
   if (kind === 'hole') return { ch: '', fg, bg, label, mask: holeMask() };
   if (kind === 'rope') return { ch: '', fg, bg, label, mask: symbolMask('entrance') };
-  // the closet, open once you have walked into it, on a square twice its own (wide)
-  if (kind === 'closet') return { ch: '', fg, bg, label, mask: closetMask(!!cell.open), wide: 2 };
+  // the closet, open once you have walked into it
+  if (kind === 'closet') return { ch: '', fg, bg, label, mask: closetMask(!!cell.open) };
 
   if (kind === 'grass') {
     const { green: mask, white: glints } = grassMasks(x, y, env.cells, env.size, env.key);

@@ -111,6 +111,10 @@ export const TEXT = {
     dagger: 'worn dagger', spear: 'wooden spear', torch: 'torch',
     // HIS (November 28): "there will also be a rope in the hole"
     rope: 'rope',
+    // HIS (December 1), the closet's clothes: "a shirt / belt + holster (...) / pants (with
+    // pockets) / shirt (with pockets) / sneakers". [...]: the shirt with pockets, his to name
+    // apart from the plain one.
+    shirt: 'shirt', belt: 'belt + holster', pants: 'pants', pocketShirt: '[shirt with pockets]', sneakers: 'sneakers',
   },
 
   // What inspect says about an item. [...]: his to write. HIS: the worms.
@@ -120,6 +124,11 @@ export const TEXT = {
     spear: '[wooden spear]',
     torch: '[torch]',
     rope: '[rope]',
+    shirt: '[shirt]',
+    belt: '[belt + holster]',
+    pants: '[pants]',
+    pocketShirt: '[shirt with pockets]',
+    sneakers: '[sneakers]',
     key: '[golden key, description]',
     worms: 'the worms look normal, but you cannot help but imagine them as limbless people',
   },
@@ -422,7 +431,7 @@ export const TEXT = {
     inHand: 'in hand', // beside an item in the inventory
     // [...]. Where else a thing you carry is (December 1), beside it, his to write: worn, in a
     // pocket, in a sheath on your belt, in your pack.
-    at: { worn: '[worn]', pocket: '[in a pocket]', sheath: '[sheathed]', pack: '[in the pack]' },
+    at: { worn: '[worn]', pocket: '[in a pocket]', holster: '[in the holster]', pack: '[in the pack]' },
     nothing: 'nothing',
     lookDark: 'dark',
     lookPaper: 'paper',
