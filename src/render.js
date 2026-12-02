@@ -680,6 +680,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
 
   // Line `i`, `p` of the way there: under 0 not there, 1 and over all there, and between
   // them one of the steps.
+  const takesOf = (a, i) => (Array.isArray(a.takes) ? a.takes[i] : a.takes);
+
   function songStep(a, i, p) {
     const n = SONG.steps;
     const k = p >= 1 ? n : p < 0 ? 0 : Math.floor(p * n);
@@ -696,15 +698,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (a.t0 === null) a.t0 = seconds(); // it begins when the page is first shown
     const t = seconds() - a.t0;
     if (a.kind === 'in') {
-      const begun = a.starts.filter((at) => at !== null);
-      const there = begun.length === a.els.length && t >= Math.max(...begun) + a.takes;
-      a.els.forEach((el, i) => songStep(a, i, there ? 1 : a.starts[i] === null ? -1 : (t - a.starts[i]) / a.takes));
+      const done = a.starts.map((at, i) => (at === null ? Infinity : at + takesOf(a, i)));
+      const there = t >= Math.max(...done);
+      a.els.forEach((el, i) => songStep(a, i, there ? 1 : a.starts[i] === null ? -1 : (t - a.starts[i]) / takesOf(a, i)));
       if (there) {
         a.kind = 'there';
         return;
       }
       // every line begun is all there, and the next waits for a press: nothing to draw
-      if (t >= Math.max(...begun) + a.takes) return;
+      if (t >= Math.max(...done.filter((d) => d < Infinity))) return;
     } else if (a.kind === 'out') {
       const gone = t >= a.goes;
       a.els.forEach((el, i) => songStep(a, i, gone ? -1 : 1 - t / a.goes));
@@ -726,14 +728,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   }
 
   // The song's lines, `els`, begin to come: the first now, each other at a press (`oneByOne`),
-  // or all at once. `takes`: how long each takes; `goes`: how long it takes to go at a press,
-  // or 0 to stay until the next screen. Where there are no frames to draw on, it is there at
-  // once.
-  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes } = {}) {
+  // or all at once. `takes`: how long each takes, or a list, one for each; `goes`: how long
+  // it takes to go at a press, or 0 for at once. `locked`: a press does nothing until it is
+  // all there ("the screen is locked until everything is faded in", December 1). Where there
+  // are no frames to draw on, it is there at once.
+  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false } = {}) {
     stopSong();
-    if (!els.length || !win.requestAnimationFrame || !win.performance || !(takes > 0)) return;
+    if (!els.length || !win.requestAnimationFrame || !win.performance || !([takes].flat().every((k) => k > 0))) return;
     const starts = els.map((el, i) => (i && oneByOne ? null : 0));
-    sung = { els, starts, takes, goes, kind: 'in', t0: null, shown: [], raf: 0, then: null };
+    sung = { els, starts, takes, goes, locked, kind: 'in', t0: null, shown: [], raf: 0, then: null };
     els.forEach((el, i) => songStep(sung, i, -1));
     sung.raf = win.requestAnimationFrame(songFrame);
   }
@@ -745,7 +748,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     const t = a.t0 === null ? 0 : seconds() - a.t0;
     const next = a.starts.indexOf(null);
     if (next >= 0) a.starts[next] = t;
-    else a.t0 = seconds() - (Math.max(...a.starts) + a.takes);
+    else a.t0 = seconds() - Math.max(...a.starts.map((at, i) => at + takesOf(a, i)));
     win.cancelAnimationFrame(a.raf);
     songFrame();
   }
@@ -765,7 +768,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // all there goes first.
   function goOn(then) {
     if (passageTimer !== null || stairs?.playing()) return;
-    if (sung?.kind === 'in') return songNext();
+    if (sung?.kind === 'in') return sung.locked ? undefined : songNext();
     if (sung?.kind === 'there' && sung.goes > 0) return songGoes(then);
     if (sung?.kind === 'there') stopSong();
     if (sung) return; // going
@@ -852,7 +855,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (first) songComes([...first.children]);
     // the screen after it, all at once and slower
     else if (paceChoices && event.fades && from === 0) {
-      songComes([...eventLines.querySelectorAll('.passage')], { oneByOne: false, takes: SONG.paragraph, goes: 0 });
+      // "you stir" faster, the other parts slower, and nothing goes on until all of it is there
+      const els = [...eventLines.querySelectorAll('.passage')];
+      songComes(els, { oneByOne: false, takes: els.map((el, i) => SONG.paragraph[Math.min(i, SONG.paragraph.length - 1)]), goes: 0, locked: true });
     }
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;

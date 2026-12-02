@@ -115,7 +115,9 @@ export const CONFIG = {
   // 1: "it require user input to go to the next line"; until then each came its own time
   // after the one before, 1.61, 2.42 and 2.01 seconds). takes: how long a line takes to come,
   // in `steps` hard steps from black (his setting in the song study, November 30). goes: how
-  // long the song takes to go at a press, in the same steps. paragraph: how long the screen
-  // after it takes to come, in the same steps ("fade in to, but take longer": Claude's number).
-  song: { takes: 3.65, steps: 16, goes: 0.45, paragraph: 7.3 },
+  // long the song takes to go at a press: none, "make the screen go full black immediately"
+  // (December 1; it was 0.45). paragraph: how long each paragraph of the screen after it takes
+  // to come, all beginning at once, in the same steps: "you stir" faster, "the other parts
+  // are slower" (Claude's numbers).
+  song: { takes: 3.65, steps: 16, goes: 0, paragraph: [3.65, 7.3] },
 };
