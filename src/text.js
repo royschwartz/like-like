@@ -42,10 +42,12 @@ export const TEXT = {
   // wrote them: his song, as plain words (November 30: he typed its letters spaced out, then
   // chose plain words in larger type in the song study; the "!" is his, and stays); the
   // waking; the voice; your eyes open, and
-  // rise, which begins the game beside the bed, or sleep a little longer; then the dream, with
+  // rise, which begins the game on the bed, or sleep a little longer; then the dream, with
   // its three choices, which all go on the same ("no matter what the choice is it follows this
-  // way"); the figure, into whom "the form enters you" (November 30, "put this below
-  // ribbonlike"); and awake, "(next screen)", beside the bed.
+  // way"); the figure, and under it the wound (December 1: "remove - the form - replace with
+  // there is a wound, it is growing, so all may enter"); and, "--- (next page)", the form
+  // entering your wound, and awake. You begin on the bed ("everytime you wake up you should
+  // just start on the bed").
   waking: {
     lines: [
       'awake! sleeper',
@@ -70,12 +72,15 @@ export const TEXT = {
     accept: 'accept the finger',
     figure: [
       "this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air",
-      'the form enters you and you gasp with the weight',
+      'there is a wound, it is growing, so all may enter',
     ],
     // if you chose to escape, the figure's first paragraph reads this way instead (November
     // 30: "switch the intro text to so you can’t escape …. if you try to take that option")
     escaped: 'this is the kind of dream where things just happen, so you can’t escape. the figure pushes their finger into you, then follows behind, ribbonlike in the air',
-    awake: ['you realize you’re awake'],
+    awake: [
+      'as the form enters your wound you gasp with the weight',
+      'you realize you’re awake',
+    ],
   },
   repeated: (text, count) => `${text} ×${count > 9 ? '?' : count}`,
 

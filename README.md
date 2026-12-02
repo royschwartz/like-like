@@ -48,7 +48,7 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 - Hold on a thing and the log says one plain line about it: what it is, what it's doing and what it's on, as in "toad, sleeping, dirt". The line changes as the thing does and as you learn about it.
 - On the floor below, in the room east of where you come in, a toad sleeps in the dirt near purplish grass. Walk into it to try for its locket, which holds the golden key, or attack it. The key opens the way downstairs.
 - The statue stands in the same room. Walk into it and put something in its arms to learn who it is. You have time for one question. Afterward, open `*` to imbue an item.
-- When you die you wake beside the last bed you slept in, and every floor is as you left it. You can sleep in a bed only once you're tired.
+- Every time you wake, you're on the bed. When you die you wake on the last bed you slept in, and every floor is as you left it. You can sleep in a bed only once you're tired.
 - Apart from a new line in the log, nothing blinks. Browsing pages takes no turn.
 
 ## The files

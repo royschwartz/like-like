@@ -203,20 +203,24 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         act(g, { type: 'choose', index: ['escape', 'fight', 'accept'].indexOf(way) });
         assert.equal(w.figure.length, 2);
         assert.match(w.figure[0], /so you don't try to escape or fight back\. the figure pushes/);
-        assert.equal(w.figure[1], 'the form enters you and you gasp with the weight', 'below "ribbonlike"');
+        // "remove - the form - replace with there is a wound, it is growing, so all may enter"
+        // (December 1)
+        assert.equal(w.figure[1], 'there is a wound, it is growing, so all may enter', 'below "ribbonlike"');
         assert.equal(w.escaped, w.figure[0].replace("so you don't try to escape or fight back", 'so you can’t escape'));
         screen('figure', [], false, way === 'escape' ? [w.escaped, w.figure[1]] : w.figure);
         next(g);
-        // "(next screen)"
-        assert.deepEqual(w.awake, ['you realize you’re awake']);
+        // "--- (next page)": the form entering your wound, then awake, on one screen
+        assert.deepEqual(w.awake, ['as the form enters your wound you gasp with the weight', 'you realize you’re awake']);
         screen('awake');
         next(g);
       }
-      // beside the bed, with no turn gone
+      // on the bed ("everytime you wake up you should just start on the bed", December 1),
+      // with no turn gone
       assert.equal(view(g).event, null);
       assert.equal(g.turn, turn);
       const { bed } = currentRoom(g);
-      assert.equal(Math.max(Math.abs(g.x - bed.x), Math.abs(g.y - bed.y)), 1, 'next to the bed');
+      assert.deepEqual([g.x, g.y], [bed.x, bed.y], 'on the bed');
+      assert.deepEqual(at, [bed.x, bed.y], 'and there all through the waking');
       assert.deepEqual(g.bed, { depth: 0, room: 0 });
       assert.deepEqual(g.items, []);
       // and there, there is no next screen

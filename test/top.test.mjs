@@ -1,6 +1,7 @@
 // The top of the dungeon (November 28): you wake in bed in a tiled room, with a chest, and
 // a hole, the only way down (November 29: "remove the exit stairs (there is only hole)"); you
-// sleep only when tired; when you die you wake beside the last bed you slept in.
+// sleep only when tired; when you die you wake on the last bed you slept in ("everytime you
+// wake up you should just start on the bed", December 1).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +37,11 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.equal(g.level.stairs, null);
   assert.equal(room.hole.rope, null, 'no rope in the hole yet');
   assert.deepEqual(room.nb, { n: null, e: null, s: null, w: null });
-  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.wake.x, TOP_FLOOR.bed.wake.y]);
+  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.x, TOP_FLOOR.bed.y], 'risen, on the bed');
+  // on it, the square shows you
+  assert.equal(view(g).cells[TOP_FLOOR.bed.y * 7 + TOP_FLOOR.bed.x].thing.kind, 'player');
+  act(g, { type: 'move', dir: 'e' }); // off it, to see it
+  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.x + 1, TOP_FLOOR.bed.y]);
   // the view says how the room is drawn, and its tiles and walls are not the caves'
   const v = view(g);
   assert.equal(v.room.style, 'tiled');
@@ -141,8 +146,12 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
   const g = risen();
   const bed = TOP_FLOOR.bed;
   const into = () => act(g, { type: 'move', dir: bed.x < g.x ? 'w' : 'e' });
+  // you wake on it: off it, a step, and the way off it is open
+  act(g, { type: 'move', dir: 'e' });
+  assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y]);
   const turn = g.turn;
   into();
+  assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y], 'not tired: still beside it');
   assert.equal(g.log.at(-1).text, TEXT.log.notTired);
   assert.equal(g.turn, turn, 'no turn');
   // awake long enough: told once
@@ -158,7 +167,9 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
   assert.equal(g.hp, g.maxHp);
   assert.ok(g.turn >= before + CONFIG.sleep.turns);
   assert.deepEqual(g.bed, { depth: 0, room: 0 });
+  assert.deepEqual([g.x, g.y], [bed.x, bed.y], 'you wake on it');
   // rested: not tired again until a while has passed
+  act(g, { type: 'move', dir: 'e' });
   into();
   assert.equal(g.log.at(-1).text, TEXT.log.notTired);
 });
@@ -190,7 +201,7 @@ test('down the hole to the first room, where you land on its floor under the hol
   assert.equal(g.log.at(-1).text, TEXT.log.descend.dirt);
 });
 
-test('when you die you wake up beside the last bed you slept in, whole, on its floor', () => {
+test('when you die you wake up on the last bed you slept in, whole, on its floor', () => {
   const g = risen();
   const h = TOP_FLOOR.hole;
   [g.x, g.y] = [h.out.x, h.out.y];
@@ -211,7 +222,7 @@ test('when you die you wake up beside the last bed you slept in, whole, on its f
   }
   assert.equal(g.depth, 0);
   assert.equal(currentRoom(g).style, 'tiled');
-  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.wake.x, TOP_FLOOR.bed.wake.y]);
+  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.x, TOP_FLOOR.bed.y]);
   assert.equal(g.hp, g.maxHp);
   assert.ok(g.turn - g.wokeAt <= 1, "just woken");
   assert.ok(texts(g).includes(TEXT.log.youDie));
@@ -289,7 +300,7 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   assert.equal(g.log.at(-1).text, 'the chest is not secure!');
   assert.equal(g.tether, null);
   // beside the bed: tie rope to bed
-  [g.x, g.y] = [bed.wake.x, bed.wake.y];
+  [g.x, g.y] = [bed.x + 1, bed.y];
   assert.ok(list().includes(TEXT.ability.tie(TEXT.readout.who.bed)));
   act(g, { type: 'ability', id: 'tie:bed' });
   assert.equal(g.log.at(-1).text, TEXT.log.tied(TEXT.readout.who.bed));
@@ -332,7 +343,7 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   assert.equal(below.t[h.y * 7 + h.x], 'rope');
   act(g, { type: 'ability', id: 'climb' });
   // beside the bed: untie it, and it comes up and back into your hands
-  [g.x, g.y] = [bed.wake.x, bed.wake.y];
+  [g.x, g.y] = [bed.x + 1, bed.y];
   act(g, { type: 'ability', id: 'untie' });
   assert.equal(g.tether, null);
   assert.ok(g.items.some((it) => it.key === 'rope'));
@@ -344,7 +355,7 @@ test('let go of, the rope’s end lies where you were, and stepping there takes 
   const g = risen();
   const bed = TOP_FLOOR.bed;
   g.items.push({ key: 'rope', inHand: false });
-  [g.x, g.y] = [bed.wake.x, bed.wake.y];
+  [g.x, g.y] = [bed.x + 1, bed.y];
   act(g, { type: 'ability', id: 'tie:bed' });
   // going too far: let go first, by dying
   g.hp = 1;

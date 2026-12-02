@@ -358,7 +358,7 @@ test('taking the cloak or attacking leads to her accusation, and die wakes you i
     assert.equal(view(g).event, null);
     assert.deepEqual([g.depth, g.room, g.hp], [0, 0, g.maxHp]);
     const { bed } = g.level.rooms[0];
-    assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y]);
+    assert.deepEqual([g.x, g.y], [bed.x, bed.y], 'on the bed');
     assert.equal(g.observed['mother.room'], true, 'the same game: her room’s cold is not said again');
     assert.equal(g.log.at(-1).text, TEXT.log.youDie);
     // she is still in her gap, below

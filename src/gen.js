@@ -397,7 +397,8 @@ function roomState(id, gx, gy, key, nb, t) {
 // level", his bed (one square: "bed"), a chest ("there's a chest in the room containing a
 // worn dagger / wooden spear/torch"). It is depth 0, so the floors below keep their numbers.
 // Nothing in it is random. Where each thing stands is Claude's: the bed in a corner, the
-// chest across from it. You wake beside the bed ("[begin next to the bed]"), at `wake`.
+// chest across from it. You wake on the bed: "everytime you wake up you should just start
+// on the bed" (December 1; until then beside it, "[begin next to the bed]").
 // The hole (later on November 28: "create a hole in the room as well"): below the middle,
 // where the first room's hole was, and straight over the same square of the first room,
 // where you land; `out` is where you come up beside it. It is the only way down: "remove
@@ -405,7 +406,7 @@ function roomState(id, gx, gy, key, nb, t) {
 // none up in the first room. And no rope in it yet: "remove the rope from the hole because
 // it's not in there yet". The rope's rules stay, for when it is.
 export const TOP_FLOOR = {
-  bed: { x: 1, y: 1, wake: { x: 2, y: 1 } },
+  bed: { x: 1, y: 1 },
   chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
 };
@@ -421,14 +422,14 @@ function topFloor(grid) {
   t[idx(hole.x, hole.y)] = 'hole';
   const room = roomState(0, 0, 0, 0x5eed, none, t);
   room.style = 'tiled';
-  room.bed = { x: bed.x, y: bed.y, wake: { ...bed.wake } };
+  room.bed = { x: bed.x, y: bed.y };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
   // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
   room.hole = {
     x: hole.x, y: hole.y, out: { ...hole.out }, rope: null, tiedTo: null,
     below: { depth: 1, room: 0, x: hole.x, y: hole.y },
   };
-  const entrance = { room: 0, x: bed.wake.x, y: bed.wake.y, ground: 'tiles' };
+  const entrance = { room: 0, x: bed.x, y: bed.y, ground: 'tiles' };
   return { depth: 0, rooms: [room], entrance, stairs: null, toadRoom: null };
 }
 

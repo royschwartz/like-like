@@ -95,8 +95,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
   }
   if (!inBed) sayDescend(g);
   see(g);
-  // Rise from your bed, or sleep a little longer and dream first: either way you begin
-  // beside the bed ("[begin next to the bed]", turnPage).
+  // Rise from your bed, or sleep a little longer and dream first: either way you begin on
+  // the bed ("everytime you wake up you should just start on the bed", December 1).
   if (inBed) g.event = wakingPage(WAKING[0]);
   return g;
 }
@@ -386,8 +386,9 @@ function stepToward(g, room, toad, tx, ty) {
 
 // You die, whole again. In the archived original, back at the level's entrance: the toad
 // never leaves its room, and its room is never the entrance's, so nothing can be standing
-// there. In the main game you wake beside the last bed you slept in, on its floor ("when you
-// die you wake up in the last bed you slept in", November 28), and you have slept.
+// there. In the main game you wake on the last bed you slept in, on its floor ("when you
+// die you wake up in the last bed you slept in", November 28; "everytime you wake up you
+// should just start on the bed", December 1), and you have slept.
 function die(g, ev) {
   letGo(g);
   say(g, TEXT.log.youDie, 'bad');
@@ -431,10 +432,10 @@ function goToFloor(g, depth, room, x, y) {
   g.aiming = null;
 }
 
-// Up (or down) to the floor of your bed, beside it, just woken.
+// Up (or down) to the floor of your bed, on it, just woken.
 function wakeInBed(g) {
   const room = bedRoom(g);
-  goToFloor(g, g.bed.depth, room.id, room.bed.wake.x, room.bed.wake.y);
+  goToFloor(g, g.bed.depth, room.id, room.bed.x, room.bed.y);
   g.wokeAt = g.turn;
   g.toldTired = false;
   see(g);
@@ -442,17 +443,21 @@ function wakeInBed(g) {
 
 const tired = (g) => g.edition === 'esoteric' && g.turn - g.wokeAt >= CONFIG.sleep.tiredAfter;
 
-// Walking into a bed: asleep if you are tired, whole when you wake, and it is your bed now.
-// Otherwise nothing but a line ("you cannot sleep in a bed if you are not tired").
-function intoBed(g, ev) {
+// Walking into a bed: asleep if you are tired, whole when you wake, on it ("everytime you
+// wake up you should just start on the bed"), and it is your bed now. Otherwise nothing but
+// a line ("you cannot sleep in a bed if you are not tired"), and you stay beside it.
+function intoBed(g, x, y, ev) {
   if (!tired(g)) {
     say(g, TEXT.log.notTired, 'plain');
     return;
   }
+  // a tied rope that won't reach the bed is let go of where you stood
+  if (!ropeReaches(g, x, y)) letGo(g);
   say(g, TEXT.log.sleep, 'good');
   g.turn += CONFIG.sleep.turns;
   g.hp = g.maxHp;
   g.bed = { depth: g.depth, room: g.room };
+  [g.x, g.y] = [x, y];
   g.wokeAt = g.turn;
   g.toldTired = false;
   ev.push({ type: 'sleep' });
@@ -754,7 +759,7 @@ function step(g, dx, dy, ev) {
   if (c === 'statue') return openBust(g, ev); // into the bust, never onto it: its event, no turn
   if (c === 'chest') return openChest(g, ev); // its page, no turn
   if (c === 'hole') return openHole(g, ev); // its page, no turn
-  if (c === 'bed') return intoBed(g, ev);
+  if (c === 'bed') return intoBed(g, x, y, ev);
   // She stays in the gap. Walking into her opens the encounter without spending a turn.
   const mother = motherAt(room, x, y);
   if (mother) {
@@ -1942,7 +1947,7 @@ const paragraphs = (lines) => lines.map((line) => [prose(line)]);
 // The waking, a screen at a time ("all these breaks are different screens", November 29):
 // its screens in order, each a list in TEXT.waking. A screen with no choices goes on to the
 // next at a press anywhere ("if there are no options clicking anywhere brings you to the next
-// screen"); after the last you are beside the bed. The first is his song, a line to a
+// screen"); after the last you are on the bed. The first is his song, a line to a
 // paragraph. It had three notes over it ("the first screen is real music notes 3"); they are
 // gone, and its lines stand where they stood under them ("can you remove the notes but keep
 // the lines where they are vertically", November 29): `lowered`. It comes a line at a time
@@ -1966,7 +1971,7 @@ function wakingPage(page, tried) {
   };
 }
 
-// On to the event's next screen. After its last, up, beside the bed; no turn passes.
+// On to the event's next screen. After its last, awake, on the bed; no turn passes.
 // `tried`: the choice that brought it, where the next screen reads differently for it.
 function turnPage(g, tried) {
   const at = WAKING.indexOf(g.event.page);
@@ -2266,7 +2271,7 @@ function eventChoose(g, i, ev) {
       openItem(g, o.arg, ev);
       break;
     case 'rise':
-      // up, beside the bed; no turn passes
+      // up, on the bed; no turn passes
       g.event = null;
       break;
     case 'turnPage':
