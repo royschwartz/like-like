@@ -206,7 +206,8 @@ function enterMotherRoom() {
 
 const motherChoices = ['"what happened?"', '"can I help you?"', 'try to take her cloak', 'attack her', 'item', 'back'];
 const eventLabels = (g) => view(g).event.options.map((o) => o.label);
-const eventLines = (g) => view(g).event.lines.map((l) => l.text);
+// what a page says under its title (a thing you walk into titles its page: top.test.mjs)
+const eventLines = (g) => view(g).event.lines.filter((l) => !l.title).map((l) => l.text);
 
 function chooseLabel(g, label) {
   const index = eventLabels(g).indexOf(label);

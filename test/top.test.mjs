@@ -138,7 +138,7 @@ test('the closet: in the middle of the top wall, inside its square, closed until
   [g.x, g.y] = [c.x, c.y + 1];
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).event.id, 'closet');
-  assert.deepEqual(view(g).event.lines.map((l) => l.text), [TEXT.readout.who.closet, TEXT.menu.nothing]);
+  assert.deepEqual(view(g).event.lines.map((l) => l.text), ['CLOSET', TEXT.menu.nothing]);
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   assert.equal(g.turn, turn);
   assert.equal(room.closet.open, true);
@@ -172,7 +172,7 @@ test('the chest holds a worn dagger, a wooden spear and a torch, to take one at 
   for (let i = 0; i < 8 && g.going; i++) act(g, { type: 'continue' });
   const v = view(g);
   assert.equal(v.event.id, 'chest');
-  assert.deepEqual(v.event.lines.map((l) => l.text), [TEXT.readout.who.chest]);
+  assert.deepEqual(v.event.lines.map((l) => l.text), ['CHEST']);
   assert.deepEqual(v.event.options.map((o) => [o.label, o.kind]), [
     [TEXT.thing.dagger, 'item'], [TEXT.thing.spear, 'item'], [TEXT.thing.torch, 'item'], [TEXT.menu.back, 'back'],
   ]);
@@ -240,7 +240,7 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   act(g, { type: 'choose', index: labels(g).indexOf(TEXT.item.equip) });
   assert.equal(at('torch'), 'hand');
   assert.equal(at('dagger'), 'holster');
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.inHand));
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.at.hand));
   assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.weaponDamagePerStr.torch)));
   // in your hands with nowhere to put it away: no unequip
   assert.ok(!labels(g).includes(TEXT.item.unequip));
@@ -297,7 +297,7 @@ test('clothes from the closet are worn at once, with your hands full, and stay o
   // worn, and no throwing or dropping it
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.at.worn));
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.at.worn && l.bracket));
   assert.ok(!labels(g).includes(TEXT.item.throw) && !labels(g).includes(TEXT.item.drop));
   act(g, { type: 'back' });
   act(g, { type: 'back' });
@@ -487,7 +487,7 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   act(g, { type: 'observe', x: h.x, y: h.y });
   assert.equal(g.log.at(-1).text, `${TEXT.readout.who.hole}, ${TEXT.readout.who.rope}`);
   atHole(g);
-  assert.deepEqual(view(g).event.lines.map((l) => l.text), [TEXT.readout.who.hole]);
+  assert.deepEqual(view(g).event.lines.map((l) => l.text), ['HOLE']);
   assert.deepEqual(view(g).event.options.map((o) => [o.label, o.kind]), [
     [TEXT.thing.rope, 'item'], [TEXT.hole.jump, 'action'], [TEXT.menu.back, 'back'],
   ]);
@@ -763,6 +763,36 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
   while (g.turn < until) act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
   assert.ok(!g.afflictions.some((a) => a.id === 'broken'));
   assert.ok(g.log.some((l) => l.text === TEXT.affliction.heals(TEXT.affliction.broken)));
+});
+
+test('a thing you walk into titles its page in capitals; the inventory says where each thing is', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  room.closet.items = [];
+  const top = () => view(g).event.lines[0];
+  const into = ([x, y], dir) => {
+    [g.x, g.y] = [x, y];
+    act(g, { type: 'move', dir });
+  };
+  for (const [what, from, dir] of [
+    ['CHEST', [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y], 'e'],
+    ['CLOSET', [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1], 'n'],
+    ['HOLE', [TOP_FLOOR.hole.out.x, TOP_FLOOR.hole.out.y], 'e'],
+  ]) {
+    into(from, dir);
+    assert.deepEqual([top().text, top().title, top().passage], [what, true, 0]);
+    act(g, { type: 'back' });
+  }
+  // the inventory: each thing and where it is, in brackets on the screen
+  g.items.push({ key: 'sneakers', at: 'worn', inHand: false }, { key: 'pants', at: 'worn', inHand: false },
+    { key: 'belt', at: 'worn', inHand: false }, { key: 'dagger', at: 'hand', inHand: true },
+    { key: 'torch', at: 'holster', inHand: false }, { key: 'key', at: 'pocket', inHand: false });
+  act(g, { type: 'menu', id: 'inv' });
+  assert.equal(top().title, undefined, 'a submenu has its own title, as before');
+  assert.deepEqual(view(g).event.options.filter((o) => o.kind === 'item').map((o) => [o.label, o.place]), [
+    ['sneakers', 'wearing'], ['pants', 'wearing'], ['belt + holster', 'wearing'],
+    [TEXT.thing.dagger, 'held'], [TEXT.thing.torch, 'in holster'], [TEXT.thing.key, 'in pocket'],
+  ]);
 });
 
 test('sneakers soften a fall: a bad landing half as often', () => {

@@ -474,7 +474,7 @@ function intoBed(g, x, y, ev) {
 
 // The chest: its page, what it holds as a list to take from, and back (as a corpse's take items).
 function openChest(g, ev) {
-  openEvent(g, { id: 'chest', passages: [] }, ev);
+  openEvent(g, { id: 'chest', title: TEXT.readout.who.chest, passages: [] }, ev);
   chestPassages(g, g.event);
 }
 
@@ -482,14 +482,14 @@ function openChest(g, ev) {
 // contain"): walked into, it opens, and stays open; its page is the chest's, for its clothes.
 function openCloset(g, ev) {
   currentRoom(g).closet.open = true;
-  openEvent(g, { id: 'closet', passages: [] }, ev);
+  openEvent(g, { id: 'closet', title: TEXT.readout.who.closet, passages: [] }, ev);
   chestPassages(g, g.event);
 }
 
-// The page of a chest or a closet (e.id): its name, and nothing if it is empty.
+// The page of a chest or a closet (e.id), under its title: nothing, if it is empty.
 function chestPassages(g, e) {
   const empty = currentRoom(g)[e.id].items.length === 0;
-  e.passages = [[prose(TEXT.readout.who[e.id])], ...(empty ? [[prose(TEXT.menu.nothing)]] : [])];
+  e.passages = empty ? [[prose(TEXT.menu.nothing)]] : [];
 }
 
 // Taking thing i from a chest or closet (box). With nowhere to carry it, what is in your hands
@@ -528,7 +528,7 @@ function fromBox(g, box, name, i) {
 // "holes should not be shown unless a rope is descending from them".
 
 function openHole(g, ev) {
-  openEvent(g, { id: 'hole', passages: [[prose(TEXT.readout.who.hole)]] }, ev);
+  openEvent(g, { id: 'hole', title: TEXT.readout.who.hole, passages: [] }, ev);
 }
 
 // The square under the hole, on the floor below, and its room.
@@ -898,8 +898,9 @@ function step(g, dx, dy, ev) {
   const mother = motherAt(room, x, y);
   if (mother) {
     const passages = paragraphs(TEXT.mother.opening(mother.met));
+    const title = mother.met ? TEXT.readout.who.motherKnown : TEXT.readout.who.mother;
     mother.met = true;
-    return openEvent(g, { id: 'mother', passages }, ev);
+    return openEvent(g, { id: 'mother', title, passages }, ev);
   }
   if (c === 'golddoor') return goldDoor(g, room, x, y, ev);
   if ((c === 'stairs' && g.edition === 'esoteric') || c === 'upstairs') {
@@ -1871,10 +1872,20 @@ function openInventory(g, ev, cursor = 0) {
 // An item's page (decision 306): its name and how it is (in hand, enchanted), and once
 // inspected, what it is. Its choices: inspect, equip or unequip if it can be held, throw,
 // and back to the inventory.
+// Where it is is in brackets, which the screen puts round it (December 1: "sneakers [wearing]").
 function itemPassages(it, shown) {
-  const state = itemState(it);
-  return [[prose(TEXT.thing[it.key])], ...(state ? [[prose(state)]] : []), ...(shown ? paragraphs(described(it)) : [])];
+  const place = placeWord(it);
+  return [
+    [prose(TEXT.thing[it.key])],
+    ...(place ? [[{ text: place, song: false, bracket: true }]] : []),
+    ...(it.enchanted ? [[prose(TEXT.menu.enchanted)]] : []),
+    ...(shown ? paragraphs(described(it)) : []),
+  ];
 }
+
+// Where a thing you carry is, in the inventory's words (December 1: "sneakers [wearing]",
+// "[in holster]", "[held]", "[in pocket]", "this applies to all items and clothing"), or null.
+const placeWord = (it) => TEXT.menu.at[atOf(it)] ?? null;
 
 // What inspecting an item says, a paragraph a line. The locket (November 23): its engraving,
 // then the first time it opens and you find its key; afterwards what it holds, or that it is
@@ -2207,7 +2218,7 @@ function openToad(g, ev) {
     // its locket only while it still has its key
     const t = TEXT.toadEsoteric;
     const lines = currentRoom(g).toad.key ? [...t.opening, t.locket] : t.opening;
-    return openEvent(g, { id: 'toad', passages: paragraphs(lines) }, ev);
+    return openEvent(g, { id: 'toad', title: TEXT.readout.who.toad, passages: paragraphs(lines) }, ev);
   }
   const toad = currentRoom(g).toad;
   // Its key, if you have not been told of it, then that it sings: "it" right after the
@@ -2230,7 +2241,7 @@ function openBust(g, ev) {
 }
 
 function statuePage(g, stage, lines, ev) {
-  openEvent(g, { id: 'statue', stage, passages: paragraphs(lines) }, ev);
+  openEvent(g, { id: 'statue', title: TEXT.readout.title.statue, stage, passages: paragraphs(lines) }, ev);
 }
 
 // Offering and imbuing select one item by name. Many identical worms need only one row.
@@ -2403,7 +2414,7 @@ function eventOptions(g) {
     (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'take', arg: i }));
   }
   if (e.id === 'inventory') {
-    g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'item', arg: i }));
+    g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'item', arg: i, place: placeWord(it) }));
   }
   if (e.id === 'item') {
     const it = g.items[e.item];
@@ -3108,15 +3119,22 @@ export function view(g) {
   let event = null;
   if (g.event) {
     const e = g.event;
+    // A thing you walk into titles its page, in capitals, underlined, above all else on it
+    // (December 1: "for chest CHEST underlined, STATUE statue underlined"): a passage of its own.
+    const title = g.edition === 'esoteric' && e.title ? [{ text: e.title.toUpperCase(), song: false, slot: false, passage: 0, title: true }] : [];
+    const shift = title.length;
     event = {
       id: e.id,
-      lines: e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n }))),
-      now: e.now,
+      lines: [
+        ...title,
+        ...e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n + shift, ...(l.bracket && { bracket: true }) }))),
+      ],
+      now: e.now > 0 ? e.now + shift : e.now,
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
-      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }) })),
+      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }) })),
       cursor: e.cursor,
     };
   }

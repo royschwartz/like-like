@@ -268,12 +268,13 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   // put it away, it stays in your hands: no unequip (December 1)
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event.id, 'item');
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.inHand]);
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand]);
+  assert.equal(view(g).event.lines[1].bracket, true, 'in brackets: [held]');
   const labels = () => view(g).event.options.map((o) => o.label);
   assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.ok(view(g).event.options.every((o) => o.kind !== 'item'), 'all choices');
   act(g, { type: 'choose', index: 0 }); // inspect: what it is, under it
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.inHand, TEXT.slot.dagger]);
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand, TEXT.slot.dagger]);
   // back to the inventory, on the dagger; the worms cannot be held; inspecting them starts
   // their memory on its way back, and only then
   back(g);

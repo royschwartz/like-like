@@ -851,8 +851,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       let verse = null;
       for (const l of group || []) {
         const el = doc.createElement('div');
-        el.className = l.slot ? 'ev-line slot' : 'ev-line';
-        el.textContent = words(l.text);
+        el.className = l.slot ? 'ev-line slot' : l.title ? 'ev-line title' : 'ev-line';
+        // where a thing you carry is, in brackets (December 1: "sneakers [wearing]")
+        el.textContent = l.bracket ? `[${words(l.text)}]` : words(l.text);
         if (l.song) {
           if (!verse) {
             verse = doc.createElement('div');
@@ -927,7 +928,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         link.dataset.kind = o.kind;
         // what you say aloud is set in capitals (controls.css)
         if (o.said) link.dataset.said = '';
-        link.textContent = words(o.label);
+        link.textContent = o.place ? `${words(o.label)} [${words(o.place)}]` : words(o.label);
         link.disabled = !!o.disabled;
         // Items (and memories) are things in a list, under the text, not choices; the
         // choices, marked with an arrow, come after them (decision 305).

@@ -217,6 +217,11 @@ export const TEXT = {
       // HIS word (December 1): "these are closets". Also the top of its page.
       closet: 'closet',
     },
+    // HIS (December 1). A thing you walk into titles its page with its name, in capitals,
+    // underlined: "for chest CHEST underlined, STATUE statue underlined". The chest, the
+    // closet, the hole and the toad by their names above; the cloaked woman by hers, which
+    // changes once you have met her; the statue by this.
+    title: { statue: 'statue' },
     modifier: { wounded: 'wounded' },
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
     // the first room's grass, the toad room's purple-green grass (decision 371), bare ground,
@@ -429,9 +434,11 @@ export const TEXT = {
     rest: 'rest',
     restart: 'restart',
     inHand: 'in hand', // beside an item in the inventory
-    // [...]. Where else a thing you carry is (December 1), beside it, his to write: worn, in a
-    // pocket, in a sheath on your belt, in your pack.
-    at: { worn: '[worn]', pocket: '[in a pocket]', holster: '[in the holster]', pack: '[in the pack]' },
+    // HIS (December 1). Where a thing you carry is, beside its name in the inventory and under
+    // it on its page, which the screen puts in brackets: "sneakers [wearing]", "[in holster]",
+    // "[held]", "[in pocket]", "etc this applies to all items and clothing". In your hands,
+    // whatever its size, is "held". PLAIN: "in pack", after his, for a pack.
+    at: { hand: 'held', worn: 'wearing', pocket: 'in pocket', holster: 'in holster', pack: 'in pack' },
     nothing: 'nothing',
     lookDark: 'dark',
     lookPaper: 'paper',
