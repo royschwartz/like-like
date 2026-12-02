@@ -1966,6 +1966,9 @@ function wakingPage(page, tried) {
     passages: song ? lines.map((line) => [sung(line)]) : paragraphs(lines),
     lowered: song,
     song,
+    // the screen after the song fades in, slower ("then when it goes to the paragraph that
+    // should fade in to, but take longer", December 1)
+    fades: page === WAKING[1],
     now: 0,
     cursor: 0,
   };
@@ -2891,6 +2894,7 @@ export function view(g) {
       now: e.now,
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       song: !!e.song, // its song comes a line at a time
+      fades: !!e.fades, // it fades in, all at once
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }) })),
       cursor: e.cursor,
     };

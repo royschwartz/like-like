@@ -177,18 +177,17 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       screen('lines', [], true);
       // plain words, as he chose them in the song study, with his "!"
       assert.deepEqual(w.lines, ['awake! sleeper', 'descend descend', 'find each crown', 'spell them well']);
-      // it comes a line at a time, a time of its own before each line after the first, and
-      // the longest of them the blank after "descend descend" (November 30)
+      // it comes a line at a time, each after the first at a press (December 1); the screen
+      // after it fades in, slower
       assert.equal(view(g).event.song, true);
-      const { gaps } = CONFIG.song;
-      assert.equal(gaps.length, w.lines.length - 1);
-      assert.equal(Math.max(...gaps), gaps[1], 'the blank before "find each crown"');
-      assert.ok(gaps[2] > gaps[0], 'a little longer before the last line');
+      assert.equal(view(g).event.fades, false);
+      assert.ok(CONFIG.song.paragraph > CONFIG.song.takes);
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
       assert.equal(currentRoom(g).style, 'tiled');
       assert.deepEqual(view(g).log, []);
       next(g);
+      assert.equal(view(g).event.fades, true, 'the paragraph fades in');
       screen('stir');
       next(g);
       screen('voice');

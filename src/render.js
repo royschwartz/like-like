@@ -670,10 +670,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
 
   // --- the song the game begins with: a line at a time, each in hard steps from black ---
   // (November 30: "ok I kind of like this", his settings in the song study; the numbers are
-  // CONFIG.song.) Each line begins its own time after the one before it, the longest wait
-  // the blank after "descend descend" ("there should be a durational space before find
-  // each"). All of it is worked out from the clock on every frame, so a press can move the
-  // clock on: "if the user clicks, the next line automatically comes".
+  // CONFIG.song.) The first line comes by itself, and each after it at a press ("it require
+  // user input to go to the next line", December 1). The screen after it fades in the same
+  // way, slower ("then when it goes to the paragraph that should fade in to, but take
+  // longer"): all of it at once, and a press brings it all there. All of it is worked out
+  // from the clock on every frame.
   const SONG = CONFIG.song;
   const seconds = () => win.performance.now() / 1000;
 
@@ -695,15 +696,18 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (a.t0 === null) a.t0 = seconds(); // it begins when the page is first shown
     const t = seconds() - a.t0;
     if (a.kind === 'in') {
-      const there = t >= a.end;
-      a.els.forEach((el, i) => songStep(a, i, there ? 1 : (t - a.starts[i]) / SONG.takes));
+      const begun = a.starts.filter((at) => at !== null);
+      const there = begun.length === a.els.length && t >= Math.max(...begun) + a.takes;
+      a.els.forEach((el, i) => songStep(a, i, there ? 1 : a.starts[i] === null ? -1 : (t - a.starts[i]) / a.takes));
       if (there) {
         a.kind = 'there';
         return;
       }
+      // every line begun is all there, and the next waits for a press: nothing to draw
+      if (t >= Math.max(...begun) + a.takes) return;
     } else if (a.kind === 'out') {
-      const gone = t >= SONG.goes;
-      a.els.forEach((el, i) => songStep(a, i, gone ? -1 : 1 - t / SONG.goes));
+      const gone = t >= a.goes;
+      a.els.forEach((el, i) => songStep(a, i, gone ? -1 : 1 - t / a.goes));
       if (gone) {
         a.kind = 'gone';
         a.then();
@@ -721,25 +725,27 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     sung = null;
   }
 
-  // The song's lines, `els`, begin to come. Where there are no frames to draw on, it is
-  // there at once.
-  function songComes(els) {
+  // The song's lines, `els`, begin to come: the first now, each other at a press (`oneByOne`),
+  // or all at once. `takes`: how long each takes; `goes`: how long it takes to go at a press,
+  // or 0 to stay until the next screen. Where there are no frames to draw on, it is there at
+  // once.
+  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes } = {}) {
     stopSong();
-    if (!els.length || !win.requestAnimationFrame || !win.performance || !(SONG.takes > 0)) return;
-    let t = 0;
-    const starts = els.map((el, i) => (t += i ? (SONG.gaps[i - 1] ?? SONG.gaps[0]) : 0));
-    sung = { els, starts, end: starts[starts.length - 1] + SONG.takes, kind: 'in', t0: null, shown: [], raf: 0, then: null };
+    if (!els.length || !win.requestAnimationFrame || !win.performance || !(takes > 0)) return;
+    const starts = els.map((el, i) => (i && oneByOne ? null : 0));
+    sung = { els, starts, takes, goes, kind: 'in', t0: null, shown: [], raf: 0, then: null };
     els.forEach((el, i) => songStep(sung, i, -1));
     sung.raf = win.requestAnimationFrame(songFrame);
   }
 
-  // A press while it is coming: the clock goes on to where the next line begins, however
-  // long the wait for it; with every line begun, to the end.
+  // A press while it is coming: the next line begins; with every line begun, all of it is
+  // there.
   function songNext() {
     const a = sung;
     const t = a.t0 === null ? 0 : seconds() - a.t0;
-    const next = a.starts.find((at) => at > t + 0.001);
-    a.t0 = seconds() - (next ?? a.end);
+    const next = a.starts.indexOf(null);
+    if (next >= 0) a.starts[next] = t;
+    else a.t0 = seconds() - (Math.max(...a.starts) + a.takes);
     win.cancelAnimationFrame(a.raf);
     songFrame();
   }
@@ -760,7 +766,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   function goOn(then) {
     if (passageTimer !== null || stairs?.playing()) return;
     if (sung?.kind === 'in') return songNext();
-    if (sung?.kind === 'there' && SONG.goes > 0) return songGoes(then);
+    if (sung?.kind === 'there' && sung.goes > 0) return songGoes(then);
+    if (sung?.kind === 'there') stopSong();
     if (sung) return; // going
     then();
   }
@@ -843,6 +850,10 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // the song this page begins with, a line at a time
     const first = paceChoices && event.song && from === 0 ? eventLines.querySelector('.song') : null;
     if (first) songComes([...first.children]);
+    // the screen after it, all at once and slower
+    else if (paceChoices && event.fades && from === 0) {
+      songComes([...eventLines.querySelectorAll('.passage')], { oneByOne: false, takes: SONG.paragraph, goes: 0 });
+    }
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
   }

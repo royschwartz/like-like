@@ -111,13 +111,11 @@ export const CONFIG = {
   // Esoteric: holding wait waits once, then again after firstMs, then every everyMs, until
   // you let go or something happens.
   holdWait: { firstMs: 400, everyMs: 220 },
-  // Esoteric: the song the game begins with comes a line at a time (November 30, his settings
-  // in the song study, in seconds). gaps: from each line's start to the next one's. The
-  // longest is the blank after "descend descend" ("let's put a blank after descend"): at first
-  // a whole line's time more than the 1.61 the others had, then "shorten the time between
-  // descend and find" and "increase the time slightly between crown and the next line" (half
-  // a line's time more, and a quarter: Claude's numbers). takes: how long a line takes to
-  // come, in `steps` hard steps from black. goes: how long the song takes to go at a press,
-  // in the same steps.
-  song: { gaps: [1.61, 2.42, 2.01], takes: 3.65, steps: 16, goes: 0.45 },
+  // Esoteric: the song the game begins with comes a line at a time, each at a press (December
+  // 1: "it require user input to go to the next line"; until then each came its own time
+  // after the one before, 1.61, 2.42 and 2.01 seconds). takes: how long a line takes to come,
+  // in `steps` hard steps from black (his setting in the song study, November 30). goes: how
+  // long the song takes to go at a press, in the same steps. paragraph: how long the screen
+  // after it takes to come, in the same steps ("fade in to, but take longer": Claude's number).
+  song: { takes: 3.65, steps: 16, goes: 0.45, paragraph: 7.3 },
 };
