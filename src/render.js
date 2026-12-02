@@ -852,7 +852,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       for (const l of group || []) {
         const el = doc.createElement('div');
         el.className = l.slot ? 'ev-line slot' : l.title ? 'ev-line title' : 'ev-line';
-        // where a thing you carry is, in brackets (December 1: "sneakers [wearing]")
+        // where a thing you carry is, in brackets (December 1: "sneakers [worn]")
         el.textContent = l.bracket ? `[${words(l.text)}]` : words(l.text);
         if (l.song) {
           if (!verse) {

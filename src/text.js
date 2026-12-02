@@ -105,10 +105,12 @@ export const TEXT = {
   // HIS: sword, corpse. [...]: the worms, his to name. The golden key and the locket that
   // holds it, from his lines for the locket ("you open the locket and find a golden key",
   // "take the golden key", November 23).
-  // HIS (November 28): the chest's worn dagger, wooden spear and torch.
+  // HIS (November 28): the chest's worn dagger, wooden spear and torch. The dagger renamed
+  // (December 1: "we need to find something new for worn dagger - we could used diminished,
+  // ruined / broken"), as "worn" now says what you wear: his first, diminished.
   thing: {
     sword: 'sword', corpse: 'corpse', key: 'golden key', worms: '[worms]', locket: 'locket',
-    dagger: 'worn dagger', spear: 'wooden spear', torch: 'torch',
+    dagger: 'diminished dagger', spear: 'wooden spear', torch: 'torch',
     // HIS (November 28): "there will also be a rope in the hole"
     rope: 'rope',
     // HIS (December 1), the closet's clothes: "a shirt / belt + holster (...) / pants (with
@@ -120,7 +122,7 @@ export const TEXT = {
   // What inspect says about an item. [...]: his to write. HIS: the worms.
   slot: {
     sword: '[sword]',
-    dagger: '[worn dagger]',
+    dagger: '[diminished dagger]',
     spear: '[wooden spear]',
     torch: '[torch]',
     rope: '[rope]',
@@ -435,10 +437,11 @@ export const TEXT = {
     restart: 'restart',
     inHand: 'in hand', // beside an item in the inventory
     // HIS (December 1). Where a thing you carry is, beside its name in the inventory and under
-    // it on its page, which the screen puts in brackets: "sneakers [wearing]", "[in holster]",
+    // it on its page, which the screen puts in brackets: "sneakers [wearing]" ("actually it
+    // should be worn not wearing"), "[in holster]",
     // "[held]", "[in pocket]", "etc this applies to all items and clothing". In your hands,
     // whatever its size, is "held". PLAIN: "in pack", after his, for a pack.
-    at: { hand: 'held', worn: 'wearing', pocket: 'in pocket', holster: 'in holster', pack: 'in pack' },
+    at: { hand: 'held', worn: 'worn', pocket: 'in pocket', holster: 'in holster', pack: 'in pack' },
     nothing: 'nothing',
     lookDark: 'dark',
     lookPaper: 'paper',

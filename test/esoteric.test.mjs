@@ -9,7 +9,7 @@ import { CONFIG } from '../src/config.js';
 import { putToad } from './helpers.mjs';
 
 const visible = (t, thing = null) => ({ t, thing, state: 'visible' });
-// You wake with nothing (November 28); these take the chest's worn dagger, in hand.
+// You wake with nothing (November 28); these take the chest's dagger, in hand.
 const armed = (g) => {
   g.items.unshift({ key: 'dagger', inHand: true });
   return g;

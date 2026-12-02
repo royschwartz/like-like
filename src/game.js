@@ -1872,7 +1872,7 @@ function openInventory(g, ev, cursor = 0) {
 // An item's page (decision 306): its name and how it is (in hand, enchanted), and once
 // inspected, what it is. Its choices: inspect, equip or unequip if it can be held, throw,
 // and back to the inventory.
-// Where it is is in brackets, which the screen puts round it (December 1: "sneakers [wearing]").
+// Where it is is in brackets, which the screen puts round it (December 1: "sneakers [worn]").
 function itemPassages(it, shown) {
   const place = placeWord(it);
   return [
@@ -1883,7 +1883,7 @@ function itemPassages(it, shown) {
   ];
 }
 
-// Where a thing you carry is, in the inventory's words (December 1: "sneakers [wearing]",
+// Where a thing you carry is, in the inventory's words (December 1: "sneakers [worn]",
 // "[in holster]", "[held]", "[in pocket]", "this applies to all items and clothing"), or null.
 const placeWord = (it) => TEXT.menu.at[atOf(it)] ?? null;
 

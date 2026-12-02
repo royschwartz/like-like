@@ -165,7 +165,7 @@ test('the squares beside listed things are gone; a memory keeps its square', () 
   assert.equal(view(g).event.options[0].more, true);
 });
 
-test('the chest holds a worn dagger, a wooden spear and a torch, to take one at a time', () => {
+test('the chest holds a dagger, a wooden spear and a torch, to take one at a time', () => {
   const g = risen();
   const turn = g.turn;
   act(g, { type: 'travel', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
@@ -790,7 +790,7 @@ test('a thing you walk into titles its page in capitals; the inventory says wher
   act(g, { type: 'menu', id: 'inv' });
   assert.equal(top().title, undefined, 'a submenu has its own title, as before');
   assert.deepEqual(view(g).event.options.filter((o) => o.kind === 'item').map((o) => [o.label, o.place]), [
-    ['sneakers', 'wearing'], ['pants', 'wearing'], ['belt + holster', 'wearing'],
+    ['sneakers', 'worn'], ['pants', 'worn'], ['belt + holster', 'worn'],
     [TEXT.thing.dagger, 'held'], [TEXT.thing.torch, 'in holster'], [TEXT.thing.key, 'in pocket'],
   ]);
 });
