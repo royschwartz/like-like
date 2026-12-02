@@ -182,7 +182,7 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       assert.equal(view(g).event.song, true);
       assert.equal(view(g).event.fades, false);
       assert.equal(CONFIG.song.goes, 0, 'black at once after "spell them well"');
-      assert.ok(CONFIG.song.paragraph > CONFIG.song.fast, '"you stir" faster, the rest slower');
+      assert.ok(CONFIG.song.paragraph > CONFIG.song.rest && CONFIG.song.rest > CONFIG.song.fast, '"you stir" fastest, the rest of its paragraph next, the rest slower');
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
       assert.equal(currentRoom(g).style, 'tiled');

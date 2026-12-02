@@ -148,7 +148,9 @@ export const CONFIG = {
   // long the song takes to go at a press: none, "make the screen go full black immediately"
   // (December 1; it was 0.45), and a blank screen to press through. The screen after it all
   // begins to come at once, in the same steps: fast, the words "you stir" ("just the words
-  // you stir should fade in fast"); paragraph, the rest ("the other parts are slower").
-  // Claude's numbers.
-  song: { takes: 3.65, steps: 16, goes: 0, fast: 3.65, paragraph: 7.3 },
+  // you stir should fade in fast"); rest, the rest of its first paragraph, twice as fast as
+  // it was and still slower than "you stir" ("have the rest of that first paragraph fade in
+  // twice as fast, still should be slower than you stir": 7.3 to 3.65, so "you stir" went
+  // from 3.65 to 2.4); paragraph, the rest ("the other parts are slower"). Claude's numbers.
+  song: { takes: 3.65, steps: 16, goes: 0, fast: 2.4, rest: 3.65, paragraph: 7.3 },
 };

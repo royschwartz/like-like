@@ -881,7 +881,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         line.replaceChildren(...parts);
         els.splice(0, 1, ...parts);
       }
-      const takes = els.map((el, i) => (fast && i === 0 ? SONG.fast : SONG.paragraph));
+      const takes = els.map((el, i) => (fast && i === 0 ? SONG.fast : fast && i === 1 ? SONG.rest : SONG.paragraph));
       songComes(els, { oneByOne: false, takes, goes: 0, locked: true });
     }
     eventDrawn = { sig, texts };
