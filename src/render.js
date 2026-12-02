@@ -903,7 +903,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       const takes = els.map((el, i) => (fast && i === 0 ? SONG.fast : fast && i === 1 ? SONG.rest : SONG.paragraph));
       // the rest of its first paragraph a while after "you stir" ("there should be a 1 second
       // delay before it starts coming in")
-      const after = els.map((el, i) => (fast && i === 1 ? SONG.restAfter : 0));
+      const after = els.map((el, i) => (fast && i === 1 ? SONG.restAfter : fast && i > 1 ? SONG.paragraphAfter : 0));
       songComes(els, { oneByOne: false, takes, after, goes: 0, locked: true });
     }
     eventDrawn = { sig, texts };

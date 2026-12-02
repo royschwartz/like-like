@@ -182,9 +182,10 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       assert.equal(view(g).event.song, true);
       assert.equal(view(g).event.fades, false);
       assert.equal(CONFIG.song.goes, 0, 'black at once after "spell them well"');
-      const { fast, rest, restAfter, paragraph } = CONFIG.song;
+      const { fast, rest, restAfter, paragraph, paragraphAfter } = CONFIG.song;
       assert.ok(restAfter + rest > fast, '"you stir" all there first');
-      assert.ok(paragraph > restAfter + rest, 'the second paragraph last');
+      assert.equal(restAfter + rest, 4.8, 'the rest of its paragraph from 1 second, over 3.8');
+      assert.deepEqual([paragraphAfter, paragraphAfter + paragraph], [2, 4.8], 'the second from 2 seconds to 4.8');
       // the top floor, its one room, and nothing in the log
       assert.equal(g.depth, 0);
       assert.equal(currentRoom(g).style, 'tiled');
