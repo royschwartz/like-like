@@ -2197,8 +2197,10 @@ const WAKING = ['lines', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
 function wakingPage(page, tried) {
   const w = TEXT.waking;
   // the figure, when you tried to escape: "so you can't escape" (November 30, "switch the
-  // intro text ... if you try to take that option"); its other paragraphs as they are
-  const lines = page === 'figure' && tried === 'escape' ? [w.escaped, ...w.figure.slice(1)] : w[page];
+  // intro text ... if you try to take that option"), and when you fought back ("use can't
+  // instead of don't for fight back", December 2); its other paragraphs as they are
+  const cant = tried === 'escape' || tried === 'fight';
+  const lines = page === 'figure' && cant ? [w.escaped, ...w.figure.slice(1)] : w[page];
   const song = page === 'lines';
   return {
     id: 'waking',

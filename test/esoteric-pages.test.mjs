@@ -210,7 +210,8 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         // (December 1)
         assert.equal(w.figure[1], 'there is a wound, it is growing, all may enter', 'below "ribbonlike"'); // "remove so before 'all may enter'"
         assert.equal(w.escaped, w.figure[0].replace("so you don't try to escape or fight back", 'so you can’t escape or fight back'));
-        screen('figure', [], false, way === 'escape' ? [w.escaped, w.figure[1]] : w.figure);
+        // and fighting back too: "use can't instead of don't for fight back" (December 2)
+        screen('figure', [], false, way === 'accept' ? w.figure : [w.escaped, w.figure[1]]);
         next(g);
         // "--- (next page)": the form entering your wound, then awake, on one screen
         assert.deepEqual(w.awake, ['as the form enters your wound you gasp with the weight', 'you are awake']);
