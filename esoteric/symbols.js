@@ -325,8 +325,8 @@ export const drawn = {
   // His closets (December 1: "these are closets", "open closet and closed closet", "these will
   // contain clothes"), from his picture (from-roy/2026-12-01-closets.png), which is his pixels
   // at four times: each cut out as it is, one of his pixels to one. The closed one, 36 by 16,
-  // is the upper, its doors meeting; the open one, 42 by 22, the lower, its doors swung wide
-  // (Claude's reading of which is which). Not in the game yet.
+  // is the upper ("the doors meeting is closed"); the open one, 42 by 22, the lower, its doors
+  // swung wide. Not in the game yet.
   closetClosed: `
 ####################################
 ####################################
