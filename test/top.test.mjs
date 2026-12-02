@@ -75,7 +75,7 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   act(g, { type: 'observe', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
   assert.equal(g.log.at(-1).text, TEXT.readout.who.chest);
   // every tile is a plain tile, one tile ("just plain tile, 1 tile")
-  for (const [x, y] of [[4, 3], [1, 3], [4, 2], [3, 1]]) {
+  for (const [x, y] of [[4, 3], [1, 3], [4, 2], [5, 4]]) {
     act(g, { type: 'observe', x, y });
     assert.equal(g.log.at(-1).text, 'plain tile');
   }
@@ -94,6 +94,75 @@ function inkBox(mask) {
   return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
 }
 
+// What you wear for these tests: a thing called `key` that gives `gives` (pockets, a belt,
+// sheaths, a pack). The game has none of his clothes yet ("I'll add items of clothing").
+function wearing(g, key, gives) {
+  CONFIG.carry.wear[key] = gives;
+  TEXT.thing[key] = key;
+  g.items.push({ key, at: 'worn', inHand: false });
+  return () => {
+    delete CONFIG.carry.wear[key];
+    delete TEXT.thing[key];
+  };
+}
+
+// No weapon breaks while `fn` runs.
+function unbreakable(fn) {
+  const was = CONFIG.breaks.thrown;
+  CONFIG.breaks.thrown = {};
+  try {
+    return fn();
+  } finally {
+    CONFIG.breaks.thrown = was;
+  }
+}
+
+test('the closet: in the middle of the top wall, closed until you walk into it, empty for his clothes', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  const c = TOP_FLOOR.closet;
+  assert.equal(room.t[c.y * 7 + c.x], 'closet');
+  assert.deepEqual([c.x, c.y], [3, 1], 'between the bed and the chest');
+  const v = view(g);
+  const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
+  const shut = paintEsoteric(v.cells[c.y * 7 + c.x], c.x, c.y, env);
+  assert.equal(shut.wide, 2, 'on a square twice its own');
+  // his drawings as he drew them, one of his pixels to one: 36 by 16 closed, 42 by 22 open
+  assert.deepEqual(inkBox(shut.mask), [36, 16]);
+  act(g, { type: 'observe', x: c.x, y: c.y });
+  assert.equal(g.log.at(-1).text, TEXT.readout.who.closet);
+  // walked into: open, and its page, which has nothing yet; no turn
+  const turn = g.turn;
+  [g.x, g.y] = [c.x, c.y + 1];
+  act(g, { type: 'move', dir: 'n' });
+  assert.equal(view(g).event.id, 'closet');
+  assert.deepEqual(view(g).event.lines.map((l) => l.text), [TEXT.readout.who.closet, TEXT.menu.nothing]);
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  assert.equal(g.turn, turn);
+  assert.equal(room.closet.open, true);
+  act(g, { type: 'choose', index: 0 });
+  const open = paintEsoteric(view(g).cells[c.y * 7 + c.x], c.x, c.y, env);
+  assert.deepEqual(inkBox(open.mask), [42, 22]);
+  assert.deepEqual([g.x, g.y], [c.x, c.y + 1], 'never onto it');
+  // a thing in it is taken as from the chest
+  room.closet.items.push({ key: 'dagger' });
+  act(g, { type: 'move', dir: 'n' });
+  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.menu.back]);
+  act(g, { type: 'choose', index: 0 });
+  assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }]);
+});
+
+test('the squares beside listed things are gone; a memory keeps its square', () => {
+  const g = risen();
+  g.items.push({ key: 'dagger', inHand: true });
+  g.memories.push('worms');
+  act(g, { type: 'menu', id: 'inv' });
+  assert.ok(view(g).event.options.every((o) => !o.more));
+  act(g, { type: 'back' });
+  act(g, { type: 'menu', id: 'memories' });
+  assert.equal(view(g).event.options[0].more, true);
+});
+
 test('the chest holds a worn dagger, a wooden spear and a torch, to take one at a time', () => {
   const g = risen();
   const turn = g.turn;
@@ -106,26 +175,113 @@ test('the chest holds a worn dagger, a wooden spear and a torch, to take one at 
     [TEXT.thing.dagger, 'item'], [TEXT.thing.spear, 'item'], [TEXT.thing.torch, 'item'], [TEXT.menu.back, 'back'],
   ]);
   const walked = g.turn - turn;
-  for (const key of ['dagger', 'spear', 'torch']) {
-    act(g, { type: 'choose', index: 0 });
-    assert.equal(g.items.at(-1).key, key);
-    assert.equal(g.log.at(-1).text, TEXT.log.take(TEXT.thing[key]));
-    assert.equal(view(g).log.at(-1).link.key, key, 'its name underlined');
-  }
-  assert.deepEqual(labels(g), [TEXT.menu.back]);
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.nothing));
+  // the dagger, into your hands
   act(g, { type: 'choose', index: 0 });
+  assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }]);
+  assert.equal(g.log.at(-1).text, TEXT.log.take(TEXT.thing.dagger));
+  assert.equal(view(g).log.at(-1).link.key, 'dagger', 'its name underlined');
+  // "you can only carry one weapon at a time": the spear, and the dagger goes in its place
+  act(g, { type: 'choose', index: 0 });
+  assert.deepEqual(g.items, [{ key: 'spear', at: 'hand', inHand: true }]);
+  assert.deepEqual(texts(g).slice(-2), [TEXT.log.putIn(TEXT.thing.dagger, TEXT.readout.who.chest), TEXT.log.take(TEXT.thing.spear)]);
+  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.thing.torch, TEXT.menu.back]);
+  // "torch counts as weapon"
+  act(g, { type: 'choose', index: 1 });
+  assert.deepEqual(g.items.map((it) => it.key), ['torch']);
+  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.thing.spear, TEXT.menu.back]);
+  act(g, { type: 'choose', index: 2 });
   assert.equal(view(g).event, null);
   assert.equal(g.turn - turn, walked, 'opening it and taking from it take no turn');
-  // walking into it again: empty
+  // walking into it again: the two you left
+  [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
   act(g, { type: 'move', dir: 'e' });
-  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.thing.spear, TEXT.menu.back]);
+});
+
+test('carrying: hands hold one thing; pockets small things; a sheath on a belt or a pack a weapon; tiny things always', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  const pick = (key) => {
+    room.loose.push({ key, x: 2, y: 2 });
+    [g.x, g.y] = [3, 2];
+    act(g, { type: 'move', dir: 'w' });
+  };
+  // bare: the dagger in your hands; the torch has nowhere, and stays on the floor
+  pick('dagger');
+  pick('torch');
+  assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand']]);
+  assert.deepEqual(room.loose.map((it) => it.key), ['torch']);
+  assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
+  room.loose = [];
+  // tiny things you keep, however full your hands; small ones need a pocket
+  pick('key');
+  pick('worms');
+  assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand'], ['key', 'kept']]);
+  room.loose = [];
+  // trousers with pockets: the worms go in one; weapons never do
+  const undo = [wearing(g, 'trousers', { pockets: 2 })];
+  try {
+    pick('worms');
+    assert.equal(g.items.at(-1).at, 'pocket');
+    pick('torch');
+    assert.ok(!g.items.some((it) => it.key === 'torch'), 'too big for pockets');
+    room.loose = [];
+    // a scabbard needs a belt
+    undo.push(wearing(g, 'scabbard', { sheaths: 1 }));
+    pick('torch');
+    assert.ok(!g.items.some((it) => it.key === 'torch'), 'no belt');
+    room.loose = [];
+    undo.push(wearing(g, 'belt', { belt: true }));
+    pick('torch');
+    assert.equal(g.items.find((it) => it.key === 'torch').at, 'sheath');
+    // equip the torch: the dagger goes into the sheath it left
+    act(g, { type: 'menu', id: 'inv' });
+    act(g, { type: 'choose', index: g.items.findIndex((it) => it.key === 'torch') });
+    act(g, { type: 'choose', index: labels(g).indexOf(TEXT.item.equip) });
+    assert.equal(g.items.find((it) => it.key === 'torch').at, 'hand');
+    assert.equal(g.items.find((it) => it.key === 'dagger').at, 'sheath');
+    assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.weaponDamagePerStr.torch)));
+    // in your hands with nowhere to put it away: no unequip
+    assert.ok(!labels(g).includes(TEXT.item.unequip));
+    act(g, { type: 'back' });
+    act(g, { type: 'back' });
+    // a pack holds weapons and large things too
+    undo.push(wearing(g, 'pack', { pack: 2 }));
+    pick('spear');
+    pick('rope');
+    assert.equal(g.items.find((it) => it.key === 'spear').at, 'pack');
+    assert.equal(g.items.find((it) => it.key === 'rope').at, 'pack');
+    pick('sword');
+    assert.ok(!g.items.some((it) => it.key === 'sword'), 'the pack is full');
+  } finally {
+    for (const f of undo) f();
+  }
+});
+
+test('drop: put down where you stand, and picked up again by stepping back on it', () => {
+  const g = risen();
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
+  act(g, { type: 'move', dir: 'e' });
+  const turn = g.turn;
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: 0 });
+  choose(g, TEXT.item.drop);
+  assert.equal(view(g).event, null);
+  assert.equal(g.turn, turn + 1);
+  assert.deepEqual(g.items, []);
+  assert.deepEqual(currentRoom(g).loose, [{ key: 'dagger', x: g.x, y: g.y }]);
+  assert.equal(g.log.at(-1).text, TEXT.log.drops(TEXT.thing.dagger));
+  act(g, { type: 'move', dir: 's' });
+  act(g, { type: 'move', dir: 'n' });
+  assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }]);
 });
 
 test('one thing in hand at a time; each does its own damage, bare hands the least', () => {
   const g = risen();
   const fists = playerDamage(g);
-  g.items.push({ key: 'dagger', inHand: false }, { key: 'spear', inHand: false }, { key: 'torch', inHand: false });
+  // in a pack, to take into your hands one at a time
+  g.items.push({ key: 'dagger', at: 'pack', inHand: false }, { key: 'spear', at: 'pack', inHand: false }, { key: 'torch', at: 'pack', inHand: false });
+  const undo = wearing(g, 'pack', { pack: 3 });
   act(g, { type: 'menu', id: 'inv' });
   const hold = (i) => {
     act(g, { type: 'choose', index: i });
@@ -140,6 +296,7 @@ test('one thing in hand at a time; each does its own damage, bare hands the leas
   }
   assert.ok(damage.spear >= damage.dagger && damage.dagger >= damage.torch && damage.torch >= fists);
   assert.ok(damage.spear > fists);
+  undo();
 });
 
 test('you cannot sleep in a bed until you are tired; then it makes you whole and it is your bed', () => {
@@ -425,7 +582,7 @@ test('push and pull the chest: which way, after you choose; into the hole it fal
   assert.equal(below.t[h.y * 7 + h.x], 'chest');
 });
 
-test('throw: from the abilities, choose a thing, then where; down the hole it shows up below', () => {
+test('throw: from the abilities, choose a thing, then where; down the hole it shows up below', () => unbreakable(() => {
   const g = risen();
   const h = holeAt();
   g.items.push({ key: 'dagger', inHand: false }, { key: 'torch', inHand: false });
@@ -467,39 +624,97 @@ test('throw: from the abilities, choose a thing, then where; down the hole it sh
   atHole(g);
   choose(g, TEXT.hole.jump);
   assert.ok(g.items.some((it) => it.key === 'torch'));
+}));
+
+test('the rope is large: with a weapon in your hands it stays in the hole; with a pack you take it', () => {
+  const g = withRope(risen());
+  g.items.push({ key: 'spear', at: 'hand', inHand: true });
+  atHole(g);
+  choose(g, TEXT.thing.rope);
+  assert.ok(!g.items.some((it) => it.key === 'rope'));
+  assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
+  assert.equal(currentRoom(g).hole.rope, 'loose');
+  const undo = wearing(g, 'pack', { pack: 1 });
+  choose(g, TEXT.thing.rope);
+  assert.equal(g.items.find((it) => it.key === 'rope')?.at, 'pack');
+  undo();
 });
 
-test('one large thing at a time without a pack: the spear and the rope', () => {
-  const g = withRope(risen());
-  const chest = currentRoom(g).chest;
-  [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
-  act(g, { type: 'move', dir: 'e' });
-  choose(g, TEXT.thing.spear);
-  assert.ok(g.items.some((it) => it.key === 'spear'));
-  choose(g, TEXT.thing.torch);
-  choose(g, TEXT.thing.dagger);
-  assert.equal(chest.items.length, 0, 'small things go with it');
+test('a thrown weapon may break, by its kind, and more often down a hole; nothing else breaks', () => {
+  const count = (key, down) => {
+    let broke = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = risen(seed);
+      const h = holeAt();
+      g.items.push({ key, at: 'hand', inHand: true });
+      [g.x, g.y] = down ? [h.out.x - 1, h.out.y] : [1, 3];
+      act(g, { type: 'menu', id: 'act' });
+      choose(g, TEXT.item.throw);
+      choose(g, TEXT.thing[key]);
+      act(g, { type: 'travel', x: down ? h.x : 5, y: down ? h.y : 3 });
+      const gone = !currentRoom(g).loose?.length && !g.floors[1].rooms[0].loose?.length;
+      if (gone) {
+        broke++;
+        assert.equal(g.log.at(-1).text, TEXT.log.breaks(TEXT.thing[key]));
+      }
+    }
+    return broke / 200;
+  };
+  const spear = count('spear', false);
+  const torch = count('torch', false);
+  const spearDown = count('spear', true);
+  assert.ok(Math.abs(spear - CONFIG.breaks.thrown.spear) < 0.07, `spear ${spear}`);
+  assert.ok(torch > spear - 0.05, `torch ${torch}`);
+  assert.ok(spearDown > spear + 0.1, `down a hole ${spearDown}`);
+  assert.equal(count('worms', false), 0, 'not a weapon');
+});
+
+test('jumping down the hole: a sprain or a broken bone, now and then; they slow you, carry on past death, and heal', () => {
+  let sprains = 0;
+  let broken = 0;
+  let found = null;
+  for (let seed = 1; seed <= 200; seed++) {
+    const g = risen(seed);
+    atHole(g);
+    choose(g, TEXT.hole.jump);
+    assert.equal(g.depth, 1);
+    const ids = g.afflictions.map((a) => a.id);
+    if (ids.includes('sprain')) sprains++;
+    if (ids.includes('broken')) broken++;
+    if (!found && ids.includes('broken')) found = g;
+  }
+  assert.ok(Math.abs(sprains / 200 - CONFIG.fall.sprain) < 0.1, `sprains ${sprains}`);
+  assert.ok(Math.abs(broken / 200 - CONFIG.fall.broken) < 0.06, `broken ${broken}`);
+  const g = found;
+  assert.equal(g.log.some((l) => l.text === TEXT.affliction.gotBroken), true);
+  // on the psyche, under hp
+  act(g, { type: 'menu', id: 'psy' });
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.affliction.broken));
   act(g, { type: 'back' });
-  // the rope is large too
-  atHole(g);
-  const before = g.items.length;
-  choose(g, TEXT.thing.rope);
-  assert.equal(g.items.length, before);
-  assert.equal(g.log.at(-1).text, TEXT.log.tooLarge);
-  assert.equal(currentRoom(g).hole.rope, 'loose');
-  // with a pack, both
-  g.items.push({ key: 'pack', inHand: false });
-  choose(g, TEXT.thing.rope);
-  assert.ok(g.items.some((it) => it.key === 'rope'));
-  act(g, { type: 'back' });
-  // a large thing on the floor stays there while you can't carry it
-  g.items = g.items.filter((it) => it.key !== 'pack');
+  // half strength in a blow
+  assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.afflictions.broken.strength * CONFIG.fistDamagePerStr)));
+  // a step takes two turns
   const room = currentRoom(g);
-  room.loose.push({ key: 'sword', x: 4, y: 3 });
-  [g.x, g.y] = [3, 3];
-  act(g, { type: 'move', dir: 'e' });
-  assert.deepEqual(room.loose, [{ key: 'sword', x: 4, y: 3 }]);
-  assert.equal(g.log.at(-1).text, TEXT.log.tooLarge);
+  const open = ['n', 'e', 's', 'w'].find((dir) => {
+    const [dx, dy] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[dir];
+    return ['floor', 'grass'].includes(room.t[(g.y + dy) * Math.sqrt(room.t.length) + g.x + dx]);
+  });
+  const turn = g.turn;
+  act(g, { type: 'move', dir: open });
+  assert.equal(g.turn, turn + CONFIG.afflictions.broken.slow);
+  // dying keeps it ("afflictions carry on past death")
+  const size = Math.sqrt(room.t.length);
+  const spot = room.t.findIndex((c, i) => c === 'floor' && i !== g.y * size + g.x);
+  putToad(g, spot % size, Math.floor(spot / size));
+  g.hp = 0;
+  act(g, { type: 'wait' });
+  assert.equal(g.depth, 0, 'woke on the bed');
+  assert.ok(g.afflictions.some((a) => a.id === 'broken'));
+  // it heals in time
+  const until = g.afflictions.find((a) => a.id === 'broken').until;
+  while (g.turn < until) act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
+  assert.ok(!g.afflictions.some((a) => a.id === 'broken'));
+  assert.ok(g.log.some((l) => l.text === TEXT.affliction.heals(TEXT.affliction.broken)));
 });
 
 test('the top room’s tiles and walls vary by turning and flipping, never inverted, his pixels only, the same each time', async () => {

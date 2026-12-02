@@ -265,9 +265,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         else delete el.dataset.passage;
       }
       if (last?.mask !== paint.mask) {
-        if (paint.mask) el.style.setProperty('--drawing', picture(paint.mask));
+        // a drawing wider than its square (the closet) is on a square `wide` times as big,
+        // centred on its own, over the squares beside it (edition.css)
+        if (paint.mask) el.style.setProperty('--drawing', picture(paint.mask, cellPx * (paint.wide ?? 1)));
         else el.style.removeProperty('--drawing');
         el.toggleAttribute('data-drawing', !!paint.mask);
+        el.toggleAttribute('data-wide', !!paint.wide);
       }
       if (last?.glints !== paint.glints) {
         if (paint.glints) el.style.setProperty('--glints', picture(paint.glints));
@@ -907,9 +910,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         // Items (and memories) are things in a list, under the text, not choices; the
         // choices, marked with an arrow, come after them (decision 305).
         (o.kind === 'item' && eventItems ? eventItems : eventLinks).appendChild(link);
-        if (o.kind === 'item' && moreMark) {
+        // only a memory keeps the square that means more (December 1: "get rid of the squares
+        // near given items")
+        if (o.kind === 'item' && o.more && moreMark) {
           const mark = moreMark();
           mores.set(link, mark);
+          link.dataset.more = '';
           link.style.setProperty('--more', pixels ? morePicture(link, mark) : mark);
         }
       });

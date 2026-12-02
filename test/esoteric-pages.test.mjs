@@ -262,22 +262,16 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   const options = () => view(g).event.options.map((o) => [o.label, o.kind]);
   // items are things listed, not choices; back is a choice
   assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
-  // the dagger's page: its name and how it is; inspect, unequip (it is in hand), throw, back
+  // the dagger's page: its name and how it is; inspect, throw, drop, back. With nowhere to
+  // put it away, it stays in your hands: no unequip (December 1)
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event.id, 'item');
   assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.inHand]);
   const labels = () => view(g).event.options.map((o) => o.label);
-  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.unequip, TEXT.item.throw, TEXT.menu.back]);
+  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.ok(view(g).event.options.every((o) => o.kind !== 'item'), 'all choices');
   act(g, { type: 'choose', index: 0 }); // inspect: what it is, under it
   assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.inHand, TEXT.slot.dagger]);
-  act(g, { type: 'choose', index: 1 }); // unequip
-  assert.equal(g.items[0].inHand, false);
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.slot.dagger]);
-  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.equip, TEXT.item.throw, TEXT.menu.back]);
-  assert.equal(view(g).log.at(-1).text, TEXT.log.putAway(TEXT.thing.dagger));
-  act(g, { type: 'choose', index: 1 }); // equip
-  assert.equal(g.items[0].inHand, true);
   // back to the inventory, on the dagger; the worms cannot be held; inspecting them starts
   // their memory on its way back, and only then
   back(g);
@@ -285,7 +279,7 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   assert.equal(view(g).event.cursor, 0);
   act(g, { type: 'choose', index: 1 });
   assert.deepEqual(lines(g), [TEXT.thing.worms]);
-  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.throw, TEXT.menu.back]);
+  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.equal(g.recall, null);
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(lines(g), [TEXT.thing.worms, TEXT.slot.worms]);
@@ -331,7 +325,18 @@ function throwIt(g, i, x, y) {
   return act(g, { type: 'travel', x, y });
 }
 
-test('a thrown item lands where you tap, takes the turn, closes the pages, and is picked up by stepping on it', () => {
+// No weapon breaks while `fn` runs.
+function unbreakable(fn) {
+  const was = CONFIG.breaks.thrown;
+  CONFIG.breaks.thrown = {};
+  try {
+    fn();
+  } finally {
+    CONFIG.breaks.thrown = was;
+  }
+}
+
+test('a thrown item lands where you tap, takes the turn, closes the pages, and is picked up by stepping on it', () => unbreakable(() => {
   for (const seed of [7, 19, 39]) {
     const g = armed(newGame({ seed, edition: 'esoteric' }));
     const turn = g.turn;
@@ -351,12 +356,12 @@ test('a thrown item lands where you tap, takes the turn, closes the pages, and i
     for (let k = 0; k < 10 && view(g).going; k++) act(g, { type: 'continue' });
     assert.deepEqual([g.x, g.y], [it.x, it.y]);
     assert.equal(room.loose.length, 0);
-    assert.deepEqual(g.items, [{ key: 'dagger', inHand: false }]);
+    assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }], 'into your hands');
     assert.ok(view(g).log.some((l) => l.text === TEXT.log.pickUp(TEXT.thing.dagger)));
   }
-});
+}));
 
-test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands where it is', () => {
+test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands where it is', () => unbreakable(() => {
   const g = armed(start());
   const room = currentRoom(g);
   const { size } = { size: Math.sqrt(room.t.length) };
@@ -371,7 +376,7 @@ test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands whe
   assert.ok(toad.hp < 20, 'wounded');
   assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['dagger', spot[0], spot[1]]]);
   assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.thing.dagger} hits the toad`)));
-});
+}));
 
 test('the psyche leads to the inventory, the memories and the options, and back to itself', () => {
   const g = start();

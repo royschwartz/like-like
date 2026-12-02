@@ -587,7 +587,7 @@ test('the toad’s key is in its locket: the locket’s name in the log opens it
     assert.deepEqual(act(g, { type: 'gained', key: 'locket' }), [{ type: 'event', id: 'item' }]);
     assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', 'you open the locket and find a golden key']);
     assert.equal(view(g).event.now, 1, 'what inspect said is what this brought');
-    assert.deepEqual(eventLabels(g), ['take the golden key', 'inspect', 'throw', 'back']);
+    assert.deepEqual(eventLabels(g), ['take the golden key', 'inspect', 'throw', 'drop', 'back']);
     // afterwards, it says what it holds
     chooseLabel(g, 'inspect');
     assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', 'the locket contains a golden key']);
@@ -596,7 +596,7 @@ test('the toad’s key is in its locket: the locket’s name in the log opens it
     assert.ok(g.items.some((it) => it.key === 'key'));
     assert.deepEqual(view(g).log.at(-1).link, { key: 'key', name: 'golden key', held: true });
     assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', 'the locket is empty but you feel a cool energy bound within it']);
-    assert.deepEqual(eventLabels(g), ['place item inside locket', 'inspect', 'throw', 'back']);
+    assert.deepEqual(eventLabels(g), ['place item inside locket', 'inspect', 'throw', 'drop', 'back']);
     // place something: what fits, one row a kind, not the sword
     g.items.push({ key: 'worms', inHand: false }, { key: 'worms', inHand: false });
     chooseLabel(g, 'place item inside locket');
@@ -610,7 +610,7 @@ test('the toad’s key is in its locket: the locket’s name in the log opens it
     // back on its page, which says what it holds; the key is no longer yours
     assert.equal(view(g).event.id, 'item');
     assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', `the locket contains a ${TEXT.thing.key}`]);
-    assert.deepEqual(eventLabels(g), [`take the ${TEXT.thing.key}`, 'inspect', 'throw', 'back']);
+    assert.deepEqual(eventLabels(g), [`take the ${TEXT.thing.key}`, 'inspect', 'throw', 'drop', 'back']);
     assert.ok(!g.items.some((it) => it.key === 'key'));
     assert.equal(g.items.filter((it) => it.key === 'worms').length, 2);
     chooseLabel(g, 'back');
@@ -625,7 +625,7 @@ test('the toad’s key is in its locket: the locket’s name in the log opens it
     act(g, { type: 'menu', id: 'inv' });
     chooseLabel(g, 'locket');
     assert.deepEqual(eventLines(g), ['locket']);
-    assert.deepEqual(eventLabels(g), ['inspect', 'throw', 'back']);
+    assert.deepEqual(eventLabels(g), ['inspect', 'throw', 'drop', 'back']);
     chooseLabel(g, 'inspect');
     assert.deepEqual(eventLabels(g)[0], `take the ${TEXT.thing.key}`);
     chooseLabel(g, `take the ${TEXT.thing.key}`);

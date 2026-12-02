@@ -117,6 +117,14 @@
   -webkit-mask-image: var(--glints);
   mask-image: var(--glints);
 }
+/* A drawing wider than its square (the closet, December 1) is on a square twice as big,
+   centred on its own, over half of each square beside it, and drawn over them. */
+.map .c[data-wide] {
+  z-index: 1;
+}
+.map .c[data-wide]::before {
+  inset: -50%;
+}
 
 #event {
   --ev-link: #ffff84;

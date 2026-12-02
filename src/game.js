@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { terrainGrid } from './grid.js';
 import { TEXT, isSlot } from './text.js';
-import { makeRng, chance, pick, deriveSeed } from './rng.js';
+import { makeRng, chance, float, pick, deriveSeed } from './rng.js';
 import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells } from './gen.js';
 import { fov, frame, los } from './fov.js';
 import { NEIGHBOURS, chebyshev, cutsCorner, isStep, stepsFrom, walkDown } from './path.js';
@@ -55,6 +55,11 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     wokeAt: 0, // the turn you last woke: CONFIG.sleep.tiredAfter turns on, you are tired
     toldTired: false, // the log has said you are tired since you last woke
     aiming: null, // esoteric: an item chosen to throw, { item }, waiting for where (a tap)
+    // esoteric: what ails you, [{ id: 'sprain' | 'broken', until }], healed at turn `until`.
+    // They carry on past death ("afflictions carry on past death", December 1).
+    afflictions: [],
+    // what breaks and how you land: its own chances, so they change nothing else's luck
+    fateRng: makeRng((seed ^ 0xb0a7e5) >>> 0),
     // esoteric: the rope tied to something: { depth, room, what, x, y, end: 'held' | 'down' |
     // 'lying', ex, ey }, or null
     tether: null,
@@ -229,7 +234,7 @@ function see(g) {
 // the bust, arrival cells. The only terrain that changes after a level is made is the
 // golden door opening, and both are blocked, so this is worked out once per room.
 const blockCache = new WeakMap();
-const CREATURE_BLOCKED = new Set(['wall', 'door', 'golddoor', 'opendoor', 'statue', 'upstairs', 'void', 'bed', 'chest', 'hole']);
+const CREATURE_BLOCKED = new Set(['wall', 'door', 'golddoor', 'opendoor', 'statue', 'upstairs', 'void', 'bed', 'chest', 'closet', 'hole']);
 function creatureBlocked(room) {
   const { idx } = terrainGrid(room.t);
   let b = blockCache.get(room);
@@ -273,7 +278,7 @@ function weaponInHand(g) {
 // the more if it held a memory.
 export function playerDamage(g) {
   const weapon = weaponInHand(g);
-  return weapon ? weaponDamage(g, weapon) : Math.max(1, Math.round(g.str * CONFIG.fistDamagePerStr));
+  return weapon ? weaponDamage(g, weapon) : Math.max(1, Math.round(strength(g) * CONFIG.fistDamagePerStr));
 }
 
 // ---- the turn ----------------------------------------------------------
@@ -285,6 +290,7 @@ export function playerDamage(g) {
 function endTurn(g, ev, report, idle = true) {
   const r = toadActs(g, ev);
   g.turn++;
+  heal(g);
   see(g);
   if (!r.died) report?.();
   // once, each time you have been awake long enough to sleep again
@@ -470,9 +476,35 @@ function openChest(g, ev) {
   chestPassages(g, g.event);
 }
 
+// The closet (December 1: "add a closet to the chamber", "I'll add items of clothing it might
+// contain"): walked into, it opens, and stays open; its page is the chest's, for its clothes.
+function openCloset(g, ev) {
+  currentRoom(g).closet.open = true;
+  openEvent(g, { id: 'closet', passages: [] }, ev);
+  chestPassages(g, g.event);
+}
+
+// The page of a chest or a closet (e.id): its name, and nothing if it is empty.
 function chestPassages(g, e) {
-  const empty = currentRoom(g).chest.items.length === 0;
-  e.passages = [[prose(TEXT.readout.who.chest)], ...(empty ? [[prose(TEXT.menu.nothing)]] : [])];
+  const empty = currentRoom(g)[e.id].items.length === 0;
+  e.passages = [[prose(TEXT.readout.who[e.id])], ...(empty ? [[prose(TEXT.menu.nothing)]] : [])];
+}
+
+// Taking thing i from a chest or closet (box). With nowhere to carry it, what is in your hands
+// goes in its place, if that frees your hands for it.
+function fromBox(g, box, name, i) {
+  const items = box.items;
+  const it = items[i];
+  if (!it) return;
+  if (!canCarry(g, it.key)) {
+    const other = g.edition === 'esoteric' ? held(g) : null;
+    if (!other || !placesFor(it.key).includes('hand')) return say(g, TEXT.log.handsFull, 'plain');
+    g.items.splice(g.items.indexOf(other), 1);
+    const { inHand, at, ...put } = other;
+    items.splice(i, 1, put);
+    say(g, TEXT.log.putIn(TEXT.thing[other.key], name), 'plain');
+  } else items.splice(i, 1);
+  gain(g, it, TEXT.log.take(TEXT.thing[it.key]));
 }
 
 // ---- the hole and the rope (esoteric, November 28) -----------------------------------------
@@ -561,7 +593,7 @@ function slinkRope(g) {
 function untieRope(g) {
   const t = g.tether;
   if (!tetherHere(g) || chebyshev(g.x, g.y, t.x, t.y) !== 1) return;
-  if (!canCarry(g, 'rope')) return say(g, TEXT.log.tooLarge, 'plain');
+  if (!canCarry(g, 'rope')) return say(g, TEXT.log.handsFull, 'plain');
   if (t.end === 'down') ropeDown(g, currentRoom(g), false);
   g.tether = null;
   gain(g, { key: 'rope' }, TEXT.log.untie);
@@ -585,7 +617,7 @@ function takeRope(g) {
     return say(g, TEXT.log.pullUp, 'plain');
   }
   if (hole.rope !== 'loose') return;
-  if (!canCarry(g, 'rope')) return say(g, TEXT.log.tooLarge, 'plain');
+  if (!canCarry(g, 'rope')) return say(g, TEXT.log.handsFull, 'plain');
   hole.rope = null;
   gain(g, { key: 'rope' }, TEXT.log.take(TEXT.thing.rope));
 }
@@ -596,6 +628,8 @@ function jumpDown(g, ev) {
   const room = currentRoom(g);
   const { below } = room.hole;
   if (!levelAt(g, below.depth)) return;
+  // down the rope you hold there is nothing to land on; jumped, you may get hurt (December 1)
+  const roped = holding(g);
   if (holding(g) && !room.hole.rope) {
     g.tether.end = 'down';
     ropeDown(g, room, true);
@@ -603,12 +637,49 @@ function jumpDown(g, ev) {
   letGo(g);
   goToFloor(g, below.depth, below.room, below.x, below.y);
   sayDescend(g);
+  if (!roped) land(g);
   ev.push({ type: 'descend', by: 'hole' });
   g.turn++;
   pickUp(g, currentRoom(g));
   see(g);
   recallDue(g, ev);
 }
+
+// ---- afflictions (December 1) -------------------------------------------------------------
+// "jumping down holes can lead you to sprains or breaking bones (afflictions)", "afflictions
+// carry on past death". Landing from a jump, you may break a bone, or else sprain your ankle.
+// Each heals after its own number of turns, through sleep and death alike; one you have again
+// before it heals starts over. Each slows your steps; a broken bone also weakens your blows
+// (CONFIG.afflictions). Claude's, provisional.
+
+function land(g) {
+  const f = CONFIG.fall;
+  const r = float(g.fateRng);
+  const id = r < f.broken ? 'broken' : r < f.broken + f.sprain ? 'sprain' : null;
+  if (!id) return;
+  afflict(g, id);
+  say(g, id === 'broken' ? TEXT.affliction.gotBroken : TEXT.affliction.gotSprain, 'bad');
+}
+
+function afflict(g, id) {
+  g.afflictions ??= [];
+  const until = g.turn + CONFIG.afflictions[id].heals;
+  const had = g.afflictions.find((a) => a.id === id);
+  if (had) had.until = Math.max(had.until, until);
+  else g.afflictions.push({ id, until });
+}
+
+// What has healed by now goes, and the log says so.
+function heal(g) {
+  if (!g.afflictions?.length) return;
+  for (const a of g.afflictions.filter((a) => g.turn >= a.until)) {
+    g.afflictions.splice(g.afflictions.indexOf(a), 1);
+    say(g, TEXT.affliction.heals(TEXT.affliction[a.id]), 'good');
+  }
+}
+
+// How many turns a step takes: the slowest affliction's, or one.
+const stepTurns = (g) => Math.max(1, ...(g.afflictions ?? []).map((a) => CONFIG.afflictions[a.id]?.slow ?? 1));
 
 // Up the rope, out beside the hole.
 function climbRope(g, ev) {
@@ -723,13 +794,54 @@ function chestFalls(g, room) {
   b.room.t[idx(best.x, best.y)] = 'chest';
 }
 
-// ---- carrying (November 28) -------------------------------------------------------------
-// "you cannot carry more than 1 large item at a time without a pack".
-const isLarge = (key) => CONFIG.carry.large.includes(key);
-function canCarry(g, key) {
-  if (!isLarge(key) || g.edition !== 'esoteric' || hasItem(g, 'pack')) return true;
-  return g.items.filter((it) => isLarge(it.key)).length < CONFIG.carry.largeWithoutPack;
+// ---- carrying (November 28, December 1) --------------------------------------------------
+// "there are extra large items, large, medium, and small , and tiny", "small you can put in
+// your pockets if you have them", "weapons are too big for pockets, you need to find a
+// holster/scabbard + a belt or a backpack", "so you can only carry one weapon at a time. torch
+// counts as weapon". Each thing you carry is somewhere (`at`): in your hands, which hold one
+// thing; in a pocket, one small thing each; in a sheath, one weapon each, while you wear a
+// belt; in a pack; worn; or kept, if it is tiny. What has nowhere to go stays where it is. The
+// pockets, belt, sheaths and pack come from what you wear (CONFIG.carry.wear). Claude's rules.
+// The archived original carries anything.
+
+const sizeOf = (key) => CONFIG.carry.size[key] ?? 'medium';
+const wornOf = (key) => CONFIG.carry.wear[key] ?? null;
+// Where a thing is; one without a place (made before December 1, or by a test) is kept.
+const atOf = (it) => it.at ?? (it.inHand ? 'hand' : 'kept');
+
+// Where each kind of thing may go, in the order it goes there.
+function placesFor(key) {
+  if (wornOf(key)) return ['worn'];
+  const size = sizeOf(key);
+  if (size === 'extra large') return [];
+  if (HOLDABLE.has(key)) return ['hand', 'sheath', 'pack'];
+  if (size === 'tiny') return ['kept'];
+  if (size === 'small') return ['pocket', 'hand', 'pack'];
+  return ['hand', 'pack'];
 }
+
+// How many things each place holds, by what you wear.
+function capacity(g) {
+  const worn = g.items.filter((it) => atOf(it) === 'worn').map((it) => wornOf(it.key) ?? {});
+  const sum = (k) => worn.reduce((n, w) => n + (w[k] ?? 0), 0);
+  return {
+    hand: CONFIG.carry.hands,
+    pocket: sum('pockets'),
+    sheath: worn.some((w) => w.belt) ? sum('sheaths') : 0,
+    pack: sum('pack'),
+    worn: Infinity,
+    kept: Infinity,
+  };
+}
+const hasRoom = (g, at, but = null) => g.items.filter((it) => it !== but && atOf(it) === at).length < capacity(g)[at];
+
+// Where a thing would go if you took it now, or null: nowhere.
+function placeFor(g, key) {
+  if (g.edition !== 'esoteric') return 'kept';
+  return placesFor(key).find((at) => hasRoom(g, at)) ?? null;
+}
+const canCarry = (g, key) => !!placeFor(g, key);
+const held = (g) => g.items.find((it) => atOf(it) === 'hand') ?? null;
 
 function toadGoesHome(g, room) {
   const t = room.toad;
@@ -758,6 +870,7 @@ function step(g, dx, dy, ev) {
   if (c === 'wall' || c === 'void') return; // no turn, nothing
   if (c === 'statue') return openBust(g, ev); // into the bust, never onto it: its event, no turn
   if (c === 'chest') return openChest(g, ev); // its page, no turn
+  if (c === 'closet') return openCloset(g, ev); // open, and its page, no turn
   if (c === 'hole') return openHole(g, ev); // its page, no turn
   if (c === 'bed') return intoBed(g, x, y, ev);
   // She stays in the gap. Walking into her opens the encounter without spending a turn.
@@ -799,7 +912,9 @@ function step(g, dx, dy, ev) {
     pickUp(g, room);
     hearSounds(g);
   }
-  endTurn(g, ev);
+  // a step with a sprain or a broken bone takes more than a turn (December 1)
+  const turns = toad ? 1 : stepTurns(g);
+  for (let k = 0; k < turns; k++) if (endTurn(g, ev).died) break;
 }
 
 // Walking into the golden door: with the key it opens (and that takes the turn);
@@ -917,12 +1032,14 @@ function throwAt(g, tx, ty, ev) {
   if (!it || (tx === g.x && ty === g.y)) return;
   const room = currentRoom(g);
   const name = TEXT.thing[it.key];
-  const { inHand, ...rest } = it;
+  const { inHand, at, ...rest } = it;
   const line = throwLine(g, tx, ty);
   g.items.splice(i, 1);
+  // a weapon may break where it lands, more likely down a hole (December 1)
+  const broke = g.edition === 'esoteric' && breaks(g, it.key, line.down);
   if (line.toad) {
     const t = line.toad;
-    looseIn(room).push({ ...rest, x: t.x, y: t.y });
+    if (!broke) looseIn(room).push({ ...rest, x: t.x, y: t.y });
     const dmg = HOLDABLE.has(it.key) ? weaponDamage(g, it) : 0;
     wake(g, t);
     ev.push({ type: 'attack', by: 'player', x: t.x, y: t.y, hit: true, dmg });
@@ -930,19 +1047,35 @@ function throwAt(g, tx, ty, ev) {
     if (dmg) wound(g, room, t, dmg, ev);
   } else if (line.down) {
     const b = holeBelow(g, room.hole);
-    if (b) looseIn(b.room).push({ ...rest, x: room.hole.below.x, y: room.hole.below.y });
+    if (b && !broke) looseIn(b.room).push({ ...rest, x: room.hole.below.x, y: room.hole.below.y });
     say(g, TEXT.log.throwsDown(name), 'plain');
   } else {
-    looseIn(room).push({ ...rest, x: line.land.x, y: line.land.y });
+    if (!broke) looseIn(room).push({ ...rest, x: line.land.x, y: line.land.y });
     say(g, TEXT.log.throws(name), 'plain');
   }
+  if (broke) say(g, TEXT.log.breaks(name), 'plain');
   ev.push({ type: 'throw', x: line.land.x, y: line.land.y });
   endTurn(g, ev);
 }
 
+// Whether a thrown thing breaks: only a weapon, by its kind ("throwing a weapon can break it
+// depending on the kind of weapon"), and more likely down a hole ("throwing down a hole can
+// break it even more").
+function breaks(g, key, down) {
+  const p = CONFIG.breaks.thrown[key];
+  if (!p) return false;
+  return chance(g.fateRng, Math.min(1, p * (down ? CONFIG.breaks.downHole : 1)));
+}
+
+// Your strength in a blow: less with a broken bone.
+function strength(g) {
+  const k = g.afflictions?.reduce((m, a) => m * (CONFIG.afflictions[a.id]?.strength ?? 1), 1) ?? 1;
+  return g.str * k;
+}
+
 // What a weapon does in a blow, held or thrown: strength times its own number.
 function weaponDamage(g, weapon) {
-  let dmg = Math.max(1, Math.round(g.str * CONFIG.weaponDamagePerStr[weapon.key]));
+  let dmg = Math.max(1, Math.round(strength(g) * CONFIG.weaponDamagePerStr[weapon.key]));
   if (weapon.enchanted) dmg += CONFIG.enchant.swordDamage * (weapon.strong ? 2 : 1);
   return dmg;
 }
@@ -967,7 +1100,7 @@ function pickUp(g, room) {
     const { x, y, ...rest } = it;
     gain(g, rest, TEXT.log.pickUp(TEXT.thing[it.key]));
   }
-  if (refused) say(g, TEXT.log.tooLarge, 'plain');
+  if (refused) say(g, TEXT.log.handsFull, 'plain');
 }
 
 function contextId(g) {
@@ -1417,7 +1550,12 @@ function canDig(g) {
 function dig(g, ev) {
   say(g, TEXT.log.dig, 'plain');
   if (quietTurns(g, CONFIG.digTurns, TEXT.log.digStopped, ev)) {
-    gain(g, { key: 'worms' }, TEXT.log.digFound, 'good');
+    // with nowhere to carry them, they lie where you dug (December 1)
+    if (canCarry(g, 'worms')) gain(g, { key: 'worms' }, TEXT.log.digFound, 'good');
+    else {
+      looseIn(currentRoom(g)).push({ key: 'worms', x: g.x, y: g.y });
+      say(g, TEXT.log.digFound, 'good');
+    }
     ev.push({ type: 'dig', x: g.x, y: g.y });
   }
   recallDue(g, ev);
@@ -1641,6 +1779,7 @@ function use(g) {
 // What using it said, or null if it has no use.
 function useItem(g, it) {
   if (!it || !HOLDABLE.has(it.key)) return null;
+  if (g.edition === 'esoteric') return wield(g, it);
   it.inHand = !it.inHand;
   // one thing in hand at a time (esoteric): what was there is put away
   if (it.inHand && g.edition === 'esoteric') for (const other of g.items) if (other !== it) other.inHand = false;
@@ -1650,8 +1789,51 @@ function useItem(g, it) {
   return line;
 }
 
-// How an item is, beside it: in hand, enchanted, or nothing.
-const itemState = (it) => [it.inHand ? TEXT.menu.inHand : '', it.enchanted ? TEXT.menu.enchanted : ''].filter(Boolean).join(' ');
+// Esoteric: a weapon into your hands, what was there going where it was; or out of them, into
+// a sheath or the pack, if one has room. What it said, or null.
+function wield(g, it) {
+  const name = TEXT.thing[it.key];
+  let line;
+  if (atOf(it) === 'hand') {
+    const to = canPutAway(g, it);
+    if (!to) return null;
+    Object.assign(it, { at: to, inHand: false });
+    line = TEXT.log.putAway(name);
+  } else {
+    const other = held(g);
+    const from = atOf(it);
+    if (other && !(placesFor(other.key).includes(from) && (from === 'kept' || from === 'worn' || hasRoom(g, from, it)))) {
+      say(g, TEXT.log.handsFull, 'plain');
+      return TEXT.log.handsFull;
+    }
+    if (other) Object.assign(other, { at: from, inHand: false });
+    Object.assign(it, { at: 'hand', inHand: true });
+    line = TEXT.log.inHand(name);
+  }
+  say(g, line, 'plain');
+  return line;
+}
+
+// Where a weapon in your hands could be put away: a sheath or the pack with room, or null.
+const canPutAway = (g, it) => ['sheath', 'pack'].find((at) => hasRoom(g, at, it)) ?? null;
+
+// Esoteric: put it down where you stand.
+function drop(g, i, ev) {
+  const it = g.items[i];
+  if (!it) return;
+  g.items.splice(i, 1);
+  const { inHand, at, ...rest } = it;
+  looseIn(currentRoom(g)).push({ ...rest, x: g.x, y: g.y });
+  say(g, TEXT.log.drops(TEXT.thing[it.key]), 'plain');
+  g.event = null;
+  endTurn(g, ev);
+}
+
+// How an item is, beside it: in hand (or where else it is), enchanted, or nothing.
+function itemState(it) {
+  const at = it.at && it.at !== 'hand' && it.at !== 'kept' ? TEXT.menu.at[it.at] : '';
+  return [it.inHand || it.at === 'hand' ? TEXT.menu.inHand : at, it.enchanted ? TEXT.menu.enchanted : ''].filter(Boolean).join(' ');
+}
 
 // The esoteric inventory is a page of its own, as the psyche, the abilities and take items
 // are (decision 297): what you carry as links, and back. Each item opens its own page.
@@ -1703,8 +1885,9 @@ const fitsLocket = (it) => !HOLDABLE.has(it.key) && it.key !== 'locket';
 // edition the item's name in that line is underlined and opens its page (November 23:
 // "objects that you gain that are noted in the status should be underlined").
 function gain(g, it, text, kind = 'plain') {
-  const { inHand, x, y, ...rest } = it;
-  g.items.push({ ...rest, inHand: false });
+  const { inHand, x, y, at, ...rest } = it;
+  const place = g.edition === 'esoteric' ? placeFor(g, rest.key) ?? 'kept' : null;
+  g.items.push(place ? { ...rest, at: place, inHand: place === 'hand' } : { ...rest, inHand: false });
   say(g, text, kind).item = it.key;
 }
 
@@ -1860,6 +2043,7 @@ function observableEsoteric(g, room, i, thing) {
   if (room.t[i] === 'golddoor') return one('golddoor', readout('readout.golddoor', [r.who.golddoor]));
   if (room.t[i] === 'bed') return one('bed', readout('readout.bed', [r.who.bed]));
   if (room.t[i] === 'chest') return one('chest', readout('readout.chest', [r.who.chest]));
+  if (room.t[i] === 'closet') return one('closet', readout('readout.closet', [r.who.closet]));
   // a hole is seen only while a rope comes down it (above, its rope; below, the rope)
   if (room.t[i] === 'hole') return one('hole', readout('readout.hole', room.hole?.rope ? [r.who.hole, r.who.rope] : [r.who.hole]));
   if (room.t[i] === 'rope') return one('rope', readout('readout.rope', [r.who.rope]));
@@ -2079,6 +2263,8 @@ function openPsyche(g, ev) {
     prose(`${TEXT.stat[stat]} ${perceived(g, stat) ?? TEXT.stat.unknown}`)
   );
   stats.push(prose(`${TEXT.stat.hp} ${g.hp}/${g.maxHp}`));
+  // what ails you, by name, under hp ("sprains or breaking bones (afflictions)")
+  for (const a of g.afflictions ?? []) stats.push(prose(TEXT.affliction[a.id]));
   // The stat row is also available in inventory and menus. Keep that
   // selection separate from the system menu that can open over this page.
   const returnScreen = { inv: g.inv, menu: g.menu };
@@ -2156,7 +2342,9 @@ function eventOptions(g) {
   const list = [];
   if (e.id === 'memories') {
     // things in a list, as items are: not marked as choices (decision 305)
-    for (const id of g.memories) list.push({ label: TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id });
+    // a memory keeps the square that means more; a thing listed has none (December 1: "get
+    // rid of the squares near given items")
+    for (const id of g.memories) list.push({ label: TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id, more: true });
   }
   if (e.id === 'abilities') {
     for (const id of abilityIds(g)) list.push({ label: abilityLabel(id), kind: 'action', run: 'ability', arg: id });
@@ -2184,8 +2372,8 @@ function eventOptions(g) {
   if (e.id === 'throw') {
     g.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'aim', arg: i }));
   }
-  if (e.id === 'chest') {
-    currentRoom(g).chest.items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'fromChest', arg: i }));
+  if (e.id === 'chest' || e.id === 'closet') {
+    currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'fromChest', arg: i }));
   }
   if (e.id === 'loot') {
     (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: TEXT.thing[it.key], kind: 'item', run: 'take', arg: i }));
@@ -2201,8 +2389,13 @@ function eventOptions(g) {
       else list.push({ label: TEXT.locket.place, kind: 'action', run: 'locketPlace' });
     }
     list.push({ label: TEXT.context.inspect, kind: 'action', run: 'inspectItem' });
-    if (HOLDABLE.has(it?.key)) list.push({ label: it.inHand ? TEXT.item.unequip : TEXT.item.equip, kind: 'action', run: 'equip' });
+    if (HOLDABLE.has(it?.key)) {
+      // esoteric: put away only where there is somewhere to put it (December 1)
+      const inHands = g.edition === 'esoteric' ? atOf(it) === 'hand' : it.inHand;
+      if (!inHands || g.edition !== 'esoteric' || canPutAway(g, it)) list.push({ label: inHands ? TEXT.item.unequip : TEXT.item.equip, kind: 'action', run: 'equip' });
+    }
     list.push({ label: TEXT.item.throw, kind: 'action', run: 'throw' });
+    if (g.edition === 'esoteric') list.push({ label: TEXT.item.drop, kind: 'action', run: 'drop' });
   }
   if (!e.over && e.id === 'bust') {
     // The bust's opening: what you carry, by name.
@@ -2286,13 +2479,7 @@ function eventChoose(g, i, ev) {
       die(g, ev);
       break;
     case 'fromChest': {
-      const items = currentRoom(g).chest.items;
-      if (!canCarry(g, items[o.arg].key)) {
-        say(g, TEXT.log.tooLarge, 'plain');
-        break;
-      }
-      const [it] = items.splice(o.arg, 1);
-      gain(g, it, TEXT.log.take(TEXT.thing[it.key]));
+      fromBox(g, room[e.id], TEXT.readout.who[e.id], o.arg);
       chestPassages(g, e);
       e.cursor = Math.min(e.cursor, eventOptions(g).length - 1);
       break;
@@ -2356,7 +2543,7 @@ function eventChoose(g, i, ev) {
     case 'take': {
       const items = corpseHere(g)?.items ?? [];
       if (items[o.arg] && !canCarry(g, items[o.arg].key)) {
-        say(g, TEXT.log.tooLarge, 'plain');
+        say(g, TEXT.log.handsFull, 'plain');
         break;
       }
       takeFromCorpse(g, o.arg);
@@ -2394,7 +2581,7 @@ function eventChoose(g, i, ev) {
     }
     case 'locketPut': {
       // in it goes, and back to the locket's page, which says what it holds now
-      const [{ inHand, ...put }] = g.items.splice(o.arg, 1);
+      const [{ inHand, at, ...put }] = g.items.splice(o.arg, 1);
       e.locket.holds = put;
       const page = e.parentEvent;
       page.item = g.items.indexOf(e.locket);
@@ -2415,6 +2602,9 @@ function eventChoose(g, i, ev) {
     }
     case 'throw':
       startAim(g, e.item);
+      break;
+    case 'drop':
+      drop(g, e.item, ev);
       break;
     case 'readMemory':
       e.cursor = i;
@@ -2637,7 +2827,7 @@ function chooseSlot(g, i, ev) {
 // you bump rather than step on (the bust, the locked golden door, a toad you can see)
 // it never steps: it stops beside it, and from there a travel to it is the bump.
 
-const PATH_STOPS = new Set(['wall', 'statue', 'golddoor', 'void', 'bed', 'chest', 'hole']);
+const PATH_STOPS = new Set(['wall', 'statue', 'golddoor', 'void', 'bed', 'chest', 'closet', 'hole']);
 
 // The way to (tx, ty): { bump, path }. bump: (tx, ty) is a bump one legal step away.
 // path: [{ x, y }] from the first step to where it stops; [] if there is no way, or you
@@ -2657,7 +2847,7 @@ function plan(g, tx, ty) {
   const pass = (i) => !PATH_STOPS.has(t[i]) && t[i] !== 'door' && t[i] !== 'upstairs' && !drawnToad(i);
   const targetToad = drawnToad(there);
   // the bed and the chest are walked into, as the bust is (November 28)
-  const furniture = t[there] === 'bed' || t[there] === 'chest' || t[there] === 'hole';
+  const furniture = t[there] === 'bed' || t[there] === 'chest' || t[there] === 'closet' || t[there] === 'hole';
   const isBump = t[there] === 'statue' || t[there] === 'golddoor' || furniture || targetToad;
   const encounter = g.edition === 'esoteric' && (t[there] === 'statue' || furniture || (targetToad && room.toad.asleep));
   if (isBump && isStep(t, g.x, g.y, tx, ty)) return { bump: true, encounter, path: [] };
@@ -2875,6 +3065,7 @@ export function view(g) {
     }
     if (room.t[i] === 'grass' && grassOf(room)) cell.grass = grassOf(room);
     if (room.t[i] === 'hole') cell.rope = !!room.hole?.rope;
+    if (room.t[i] === 'closet') cell.open = !!room.closet?.open;
     cells.push(cell);
   }
   const ctx = contextId(g);
@@ -2898,7 +3089,7 @@ export function view(g) {
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
-      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }) })),
+      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }) })),
       cursor: e.cursor,
     };
   }
@@ -2909,7 +3100,7 @@ export function view(g) {
       items: g.items.map((it) => ({
         key: it.key,
         name: TEXT.thing[it.key],
-        state: [it.inHand ? TEXT.menu.inHand : '', it.enchanted ? TEXT.menu.enchanted : ''].filter(Boolean).join(' '),
+        state: itemState(it),
         // something to find out by inspecting it: it blinks in the list (decision 117)
         more: g.edition !== 'esoteric' && !g.inspected[it.key],
       })),

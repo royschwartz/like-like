@@ -204,6 +204,8 @@ export const TEXT = {
       // the hole's page. Holding on the hole says "hole, rope" while the rope is in it.
       hole: 'hole',
       rope: 'rope',
+      // HIS word (December 1): "these are closets". Also the top of its page.
+      closet: 'closet',
     },
     modifier: { wounded: 'wounded' },
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
@@ -384,8 +386,19 @@ export const TEXT = {
 
   // What you can do with an item, on its page (esoteric). HIS: equip and throw, from "inspect
   // / equip / throw / do other things to the item"; inspect is TEXT.context.inspect.
-  // PLAIN: unequip, the way back from equip.
-  item: { equip: 'equip', unequip: 'unequip', throw: 'throw' },
+  // PLAIN: unequip, the way back from equip; drop, putting it down where you stand.
+  item: { equip: 'equip', unequip: 'unequip', throw: 'throw', drop: 'drop' },
+
+  // HIS words (December 1): "jumping down holes can lead you to sprains or breaking bones
+  // (afflictions)". Their names on the psyche, under hp: "sprain"; "broken bone" from his
+  // "breaking bones". [...]: the lines when they happen and when they heal, his to write.
+  affliction: {
+    sprain: 'sprain',
+    broken: 'broken bone',
+    gotSprain: '[you sprain your ankle]',
+    gotBroken: '[you break a bone]',
+    heals: (name) => `[your ${name} heals]`,
+  },
 
   // HIS. Memories, by what wakes them. Each line is a paragraph of the event: "in general
   // lines should be broken apart" (November 23), so each sentence is one.
@@ -406,6 +419,9 @@ export const TEXT = {
     rest: 'rest',
     restart: 'restart',
     inHand: 'in hand', // beside an item in the inventory
+    // [...]. Where else a thing you carry is (December 1), beside it, his to write: worn, in a
+    // pocket, in a sheath on your belt, in your pack.
+    at: { worn: '[worn]', pocket: '[in a pocket]', sheath: '[sheathed]', pack: '[in the pack]' },
     nothing: 'nothing',
     lookDark: 'dark',
     lookPaper: 'paper',
@@ -457,8 +473,14 @@ export const TEXT = {
     throwWhere: '[throw it where?]',
     // PLAIN, the stand-in for throwing with his "down the hole".
     throwsDown: (name) => `you throw the ${name} down the hole`,
-    // [...]. "you cannot carry more than 1 large item at a time without a pack", his to write.
-    tooLarge: '[you cannot carry more than one large item without a pack]',
+    // [...]. Nowhere to carry it (December 1: "you can only carry one weapon at a time"), his
+    // to write. And what you held put in the chest or closet in place of what you took.
+    handsFull: '[your hands are full]',
+    putIn: (name, box) => `[you put the ${name} in the ${box}]`,
+    // [...]. A thrown weapon broken ("throwing a weapon can break it"), his to write.
+    breaks: (name) => `[the ${name} breaks]`,
+    // PLAIN. Putting a thing down where you stand.
+    drops: (name) => `you put down the ${name}`,
     // [...]: eating a corpse (esoteric), his to write.
     eat: '[you eat the corpse]',
     // said in place of the blow that kills you

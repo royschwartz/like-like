@@ -326,7 +326,7 @@ export const drawn = {
   // contain clothes"), from his picture (from-roy/2026-12-01-closets.png), which is his pixels
   // at four times: each cut out as it is, one of his pixels to one. The closed one, 36 by 16,
   // is the upper ("the doors meeting is closed"); the open one, 42 by 22, the lower, its doors
-  // swung wide. Not in the game yet.
+  // swung wide. In the top room since December 1 (closetMask, below).
   closetClosed: `
 ####################################
 ####################################
@@ -410,7 +410,30 @@ export function holeMask() {
   return holeDrawn;
 }
 
-const drawnMasks = Object.fromEntries(Object.entries(drawn).map(([kind, rows]) => [kind, shownMask(rows)]));
+// The closets are kept apart: they are drawn at the caves' own resolution, not at 96 to a square.
+const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !kind.startsWith('closet')).map(([kind, rows]) => [kind, shownMask(rows)]));
+
+// The closet (December 1: "add a closet to the chamber"), his drawing as it is, one of his
+// pixels to one of the room's: he drew it at the caves' size, 36 across, a little wider than a
+// square (32), and open 42. So it is drawn on a square twice the size, 64, centred on its own
+// (render.js, edition.css), over the edges of the squares beside it. Closed, it stands in the
+// middle of its square; open, its body stays where it was and its doors swing out round it.
+const CLOSET_SQUARE = SHOWN * 2;
+function closetMaskOf(rows, left, top) {
+  const grid = inkRows(rows.trim());
+  return inkMask(CLOSET_SQUARE, stamp(SHOWN / 2 + left, SHOWN / 2 + top, rowsOf(grid)));
+}
+const CLOSET_LEFT = Math.floor((SHOWN - 36) / 2); // -2: the closed one, 36 across
+const CLOSET_TOP = Math.floor((SHOWN - 16) / 2); // 8: the closed one, 16 down
+const closetMasks = {
+  closed: closetMaskOf(drawn.closetClosed, CLOSET_LEFT, CLOSET_TOP),
+  // the open one's body begins 3 in from its left edge
+  open: closetMaskOf(drawn.closetOpen, CLOSET_LEFT - 3, CLOSET_TOP),
+};
+// The closet, open or closed, on its square of 64.
+export function closetMask(open) {
+  return open ? closetMasks.open : closetMasks.closed;
+}
 
 // The spiral is drawn at two thirds of the size it was traced at (decision 310): about 17
 // of the square's 36 pixels across instead of 26, every pixel of the tracing kept, each

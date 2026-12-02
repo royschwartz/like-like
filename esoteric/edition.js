@@ -1,5 +1,5 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask } from './symbols.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, closetMask } from './symbols.js';
 import { terrainMask, grassMasks } from './terrain.js';
 
 const tiles = {
@@ -24,6 +24,7 @@ const tiles = {
   hole:      ['--rope', TEXT.readout.who.hole],
   rope:      ['--rope', TEXT.readout.who.rope],
   chest:     ['--rope', TEXT.readout.who.chest], // wood, for now
+  closet:    ['--rope', TEXT.readout.who.closet], // wood, as the chest, for now
 };
 
 // Grass by its kind: always the same sprigs, only their two colours change ("go back to
@@ -79,6 +80,8 @@ export function paintEsoteric(cell, x, y, env) {
   // "only holes in ceilings with ropes get marked with rope".
   if (kind === 'hole') return { ch: '', fg, bg, label, mask: holeMask() };
   if (kind === 'rope') return { ch: '', fg, bg, label, mask: symbolMask('entrance') };
+  // the closet, open once you have walked into it, on a square twice its own (wide)
+  if (kind === 'closet') return { ch: '', fg, bg, label, mask: closetMask(!!cell.open), wide: 2 };
 
   if (kind === 'grass') {
     const { green: mask, white: glints } = grassMasks(x, y, env.cells, env.size, env.key);

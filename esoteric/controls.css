@@ -84,8 +84,9 @@
    by hand in several versions in esoteric/more.js; each one made takes a different version
    (render.js sets it as --more). At the end of the stat row, which opens the psyche, and
    beside each item listed, which opens more about it. The actions under the stats have no
-   arrow ("remove those actually in the main screen the >"). */
-#event-items .link::after {
+   arrow ("remove those actually in the main screen the >"). Since December 1 only a memory
+   has it ("get rid of the squares near given items"): render.js marks it data-more. */
+#event-items .link[data-more]::after {
   content: "";
   flex: none;
   width: .75em;
@@ -95,7 +96,7 @@
   mask: var(--more) center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
-#event-items .link::after { margin-left: .45em; }
+#event-items .link[data-more]::after { margin-left: .45em; }
 /* A song is set in the middle of the page as a block, its lines in line at its left, as wide
    as its widest line ("the song text should be center indented not centered", November 29; for
    a moment before, "fully center the top", every line centred). */

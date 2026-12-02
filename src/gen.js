@@ -15,7 +15,7 @@ export const STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 export const OPP = { n: 's', e: 'w', s: 'n', w: 'e' };
 // Nothing walks onto a wall, the bust, a bed or a chest: you walk into them.
 // Stairs up in the wall (esoteric) are drawn with it, and walked into, not onto.
-const UNWALKABLE = new Set(['wall', 'statue', 'upstairs', 'void', 'bed', 'chest', 'hole']);
+const UNWALKABLE = new Set(['wall', 'statue', 'upstairs', 'void', 'bed', 'chest', 'closet', 'hole']);
 export const walkable = (t) => !UNWALKABLE.has(t);
 
 const isArrivalSpot = (x, y, grid) => DIRS.some((d) => grid.arrivals[d][0] === x && grid.arrivals[d][1] === y);
@@ -405,9 +405,14 @@ function roomState(id, gx, gy, key, nb, t) {
 // the exit stairs (there is only hole)" (November 29), so there are no stairs down, and
 // none up in the first room. And no rope in it yet: "remove the rope from the hole because
 // it's not in there yet". The rope's rules stay, for when it is.
+// The closet (December 1: "add a closet to the chamber", "I'll add items of clothing it might
+// contain"): against the top wall, in the middle, between the bed and the chest, its doors
+// opening into the room as he drew them. Closed until you walk into it; empty until he
+// writes its clothes.
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1 },
   chest: { x: 5, y: 1, items: ['dagger', 'spear', 'torch'] },
+  closet: { x: 3, y: 1, items: [] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
 };
 
@@ -415,15 +420,17 @@ function topFloor(grid) {
   const { idx } = grid;
   const none = { n: null, e: null, s: null, w: null };
   const t = emptyRoom(none, grid);
-  const { bed, chest } = TOP_FLOOR;
+  const { bed, chest, closet } = TOP_FLOOR;
   t[idx(bed.x, bed.y)] = 'bed';
   t[idx(chest.x, chest.y)] = 'chest';
+  t[idx(closet.x, closet.y)] = 'closet';
   const { hole } = TOP_FLOOR;
   t[idx(hole.x, hole.y)] = 'hole';
   const room = roomState(0, 0, 0, 0x5eed, none, t);
   room.style = 'tiled';
   room.bed = { x: bed.x, y: bed.y };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((key) => ({ key })) };
+  room.closet = { x: closet.x, y: closet.y, open: false, items: closet.items.map((key) => ({ key })) };
   // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
   room.hole = {
     x: hole.x, y: hole.y, out: { ...hole.out }, rope: null, tiedTo: null,

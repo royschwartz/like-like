@@ -43,9 +43,39 @@ export const CONFIG = {
   // you whole, and it is the bed you wake in when you die.
   sleep: { tiredAfter: 300, turns: 100 },
 
-  // "you cannot carry more than 1 large item at a time without a pack" (November 28). Which
-  // things are large is Claude's, for now.
-  carry: { large: ['sword', 'spear', 'rope'], largeWithoutPack: 1 },
+  // Carrying (esoteric). "there are extra large items, large, medium, and small , and tiny",
+  // "small you can put in your pockets if you have them", "weapons are too big for pockets, you
+  // need to find a holster/scabbard + a belt or a backpack", "so you can only carry one weapon at
+  // a time. torch counts as weapon" (December 1; before, "you cannot carry more than 1 large item
+  // at a time without a pack", November 28). Claude's, provisional: your hands hold one thing;
+  // a pocket holds one small thing; a sheath (scabbard or holster) holds one weapon while you
+  // wear a belt; a pack holds as many things as it says; tiny things you can always keep; extra
+  // large things can't be carried. Each thing's size is Claude's, for now.
+  carry: {
+    size: {
+      key: 'tiny', locket: 'tiny',
+      worms: 'small',
+      dagger: 'medium', torch: 'medium',
+      sword: 'large', spear: 'large', rope: 'large',
+    },
+    hands: 1,
+    // What each thing you wear gives, by its key: { pockets: n, belt: true, sheaths: n, pack: n }.
+    // Taken, it is worn at once. Empty until he writes the clothes ("I'll add items of clothing").
+    wear: {},
+  },
+
+  // Throwing a weapon can break it (December 1: "throwing a weapon can break it depending on
+  // the kind of weapon. throwing down a hole can break it even more"): the chance it breaks,
+  // by weapon, and how many times more likely down a hole. Claude's numbers.
+  breaks: { thrown: { sword: 0.1, dagger: 0.15, spear: 0.25, torch: 0.3 }, downHole: 2 },
+
+  // Jumping down a hole (December 1: "jumping down holes can lead you to sprains or breaking
+  // bones (afflictions)"): the chance you break a bone, and otherwise the chance of a sprain.
+  // Down a rope, none. "afflictions carry on past death": they heal only after `heals` turns
+  // (sleep counts its turns), and each slows you: a step takes `slow` turns. A broken bone also
+  // halves your strength. Claude's numbers, all of them.
+  fall: { broken: 0.1, sprain: 0.3 },
+  afflictions: { sprain: { heals: 300, slow: 2 }, broken: { heals: 1500, slow: 2, strength: 0.5 } },
 
   // The rope: tied to something, you can be this many squares from it, at most, holding its end.
   // Three: from the bed it just reaches beside the hole, and not across the room.
