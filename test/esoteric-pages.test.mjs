@@ -209,7 +209,7 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         // "remove - the form - replace with there is a wound, it is growing, so all may enter"
         // (December 1)
         assert.equal(w.figure[1], 'there is a wound, it is growing, so all may enter', 'below "ribbonlike"');
-        assert.equal(w.escaped, w.figure[0].replace("so you don't try to escape or fight back", 'so you can’t escape'));
+        assert.equal(w.escaped, w.figure[0].replace("so you don't try to escape or fight back", 'so you can’t escape or fight back'));
         screen('figure', [], false, way === 'escape' ? [w.escaped, w.figure[1]] : w.figure);
         next(g);
         // "--- (next page)": the form entering your wound, then awake, on one screen

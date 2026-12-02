@@ -76,7 +76,8 @@ export const TEXT = {
     ],
     // if you chose to escape, the figure's first paragraph reads this way instead (November
     // 30: "switch the intro text to so you can’t escape …. if you try to take that option")
-    escaped: 'this is the kind of dream where things just happen, so you can’t escape. the figure pushes their finger into you, then follows behind, ribbonlike in the air',
+    // (December 1: "fight back should be included it is omitted here")
+    escaped: 'this is the kind of dream where things just happen, so you can’t escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air',
     awake: [
       'as the form enters your wound you gasp with the weight',
       'you realize you’re awake',
