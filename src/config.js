@@ -116,8 +116,9 @@ export const CONFIG = {
   // after the one before, 1.61, 2.42 and 2.01 seconds). takes: how long a line takes to come,
   // in `steps` hard steps from black (his setting in the song study, November 30). goes: how
   // long the song takes to go at a press: none, "make the screen go full black immediately"
-  // (December 1; it was 0.45). paragraph: how long each paragraph of the screen after it takes
-  // to come, all beginning at once, in the same steps: "you stir" faster, "the other parts
-  // are slower" (Claude's numbers).
-  song: { takes: 3.65, steps: 16, goes: 0, paragraph: [3.65, 7.3] },
+  // (December 1; it was 0.45), and a blank screen to press through. The screen after it all
+  // begins to come at once, in the same steps: fast, the words "you stir" ("just the words
+  // you stir should fade in fast"); paragraph, the rest ("the other parts are slower").
+  // Claude's numbers.
+  song: { takes: 3.65, steps: 16, goes: 0, fast: 3.65, paragraph: 7.3 },
 };

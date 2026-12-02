@@ -1967,8 +1967,10 @@ function wakingPage(page, tried) {
     lowered: song,
     song,
     // the screen after the song fades in, slower ("then when it goes to the paragraph that
-    // should fade in to, but take longer", December 1)
+    // should fade in to, but take longer", December 1), but for its first words: "just the
+    // words you stir should fade in fast", the first paragraph's words up to its comma
     fades: page === WAKING[1],
+    fast: page === WAKING[1] ? lines[0].split(',')[0] : null,
     now: 0,
     cursor: 0,
   };
@@ -2895,6 +2897,7 @@ export function view(g) {
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
+      fast: e.fast ?? null, // its first words, which fade in fast
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }) })),
       cursor: e.cursor,
     };

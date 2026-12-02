@@ -732,11 +732,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // it takes to go at a press, or 0 for at once. `locked`: a press does nothing until it is
   // all there ("the screen is locked until everything is faded in", December 1). Where there
   // are no frames to draw on, it is there at once.
-  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false } = {}) {
+  function songComes(els, { oneByOne = true, takes = SONG.takes, goes = SONG.goes, locked = false, blank = false } = {}) {
     stopSong();
     if (!els.length || !win.requestAnimationFrame || !win.performance || !([takes].flat().every((k) => k > 0))) return;
     const starts = els.map((el, i) => (i && oneByOne ? null : 0));
-    sung = { els, starts, takes, goes, locked, kind: 'in', t0: null, shown: [], raf: 0, then: null };
+    sung = { els, starts, takes, goes, locked, blank, kind: 'in', t0: null, shown: [], raf: 0, then: null };
     els.forEach((el, i) => songStep(sung, i, -1));
     sung.raf = win.requestAnimationFrame(songFrame);
   }
@@ -770,7 +770,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (passageTimer !== null || stairs?.playing()) return;
     if (sung?.kind === 'in') return sung.locked ? undefined : songNext();
     if (sung?.kind === 'there' && sung.goes > 0) return songGoes(then);
-    if (sung?.kind === 'there') stopSong();
+    // the song all there: a press leaves a blank screen, and the next goes on ("make the
+    // screen go full black immediately", "before that is just a blank screen that you have
+    // to click through", December 1)
+    if (sung?.kind === 'there' && sung.blank) {
+      sung.els.forEach((el, i) => songStep(sung, i, -1));
+      sung.kind = 'blank';
+      return;
+    }
+    if (sung?.kind === 'there' || sung?.kind === 'blank') stopSong();
     if (sung) return; // going
     then();
   }
@@ -852,12 +860,26 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (paceChoices) streamPassages(chunks([...eventLines.querySelectorAll('.passage')].slice(from)).slice(1));
     // the song this page begins with, a line at a time
     const first = paceChoices && event.song && from === 0 ? eventLines.querySelector('.song') : null;
-    if (first) songComes([...first.children]);
+    if (first) songComes([...first.children], { blank: true });
     // the screen after it, all at once and slower
     else if (paceChoices && event.fades && from === 0) {
-      // "you stir" faster, the other parts slower, and nothing goes on until all of it is there
+      // just the words "you stir" fast, the rest slower, and nothing goes on until all of it
+      // is there ("the screen is locked until everything is faded in")
       const els = [...eventLines.querySelectorAll('.passage')];
-      songComes(els, { oneByOne: false, takes: els.map((el, i) => SONG.paragraph[Math.min(i, SONG.paragraph.length - 1)]), goes: 0, locked: true });
+      const line = els[0]?.querySelector('.ev-line');
+      const fast = event.fast ? words(event.fast) : '';
+      if (fast && line && line.textContent.startsWith(fast)) {
+        const rest = line.textContent.slice(fast.length);
+        const parts = [fast, rest].map((text) => {
+          const span = doc.createElement('span');
+          span.textContent = text;
+          return span;
+        });
+        line.replaceChildren(...parts);
+        els.splice(0, 1, ...parts);
+      }
+      const takes = els.map((el, i) => (fast && i === 0 ? SONG.fast : SONG.paragraph));
+      songComes(els, { oneByOne: false, takes, goes: 0, locked: true });
     }
     eventDrawn = { sig, texts };
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
