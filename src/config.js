@@ -158,6 +158,6 @@ export const CONFIG = {
   // stir, make the rest of the paragraph fade in faster 2x as fast!", "but there should be a
   // 1 second delay before it starts coming in"); then "no make it fade in over 3.8 seconds".
   // paragraph, the second paragraph, beginning paragraphAfter in: "second paragrah starts at
-  // 2 seconds and lasts til 4.8". Both are all there at 4.8.
-  song: { takes: 3.65, steps: 16, goes: 0, fades: 1.8, fast: 2.4, rest: 3.8, restAfter: 1, paragraph: 2.8, paragraphAfter: 2 },
+  // 2 seconds and lasts til 4.8". Then both from the start: "start at 0 but fade in over 4.8".
+  song: { takes: 3.65, steps: 16, goes: 0, fades: 1.8, fast: 2.4, rest: 4.8, restAfter: 0, paragraph: 4.8, paragraphAfter: 0 },
 };
