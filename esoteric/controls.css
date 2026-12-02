@@ -123,7 +123,9 @@
 /* The title, after the song, where the blank black screen was (December 2: "in big letters
    LIKE LIKE / smaller letters a space below / (version number ...) / then below that /
    INSTRUCTIONS: tap to move, hold to observe"): in the middle of the page, each line centred,
-   a paragraph's space between them. The name three times the pages' type. */
+   a paragraph's space between them. The name three times the pages' type, in lower case
+   ("it could be lower case, but still big"). The instructions' line on one line ("fit this on
+   one line"): it is 28 characters, and the page is about 33 of its type across. */
 #event[data-page="title"] #event-lines {
   flex: 1;
   display: flex;
@@ -136,7 +138,7 @@
   font-size: 3em;
   line-height: 1.1;
 }
-#event[data-page="title"] .ev-line.instructions { text-wrap: balance; }
+#event[data-page="title"] .ev-line.instructions { white-space: nowrap; }
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }

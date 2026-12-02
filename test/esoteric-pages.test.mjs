@@ -192,10 +192,13 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       next(g);
       // the title, where the blank black screen was (December 2): LIKE LIKE in big letters,
       // the version smaller a space below, then the instructions, verbatim
-      screen('title');
-      assert.deepEqual(w.title, ['LIKE LIKE', 'v .1', 'INSTRUCTIONS: tap to move, hold to observe']);
+      // ("it could be lower case, but still big"; "instructions: / tap to move, hold to observe")
+      assert.deepEqual(w.title, ['like like', 'v .1', 'instructions:', 'tap to move, hold to observe']);
+      assert.deepEqual(lines(g), w.title);
+      assert.deepEqual(view(g).event.options, []);
       assert.equal(view(g).event.page, 'title');
-      assert.deepEqual(view(g).event.lines.map((l) => l.look), ['name', 'version', 'instructions']);
+      assert.deepEqual(view(g).event.lines.map((l) => l.look), ['name', 'version', 'instructions', 'instructions']);
+      assert.deepEqual(view(g).event.lines.map((l) => l.passage), [0, 1, 2, 2], 'the instructions together');
       assert.equal(view(g).event.fades, false);
       next(g);
       assert.equal(view(g).event.fades, true, 'the paragraph fades in');

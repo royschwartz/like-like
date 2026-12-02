@@ -2196,9 +2196,11 @@ const paragraphs = (lines) => lines.map((line) => [prose(line)]);
 // After the song, the title, where the blank black screen was (December 2: "for the blank black
 // screen it should say in big letters LIKE LIKE").
 const WAKING = ['lines', 'title', 'stir', 'voice', 'open', 'dream', 'figure', 'awake'];
-// The title's three lines, each as it looks: the name big, the version smaller a space below,
-// the instructions below that.
-const TITLE_LOOKS = ['name', 'version', 'instructions'];
+// The title's lines, each as it looks: the name big, the version smaller a space below, the
+// instructions below that, "instructions:" and then the line (December 2: "instructions: /
+// tap to move, hold to observe"), close together, a paragraph.
+const TITLE_LOOKS = ['name', 'version', 'instructions', 'instructions'];
+const TITLE_PARAGRAPHS = [[0], [1], [2, 3]];
 function wakingPage(page, tried) {
   const w = TEXT.waking;
   // the figure, when you tried to escape: "so you can't escape" (November 30, "switch the
@@ -2211,7 +2213,7 @@ function wakingPage(page, tried) {
     id: 'waking',
     page,
     passages: song ? lines.map((line) => [sung(line)])
-      : page === 'title' ? lines.map((line, i) => [{ ...prose(line), look: TITLE_LOOKS[i] }])
+      : page === 'title' ? TITLE_PARAGRAPHS.map((p) => p.map((i) => ({ ...prose(lines[i]), look: TITLE_LOOKS[i] })))
       : paragraphs(lines),
     lowered: song,
     song,

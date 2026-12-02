@@ -63,8 +63,10 @@ export const TEXT = {
     // the title, after the song, where the blank black screen was (December 2: "for the blank
     // black screen it should say in big letters / LIKE LIKE / smaller letters a space below /
     // (version number let's start using start at v .1) / then below that / verbatim /
-    // INSTRUCTIONS: tap to move, hold to observe")
-    title: ['LIKE LIKE', 'v .1', 'INSTRUCTIONS: tap to move, hold to observe'],
+    // INSTRUCTIONS: tap to move, hold to observe"). Then: "it could be lower case, but still
+    // big, let's try that", and "instructions: / tap to move, hold to observe (fit this on one
+    // line)": the name, the version, and the instructions on two lines of their own.
+    title: ['like like', 'v .1', 'instructions:', 'tap to move, hold to observe'],
     voice: ['"would you dare question what we have created?"'],
     open: ['you open your eyes, momentarily'],
     rise: 'rise from your bed',
