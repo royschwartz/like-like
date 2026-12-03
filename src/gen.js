@@ -528,6 +528,7 @@ function topFloor(grid) {
   t[idx(hole.x, hole.y)] = 'hole';
   const room = roomState(0, 0, 0, 0x5eed, none, t);
   room.style = 'tiled';
+  room.sense = { id: 'top' }; // the sense page's words for it (December 3)
   room.bed = { x: bed.x, y: bed.y, wake: { ...bed.wake } };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((it) => ({ ...it })) };
   room.closet = { x: closet.x, y: closet.y, open: false, items: [] };
@@ -567,6 +568,11 @@ function firstFloor(rng, grid) {
   const entrance = { room: 0, x: TOP_FLOOR.hole.x, y: TOP_FLOOR.hole.y, ground: 'dirt' };
   const first = roomState(0, 0, 0, 0, nb, t);
   first.grass = 'glowing'; // "it looks like regular grass, except it is glowing"
+  // What carries into it, for the sense page, as he wrote it (December 3): "to the west you
+  // hear an undulating rumble", "there are other smells too, but they are faint", "a breeze
+  // comes from the east". Set here until what makes them is in the game ("at some point in
+  // the dungeon there will be a vent and air flows from room to room").
+  first.sense = { id: 'first', rumble: 'w', faint: true, breeze: 'e' };
 
   // the mother's room: shaped, its gap to the drawing and, across from it, the way out,
   // where she stands
@@ -579,12 +585,14 @@ function firstFloor(rng, grid) {
   const mother = roomState(1, STEP[md][0], STEP[md][1], salt * 8 + 1, motherNb, motherT);
   const [wx, wy] = grid.doors[md];
   mother.mother = { x: wx, y: wy };
+  mother.sense = { id: 'mother' };
 
   // the toad's room: whole, for its small room in the corner, and its grass purple-green
   const td = FIRST_FLOOR.toad;
   const toadNb = { ...none, [OPP[td]]: 0 };
   const toad = roomState(2, STEP[td][0], STEP[td][1], salt * 8 + 2, toadNb, makeRoom(rng, toadNb, grid));
   toad.grass = 'purple'; // "the grass here is different, purple-green"
+  toad.sense = { id: 'toad' };
   const level = { depth: 1, rooms: [first, mother, toad], entrance, stairs: null, toadRoom: null };
   makeToadRoom(rng, toad, level, true);
   ensureGrass(rng, toad);

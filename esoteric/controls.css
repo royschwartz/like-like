@@ -248,13 +248,18 @@
 #choices .btn { flex: none; }
 /* What you can do where you stand, at the start of wait's line when it fits there (December
    3; render.js puts it there): from the left, as far from the next as on the line below. */
+#buttons > #btn-sense,
 #buttons > #btn-context,
 #buttons > #btn-secondary {
   flex: none;
   margin-right: calc(var(--text-size) * 2.5 - 2 * var(--u));
 }
+#buttons > #btn-sense + #btn-wait,
 #buttons > #btn-context + #btn-wait,
 #buttons > #btn-secondary + #btn-wait { margin-left: auto; }
+/* Sense, always there, first on wait's line (December 3: "I want to have a sense ability"),
+   its word starting where the words on the line below start. */
+#btn-sense { justify-content: flex-start; }
 #choices [hidden] { display: none; }
 #controls[data-menu] #choices { display: none; }
 /* Two actions, wait and the star too long for the row ("inspect", "dig for worms"): their

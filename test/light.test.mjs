@@ -319,12 +319,11 @@ test('tall things block light and sight: the closet does, the chest does not', (
   const room = currentRoom(g);
   room.lanterns = [{ x: 0, y: 3 }];
   const before = roomLight(room);
-  [g.x, g.y] = [TOP_FLOOR.closet.x - 1, TOP_FLOOR.closet.y];
+  // pulled a square out from under it, then pushed another from above (only straight)
+  [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
+  act(g, { type: 'ability', id: 'pull:closet' });
+  [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y];
   act(g, { type: 'ability', id: 'push:closet' });
-  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.ability.ways.s) });
-  [g.x, g.y] = [TOP_FLOOR.closet.x - 1, TOP_FLOOR.closet.y + 1];
-  act(g, { type: 'ability', id: 'push:closet' });
-  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.ability.ways.s) });
   assert.deepEqual([room.closet.x, room.closet.y], [3, 3]);
   const after = roomLight(room);
   const lost = before.map((was, i) => was && !after[i]).filter(Boolean).length;

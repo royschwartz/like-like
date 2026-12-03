@@ -38,14 +38,14 @@ function grassIn(room) {
   return i < 0 ? null : [i % size, Math.floor(i / size)];
 }
 
-test('the esoteric edition has no sense: the first place is what is here, and wait is always listed', () => {
+test('sense is first in the list; the first place is what is here, and wait is always listed', () => {
   const g = start();
   assert.deepEqual(shortcuts(g), []);
   assert.equal(view(g).context.label, '');
   // no rest (December 3: "there's no more rest ability")
-  assert.deepEqual(openList(g), [TEXT.button.waitName, TEXT.menu.back]);
+  // sense is always there, first (December 3: "I want to have a sense ability")
+  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'menu', id: 'act' });
-  assert.equal(act(g, { type: 'ability', id: 'sense' }).length, 0);
   assert.equal(act(g, { type: 'context' }).length, 0);
   assert.equal(g.turn, 0);
   assert.ok(!texts(g).includes(TEXT.log.senseNothing));
@@ -59,11 +59,11 @@ test('the esoteric edition has no sense: the first place is what is here, and wa
   g.knowsWorms = true;
   assert.deepEqual(shortcuts(g), ['inspect']);
   // the first room's grass glows, and has no worms: no digging there
-  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
+  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'back' });
   // in the toad's purple-green grass, knowing of worms, dig as well
   [g.x, g.y] = grassIn(toadRoom(g));
-  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.menu.dig, TEXT.button.waitName, TEXT.menu.back]);
+  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.inspect, TEXT.menu.dig, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'back' });
   assert.deepEqual(shortcuts(g), ['inspect', 'dig']);
   const before = g.turn;
@@ -82,8 +82,8 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   assert.deepEqual(shortcuts(g), []);
   currentRoom(g).corpses.push({ x: g.x, y: g.y, items: [{ key: 'key' }] });
   assert.deepEqual(shortcuts(g), ['corpse']);
-  assert.deepEqual(openList(g), [TEXT.context.corpse, TEXT.button.waitName, TEXT.menu.back]);
-  act(g, { type: 'choose', index: 0 });
+  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.corpse, TEXT.button.waitName, TEXT.menu.back]);
+  act(g, { type: 'choose', index: 1 });
   assert.equal(view(g).menu.id, 'corpse');
   // eat, take items and back (decision 276)
   assert.deepEqual(view(g).menu.options.map((o) => o?.label ?? null), [TEXT.menu.eat, TEXT.menu.takeItems, null, TEXT.menu.back]);
@@ -143,8 +143,8 @@ test('an awake toad blocks quiet actions and shortcuts cannot act through anothe
   putToad(g, 1, 2);
   assert.deepEqual(shortcuts(g), ['inspect']);
   const { turn } = g;
-  for (const id of ['dig', 'rest', 'stairs', 'corpse', 'sense']) assert.deepEqual(act(g, { type: 'ability', id }), []);
-  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
+  for (const id of ['dig', 'rest', 'stairs', 'corpse']) assert.deepEqual(act(g, { type: 'ability', id }), []);
+  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'back' });
   // the inventory is a page of its own: nothing on the map can be done while it is up
   act(g, { type: 'menu', id: 'inv' });

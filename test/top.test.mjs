@@ -782,72 +782,72 @@ test('chests and closets turn their backs to the wall, and turn again when pushe
   assert.equal(view(g).event, null, 'not beside it yet');
   [g.x, g.y] = [5, 4];
   act(g, { type: 'ability', id: 'push:closet' });
-  choose(g, TEXT.ability.ways.n);
   assert.deepEqual([room.closet.x, room.closet.y, room.closet.back], [5, 2, 'e']);
 });
 
 // December 3: "you should not be able to push the chest into a wall. chest, closet, can be pushed
 // pulled with effort (consumes energy a hidden stat ...) they are too large to be pushed down
-// the hole. when you push you move into the space the object was in".
-test('push and pull the chest and the closet: which way, after you choose; you step in after a push; never into a wall or the hole', () => {
+// the hole. when you push you move into the space the object was in". Then, the same day: "you
+// should only be able to push pull things in the direction you are": a push goes straight away
+// from you and a pull straight back toward you, never to a side, so no page asks which way.
+test('push and pull the chest and the closet, only the way you stand to them; you step in after a push; never into a wall or the hole', () => {
   const g = risen();
   const room = currentRoom(g);
   const h = holeAt();
   const at = (x, y) => room.t[y * 7 + x];
-  // from its left side: push right, or up or down; pull left, or up or down
-  [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y + 1];
-  assert.ok(!view(g).abilities.some((a) => a.id.startsWith('push')), 'not from a corner');
-  [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
-  act(g, { type: 'ability', id: 'push:chest' });
-  assert.equal(view(g).event.id, 'shove');
-  assert.deepEqual(view(g).event.lines.map((l) => l.text), [TEXT.ability.pushWhich]);
-  // against the wall on its right and above: only down
-  assert.deepEqual(labels(g), [TEXT.ability.ways.s, TEXT.menu.back]);
+  const ids = () => view(g).abilities.map((a) => a.id);
+  const { chest, closet } = TOP_FLOOR;
+  [g.x, g.y] = [chest.x - 1, chest.y + 1];
+  assert.ok(!ids().some((id) => id.startsWith('push') || id.startsWith('pull')), 'not from a corner');
+  // under it, the wall over it: no push, into the wall; a pull, and you step straight back
+  [g.x, g.y] = [chest.x, chest.y + 1];
+  assert.deepEqual(ids(), ['pull:chest'], 'only what can go is offered');
+  assert.deepEqual(act(g, { type: 'ability', id: 'push:chest' }), [], 'never into a wall');
   const turn = g.turn;
-  choose(g, TEXT.ability.ways.s);
-  assert.equal(view(g).event, null);
-  assert.equal(g.turn, turn + 1);
-  assert.deepEqual([room.chest.x, room.chest.y], [5, 2]);
-  assert.deepEqual([g.x, g.y], [5, 1], 'you step into the square it was in');
-  assert.equal(at(5, 2), 'chest');
-  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
-  // from above it: pull to the side (you can't step back into the wall)
   act(g, { type: 'ability', id: 'pull:chest' });
-  assert.deepEqual(view(g).event.lines.map((l) => l.text), [TEXT.ability.pullWhich]);
-  assert.deepEqual(labels(g), [TEXT.ability.ways.w, TEXT.menu.back]);
-  choose(g, TEXT.ability.ways.w);
-  assert.deepEqual([g.x, g.y, room.chest.x, room.chest.y], [4, 1, 4, 2]);
-  // above the hole: it goes to either side, never down it ("too large")
-  g.energy = CONFIG.energy.max;
+  assert.equal(view(g).event, null, 'no page of which way');
+  assert.equal(g.turn, turn + 1);
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 2, 5, 3], 'it comes into the square you were in');
+  assert.equal(at(5, 1), 'floor');
+  assert.equal(at(5, 2), 'chest');
+  assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.chest));
+  // and pushed back: straight away from you, and you step into the square it was in
+  assert.deepEqual(ids(), ['push:chest', 'pull:chest']);
   act(g, { type: 'ability', id: 'push:chest' });
-  choose(g, TEXT.ability.ways.s); // to (4, 3), you to (4, 2)
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 1, 5, 2]);
+  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
+  // from its side it does not go up or down: only left, away from you, or after you
+  g.energy = CONFIG.energy.max;
+  setFurniture(room, { chest: { x: 4, y: 3 } });
   [g.x, g.y] = [5, 3];
   act(g, { type: 'ability', id: 'push:chest' });
-  choose(g, TEXT.ability.ways.w); // to (3, 3), over the hole at (3, 4)
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 4, 3]);
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 4, 3], 'straight on, over the hole');
+  // above the hole: never down it ("too large")
   [g.x, g.y] = [3, 2];
-  act(g, { type: 'ability', id: 'push:chest' });
-  assert.deepEqual(labels(g), [TEXT.ability.ways.e, TEXT.ability.ways.w, TEXT.menu.back]);
-  act(g, { type: 'back' });
+  assert.ok(!ids().includes('push:chest'));
+  assert.deepEqual(act(g, { type: 'ability', id: 'push:chest' }), []);
+  assert.deepEqual([room.chest.x, room.chest.y], [3, 3]);
   assert.equal(at(h.x, h.y), 'hole');
   // the closet moves too, and still opens where it stands
   g.energy = CONFIG.energy.max;
-  const closet = TOP_FLOOR.closet;
-  [g.x, g.y] = [closet.x - 1, closet.y];
-  act(g, { type: 'ability', id: 'push:closet' });
-  assert.deepEqual(labels(g), [TEXT.ability.ways.e, TEXT.ability.ways.s, TEXT.menu.back]);
-  choose(g, TEXT.ability.ways.e);
-  assert.deepEqual([room.closet.x, room.closet.y, g.x, g.y], [closet.x + 1, closet.y, closet.x, closet.y]);
+  setFurniture(room, { chest: TOP_FLOOR.chest });
+  [g.x, g.y] = [closet.x, closet.y + 1];
+  assert.deepEqual(ids(), ['pull:closet']);
+  act(g, { type: 'ability', id: 'pull:closet' });
+  assert.deepEqual([room.closet.x, room.closet.y, g.x, g.y], [closet.x, closet.y + 1, closet.x, closet.y + 2]);
   assert.equal(at(closet.x, closet.y), 'floor');
-  assert.equal(at(closet.x + 1, closet.y), 'closet');
-  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.closet));
-  act(g, { type: 'move', dir: 'e' });
+  assert.equal(at(closet.x, closet.y + 1), 'closet');
+  assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.closet));
+  act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).event.id, 'closet');
   act(g, { type: 'back' });
-  // however they are pushed and pulled, neither ends up in a wall, in the hole, or on the other
+  // however they are pushed and pulled, neither ends up in a wall, in the hole, or on the
+  // other, and neither ever goes to a side of where you stand
   const walls = room.t.filter((c) => c === 'wall').length;
   let seed = 11;
-  const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  // (its high bits: the low ones of such a generator go round in fours)
+  const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  let moved = 0;
   for (let k = 0; k < 400; k++) {
     const what = ['chest', 'closet'][rand(2)];
     const box = room[what];
@@ -855,11 +855,16 @@ test('push and pull the chest and the closet: which way, after you choose; you s
     if (!['floor'].includes(at(box.x + dx, box.y + dy))) continue;
     [g.x, g.y] = [box.x + dx, box.y + dy];
     g.energy = CONFIG.energy.max;
-    act(g, { type: 'ability', id: `${['push', 'pull'][rand(2)]}:${what}` });
-    if (view(g).event?.id !== 'shove') continue;
-    const ways = labels(g).slice(0, -1);
-    if (ways.length) choose(g, ways[rand(ways.length)]);
-    else act(g, { type: 'back' });
+    const mode = ['push', 'pull'][rand(2)];
+    const was = { x: box.x, y: box.y };
+    act(g, { type: 'ability', id: `${mode}:${what}` });
+    assert.equal(view(g).event, null);
+    if (box.x !== was.x || box.y !== was.y) {
+      moved++;
+      // one square, along the line you stood on: away from you, or after you
+      const step = mode === 'push' ? [0 - dx, 0 - dy] : [dx, dy];
+      assert.deepEqual([box.x - was.x, box.y - was.y], step, `${mode}: straight`);
+    }
     assert.equal(room.t.filter((c) => c === 'wall').length, walls, 'the walls are whole');
     assert.equal(at(h.x, h.y), 'hole');
     assert.equal(at(room.chest.x, room.chest.y), 'chest');
@@ -867,6 +872,7 @@ test('push and pull the chest and the closet: which way, after you choose; you s
     assert.equal(room.t.filter((c) => c === 'chest' || c === 'closet').length, 2);
     assert.notEqual(at(g.x, g.y), 'wall');
   }
+  assert.ok(moved > 30, `and they do move (${moved})`);
 });
 
 test('pushing and pulling take energy, hidden: spent, it won’t move; it comes back with time and sleep', () => {
@@ -875,27 +881,26 @@ test('pushing and pulling take energy, hidden: spent, it won’t move; it comes 
   const { max, shove, back } = CONFIG.energy;
   assert.equal(g.energy, max);
   assert.ok(!JSON.stringify(view(g)).includes('energy'), 'never shown');
-  // back and forth along the top row until there is too little left
-  const push = (way) => { act(g, { type: 'ability', id: 'push:chest' }); choose(g, way); };
-  [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
-  push(TEXT.ability.ways.s); // chest (5, 2), you (5, 1)
-  let moves = 1;
-  while (g.energy >= shove) {
-    push(TEXT.ability.ways.s);
+  // pulled down the right side and pushed back up it, until there is too little left
+  [g.x, g.y] = [TOP_FLOOR.chest.x, TOP_FLOOR.chest.y + 1];
+  let moves = 0;
+  for (const mode of ['pull', 'pull', 'pull', 'push']) {
+    if (g.energy < shove) break;
+    act(g, { type: 'ability', id: `${mode}:chest` });
     moves++;
   }
   assert.equal(moves, Math.floor(max / shove));
+  assert.ok(g.energy < shove);
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 3, 5, 4]);
   const was = [room.chest.x, room.chest.y, g.x, g.y, g.turn];
-  act(g, { type: 'ability', id: 'pull:chest' });
-  choose(g, TEXT.ability.ways.n);
+  act(g, { type: 'ability', id: 'push:chest' });
   assert.equal(g.log.at(-1).text, TEXT.log.spent);
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y, g.turn], was, 'nothing moves, no turn');
   // it comes back, one every `back` turns
   for (let k = 0; k < back * shove; k++) act(g, { type: 'wait' });
   assert.ok(g.energy >= shove);
-  act(g, { type: 'ability', id: 'pull:chest' });
-  choose(g, TEXT.ability.ways.n);
-  assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.chest));
+  act(g, { type: 'ability', id: 'push:chest' });
+  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
   // all of it, when you die and wake
   g.energy = 0;
   putToad(g, g.x - 1, g.y);

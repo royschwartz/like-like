@@ -1197,17 +1197,17 @@ function climbRope(g, ev) {
 }
 
 // ---- pushing and pulling (esoteric, November 28) -----------------------------------------
-// "you can also pull and push objects like the chest. push which way, pull which way, after you
-// select". Beside a thing that moves, straight on (not from a corner), `*` offers push and pull;
-// then a page of which way. Pushing moves it one square away from you or to either side, and
-// you step into the square it was in ("when you push you move into the space the object was
-// in", December 3). Pulling, you step back or to either side and it comes after you, one square
-// the same way. It goes only onto open ground with nothing on it: never into a wall, and never
-// down the hole ("they are too large to be pushed down the hole"). The chest and the closet
-// both move, "with effort": each push or pull spends energy, a hidden stat, which comes back
-// with time and sleep (CONFIG.energy; "which differs from tiredness which is more clock based").
-
-const WAYS = ['n', 'e', 's', 'w'];
+// "you can also pull and push objects like the chest". Beside a thing that moves, straight on
+// (not from a corner), you can push it and pull it, only the way you stand to it ("you should
+// only be able to push pull things in the direction you are", December 3; until then also to
+// either side, from a page of which way). Pushing moves it one square straight away from you,
+// and you step into the square it was in ("when you push you move into the space the object
+// was in"). Pulling, you step straight back and it comes after you, into the square you were
+// in. It goes only onto open ground with nothing on it: never into a wall, and never down the
+// hole ("they are too large to be pushed down the hole"). Each is offered only while it can
+// go. The chest and the closet both move, "with effort": each push or pull spends energy, a
+// hidden stat, which comes back with time and sleep (CONFIG.energy; "which differs from
+// tiredness which is more clock based").
 
 // The things that move beside you, straight on: [{ what, x, y }]. And the one of a kind
 // (`what`: 'chest', 'closet'), or null: between the two, each is its own push and pull.
@@ -1224,37 +1224,32 @@ function openForThing(g, room, x, y, you = false) {
   return !(toadAt(room, x, y) || motherAt(room, x, y) || looseAt(room, x, y) || corpseAt(room, x, y));
 }
 
-// Where a push or a pull that way would take it, and you: null if it can't go that way.
-function shovePlan(g, mode, way, what) {
+// Where a push or a pull would take it, and you: null if it can't go. Always the way you
+// stand to it: a push straight away from you, a pull straight back toward you.
+function shovePlan(g, mode, what) {
   const room = currentRoom(g);
   const thing = movableBeside(g, what);
   if (!thing) return null;
-  const [dx, dy] = STEP[way];
-  const away = dx * (thing.x - g.x) + dy * (thing.y - g.y); // 1 away, 0 to the side, -1 toward
-  const to = { x: thing.x + dx, y: thing.y + dy };
+  const [dx, dy] = [thing.x - g.x, thing.y - g.y];
   if (mode === 'push') {
     // you step into its square as it goes
-    if (away < 0 || !openForThing(g, room, to.x, to.y)) return null;
+    const to = { x: thing.x + dx, y: thing.y + dy };
+    if (!openForThing(g, room, to.x, to.y)) return null;
     return { thing, to, you: { x: thing.x, y: thing.y } };
   }
-  if (away > 0) return null;
-  const you = { x: g.x + dx, y: g.y + dy };
-  const { idx } = terrainGrid(room.t);
+  const you = { x: g.x - dx, y: g.y - dy };
+  const { idx, size } = terrainGrid(room.t);
+  if (you.x < 0 || you.y < 0 || you.x >= size || you.y >= size) return null;
   const ground = room.t[idx(you.x, you.y)];
   if (!walkable(ground) || ground === 'stairs' || ground === 'door' || ground === 'golddoor') return null;
   if (toadAt(room, you.x, you.y) || motherAt(room, you.x, you.y)) return null;
+  const to = { x: g.x, y: g.y };
   if (!openForThing(g, room, to.x, to.y, true)) return null;
   return { thing, to, you };
 }
 
-function openShove(g, mode, what, ev) {
-  if (!movableBeside(g, what)) return;
-  const lines = [mode === 'push' ? TEXT.ability.pushWhich : TEXT.ability.pullWhich];
-  openEvent(g, { id: 'shove', mode, what, passages: paragraphs(lines) }, ev);
-}
-
-function shove(g, mode, way, what, ev) {
-  const plan = shovePlan(g, mode, way, what);
+function shove(g, mode, what, ev) {
+  const plan = shovePlan(g, mode, what);
   if (!plan) return;
   // "with effort": too little energy left, and it doesn't move
   if ((g.energy ?? CONFIG.energy.max) < CONFIG.energy.shove) return say(g, TEXT.log.spent, 'plain');
@@ -1662,8 +1657,10 @@ function variableIds(g) {
   if (canLightTorch(g)) ids.push('light');
   // the rope is tied only at the hole, on its page, since December 3 ("you can no longer tie
   // the rope to items, when there's chance to use it you'll see")
-  // each thing that moves, straight beside you
-  for (const thing of movablesBeside(g)) ids.push(`push:${thing.what}`, `pull:${thing.what}`);
+  // each thing that moves, straight beside you, each way it can go now
+  for (const thing of movablesBeside(g)) {
+    for (const mode of ['push', 'pull']) if (shovePlan(g, mode, thing.what)) ids.push(`${mode}:${thing.what}`);
+  }
   // no rest (December 3: "there's no more rest ability")
   if (!awakeInSight(g) && g.knowsWorms && canDig(g)) ids.push('dig');
   return ids;
@@ -1675,6 +1672,9 @@ function abilityIds(g, shortcutsOnly = false) {
   if (g.edition === 'esoteric') {
     const ids = variableIds(g);
     if (shortcutsOnly) return ids.slice(0, 2);
+    // sense, always, first in the list; on the map it has a place of its own, at the start
+    // of wait's line (the view's `sense`), so it is not one of the two beside it
+    ids.unshift('sense');
     if (g.knowsImbue) ids.push('imbue');
     if (g.items.length) ids.push('throw');
     ids.push('wait');
@@ -1703,11 +1703,11 @@ function abilityLabel(id) {
 
 function runAbility(g, id, ev) {
   const [verb, what] = String(id ?? '').split(':');
-  if (verb === 'push' || verb === 'pull') return openShove(g, verb, what, ev);
+  if (verb === 'push' || verb === 'pull') return shove(g, verb, what, ev);
   switch (id) {
     case 'stairs': return descend(g, ev);
     case 'corpse': return openMenu(g, 'corpse');
-    case 'sense': return sense(g, ev);
+    case 'sense': return g.edition === 'esoteric' ? senseRoom(g, ev) : sense(g, ev);
     case 'wait': return wait(g, ev);
     case 'rest': return rest(g, ev);
     case 'dig': return dig(g, ev);
@@ -1724,6 +1724,122 @@ function runAbility(g, id, ev) {
       return openEvent(g, { id: 'imbue', passages: paragraphs(lines) }, ev);
     }
   }
+}
+
+// ---- sense (December 3) ----------------------------------------------------------
+// "I want to have a sense ability that opens up a subpage when you use it": a page of four
+// paragraphs, "sight / sounds / smell / feel of air", read from the room as it is now and
+// from where you stand, never kept. Each sentence belongs to something, and is on the page
+// while that is so: the room itself (what it is made of, its silence, its smell, its air),
+// something in it (its light, the things that stand in it, its hole, its grass), or something
+// that carries in from next door (a sound and moving air, with their side; smells, with
+// none). A sentence he has not written yet, a slot in text.js, is left off the page, and so
+// is a paragraph with nothing in it ("build it how you can we'll fill in as it goes").
+
+// The things that stand in a room, in the order of his "a bed, closet, and chest".
+const SENSE_THINGS = ['bed', 'closet', 'chest', 'statue'];
+
+// His "room/passage": a room whose open ground is one square wide all along, nowhere two
+// squares across both ways, is a passage. The tiled room at the top is the chamber.
+function spaceOf(room) {
+  if (room.style === 'tiled') return 'chamber';
+  const { size, idx } = terrainGrid(room.t);
+  const open = (x, y) => room.t[idx(x, y)] !== 'wall' && room.t[idx(x, y)] !== 'void';
+  for (let y = 1; y + 1 < size - 1; y++) {
+    for (let x = 1; x + 1 < size - 1; x++) {
+      if (open(x, y) && open(x + 1, y) && open(x, y + 1) && open(x + 1, y + 1)) return 'room';
+    }
+  }
+  return 'passage';
+}
+
+// How lit a room is by its own light, whatever you carry: 'lit' ("well lit") when the
+// lanterns on its walls light most of its open ground; without them, 'dim' by what its
+// grass, its passageways and what glows in it light, or 'dark' when that is hardly any
+// (CONFIG.sense).
+function lightOf(room) {
+  const { size, idx } = terrainGrid(room.t);
+  const lamps = light(room.t, (room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: CONFIG.light.lantern })), size);
+  const any = roomLight(room);
+  let open = 0;
+  let bright = 0;
+  let faint = 0;
+  for (let y = 1; y < size - 1; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      if (room.t[idx(x, y)] === 'wall' || room.t[idx(x, y)] === 'void') continue;
+      open++;
+      if (lamps[idx(x, y)]) bright++;
+      if (any[idx(x, y)]) faint++;
+    }
+  }
+  if (open && bright / open >= CONFIG.sense.wellLit) return 'lit';
+  return open && faint / open > CONFIG.sense.dark ? 'dim' : 'dark';
+}
+
+// His "corner/center": where the grass you see is, by its middle: nearer a corner of the room
+// than the room's middle, the corner.
+function grassWhere(room, cells) {
+  const { size } = terrainGrid(room.t);
+  const mx = cells.reduce((s, i) => s + (i % size), 0) / cells.length;
+  const my = cells.reduce((s, i) => s + Math.floor(i / size), 0) / cells.length;
+  const mid = (size - 1) / 2;
+  const toMiddle = Math.hypot(mx - mid, my - mid);
+  const toCorner = Math.min(...[1, size - 2].flatMap((cx) => [1, size - 2].map((cy) => Math.hypot(mx - cx, my - cy))));
+  return toCorner < toMiddle ? 'corner' : 'center';
+}
+
+// The four paragraphs of the room you are in, as it is now: each a list of sentences, in
+// order, slots and all (sensePage leaves those off).
+function senseParts(g) {
+  const S = TEXT.sense;
+  const room = currentRoom(g);
+  const { idx } = terrainGrid(room.t);
+  const { vis, shown } = sight(g);
+  const sees = (p) => !!p && (shown[idx(p.x, p.y)] || vis[idx(p.x, p.y)]);
+  const space = S.space[spaceOf(room)];
+  const light = lightOf(room);
+  // never more than the map shows from where you stand
+  const names = SENSE_THINGS.filter((what) => sees(room[what])).map((what) => TEXT.readout.title[what] ?? TEXT.readout.who[what]);
+  const grass = room.t.map((c, i) => (c === 'grass' && shown[i] ? i : -1)).filter((i) => i >= 0);
+  const seesSight = [
+    light === 'lit' ? S.lit(space) : S[light],
+    room.style === 'tiled' ? S.tiled : S.rock(space),
+    names.length ? S.contains(S.list(names)) : null,
+    sees(room.hole) ? S.hole : null,
+    sees(room.hole) && room.hole.rope === 'down' ? S.holeRope : null,
+    (room.holesAbove ?? []).some(sees) ? S.holeAbove : null,
+    grass.length ? S.grass(S.where[grassWhere(room, grass)]) : null,
+    room.toad && vis[idx(room.toad.x, room.toad.y)] ? S.seen.toad : null,
+    room.mother && vis[idx(room.mother.x, room.mother.y)] ? S.seen.mother : null,
+  ];
+  // The room's own, and what carries into it. Which sounds, smells and air carry into a room,
+  // and from which side, is set where the floor is made (room.sense), until what makes them
+  // is in the game ("at some point in the dungeon there will be a vent and air flows from
+  // room to room").
+  const { id, rumble, faint, breeze } = room.sense ?? {};
+  const own = S.room[id] ?? (room.style === 'tiled' ? S.room.top : S.room.cave);
+  return {
+    sight: seesSight,
+    sounds: rumble ? [S.rumble(S.side[rumble])] : [own.silence],
+    smell: [own.smell, faint ? S.faint : null],
+    air: [own.air, breeze ? S.breeze(S.side[breeze]) : null],
+  };
+}
+
+// The page: a paragraph for each sense that has something written, its sentences together
+// with full stops between them and none at the end.
+function sensePage(g) {
+  const parts = senseParts(g);
+  return ['sight', 'sounds', 'smell', 'air']
+    .map((k) => parts[k].filter((s) => s && !isSlot(s)).join('. '))
+    .filter(Boolean);
+}
+
+// Sensing: a turn, quietly, then the page, unless the turn killed you or brought a memory.
+function senseRoom(g, ev) {
+  const r = endTurn(g, ev, null, false);
+  if (r.died || g.event) return;
+  openEvent(g, { id: 'sense', passages: paragraphs(sensePage(g)) }, ev);
 }
 
 // ---- the bust of DEE -----------------------------------------------------------
@@ -2993,10 +3109,6 @@ function eventOptions(g) {
     // with a rope, you climb down in place of jumping (December 3)
     list.push(ropeWay(g) ? { label: TEXT.hole.climb, kind: 'action', run: 'climbHole' } : { label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
   }
-  if (e.id === 'shove') {
-    // which way it can go, of the four
-    for (const way of WAYS) if (shovePlan(g, e.mode, way, e.what)) list.push({ label: TEXT.ability.ways[way], kind: 'action', run: 'shoveWay', arg: way });
-  }
   if (e.id === 'throw') {
     g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'aim', arg: i }));
   }
@@ -3141,10 +3253,6 @@ function eventChoose(g, i, ev) {
     }
     case 'takeRope':
       takeRope(g);
-      break;
-    case 'shoveWay':
-      g.event = null;
-      shove(g, e.mode, o.arg, e.what, ev);
       break;
     case 'jumpHole':
       g.event = null;
@@ -3868,6 +3976,8 @@ export function view(g) {
     abilities: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event
       ? abilityIds(g, true).map((id) => ({ id, label: abilityLabel(id) }))
       : [],
+    // sense, always offered on the map, at the start of wait's line (December 3)
+    sense: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event ? { id: 'sense', label: abilityLabel('sense') } : null,
     menu,
     inv,
     event,

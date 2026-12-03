@@ -45,6 +45,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const controls = $('controls');
   const btnContext = $('btn-context');
   const btnSecondary = $('btn-secondary');
+  const btnSense = $('btn-sense'); // the main game's page only
   const btnMemories = $('btn-memories');
   const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
   const statRow = $('stats');
@@ -1013,6 +1014,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
     if (!esoteric) centreInk(btnWait);
     const shortcuts = view.abilities || [];
+    // sense, always offered on the map, first on wait's line (December 3)
+    if (btnSense) {
+      btnSense.hidden = !view.sense;
+      setText(btnSense, view.sense?.label ?? '');
+    }
     const ctx = btnSecondary && !view.inv ? shortcuts[0] || {} : shortcuts[0] || view.context || {};
     if (btnSecondary) {
       btnSecondary.hidden = !shortcuts[1];
@@ -1040,8 +1046,10 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       below.style.removeProperty('--row-fit');
       const gap = (el) => parseFloat(win.getComputedStyle(el).columnGap) || 0;
       const apart = gap(below);
-      const free = top.clientWidth - btnWait.offsetWidth - menuButtons.act.offsetWidth - gap(top);
       const width = (b) => (b.hidden ? 0 : b.getBoundingClientRect().width);
+      // sense is on that line already, as far from the next as they are from each other
+      const sense = btnSense && !btnSense.hidden ? width(btnSense) + apart : 0;
+      const free = top.clientWidth - btnWait.offsetWidth - menuButtons.act.offsetWidth - gap(top) - sense;
       let up = 0;
       if (!view.inv && ctx.label && width(btnContext) + apart <= free) {
         up = !btnSecondary.hidden && width(btnContext) + width(btnSecondary) + 2 * apart <= free ? 2 : 1;

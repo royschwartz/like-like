@@ -17,8 +17,9 @@ export const TEXT = {
     climb: 'climb down',
     jump: 'jump into the hole',
     // HIS (December 3): "you should have the option to tie the rope when you go to the hole,
-    // should not be specified what you tied it to"
-    tie: 'tie the rope',
+    // should not be specified what you tied it to"; then, the same day, "with the cave and the
+    // rope it should be 'secure and drop the rope'" (it was "tie the rope").
+    tie: 'secure and drop the rope',
   },
 
   // HIS (November 28). Abilities by what's beside you: "you will get a tie rope to x option in
@@ -33,6 +34,8 @@ export const TEXT = {
     light: 'light torch',
     push: (name) => `push ${name}`,
     pull: (name) => `pull ${name}`,
+    // Not used since December 3 ("you should only be able to push pull things in the direction
+    // you are"): there is one way, so no page asks which.
     pushWhich: 'push which way',
     pullWhich: 'pull which way',
     ways: { n: 'up', e: 'right', s: 'down', w: 'left' },
@@ -463,6 +466,60 @@ export const TEXT = {
     'the ground struggles gently beneath your feet',
     'worms are down there you think',
   ],
+
+  // HIS (December 3). Sense: "I want to have a sense ability that opens up a subpage when you
+  // use it", a page of four paragraphs, "sight / sounds / smell / feel of air", as he wrote
+  // them for the top chamber and for the room below it. "this is just the format", "build it
+  // how you can we'll fill in as it goes": each sentence belongs to something (the room, a
+  // thing in it, or what carries in from next door) and is on the page while that is so. A
+  // sentence that is still a slot here is left off the page, never shown, so his two pages
+  // read as he wrote them and the rest waits for him. His slashes change with the room ("yes
+  // the slashes change"): {space} is chamber, room or passage; {where}, corner or center.
+  sense: {
+    // sight, in this order: its light, what it is made of, what stands in it, its ground
+    lit: (space) => `the ${space} is well lit`,
+    dim: '[the light, dim]',
+    dark: '[the light, dark]',
+    rock: (space) => `the ${space} seems blasted out of rock. the walls and floor are uninteresting`,
+    tiled: '[what the top chamber is made of]',
+    contains: (list) => `it contains a ${list}`,
+    // only puts the names together, as his "a bed, closet, and chest"
+    list: (names) => (names.length > 2 ? [names.slice(0, -1).join(', '), names.at(-1)].join(', and ') : names.join(' and ')),
+    hole: 'there is a gaping hole in the floor large enough for you to fit through',
+    holeRope: '[the rope down the hole]',
+    holeAbove: '[the hole above you]',
+    grass: (where) => `a patch of grass grows in the ${where}`,
+    space: { chamber: 'chamber', room: 'room', passage: 'passage' },
+    where: { corner: 'corner', center: 'center' },
+    // [...]: the living, when you see them: each a sentence of its own, his to write
+    seen: { toad: '[the toad, seen]', mother: '[the cloaked woman, seen]' },
+    // what carries in from next door: a sound, with its side; smells, with none ("perhaps
+    // it's not important which direction the smell is coming from , breeze is going to
+    // determine that"); moving air, with its side
+    rumble: (side) => `to the ${side} you hear an undulating rumble`,
+    faint: 'there are other smells too, but they are faint',
+    breeze: (side) => `a breeze comes from the ${side}`,
+    // HIS: west, east. PLAIN: north, south.
+    side: { n: 'north', e: 'east', s: 'south', w: 'west' },
+    // each room's own: its silence, said when no sound reaches you; its smell; its air.
+    // HIS: the top chamber's three, and the first room's smell and air ("the air is a fresh"
+    // is as he typed it). [...]: the rest, his to write. `cave` is any other room below.
+    room: {
+      top: {
+        silence: 'the silence is heavy in this room',
+        smell: 'the smell is one of an inhabited room. people leave trails of themselves',
+        air: 'the air is warm, thick, and uncomfortable',
+      },
+      first: {
+        silence: '[the first room, no sound]',
+        smell: 'the smell is sweet and alive',
+        air: 'the air is a fresh',
+      },
+      mother: { silence: '[her room, its sounds]', smell: '[her room, its smell]', air: '[her room, its air]' },
+      toad: { silence: '[the toad’s room, its sounds]', smell: '[the toad’s room, its smell]', air: '[the toad’s room, its air]' },
+      cave: { silence: '[a room below, its sounds]', smell: '[a room below, its smell]', air: '[a room below, its air]' },
+    },
+  },
 
   // HIS. Inspecting the grass you stand in (esoteric), by its kind (November 20). The first
   // room's grass glows; the toad's room's is purple-green, with worms underneath. "gained"
