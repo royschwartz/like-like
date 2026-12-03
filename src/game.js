@@ -2300,7 +2300,8 @@ function statueOptions(g) {
   switch (g.event.stage) {
     case 'approach':
       // touching and inspecting say more on the same page; talking still does nothing
-      return [action(t.touch, 'touch'), action(t.inspect, 'inspectStatue'), action(t.talk, 'back'), action(t.offer, 'offer'), BACK];
+      // no talking to it: "[talk to it] (remove this option)" (December 2)
+      return [action(t.touch, 'touch'), action(t.inspect, 'inspectStatue'), action(t.offer, 'offer'), BACK];
     case 'offering':
       return carriedChoices(g, 'place');
     case 'questions':

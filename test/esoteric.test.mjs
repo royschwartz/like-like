@@ -406,7 +406,7 @@ function besideEncounter(kind) {
 test('holding on the toad or the statue observes it; one tap from across the room walks into its event', () => {
   for (const [kind, seed, firstLine] of [
     ['toad', 3, 'the giant toad sleeps ruefully'],
-    ['statue', 12, 'you pause next to the statue'],
+    ['statue', 12, 'a wild man with open arms'],
   ]) {
     const g = newGame({ edition: 'esoteric', seed });
     for (const dir of ['n', 'e', 'e', 'e']) act(g, { type: 'move', dir });
@@ -699,18 +699,19 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
 
     const damage = playerDamage(g);
     const turn = g.turn;
-    const approach = ['touch the statue', 'inspect the statue', 'talk to it', 'place an item in its arms', 'back'];
-    for (const choice of ['talk to it', 'back']) {
+    // "[talk to it] (remove this option)" (December 2)
+    const approach = ['touch the statue', 'inspect the statue', 'place an item in its arms', 'back'];
+    for (const choice of ['back', 'back']) {
       bump();
-      assert.deepEqual(eventLines(g), ['you pause next to the statue', 'a wild man with outstretched arms', 'the granite eyes blaze with passion and discontent']);
+      assert.deepEqual(eventLines(g), ['a wild man with open arms', 'his granite eyes blaze with passion and discontent']);
       assert.deepEqual(eventLabels(g), approach);
       assert.ok(view(g).event.options.every((o) => !o.said));
       // touching and inspecting say more, each sentence a paragraph, and keep the choices
       chooseLabel(g, 'touch the statue');
-      assert.deepEqual(eventLines(g), ['it is surprisingly warm', 'you feel slightly different after touching it']);
+      assert.deepEqual(eventLines(g), ['it is surprisingly warm']);
       assert.deepEqual(eventLabels(g), approach);
       chooseLabel(g, 'inspect the statue');
-      assert.deepEqual(eventLines(g), ['there is an engraving near the bottom', 'a streak of flame runs cross the base', 'it moves as the stone is still']);
+      assert.deepEqual(eventLines(g), ['there is an engraving near the bottom, a streak of flame running cross the base', 'it moves as the stone is still']);
       assert.deepEqual(eventLabels(g), approach);
       chooseLabel(g, choice);
       assert.equal(view(g).event, null);

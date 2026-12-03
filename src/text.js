@@ -276,11 +276,15 @@ export const TEXT = {
   // HIS. Walking up to the statue, and touching and inspecting it (November 23): "in general
   // lines should be broken apart", so each sentence is a paragraph of its own.
   statueEsoteric: {
-    opening: ['you pause next to the statue', 'a wild man with outstretched arms', 'the granite eyes blaze with passion and discontent'],
+    // HIS rewrite (December 2): the opening, the engraving and the warmth, each sentence a
+    // paragraph (decision 406). "you pause next to the statue" and "you feel slightly
+    // different after touching it" are not in it. talk, "[talk to it] (remove this option)",
+    // is not a choice now; kept for him to place.
+    opening: ['a wild man with open arms', 'his granite eyes blaze with passion and discontent'],
     touch: 'touch the statue',
-    warm: ['it is surprisingly warm', 'you feel slightly different after touching it'],
+    warm: ['it is surprisingly warm'],
     inspect: 'inspect the statue',
-    engraving: ['there is an engraving near the bottom', 'a streak of flame runs cross the base', 'it moves as the stone is still'],
+    engraving: ['there is an engraving near the bottom, a streak of flame running cross the base', 'it moves as the stone is still'],
     talk: 'talk to it',
     offer: 'place an item in its arms',
     glow: (name, plural) => `the ${name} ${plural ? 'glow' : 'glows'} and the statue emits a low hum`,
