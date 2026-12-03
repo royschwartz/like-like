@@ -852,6 +852,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         if (l.look) el.classList.add(l.look); // the title's: name, version, instructions
         // where a thing you carry is, in brackets (December 1: "sneakers [worn]")
         el.textContent = l.bracket ? `[${words(l.text)}]` : words(l.text);
+        if (l.heading) el.classList.add('heading'); // what brought a memory, over it
+        // "you gain a new memory": its underlined word opens the memory's page (data-memory)
+        if (l.link?.memory) linkGained(el, { name: l.link.name, memory: l.link.memory });
         if (l.song) {
           if (!verse) {
             verse = doc.createElement('div');
@@ -1191,7 +1194,8 @@ function linkGained(el, link) {
   const button = el.ownerDocument.createElement('button');
   button.type = 'button';
   button.className = 'gained';
-  button.dataset.item = link.key;
+  if (link.memory) button.dataset.memory = link.memory;
+  else button.dataset.item = link.key;
   button.textContent = name;
   el.replaceChildren(text.slice(0, at), button, text.slice(at + name.length));
   return button;

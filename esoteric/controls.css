@@ -51,7 +51,8 @@
 /* A gained item's name in the log is underlined, as a submenu's title is, and opens its page
    ("objects that you gain that are noted in the status should be underlined", November 23).
    Once you no longer have it, it is plain words. */
-#log .gained {
+#log .gained,
+#event .gained {
   all: unset;
   text-decoration: underline;
   text-decoration-thickness: .09em;
@@ -450,7 +451,8 @@
 }
 /* A thing you walk into titles its page with its name, in capitals, underlined (December 1:
    "for chest CHEST underlined, STATUE statue underlined"; game.js puts the capitals in). */
-#event .ev-line.title {
+#event .ev-line.title,
+#event .ev-line.heading {
   text-decoration: underline;
   text-decoration-thickness: .09em;
   text-underline-offset: .22em;

@@ -94,16 +94,18 @@ test('an automatic memory closes to play; reading it from the list returns there
   const g = start();
   g.recall = { id: 'worms', turn: g.turn + 1 };
   act(g, { type: 'wait' });
-  assert.deepEqual(lines(g), TEXT.memories.worms);
+  // what brought it is noted over it (December 3)
+  const page = [TEXT.thing.worms, ...TEXT.memories.worms];
+  assert.deepEqual(lines(g), page);
   back(g);
   assert.equal(g.event, null);
   const { turn, log } = view(g);
   menu(g, 'memories');
   assert.deepEqual(lines(g), ['memories']);
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.memory, TEXT.menu.back]);
+  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.worms, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.id, 'memory');
-  assert.deepEqual(lines(g), TEXT.memories.worms);
+  assert.deepEqual(lines(g), page);
   menu(g, 'sys');
   act(g, { type: 'choose', index: 1 });
   back(g);
@@ -276,27 +278,25 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   const options = () => view(g).event.options.map((o) => [o.label, o.kind]);
   // items are things listed, not choices; back is a choice
   assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
-  // the dagger's page: its name and how it is; inspect, throw, drop, back. With nowhere to
-  // put it away, it stays in your hands: no unequip (December 1)
+  // the dagger's page: its name, how it is and what it is, at once; throw, drop, back, and
+  // no inspect (December 3: "we are going to remove inspect option for items, they
+  // automatically get inspected"). With nowhere to put it away, it stays in your hands: no
+  // unequip (December 1)
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event.id, 'item');
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand]);
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand, TEXT.slot.dagger]);
   assert.equal(view(g).event.lines[1].bracket, true, 'in brackets: [held]');
   const labels = () => view(g).event.options.map((o) => o.label);
-  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
+  assert.deepEqual(labels(), [TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.ok(view(g).event.options.every((o) => o.kind !== 'item'), 'all choices');
-  act(g, { type: 'choose', index: 0 }); // inspect: what it is, under it
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand, TEXT.slot.dagger]);
-  // back to the inventory, on the dagger; the worms cannot be held; inspecting them starts
-  // their memory on its way back, and only then
+  // back to the inventory, on the dagger; the worms cannot be held; opening their page
+  // inspects them, which starts their memory on its way back, and only then
   back(g);
   assert.equal(view(g).event.id, 'inventory');
   assert.equal(view(g).event.cursor, 0);
-  act(g, { type: 'choose', index: 1 });
-  assert.deepEqual(lines(g), [TEXT.thing.worms]);
-  assert.deepEqual(labels(), [TEXT.context.inspect, TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.equal(g.recall, null);
-  act(g, { type: 'choose', index: 0 });
+  act(g, { type: 'choose', index: 1 });
+  assert.deepEqual(labels(), [TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.deepEqual(lines(g), [TEXT.thing.worms, TEXT.slot.worms]);
   assert.equal(g.inspected.worms, true);
   assert.equal(g.recall?.id, 'worms', 'their memory is on its way back');

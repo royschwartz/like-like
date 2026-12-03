@@ -135,29 +135,55 @@ export const TEXT = {
     // pockets) / shirt (with pockets) / sneakers". [...]: the shirt with pockets, his to name
     // apart from the plain one.
     shirt: 'shirt', belt: 'belt + holster', pants: 'pants', pocketShirt: '[shirt with pockets]', sneakers: 'sneakers',
+    // HIS (December 3): the stained shirt, "a non-generic one", touched: it holds a memory.
+    // He calls it "shirt" ("shirt - stained in several places. pocket over the heart").
+    stainedShirt: 'shirt',
   },
 
-  // What inspect says about an item. [...]: his to write. HIS: the worms.
-  // CLAUDE'S (December 3), at his asking: "can you create descriptions for all generic items
-  // in the game". The dagger to the sneakers, and what is added when a thing is diminished or
-  // ruined (December 2: "the description will feature more info"). Each says plainly what the
-  // thing does (CONFIG.carry, CONFIG.wears). Stand-ins, his to change.
+  // What an item is, on its page (inspect, in the archived original). [...]: his to write.
+  // HIS: the worms.
+  // HIS (December 3), after Claude's first tries: the dagger, the wooden spear, the torch, the
+  // rope ("x yards", x its length), the pants, the sneakers, and the stained shirt.
+  // "these are the kinds of descriptions I want, write this into principle, you can kind of
+  // follow from them" (design principle 18): a few plain words on what you would see, with
+  // what it fits or holds, never what it does for you ("none of this is listed though").
+  // CLAUDE'S, following his, stand-ins his to change ("variations you know", "of generic
+  // items"): the plain shirt, the shirt with pockets, the belt + holster, and what is added
+  // when a thing is diminished or ruined (December 2: "the description will feature more info").
   slot: {
     sword: '[sword]',
-    dagger: 'a short blade, its grip wrapped in old cord. it fits a holster',
-    diminished: "it has taken some knocks and won't hit as hard as it did",
-    ruined: "it is close to falling apart and hits half as hard. it can't get much worse",
-    spear: 'a long shaft of pale wood, sharpened to a point. too long for a holster',
-    torch: 'a stick with oily rags bound round one end. it takes a flame from a lantern',
-    rope: 'a coil of rough rope. tie it to something solid and you can climb back up',
-    shirt: 'a plain shirt, worn soft. it fits you',
-    belt: 'a belt with a holster at the hip. it holds a dagger or a torch, not a spear',
-    pants: 'heavy pants with two deep pockets, each for a small thing or a few tiny ones',
-    pocketShirt: 'a shirt with one pocket over the heart, for a small thing or a few tiny ones',
-    sneakers: "soft-soled sneakers. you'd land better in these, if you had to jump",
+    dagger: 'a nondescript short blade. fits a holster',
+    diminished: 'nicked and worn',
+    ruined: 'cracked, close to falling apart',
+    spear: 'a shaft of pale wood, crudely sharpened. too long for a holster',
+    torch: 'a stick bound with oily rags at the end',
+    rope: (yards) => `${yards} yards`,
+    shirt: 'plain, worn soft',
+    belt: 'worn leather. holster at the hip',
+    pants: '3 pockets',
+    pocketShirt: 'faded. pocket at the chest',
+    stainedShirt: 'stained in several places. pocket over the heart',
+    sneakers: 'thick soled',
     key: '[golden key, description]',
     worms: 'the worms look normal, but you cannot help but imagine them as limbless people',
   },
+
+  // HIS (December 3): how far a torch has burned, after what it is: "a stick bound with oily
+  // rags at the end [half-gone/almost used up]". [...]: burned out, his to write.
+  burn: { half: 'half-gone', low: 'almost used up', out: '[used up]' },
+
+  // HIS (December 3): a further detail of a thing, a choice on its page, and what it says:
+  // "> inspect the stains" ("they automatically get inspected but further details can be seen
+  // like this"), on the stained shirt. What it says was "you run your hands over the stains.
+  // blood?", then this, the same day.
+  detail: {
+    stains: { ask: 'inspect the stains', says: 'you run your hands over the stains. a creeping dark embedded between thin lines' },
+  },
+  // HIS (December 3): under a detail that wakes a memory, the first time: "you gain a new
+  // memory [memory is underlined]", "memory underlined brings you to that page". The second
+  // is the word of the first that is underlined, not a line of its own.
+  gainMemory: 'you gain a new memory',
+  gainMemoryWord: 'memory',
 
   // What observe says about a thing you click on. [...]: his to write.
   // One click, one line. A list is what further clicks say, going round.
@@ -464,12 +490,17 @@ export const TEXT = {
   // HIS words (December 1): "jumping down holes can lead you to sprains or breaking bones
   // (afflictions)". Their names on the psyche, under hp: "sprain"; "broken bone" from his
   // "breaking bones". [...]: the lines when they happen and when they heal, his to write.
+  // PLAIN, from his words (December 3): "your feet will just start to bleed and stuff without
+  // them", walking with nothing on your feet. [...]: when they heal, his to write.
   affliction: {
     sprain: 'sprain',
     broken: 'broken bone',
+    feet: 'bleeding feet',
     gotSprain: '[you sprain your ankle]',
     gotBroken: '[you break a bone]',
+    gotFeet: 'your feet start to bleed',
     heals: (name) => `[your ${name} heals]`,
+    healsFeet: '[your feet heal]',
   },
 
   // HIS. Memories, by what wakes them. Each line is a paragraph of the event, as he wrote
@@ -479,6 +510,12 @@ export const TEXT = {
     worms: [
       'memory! you are standing amongst people wearing full bodied suits, all white. you are in a suit yourself. the figure next to you extends his hand, upon which rests a single, normal looking worm',
       '"we have programmed these worms to consume harmful substances that are in the ground, or just about any substance"',
+    ],
+    // HIS (December 3): the stained shirt's, from inspecting its stains. Two paragraphs: the
+    // last line is on its own in his message.
+    shirt: [
+      'in darkness you struggle against someone who is your size. they are pushing you, into walls and through doors. somehow they cannot hurt you. you are in your house, you know. in the kitchen the faintest light reveals a rack of knives. should you put an end to such an inconvenience?',
+      'yes, this was their shirt',
     ],
   },
 
@@ -553,6 +590,8 @@ export const TEXT = {
     // [...]. A thrown weapon worn a step (December 2: "thrown weapons and items don't gone,
     // just go to ruined or diminished"), his to write: its name, and how it is now.
     wears: (name, how) => `[the ${name} is ${how}]`,
+    // [...]. A lit torch burned to its end (December 3), his to write.
+    torchOut: '[the torch burns out]',
     // PLAIN. Putting a thing down where you stand.
     drops: (name) => `you put down the ${name}`,
     // [...]: eating a corpse (esoteric), his to write.

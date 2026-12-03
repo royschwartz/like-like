@@ -444,7 +444,9 @@ function hangLantern(room, odds) {
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1 },
   chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
-  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'] },
+  // `touched`: the clothes that hold a memory, his to write; the stained shirt is the first
+  // (December 3)
+  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'], touched: ['stainedShirt'] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
   // two lanterns on the top wall, either side of the closet, over the bed and the chest's
   // sides of the room (December 2; where, Claude's)
@@ -457,7 +459,8 @@ export const TOP_FLOOR = {
 export function fillCloset(closet, rng) {
   const { most, touched } = CONFIG.wardrobe;
   const items = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => ({ key }));
-  if (items.length && chance(rng, touched)) pick(rng, items).touched = true;
+  // the touched one is one of his own, in the place of one of these
+  if (items.length && chance(rng, touched)) Object.assign(pick(rng, items), { key: pick(rng, TOP_FLOOR.closet.touched), touched: true });
   closet.items = items;
 }
 

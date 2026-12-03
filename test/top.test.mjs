@@ -224,13 +224,14 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   pick('worms');
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand']]);
   assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
-  // pants, two pockets: the worms in one ("certain small objects"), tiny things many to the
-  // other ("many tiny"); never a weapon
+  // pants, three pockets (December 3: "pants - 3 pockets"): the worms in one ("certain small
+  // objects"), tiny things many to each of the others ("many tiny"); never a weapon
+  assert.equal(CONFIG.carry.wear.pants.pockets, 3);
   g.items.push({ key: 'pants', at: 'worn', inHand: false });
   pick('worms');
   assert.equal(at('worms'), 'pocket');
-  for (let k = 0; k < CONFIG.carry.tinyPerPocket + 1; k++) pick('key');
-  assert.equal(has('key').length, CONFIG.carry.tinyPerPocket, 'one pocket of keys, and no more');
+  for (let k = 0; k < 2 * CONFIG.carry.tinyPerPocket + 1; k++) pick('key');
+  assert.equal(has('key').length, 2 * CONFIG.carry.tinyPerPocket, 'two pockets of keys, and no more');
   assert.ok(has('key').every((it) => it.at === 'pocket'));
   pick('torch');
   assert.equal(at('torch'), undefined, 'too big for pockets');
@@ -272,7 +273,8 @@ test('the closet holds none, one or two of his clothes, none twice, now and then
   for (let seed = 1; seed <= 300; seed++) {
     const items = newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
     counts[items.length]++;
-    assert.ok(items.every((it) => TOP_FLOOR.closet.clothes.includes(it.key)));
+    // the touched one is his stained shirt (December 3), in the place of one of the others
+    assert.ok(items.every((it) => (it.touched ? TOP_FLOOR.closet.touched : TOP_FLOOR.closet.clothes).includes(it.key)));
     assert.equal(new Set(items.map((it) => it.key)).size, items.length);
     assert.ok(items.filter((it) => it.touched).length <= 1);
     touched += items.filter((it) => it.touched).length;
@@ -744,7 +746,6 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
   assert.equal(nameOf({ key: 'spear' }), TEXT.thing.spear);
   act(g, { type: 'menu', id: 'inv' });
   choose(g, nameOf(g.items[0]));
-  choose(g, TEXT.context.inspect);
   const lines = view(g).event.lines.map((l) => l.text);
   assert.deepEqual(lines.slice(-2), [TEXT.slot.spear, TEXT.slot.ruined]);
 });
@@ -827,22 +828,173 @@ test('a thing you walk into titles its page in capitals; the inventory says wher
   ]);
 });
 
-test('sneakers soften a fall: a bad landing half as often', () => {
-  const hurt = { bare: 0, shod: 0 };
-  for (let seed = 1; seed <= 300; seed++) {
+test('sneakers do not soften a fall (December 3): the same landing, shod or not', () => {
+  for (let seed = 1; seed <= 120; seed++) {
     const was = {};
     for (const way of ['bare', 'shod']) {
       const g = risen(seed);
       if (way === 'shod') g.items.push({ key: 'sneakers', at: 'worn', inHand: false });
       atHole(g);
       choose(g, TEXT.hole.jump);
-      was[way] = g.afflictions.length > 0;
-      if (was[way]) hurt[way]++;
+      was[way] = g.afflictions.map((a) => a.id).filter((id) => id !== 'feet').join();
     }
-    assert.ok(was.bare || !was.shod, 'the same fall, never worse shod');
+    assert.equal(was.shod, was.bare);
   }
-  const ratio = hurt.shod / hurt.bare;
-  assert.ok(Math.abs(ratio - CONFIG.carry.wear.sneakers.falls) < 0.15, `bare ${hurt.bare}, shod ${hurt.shod}`);
+});
+
+// December 3: "sneakers don't help you with jumps but protect from foot injuries - none of this
+// is listed though, your feet will just start to bleed and stuff without them".
+test('with nothing on your feet, bare ground may cut them; never in sneakers, on grass or on the tiles', () => {
+  // back and forth over two squares of one ground, in a cave room or the top room
+  const walk = (seed, shod, ground) => {
+    const g = risen(seed);
+    if (shod) g.items.push({ key: 'sneakers', at: 'worn', inHand: false });
+    if (ground !== 'tiles') {
+      atHole(g);
+      choose(g, TEXT.hole.jump);
+      g.afflictions = [];
+    }
+    const room = currentRoom(g);
+    const size = Math.sqrt(room.t.length);
+    for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 2; x++) {
+      const cell = ground === 'grass' ? 'grass' : 'floor';
+      if (room.t[y * size + x] !== 'wall' && room.t[y * size + x + 1] !== 'wall' && ground !== 'tiles') {
+        room.t[y * size + x] = cell;
+        room.t[y * size + x + 1] = cell;
+        [g.x, g.y] = [x, y];
+        y = size;
+        break;
+      }
+    }
+    if (ground === 'tiles') [g.x, g.y] = [2, 3];
+    room.toad = null;
+    const from = g.x;
+    let steps = 0;
+    for (; steps < 400 && !g.afflictions.length; steps++) act(g, { type: 'move', dir: g.x === from ? 'e' : 'w' });
+    return { g, steps, cut: g.afflictions.some((a) => a.id === 'feet') };
+  };
+  let cuts = 0;
+  let steps = 0;
+  let found = null;
+  for (let seed = 1; seed <= 30; seed++) {
+    const bare = walk(seed, false, 'dirt');
+    if (bare.cut) cuts++;
+    steps += bare.steps;
+    found ??= bare.cut ? bare.g : null;
+    assert.equal(walk(seed, true, 'dirt').cut, false, 'never in sneakers');
+  }
+  assert.ok(Math.abs(cuts / steps - CONFIG.feet.cut) < 0.006, `${cuts} cuts in ${steps} steps`);
+  assert.equal(walk(3, false, 'grass').cut, false, 'never on grass');
+  assert.equal(walk(3, false, 'tiles').cut, false, 'never on the top room’s tiles');
+  // the log says so, in his words; it is under hp on the psyche, slows you, and heals
+  const g = found;
+  assert.equal(g.log.filter((l) => l.text === TEXT.affliction.gotFeet).length, 1);
+  act(g, { type: 'menu', id: 'psy' });
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.affliction.feet));
+  act(g, { type: 'back' });
+  const turn = g.turn;
+  g.items.push({ key: 'sneakers', at: 'worn', inHand: false }); // no new cut while it heals
+  act(g, { type: 'move', dir: g.x > 1 && currentRoom(g).t[g.y * 7 + g.x - 1] === 'floor' ? 'w' : 'e' });
+  assert.equal(g.turn, turn + CONFIG.afflictions.feet.slow);
+  for (let k = 0; k < CONFIG.afflictions.feet.heals; k++) act(g, { type: 'wait' });
+  assert.equal(g.afflictions.length, 0);
+  assert.ok(g.log.some((l) => l.text === TEXT.affliction.healsFeet));
+});
+
+// December 3: "torch - a stick bound with oily rags at the end [half-gone/almost used up]".
+test('a lit torch burns down: half-gone, almost used up, then out, and not lit again', () => {
+  const g = risen();
+  g.items.push({ key: 'torch', at: 'hand', inHand: true });
+  const page = () => {
+    act(g, { type: 'menu', id: 'inv' });
+    choose(g, TEXT.thing.torch);
+    const lines = view(g).event.lines.map((l) => l.text);
+    act(g, { type: 'back' });
+    act(g, { type: 'back' });
+    return lines.at(-1);
+  };
+  const torch = g.items[0];
+  assert.equal(page(), TEXT.slot.torch);
+  // unlit, it does not burn
+  for (let k = 0; k < 20; k++) act(g, { type: 'wait' });
+  assert.equal(torch.burnt ?? 0, 0);
+  torch.lit = true;
+  const burn = (to) => { while ((torch.burnt ?? 0) < to && torch.lit) act(g, { type: 'wait' }); };
+  burn(CONFIG.torch.burns / 2 - 1);
+  assert.equal(page(), TEXT.slot.torch, 'more than half left: nothing added');
+  burn(CONFIG.torch.burns / 2);
+  assert.equal(page(), `${TEXT.slot.torch}. ${TEXT.burn.half}`);
+  burn(CONFIG.torch.burns - Math.round(CONFIG.torch.burns * CONFIG.torch.low));
+  assert.equal(page(), `${TEXT.slot.torch}. ${TEXT.burn.low}`);
+  burn(CONFIG.torch.burns);
+  assert.equal(torch.lit, undefined, 'out');
+  assert.equal(g.log.at(-1).text, TEXT.log.torchOut);
+  assert.equal(page(), `${TEXT.slot.torch}. ${TEXT.burn.out}`);
+  // beside a lantern, nothing to light: it is used up
+  const room = currentRoom(g);
+  room.lanterns = [{ x: g.x, y: g.y - 1 }];
+  assert.equal(view(g).abilities?.some((a) => a.id === 'light') ?? false, false);
+});
+
+// December 3: "we are going to remove inspect option for items, they automatically get inspected
+// but further details can be seen like this", "> inspect the stains"; "the shirt is a
+// non-generic one"; "you gain a new memory [memory is underlined]", "memory underlined brings
+// you to that page"; "in memory page the item or entity that elicited the memory should be
+// noted"; "rope - x yards".
+test('the stained shirt: what it is at once; its stains a choice, which wakes its memory, the word a way to its page', () => {
+  const g = risen();
+  g.items.push({ key: 'stainedShirt', at: 'worn', inHand: false }, { key: 'rope', at: 'hand', inHand: true });
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: 0 });
+  const lines = () => view(g).event.lines.map((l) => l.text);
+  const shirt = [TEXT.thing.stainedShirt, TEXT.menu.at.worn, TEXT.slot.stainedShirt];
+  assert.deepEqual(lines(), shirt);
+  assert.deepEqual(labels(g), [TEXT.detail.stains.ask, TEXT.menu.back]);
+  assert.deepEqual(g.memories, []);
+  // nothing opens a memory you do not have
+  assert.deepEqual(act(g, { type: 'memory', id: 'shirt' }), []);
+  choose(g, TEXT.detail.stains.ask);
+  assert.deepEqual(lines(), [...shirt, TEXT.detail.stains.says, TEXT.gainMemory]);
+  assert.deepEqual(view(g).event.lines.at(-1).link, { memory: 'shirt', name: TEXT.gainMemoryWord });
+  assert.ok(TEXT.gainMemory.includes(TEXT.gainMemoryWord));
+  assert.deepEqual(g.memories, ['shirt']);
+  assert.deepEqual(labels(g), [TEXT.menu.back], 'looked at: the choice is gone while you are here');
+  // the underlined word: the memory's page, which notes what brought it, and back to the shirt
+  act(g, { type: 'memory', id: 'shirt' });
+  assert.equal(view(g).event.id, 'memory');
+  assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
+  assert.equal(view(g).event.lines[0].heading, true);
+  act(g, { type: 'back' });
+  assert.equal(view(g).event.id, 'item');
+  assert.deepEqual(lines(), [...shirt, TEXT.detail.stains.says, TEXT.gainMemory]);
+  // there again when you come back, and the memory is gained only once
+  act(g, { type: 'back' });
+  act(g, { type: 'choose', index: 0 });
+  assert.deepEqual(lines(), shirt);
+  choose(g, TEXT.detail.stains.ask);
+  assert.deepEqual(lines(), [...shirt, TEXT.detail.stains.says]);
+  assert.deepEqual(g.memories, ['shirt']);
+  // the memories list names it by what brought it
+  act(g, { type: 'back' });
+  act(g, { type: 'back' });
+  act(g, { type: 'back' });
+  act(g, { type: 'menu', id: 'psy' });
+  choose(g, TEXT.button.memories);
+  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.menu.back]);
+  choose(g, TEXT.thing.stainedShirt);
+  assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
+  for (let k = 0; k < 3; k++) act(g, { type: 'back' });
+  // the rope says its length
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: 1 });
+  assert.equal(lines().at(-1), `${CONFIG.rope.yards} yards`);
+  // the generic shirts have no stains
+  for (let k = 0; k < 3; k++) act(g, { type: 'back' });
+  assert.equal(view(g).event, null);
+  g.items = [{ key: 'pocketShirt', at: 'worn', inHand: false }];
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: 0 });
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
 });
 
 test('the top room’s tiles and walls vary by turning and flipping, never inverted, his pixels only, the same each time', async () => {

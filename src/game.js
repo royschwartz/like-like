@@ -262,7 +262,7 @@ function heldTorch(g) {
 // lanterns", December 2).
 function canLightTorch(g) {
   const torch = heldTorch(g);
-  if (!torch || torch.lit) return false;
+  if (!torch || torch.lit || burnLeft(torch) <= 0) return false;
   const room = currentRoom(g);
   const { idx } = terrainGrid(room.t);
   return around(g).some((c) => lanternAt(room, idx(c.x, c.y)));
@@ -271,6 +271,26 @@ function canLightTorch(g) {
 function lightTorch(g, ev) {
   heldTorch(g).lit = true;
   endTurn(g, ev);
+}
+
+// A torch burns down while it is lit (December 3: "[half-gone/almost used up]"): `burnt` is
+// the turns it has burned. At the end it goes out, and can't be lit again. Claude's rule.
+const burnLeft = (torch) => CONFIG.torch.burns - (torch.burnt ?? 0); // turns of light left
+
+function burnTorch(g) {
+  const torch = heldTorch(g);
+  if (!torch?.lit) return;
+  torch.burnt = (torch.burnt ?? 0) + 1;
+  if (burnLeft(torch) > 0) return;
+  delete torch.lit;
+  say(g, TEXT.log.torchOut, 'plain');
+}
+
+// How far it has burned, in his words, or null while more than half is left.
+function burnWord(torch) {
+  const left = burnLeft(torch);
+  const { burns, low } = CONFIG.torch;
+  return left <= 0 ? TEXT.burn.out : left <= Math.round(burns * low) ? TEXT.burn.low : left <= burns / 2 ? TEXT.burn.half : null;
 }
 
 // Remember what is in sight now.
@@ -346,6 +366,7 @@ function endTurn(g, ev, report, idle = true) {
   const r = toadActs(g, ev);
   g.turn++;
   heal(g);
+  if (g.edition === 'esoteric') burnTorch(g);
   see(g);
   if (!r.died) report?.();
   // once, each time you have been awake long enough to sleep again
@@ -1016,13 +1037,26 @@ function jumpDown(g, ev) {
 
 function land(g) {
   const f = CONFIG.fall;
-  // what you wear may soften it (the sneakers)
+  // what you wear may soften it (nothing does now: the sneakers guard your feet, December 3)
   const soft = worn(g).reduce((m, w) => m * (w.falls ?? 1), 1);
   const r = float(g.fateRng);
   const id = r < f.broken * soft ? 'broken' : r < (f.broken + f.sprain) * soft ? 'sprain' : null;
   if (!id) return;
   afflict(g, id);
   say(g, id === 'broken' ? TEXT.affliction.gotBroken : TEXT.affliction.gotSprain, 'bad');
+}
+
+// With nothing on your feet, a step onto bare ground may cut them (December 3: "your feet
+// will just start to bleed and stuff without them", the sneakers). Never on grass, nor on the
+// top room's tiles. Its own chances, so they change nothing else's luck. Claude's rule.
+function tread(g, room, c) {
+  if (g.edition !== 'esoteric' || c !== 'floor' || room.style === 'tiled') return;
+  if (worn(g).some((w) => w.feet)) return;
+  g.feetRng ??= makeRng((g.seed ^ 0xf007) >>> 0);
+  if (float(g.feetRng) >= CONFIG.feet.cut) return;
+  const had = g.afflictions?.some((a) => a.id === 'feet');
+  afflict(g, 'feet');
+  if (!had) say(g, TEXT.affliction.gotFeet, 'bad');
 }
 
 function afflict(g, id) {
@@ -1038,7 +1072,7 @@ function heal(g) {
   if (!g.afflictions?.length) return;
   for (const a of g.afflictions.filter((a) => g.turn >= a.until)) {
     g.afflictions.splice(g.afflictions.indexOf(a), 1);
-    say(g, TEXT.affliction.heals(TEXT.affliction[a.id]), 'good');
+    say(g, a.id === 'feet' ? TEXT.affliction.healsFeet : TEXT.affliction.heals(TEXT.affliction[a.id]), 'good');
   }
 }
 
@@ -1306,6 +1340,7 @@ function step(g, dx, dy, ev) {
     g.y = y;
     pickUp(g, room);
     hearSounds(g);
+    tread(g, room, c);
   }
   // a step with a sprain or a broken bone takes more than a turn (December 1)
   const turns = toad ? 1 : stepTurns(g);
@@ -2288,19 +2323,38 @@ function openInventory(g, ev, cursor = 0) {
   g.event.cursor = cursor;
 }
 
-// An item's page (decision 306): its name and how it is (in hand, enchanted), and once
-// inspected, what it is. Its choices: inspect, equip or unequip if it can be held, throw,
-// and back to the inventory.
+// An item's page (decision 306): its name, how it is (in hand, enchanted) and what it is.
+// There is no inspect: "we are going to remove inspect option for items, they automatically
+// get inspected but further details can be seen like this" (December 3), "> inspect the
+// stains". Its choices: its details, equip or unequip if it can be held, throw, drop, and
+// back to the inventory. `seen` is the details looked at on this visit: what each says goes
+// under what the thing is.
 // Where it is is in brackets, which the screen puts round it (December 1: "sneakers [worn]").
-function itemPassages(it, shown) {
+function itemPassages(it, shown = true, seen = {}) {
   const place = placeWord(it);
   return [
     [prose(nameOf(it))],
     ...(place ? [[{ text: place, song: false, bracket: true }]] : []),
     ...(it.enchanted ? [[prose(TEXT.menu.enchanted)]] : []),
     ...(shown ? paragraphs(described(it)) : []),
+    ...(DETAILS[it.key] ?? []).filter((d) => seen[d]).flatMap((d) => [
+      [prose(TEXT.detail[d].says)],
+      // the first time, it wakes its memory: the line says so, and its underlined word is
+      // the way to the memory's page ("memory underlined brings you to that page")
+      ...(seen[d] === 'woke' ? [[{ text: TEXT.gainMemory, song: false, link: { memory: DETAIL_MEMORY[d], name: TEXT.gainMemoryWord } }]] : []),
+    ]),
   ];
 }
+
+// The further details of a thing, by its key: each a choice on its page (TEXT.detail). And
+// the memory a detail wakes, the first time it is looked at (December 3: the stained shirt's
+// stains, "you gain a new memory").
+const DETAILS = { stainedShirt: ['stains'] };
+const DETAIL_MEMORY = { stains: 'shirt' };
+
+// What brought each memory, by its name: "in memory page the item or entity that elicited the
+// memory should be noted" (December 3).
+const MEMORY_FROM = { worms: () => TEXT.thing.worms, shirt: () => TEXT.thing.stainedShirt };
 
 // Where a thing you carry is, in the inventory's words (December 1: "sneakers [worn]",
 // "[in holster]", "[held]", "[in pocket]", "this applies to all items and clothing"), or null.
@@ -2310,24 +2364,26 @@ const placeWord = (it) => TEXT.menu.at[atOf(it)] ?? null;
 // then the first time it opens and you find its key; afterwards what it holds, or that it is
 // empty.
 // How it is follows what it is (December 2: "the description will feature more info").
+// The rope says its length ("x yards"), and a torch how far it has burned, after what it
+// is ("a stick bound with oily rags at the end [half-gone/almost used up]"), December 3.
 function described(it) {
   const ruin = RUIN[it.ruin ?? 0];
-  if (it.key !== 'locket') return [TEXT.slot[it.key], ...(ruin ? [TEXT.slot[ruin]] : [])];
+  if (it.key !== 'locket') return [whatItIs(it), ...(ruin ? [TEXT.slot[ruin]] : [])];
   const l = TEXT.locket;
   if (!it.opened && it.holds?.key === 'key') return [l.engraved, l.opens];
   return [l.engraved, it.holds ? l.contains(nameOf(it.holds)) : l.empty];
 }
 
-function openItem(g, i, ev) {
-  openEvent(g, { id: 'item', item: i, shown: false, passages: itemPassages(g.items[i], false) }, ev);
+function whatItIs(it) {
+  if (it.key === 'rope') return TEXT.slot.rope(CONFIG.rope.yards);
+  const burn = it.key === 'torch' ? burnWord(it) : null;
+  return burn ? `${TEXT.slot.torch}. ${burn}` : TEXT.slot[it.key];
 }
 
-// Inspect on an item's page: what it is goes under its name, and it has been inspected.
-function inspectOnPage(g, e) {
-  const it = g.items[e.item];
-  e.shown = true;
-  e.passages = itemPassages(it, true);
-  e.now = e.passages.length - described(it).length;
+// Opening an item's page inspects it: what it is is under its name at once (December 3).
+function openItem(g, i, ev) {
+  const it = g.items[i];
+  openEvent(g, { id: 'item', item: i, shown: true, seen: {}, passages: itemPassages(it) }, ev);
   inspected(g, it);
 }
 
@@ -2353,7 +2409,6 @@ function openGained(g, key, ev) {
   const i = g.items.findIndex((it) => it.key === key);
   if (i < 0) return false;
   openItem(g, i, ev);
-  inspectOnPage(g, g.event);
   return true;
 }
 
@@ -2728,8 +2783,11 @@ function openDee(g, ev) {
   makeNoise(g, ev);
 }
 
+// A memory's page: what brought it, then the memory (December 3: "in memory page the item or
+// entity that elicited the memory should be noted"). The archived original's is as it was.
 function openMemory(g, id, ev, keepMenu = false) {
-  const passages = TEXT.memories[id].map((l) => [prose(l)]);
+  const from = g.edition === 'esoteric' ? MEMORY_FROM[id]?.() : null;
+  const passages = [...(from ? [[{ text: from, song: false, heading: true }]] : []), ...TEXT.memories[id].map((l) => [prose(l)])];
   openEvent(g, { id: 'memory', memory: id, passages, over: true }, ev, keepMenu);
 }
 
@@ -2821,7 +2879,8 @@ function eventOptions(g) {
     // things in a list, as items are: not marked as choices (decision 305)
     // a memory keeps the square that means more; a thing listed has none (December 1: "get
     // rid of the squares near given items")
-    for (const id of g.memories) list.push({ label: TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id, more: true });
+    // each by what brought it (December 3), or the slot where nothing is noted
+    for (const id of g.memories) list.push({ label: MEMORY_FROM[id]?.() ?? TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id, more: true });
   }
   if (e.id === 'abilities') {
     for (const id of abilityIds(g)) list.push({ label: abilityLabel(id), kind: 'action', run: 'ability', arg: id });
@@ -2865,7 +2924,8 @@ function eventOptions(g) {
       if (it.holds) list.push({ label: TEXT.locket.take(nameOf(it.holds)), kind: 'action', run: 'locketTake' });
       else list.push({ label: TEXT.locket.place, kind: 'action', run: 'locketPlace' });
     }
-    list.push({ label: TEXT.context.inspect, kind: 'action', run: 'inspectItem' });
+    // its further details, each until it has been looked at on this visit
+    for (const d of DETAILS[it?.key] ?? []) if (!e.seen?.[d]) list.push({ label: TEXT.detail[d].ask, kind: 'action', run: 'detail', arg: d });
     if (HOLDABLE.has(it?.key)) {
       // esoteric: put away only where there is somewhere to put it (December 1)
       const inHands = g.edition === 'esoteric' ? atOf(it) === 'hand' : it.inHand;
@@ -3040,16 +3100,25 @@ function eventChoose(g, i, ev) {
       openItem(g, o.arg, ev);
       g.event.parentEvent = e;
       break;
-    case 'inspectItem':
-      inspectOnPage(g, e);
+    case 'detail': {
+      // what it says goes under what the thing is; the first time, its memory is yours
+      const memory = DETAIL_MEMORY[o.arg];
+      const wakes = memory && !g.memories.includes(memory);
+      if (wakes) g.memories.push(memory);
+      const before = e.passages.length;
+      (e.seen ??= {})[o.arg] = wakes ? 'woke' : true;
+      e.passages = itemPassages(g.items[e.item], true, e.seen);
+      e.now = before;
+      e.cursor = Math.min(e.cursor, eventOptions(g).length - 1);
       break;
+    }
     case 'locketTake': {
       // what it holds goes with what you carry, and the locket is empty
       const it = g.items[e.item];
       const held = it.holds;
       it.holds = null;
       gain(g, held, TEXT.log.take(nameOf(held)));
-      e.passages = itemPassages(it, true);
+      e.passages = itemPassages(it, true, e.seen);
       e.now = e.passages.length - 1;
       break;
     }
@@ -3069,7 +3138,7 @@ function eventChoose(g, i, ev) {
       e.locket.holds = put;
       const page = e.parentEvent;
       page.item = g.items.indexOf(e.locket);
-      page.passages = itemPassages(e.locket, true);
+      page.passages = itemPassages(e.locket, true, page.seen);
       page.now = page.passages.length - 1;
       page.cursor = 0;
       if (page.parentEvent?.id === 'inventory') page.parentEvent.cursor = page.item;
@@ -3080,7 +3149,7 @@ function eventChoose(g, i, ev) {
     case 'equip': {
       const it = g.items[e.item];
       useItem(g, it);
-      e.passages = itemPassages(it, e.shown);
+      e.passages = itemPassages(it, true, e.seen);
       e.now = e.passages.length;
       break;
     }
@@ -3250,6 +3319,14 @@ function eventAct(g, a, ev) {
       if (!Number.isInteger(a.index) || a.index < 0 || a.index >= n) return false;
       eventChoose(g, a.index, ev);
       return true;
+    case 'memory': {
+      // the underlined word of "you gain a new memory": that memory's page, and back to here
+      const from = g.event;
+      if (!g.memories.includes(a.id) || !from.passages.some((p) => p.some((l) => l.link?.memory === a.id))) return false;
+      openMemory(g, a.id, ev);
+      g.event.parentEvent = from;
+      return true;
+    }
     case 'back':
       // the way back, when there is one: never another choice made for you
       if (options[n - 1].run !== 'back') return false;
@@ -3591,7 +3668,7 @@ export function view(g) {
       id: e.id,
       lines: [
         ...title,
-        ...e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n + shift, ...(l.bracket && { bracket: true }), ...(l.look && { look: l.look }) }))),
+        ...e.passages.flatMap((p, n) => p.map((l) => ({ text: l.text, song: l.song, slot: isSlot(l.text), passage: n + shift, ...(l.bracket && { bracket: true }), ...(l.look && { look: l.look }), ...(l.heading && { heading: true }), ...(l.link && { link: l.link }) }))),
       ],
       now: e.now > 0 ? e.now + shift : e.now,
       page: e.page ?? null, // which of its screens, where it has several (the waking)

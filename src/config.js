@@ -77,20 +77,25 @@ export const CONFIG = {
     // What each thing you wear gives, by its key: { pockets: n, belt: true, holsters: n, pack: n,
     // falls: x }. Taken, it is worn at once, and stays on. His clothes (December 1): "a shirt /
     // belt + holster (...) / pants (with pockets) / shirt (with pockets) / sneakers". How many
-    // pockets, and what the plain shirt and the sneakers do, are Claude's: the sneakers make a
-    // bad landing this many times as likely (falls).
+    // pockets the shirt has is Claude's; the pants have three (December 3: "pants - 3 pockets").
+    // The sneakers (December 3): "sneakers don't help you with jumps but protect from foot
+    // injuries" (`feet`, below). `falls`, on a thing you wear, would make a bad landing that
+    // many times as likely; nothing has it now.
     wear: {
       shirt: {},
       belt: { belt: true, holsters: 1 },
-      pants: { pockets: 2 },
+      pants: { pockets: 3 },
       pocketShirt: { pockets: 1 },
-      sneakers: { falls: 0.5 },
+      stainedShirt: { pockets: 1 }, // his: "pocket over the heart"
+      sneakers: { feet: true },
     },
   },
   // The closet's clothes (December 1): "For now the closet should contain 0-2 items of clothing,
   // this is randomized", and "there's a chance that one of these items will be touched, meaning
   // connected to your past life and have a memory attached to it" ("i'll write that later"). At
   // most `most`, each as likely; the chance one of them is touched is Claude's.
+  // The touched one is his stained shirt, the one written so far (December 3: "the shirt is a
+  // non-generic one"): it takes the place of one of the closet's clothes.
   wardrobe: { most: 2, touched: 0.5 },
 
   // Throwing a weapon can wear it, and nothing thrown is ever gone (December 2: "thrown weapons
@@ -109,11 +114,27 @@ export const CONFIG = {
   // (sleep counts its turns), and each slows you: a step takes `slow` turns. A broken bone also
   // halves your strength. Claude's numbers, all of them.
   fall: { broken: 0.1, sprain: 0.3 },
-  afflictions: { sprain: { heals: 300, slow: 2 }, broken: { heals: 1500, slow: 2, strength: 0.5 } },
+  afflictions: {
+    sprain: { heals: 300, slow: 2 }, broken: { heals: 1500, slow: 2, strength: 0.5 },
+    feet: { heals: 150, slow: 2 },
+  },
+
+  // Feet (December 3): "your feet will just start to bleed and stuff without them", the
+  // sneakers. Claude's, provisional: with nothing on your feet, each step onto bare ground
+  // (dirt; never grass, nor the top room's tiles) has this chance of cutting them. Bleeding
+  // feet are an affliction as a sprain is: they slow you, and heal in time.
+  feet: { cut: 0.01 },
+
+  // The torch (December 3: "[half-gone/almost used up]"). Claude's, provisional: lit, it
+  // burns for this many turns in all; it reads half-gone with half of them left, almost used
+  // up with `low` of them left, and at the end it goes out and can't be lit again.
+  torch: { burns: 400, low: 0.15 },
 
   // The rope: tied to something, you can be this many squares from it, at most, holding its end.
   // Three: from the bed it just reaches beside the hole, and not across the room.
-  rope: { length: 3 },
+  // `yards` is its length as its page says it (December 3: "rope - x yards"): Claude's number,
+  // two yards to a square.
+  rope: { length: 3, yards: 6 },
 
   // Chance that your swing lands.
   playerHits: 0.85,
