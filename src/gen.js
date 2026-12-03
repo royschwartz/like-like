@@ -428,8 +428,9 @@ function hangLantern(room, odds) {
 // level", his bed (one square: "bed"), a chest ("there's a chest in the room containing a
 // worn dagger / wooden spear/torch"). It is depth 0, so the floors below keep their numbers.
 // Nothing in it is random. Where each thing stands is Claude's: the bed in a corner, the
-// chest across from it. You wake on the bed: "everytime you wake up you should just start
-// on the bed" (December 1; until then beside it, "[begin next to the bed]").
+// chest across from it. You wake beside the bed, at `wake`: "you should start next to the bed
+// not on it" (December 3; from December 1 until then on it, "everytime you wake up you should
+// just start on the bed").
 // The hole (later on November 28: "create a hole in the room as well"): below the middle,
 // where the first room's hole was, and straight over the same square of the first room,
 // where you land; `out` is where you come up beside it. It is the only way down: "remove
@@ -442,7 +443,7 @@ function hangLantern(room, odds) {
 // ("can contain a shirt / belt + holster (...) / pants (with pockets) / shirt (with pockets) /
 // sneakers"), a few of them in it in each game (fillCloset).
 export const TOP_FLOOR = {
-  bed: { x: 1, y: 1 },
+  bed: { x: 1, y: 1, wake: { x: 2, y: 1 } },
   chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
   // `always` (December 3: "let's make sure there's a rope and that shirt in the closet"): his
   // stained shirt, touched (it holds a memory), and the rope; then none, one or two of `clothes`
@@ -463,7 +464,7 @@ export function fillCloset(closet, rng) {
 }
 
 // Put the chest and the closet of a room on these squares, `{ chest: { x, y }, closet: { x, y } }`:
-// where each stood is floor again.
+// where each stood is floor again. Each turns its back to a wall beside it (backTo).
 export function setFurniture(room, places) {
   const { idx } = terrainGrid(room.t);
   for (const what of Object.keys(places)) room.t[idx(room[what].x, room[what].y)] = room[what].under ?? 'floor';
@@ -471,7 +472,22 @@ export function setFurniture(room, places) {
     room[what].under = room.t[idx(x, y)];
     room.t[idx(x, y)] = what;
     Object.assign(room[what], { x, y });
+    backTo(room, room[what]);
   }
+}
+
+// The side of a chest or a closet that is against a wall: "closets face opposite of the wall,
+// you can switch chest orientation around too" (December 3). Its back ('n', 'e', 's', 'w') to
+// a wall straight beside it, the one it had if that is still there, else the first of top, left,
+// right and bottom; with no wall beside it, it stays as it was turned (as drawn: 'n').
+const BACKS = [['n', 0, -1], ['w', -1, 0], ['e', 1, 0], ['s', 0, 1]];
+export function backTo(room, thing) {
+  const { idx, size } = terrainGrid(room.t);
+  const walls = BACKS.filter(([, dx, dy]) => {
+    const [x, y] = [thing.x + dx, thing.y + dy];
+    return x >= 0 && y >= 0 && x < size && y < size && room.t[idx(x, y)] === 'wall';
+  }).map(([side]) => side);
+  thing.back = walls.includes(thing.back) ? thing.back : walls[0] ?? thing.back ?? 'n';
 }
 
 // "the chest and closet can be in random places", "closet and chests should start against
@@ -509,7 +525,7 @@ function topFloor(grid) {
   t[idx(hole.x, hole.y)] = 'hole';
   const room = roomState(0, 0, 0, 0x5eed, none, t);
   room.style = 'tiled';
-  room.bed = { x: bed.x, y: bed.y };
+  room.bed = { x: bed.x, y: bed.y, wake: { ...bed.wake } };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((it) => ({ ...it })) };
   room.closet = { x: closet.x, y: closet.y, open: false, items: [] };
   room.lanterns = TOP_FLOOR.lanterns.map((l) => ({ ...l }));
@@ -518,7 +534,7 @@ function topFloor(grid) {
     x: hole.x, y: hole.y, out: { ...hole.out }, rope: null, tiedTo: null,
     below: { depth: 1, room: 0, x: hole.x, y: hole.y },
   };
-  const entrance = { room: 0, x: bed.x, y: bed.y, ground: 'tiles' };
+  const entrance = { room: 0, x: bed.wake.x, y: bed.wake.y, ground: 'tiles' };
   return { depth: 0, rooms: [room], entrance, stairs: null, toadRoom: null };
 }
 

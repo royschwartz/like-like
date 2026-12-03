@@ -963,8 +963,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setStat(stats.hp, hpKnown ? `${s.hp}/${s.maxHp}` : null);
     stats.hp.wrap.classList.toggle('hurt', hpKnown && s.hp < s.maxHp);
     stats.hp.wrap.classList.toggle('low', s.hp != null && s.hp <= 1);
+    // only the stats the game puts on the row ("the stats can come in and out"); the row
+    // spreads what is on it evenly, a column each (controls.css)
+    const bar = s.bar ?? ['str', 'love', 'hp'];
+    for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
+    statRow.parentElement?.style.setProperty('--bar-columns', String(bar.length + 2));
     if (statRow.dataset.menu === 'psy') {
-      const values = [stats.str, stats.love, stats.hp].map(({ wrap, v }) =>
+      const values = bar.map((key) => stats[key]).map(({ wrap, v }) =>
         wrap.firstChild.textContent + ' ' + v.textContent
       );
       setAttr(statRow, 'aria-label', [TEXT.button.psyche, ...values].join(', '));

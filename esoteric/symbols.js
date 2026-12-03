@@ -220,13 +220,27 @@ const SHOWN = DRAWN / COARSE;
 export function shownDrawing(rows) {
   return coarseDrawing(inkRows(rows.trim()));
 }
-// And as a mask, in the middle of its square.
-function shownMask(rows) {
+// And as a mask, in the middle of its square, turned by `transform` if given.
+function shownPath(rows) {
   const grid = shownDrawing(rows);
   const left = Math.floor((SHOWN - grid[0].length) / 2);
   const top = Math.floor((SHOWN - grid.length) / 2);
-  return inkMask(SHOWN, stamp(left, top, rowsOf(grid)));
+  return stamp(left, top, rowsOf(grid));
 }
+function shownMask(rows, transform = '') {
+  return inkMask(SHOWN, shownPath(rows), transform);
+}
+
+// A thing turned so its back is against the wall on that side (December 3: "closets face
+// opposite of the wall, you can switch chest orientation around too"). As he drew them, the
+// back is at the top: the closet's doors open downward, into a room whose wall is above it.
+// Turned a quarter or a half about the middle of its square, his pixels kept, none redrawn.
+const BACK_TURNS = {
+  n: '',
+  e: `rotate(90 ${SHOWN / 2} ${SHOWN / 2})`,
+  s: `rotate(180 ${SHOWN / 2} ${SHOWN / 2})`,
+  w: `rotate(-90 ${SHOWN / 2} ${SHOWN / 2})`,
+};
 export const drawn = {
   // His chest: the box at the top of his first drawing (from-roy/2026-11-28-bed.png), 59 by 49,
   // cut out as it is; the same on his sheet of drawings. (Until November 29, the bed.)
@@ -431,6 +445,27 @@ const holeDrawn = shownMask(HOLE);
 export function holeMask() {
   return holeDrawn;
 }
+// A hole in the ceiling, seen from below, with no rope down it: the ring filled in, solid ("we
+// should still see them if they have no rope they should be solid shaped hole", December 3).
+// What the ring closes round is ink: every pixel no way out to the edge of the drawing reaches.
+const solidHoleDrawn = (() => {
+  const grid = inkRows(HOLE.trim());
+  const h = grid.length;
+  const w = grid[0].length;
+  const out = grid.map((row) => row.map(() => false));
+  const todo = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((!y || !x || y === h - 1 || x === w - 1) && !grid[y][x]) todo.push([x, y]);
+  while (todo.length) {
+    const [x, y] = todo.pop();
+    if (x < 0 || y < 0 || x >= w || y >= h || out[y][x] || grid[y][x]) continue;
+    out[y][x] = true;
+    todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  return shownMask(rowsOf(grid.map((row, y) => row.map((on, x) => on || !out[y][x]))));
+})();
+export function solidHoleMask() {
+  return solidHoleDrawn;
+}
 
 // The closets are kept apart: they are drawn at the caves' own resolution, not at 96 to a square.
 const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !kind.startsWith('closet') && kind !== 'lantern').map(([kind, rows]) => [kind, shownMask(rows)]));
@@ -457,13 +492,21 @@ const CLOSET_LEFT = Math.floor((SHOWN - closedGrid[0].length) / 2);
 const CLOSET_TOP = Math.floor((SHOWN - closedGrid.length) / 2);
 // the open one's body begins a pixel in from its left edge, by as much as its doors stand out
 const OPEN_LEFT = CLOSET_LEFT - (openGrid[0].length - closedGrid[0].length) / 2;
-const closetMasks = {
-  closed: inkMask(SHOWN, stamp(CLOSET_LEFT, CLOSET_TOP, rowsOf(closedGrid))),
-  open: inkMask(SHOWN, stamp(OPEN_LEFT, CLOSET_TOP, rowsOf(openGrid))),
+const closetPaths = {
+  closed: stamp(CLOSET_LEFT, CLOSET_TOP, rowsOf(closedGrid)),
+  open: stamp(OPEN_LEFT, CLOSET_TOP, rowsOf(openGrid)),
 };
-// The closet, open or closed, on its square.
-export function closetMask(open) {
-  return open ? closetMasks.open : closetMasks.closed;
+const closetMasks = {};
+// The closet, open or closed, on its square, its back to the wall on side `back` (BACK_TURNS).
+export function closetMask(open, back = 'n') {
+  const key = `${open ? 'open' : 'closed'}.${BACK_TURNS[back] == null ? 'n' : back}`;
+  return (closetMasks[key] ??= inkMask(SHOWN, closetPaths[open ? 'open' : 'closed'], BACK_TURNS[back] ?? ''));
+}
+// The chest, its back to the wall on side `back`.
+const chestMasks = {};
+export function chestMask(back = 'n') {
+  const side = BACK_TURNS[back] == null ? 'n' : back;
+  return (chestMasks[side] ??= shownMask(drawn.chest, BACK_TURNS[side]));
 }
 
 // The lantern on a wall (December 2), upright as he drew it, under the wall's line, facing into

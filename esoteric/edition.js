@@ -1,5 +1,5 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, closetMask, lanternMask } from './symbols.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
 import { terrainMask, grassMasks } from './terrain.js';
 
 const tiles = {
@@ -22,6 +22,8 @@ const tiles = {
   // demarcated if possible"); in a ceiling, only while a rope comes down it, as the rope
   // ("only holes in ceilings with ropes get marked with rope")
   hole:      ['--rope', TEXT.readout.who.hole],
+  // a hole in the ceiling you have come down, seen from below with no rope: solid (December 3)
+  holeAbove: ['--rope', TEXT.readout.who.hole],
   rope:      ['--rope', TEXT.readout.who.rope],
   chest:     ['--rope', TEXT.readout.who.chest], // wood, for now
   closet:    ['--rope', TEXT.readout.who.closet], // wood, as the chest, for now
@@ -54,7 +56,7 @@ export function paintEsoteric(cell, x, y, env) {
     const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${ink} 44%, ${bg})` : ink;
     return { ch: '', fg, bg, mask: itemMask(key), label: TEXT.thing[key].replace(/[[\]]/g, '') };
   }
-  const kind = cell.thing?.kind ?? cell.t;
+  const kind = cell.thing?.kind ?? (cell.holeAbove ? 'holeAbove' : cell.t);
   const [own, name] = tiles[kind];
   const ink = cell.tint && TAKES_LIGHT.has(kind) ? LIGHT_INK[cell.tint] ?? own : own;
   const color = `var(${ink})`;
@@ -87,7 +89,10 @@ export function paintEsoteric(cell, x, y, env) {
   if (kind === 'hole') return { ch: '', fg, bg, label, mask: holeMask() };
   if (kind === 'rope') return { ch: '', fg, bg, label, mask: symbolMask('entrance') };
   // the closet, open once you have walked into it
-  if (kind === 'closet') return { ch: '', fg, bg, label, mask: closetMask(!!cell.open) };
+  // turned with its back to the wall it stands against (December 3)
+  if (kind === 'closet') return { ch: '', fg, bg, label, mask: closetMask(!!cell.open, cell.back) };
+  if (kind === 'chest') return { ch: '', fg, bg, label, mask: chestMask(cell.back) };
+  if (kind === 'holeAbove') return { ch: '', fg, bg, label, mask: solidHoleMask() };
 
   if (kind === 'grass') {
     const { green: mask, white: glints } = grassMasks(x, y, env.cells, env.size, env.key);

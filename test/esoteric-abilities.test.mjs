@@ -42,29 +42,29 @@ test('the esoteric edition has no sense: the first place is what is here, and wa
   const g = start();
   assert.deepEqual(shortcuts(g), []);
   assert.equal(view(g).context.label, '');
-  assert.deepEqual(openList(g), [TEXT.button.waitName, TEXT.menu.rest, TEXT.menu.back]);
+  // no rest (December 3: "there's no more rest ability")
+  assert.deepEqual(openList(g), [TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'menu', id: 'act' });
   assert.equal(act(g, { type: 'ability', id: 'sense' }).length, 0);
   assert.equal(act(g, { type: 'context' }).length, 0);
   assert.equal(g.turn, 0);
   assert.ok(!texts(g).includes(TEXT.log.senseNothing));
 
-  // in the grass, inspect comes first; hurt, rest beside it
+  // in the grass, inspect comes first; hurt, no rest beside it
   [g.x, g.y] = [2, 2];
   assert.equal(currentRoom(g).t[2 * 7 + 2], 'grass');
   assert.deepEqual(shortcuts(g), ['inspect']);
   assert.equal(view(g).context.id, 'inspect');
   g.hp--;
   g.knowsWorms = true;
-  assert.deepEqual(shortcuts(g), ['inspect', 'rest']);
+  assert.deepEqual(shortcuts(g), ['inspect']);
   // the first room's grass glows, and has no worms: no digging there
-  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.menu.rest, TEXT.button.waitName, TEXT.menu.back]);
+  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'back' });
   // in the toad's purple-green grass, knowing of worms, dig as well
   [g.x, g.y] = grassIn(toadRoom(g));
-  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.menu.rest, TEXT.menu.dig, TEXT.button.waitName, TEXT.menu.back]);
-  act(g, { type: 'choose', index: 1 });
-  assert.equal(g.hp, g.maxHp);
+  assert.deepEqual(openList(g), [TEXT.context.inspect, TEXT.menu.dig, TEXT.button.waitName, TEXT.menu.back]);
+  act(g, { type: 'back' });
   assert.deepEqual(shortcuts(g), ['inspect', 'dig']);
   const before = g.turn;
   assert.ok(act(g, { type: 'ability', id: 'dig' }).some((e) => e.type === 'dig'));
@@ -82,7 +82,7 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   assert.deepEqual(shortcuts(g), []);
   currentRoom(g).corpses.push({ x: g.x, y: g.y, items: [{ key: 'key' }] });
   assert.deepEqual(shortcuts(g), ['corpse']);
-  assert.deepEqual(openList(g), [TEXT.context.corpse, TEXT.button.waitName, TEXT.menu.rest, TEXT.menu.back]);
+  assert.deepEqual(openList(g), [TEXT.context.corpse, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).menu.id, 'corpse');
   // eat, take items and back (decision 276)
@@ -104,7 +104,8 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   act(g, { type: 'choose', index: 0 });
   assert.ok(g.items.some((it) => it.key === 'key'));
   assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.back]);
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.nothing));
+  // empty, it is blank ("remove nothing. it should just be blank", December 3)
+  assert.ok(!view(g).event.lines.some((l) => l.text === TEXT.menu.nothing));
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
   assert.equal(view(g).menu.id, 'corpse', 'back to the corpse');

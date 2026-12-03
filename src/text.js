@@ -492,7 +492,12 @@ export const TEXT = {
   // What you can do with an item, on its page (esoteric). HIS: equip and throw, from "inspect
   // / equip / throw / do other things to the item"; inspect is TEXT.context.inspect.
   // PLAIN: unequip, the way back from equip; drop, putting it down where you stand.
-  item: { equip: 'equip', unequip: 'unequip', throw: 'throw', drop: 'drop' },
+  item: {
+    equip: 'equip', unequip: 'unequip', throw: 'throw', drop: 'drop',
+    // HIS words (December 3): "you can use the dagger or sword to cut off a piece of rope", on the
+    // rope's page while you carry a dagger or the sword
+    cut: 'cut off a piece of rope',
+  },
 
   // HIS words (December 1): "jumping down holes can lead you to sprains or breaking bones
   // (afflictions)". Their names on the psyche, under hp: "sprain"; "broken bone" from his
@@ -556,6 +561,9 @@ export const TEXT = {
     // HIS (November 20): "you can eat the corpse take items". The esoteric corpse's menu.
     eat: 'eat',
     takeItems: 'take items',
+    // HIS words (December 3): "you should have the option to put items back in a closet/ chest
+    // as well as take them", on the chest's and the closet's pages, and the page it opens
+    putBack: 'put items back',
     memory: '[memory]', //  a memory you have, under psy: his to name
     enchanted: '[enchanted]', // beside an enchanted item in the inventory: his to write
   },
@@ -579,6 +587,9 @@ export const TEXT = {
     // [...]. Tied from the hole's page, or on the way down it, never saying to what (December
     // 3: "should not be specified what you tied it to"), his to write.
     tiedAtHole: '[you tie the rope]',
+    // [...]. A piece cut off the rope with a blade (December 3: "you can use the dagger or sword
+    // to cut off a piece of rope"), his to write.
+    cut: '[you cut off a piece of rope]',
     slink: '[you slink it down the hole]',
     untie: '[you untie the rope]',
     pullUp: '[you pull the rope up]',

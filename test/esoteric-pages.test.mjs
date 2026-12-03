@@ -83,7 +83,7 @@ test('the empty memories list has only back and can be reopened without taking a
   for (let i = 0; i < 2; i++) {
     menu(g, 'memories');
     assert.equal(g.event.id, 'memories');
-    assert.deepEqual(lines(g), ['memories', TEXT.menu.nothing]);
+    assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
     assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.back]);
     act(g, { type: 'context' });
     assert.deepEqual(view(g), before);
@@ -131,7 +131,7 @@ test('restarting from a library memory clears its return page; the original psy 
   assert.equal(g.event, null);
   assert.equal(g.menu, null);
   menu(g, 'memories');
-  assert.deepEqual(lines(g), ['memories', TEXT.menu.nothing]);
+  assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
 
   const original = newGame({ seed: 7 });
   assert.deepEqual(menu(original, 'memories'), []);
@@ -231,13 +231,13 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         screen('awake');
         next(g);
       }
-      // on the bed ("everytime you wake up you should just start on the bed", December 1),
-      // with no turn gone
+      // beside the bed ("you should start next to the bed not on it", December 3), with no
+      // turn gone
       assert.equal(view(g).event, null);
       assert.equal(g.turn, turn);
       const { bed } = currentRoom(g);
-      assert.deepEqual([g.x, g.y], [bed.x, bed.y], 'on the bed');
-      assert.deepEqual(at, [bed.x, bed.y], 'and there all through the waking');
+      assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y], 'beside the bed');
+      assert.deepEqual(at, [bed.wake.x, bed.wake.y], 'and there all through the waking');
       assert.deepEqual(g.bed, { depth: 0, room: 0 });
       assert.deepEqual(g.items, []);
       // and there, there is no next screen
