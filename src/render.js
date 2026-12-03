@@ -916,7 +916,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
 
   function drawEventLinks(event, menu) {
     const choices = event && (menu?.id === 'sys' ? menu : event);
-    const opts = choices?.options || [];
+    // a page whose only choice is back or continue shows none: a press anywhere takes it
+    const opts = event?.out && choices === event ? [] : choices?.options || [];
     const key = JSON.stringify(opts);
     if (key !== linksKey) {
       linksKey = key;

@@ -252,9 +252,17 @@ function waited(action) {
 // one is all there (a key held down goes no farther). The song the game begins with brings
 // its next line at a press while it is coming, and goes before the next screen comes
 // (render.js). False on any other screen.
-function turn(repeated) {
+// A page whose only choice is back or continue shows none, and a press anywhere takes it
+// (December 3), but for a press on an underlined word in its text, which opens that word's page.
+function turn(repeated, target = null) {
   const { event, menu } = view(game);
-  if (!event || event.options.length || menu) return false;
+  if (!event || menu) return false;
+  if (event.out) {
+    if (target?.closest?.('[data-memory], [data-item]')) return false;
+    if (!repeated && !renderer.busy()) run({ type: 'choose', index: 0 });
+    return true;
+  }
+  if (event.options.length) return false;
   if (!repeated) renderer.goOn(() => run({ type: 'next' }));
   return true;
 }

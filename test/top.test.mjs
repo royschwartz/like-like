@@ -1365,3 +1365,21 @@ test('the top room is shown three of his pixels to one, one bit, a square 32 acr
     assert.equal(ink(shownTile(way)), ink(tile));
   }
 });
+
+test('a page whose only choice is back or continue shows none, and a press takes it', () => {
+  const g = risen();
+  // "on all screens where this back or continue are the only options they should just be blank
+  // on the bottom and you click out of them" (December 3)
+  act(g, { type: 'menu', id: 'memories' });
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  assert.equal(view(g).event.out, true);
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(view(g).event, null);
+  // with more to choose, the choices are shown
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
+  act(g, { type: 'menu', id: 'inv' });
+  assert.equal(view(g).event.out, false);
+  act(g, { type: 'back' });
+  atHole(g);
+  assert.equal(view(g).event.out, false);
+});

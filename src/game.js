@@ -2809,7 +2809,7 @@ function statueOptions(g) {
     case 'questions':
       return [spoken(t.where, 'where'), spoken(t.who, 'who')];
     case 'answer':
-      return [action(t.continue, 'farewell')];
+      return [{ ...action(t.continue, 'farewell'), goesOn: true }];
     case 'farewell':
       return [action(t.end, 'learnImbue')];
     case 'again':
@@ -2882,6 +2882,15 @@ function recall(g, id, ev) {
   g.memories.push(id);
   say(g, TEXT.log.memory, 'story');
   openMemory(g, id, ev);
+}
+
+// A page whose only choice is back, or continue, shows none: a press anywhere takes it ("on
+// all screens where this back or continue are the only options they should just be blank on
+// the bottom and you click out of them", December 3).
+function pressOut(g) {
+  if (g.edition !== 'esoteric') return false;
+  const opts = eventOptions(g);
+  return opts.length === 1 && (opts[0].kind === 'back' || !!opts[0].goesOn);
 }
 
 // The choices of the open event, in order: a plain list, the way back last.
@@ -3768,6 +3777,7 @@ export function view(g) {
       fast: e.fast ?? null, // its first words, which fade in fast
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }) })),
       cursor: e.cursor,
+      out: pressOut(g),
     };
   }
   let inv = null;

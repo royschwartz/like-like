@@ -212,7 +212,7 @@ export function bindInput(root, dispatch, timing = {}, size = CONFIG.roomSize, t
   // Anywhere: the black round the game too, and before anything under the press hears it.
   if (turn) {
     doc.addEventListener('pointerdown', (e) => {
-      if (e.isPrimary === false || (e.button != null && e.button !== 0) || !turn(false)) return;
+      if (e.isPrimary === false || (e.button != null && e.button !== 0) || !turn(false, e.target)) return;
       e.preventDefault();
       e.stopPropagation();
     }, true);
