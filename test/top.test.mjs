@@ -1244,7 +1244,7 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   act(g, { type: 'back' });
-  act(g, { type: 'menu', id: 'psy' });
+  act(g, { type: 'menu', id: 'options' });
   choose(g, TEXT.button.memories);
   assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.menu.back]);
   choose(g, TEXT.thing.stainedShirt);

@@ -30,8 +30,10 @@ test('the esoteric psyche page shows the same masked or perceived stats as the p
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
     ]);
-    // the way to what had icons at the bottom of the screen (November 23)
-    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.button.inventory, TEXT.button.memories, TEXT.button.options, TEXT.menu.back]);
+    // the stats and nothing else: the inventory, the memories and the options are the menu's
+    // ("yeah take them off all the sub pages", December 3); a press anywhere takes it
+    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.back]);
+    assert.equal(view(g).event.out, true);
     act(g, { type: 'wait' });
     back(g);
     assert.equal(g.turn, turn);
@@ -58,7 +60,7 @@ test('psyche preserves a menu cursor through its own system menu', () => {
     assert.equal(g.menu.cursor, 0, 'the system menu on this page starts fresh');
     back(g);
     assert.equal(g.event.id, 'psyche');
-    act(g, { type: 'choose', index: 3 }); // back
+    act(g, { type: 'choose', index: 0 }); // back, its only choice
     assert.deepEqual(view(g), origin);
   }
 });
@@ -393,10 +395,10 @@ test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands whe
   assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.thing.dagger} hits the toad`)));
 }));
 
-test('the psyche leads to the inventory, the memories and the options, and back to itself', () => {
+test('the menu leads to the inventory, the memories and the options, and back to itself', () => {
   const g = start();
   const turn = g.turn;
-  menu(g, 'psy');
+  menu(g, 'options');
   const choose = (label) => act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === label) });
   for (const [label, id, title] of [
     [TEXT.button.inventory, 'inventory', TEXT.button.inventory],
@@ -414,8 +416,8 @@ test('the psyche leads to the inventory, the memories and the options, and back 
       assert.notEqual(g.look, look);
       assert.equal(g.event.id, 'options');
     }
-    choose(TEXT.menu.back);
-    assert.equal(g.event.id, 'psyche');
+    back(g);
+    assert.equal(g.event.id, 'menu');
   }
   back(g);
   assert.equal(g.event, null);
@@ -423,8 +425,8 @@ test('the psyche leads to the inventory, the memories and the options, and back 
 
   // where the browser has full screen, the options page offers it
   const f = newGame({ seed: 7, edition: 'esoteric', fullscreen: true });
-  menu(f, 'psy');
-  act(f, { type: 'choose', index: 2 });
+  menu(f, 'options');
+  act(f, { type: 'choose', index: 3 });
   const labels = view(f).event.options.map((o) => o.label);
   assert.ok(labels.includes(TEXT.menu.fullScreen));
   assert.deepEqual(act(f, { type: 'choose', index: labels.indexOf(TEXT.menu.fullScreen) }), [{ type: 'fullscreen', on: true }]);

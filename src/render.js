@@ -1008,8 +1008,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnWait, (esoteric ? TEXT.button.waitName : TEXT.button.wait) ?? '');
     setText(btnUse, TEXT.button.use ?? '');
     // the two labels that are marks, not words: their ink in the middle of the button; the
-    // esoteric star's level with the middle of wait beside it
-    centreInk(menuButtons.act, esoteric ? btnWait : null);
+    // esoteric star's a little above the middle of wait beside it (December 3: "only the star
+    // a little bit higher so its perfectly vertically centered")
+    centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
     if (!esoteric) centreInk(btnWait);
     const shortcuts = view.abilities || [];
     const ctx = btnSecondary && !view.inv ? shortcuts[0] || {} : shortcuts[0] || view.context || {};
@@ -1244,6 +1245,8 @@ function linkGained(el, link) {
 
 // The least the actions row's words are set, as a share of their size, to fit two actions.
 const ROW_FIT_LEAST = 0.8;
+// How far above the middle of wait the star's middle is, in the type's size (December 3).
+const STAR_LIFT = 0.1;
 
 // Put the ink of a short mark ("*", "...") in the middle of its button. A line of type is
 // centred by its line, not its ink: Monaco draws "*" high and Menlo near the middle, and
@@ -1252,7 +1255,7 @@ const ROW_FIT_LEAST = 0.8;
 // Given `level`, a button of words in the same row, the mark's ink goes level with the middle
 // of their small letters (an "x") instead of the middle of the line.
 let inkCanvas = null;
-function centreInk(el, level = null) {
+function centreInk(el, level = null, lift = 0) {
   if (!el) return;
   const win = el.ownerDocument.defaultView;
   const cs = win.getComputedStyle(el);
@@ -1275,7 +1278,7 @@ function centreInk(el, level = null) {
   if (mark == null) return;
   // where it should be, in em of its own size: the line's middle, or the middle of the word
   // beside it (the star beside wait, December 3: "the star should be higher")
-  const xs = ls ? below(ls, level.textContent || 'x') : null;
+  const xs = ls ? below(ls, level.textContent || 'x') - lift : null;
   const target = xs == null ? 0 : (xs * parseFloat(ls.fontSize)) / parseFloat(cs.fontSize);
   el.style.setProperty('--ink-y', `${(target - mark).toFixed(3)}em`);
 }

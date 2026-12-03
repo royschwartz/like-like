@@ -2885,14 +2885,10 @@ function openOptions(g, ev) {
   openEvent(g, { id: 'options', passages: [[prose(TEXT.button.options)]] }, ev);
 }
 
-// The psyche, opened by the stat row and its claw, is the way to everything that had an icon
-// at the bottom of the screen ("remove all the option icons at the bottom of the screen",
-// November 23): the inventory, the memories and the options, then back.
-const PSYCHE_CHOICES = [
-  { key: 'inventory', run: 'inventory' },
-  { key: 'memories', run: 'memories' },
-  { key: 'options', run: 'options' },
-];
+// The psyche, opened by the stat row, is your stats and nothing else: the way to the
+// inventory, the memories and the options is the menu's page, and they are taken off the
+// pages under it ("yeah take them off all the sub pages", December 3). Until then it led to
+// them (November 23: "remove all the option icons at the bottom of the screen").
 
 // The page the word menu opens (December 3: "when you click on menu you should have ability
 // to go to inventory / memory / psyche / as well as options (this one spaced down to separate
@@ -2938,7 +2934,7 @@ function pressOut(g) {
 function eventOptions(g) {
   const e = g.event;
   if (e.id === 'statue') return statueOptions(g);
-  if (e.id === 'psyche') return [...PSYCHE_CHOICES.map(({ key, run }) => ({ label: TEXT.button[key], kind: 'action', run })), BACK];
+  if (e.id === 'psyche') return [BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
   if (e.id === 'menu') return MENU_CHOICES.map(({ key, run, apart }) => ({ label: TEXT.button[key], kind: 'action', run, ...(apart && { apart }) }));
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');

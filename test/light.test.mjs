@@ -84,7 +84,7 @@ test('the first room: its glowing grass lights itself and round it; the passagew
   assert.equal(view(g).cells[at(3, 5)].state, 'remembered');
 });
 
-test('the top room: two lanterns on its top wall, which light it down to the hole; its foot is dark', () => {
+test('the top room: two lanterns, one on either side of it, which light it all but its corners', () => {
   const g = risen();
   const room = currentRoom(g);
   assert.deepEqual(room.lanterns, TOP_FLOOR.lanterns);
@@ -92,21 +92,24 @@ test('the top room: two lanterns on its top wall, which light it down to the hol
   const lit = roomLight(room);
   assert.ok(lit[at(TOP_FLOOR.hole.x, TOP_FLOOR.hole.y)], 'the hole is in the light');
   assert.ok(lit[at(TOP_FLOOR.bed.x, TOP_FLOOR.bed.y)] && lit[at(TOP_FLOOR.chest.x, TOP_FLOOR.chest.y)]);
-  assert.ok(!lit[at(3, 5)] && !lit[at(1, 5)], 'the foot of the room is dark');
+  // "for the starting chamber one torch on either side of the chamber" (December 3)
+  assert.deepEqual(room.lanterns, [{ x: 0, y: 3 }, { x: 6, y: 3 }]);
+  for (let y = 1; y < 6; y++) for (let x = 1; x < 6; x++) assert.ok(lit[at(x, y)], `${x},${y} in the light`);
   const v = view(g);
-  const cell = v.cells[at(2, 0)];
+  const cell = v.cells[at(0, 3)];
   assert.equal(cell.lantern, true);
-  assert.equal(v.cells[at(1, 0)].lantern, undefined);
+  assert.equal(v.cells[at(0, 2)].lantern, undefined);
   // drawn: the wall, and his lantern over it in its own ink
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
-  const paint = paintEsoteric(cell, 2, 0, env);
-  const plain = paintEsoteric({ ...cell, lantern: undefined }, 2, 0, env);
+  const paint = paintEsoteric(cell, 0, 3, env);
+  const plain = paintEsoteric({ ...cell, lantern: undefined }, 0, 3, env);
   assert.equal(paint.mask, plain.mask, 'the top room’s wall under it is drawn as ever');
-  assert.equal(paint.glints, lanternMask(paint.mask));
+  assert.equal(paint.glints, lanternMask(paint.mask, 'w'), 'beside the left wall, upright');
+  assert.equal(paintEsoteric(v.cells[at(6, 3)], 6, 3, env).glints, lanternMask(paintEsoteric(v.cells[at(6, 3)], 6, 3, env).mask, 'e'));
   assert.match(paint.glintInk, /--sulphur/);
   assert.equal(paint.label, 'lantern');
   // holding on it says its name, his word
-  act(g, { type: 'observe', x: 2, y: 0 });
+  act(g, { type: 'observe', x: 0, y: 3 });
   assert.equal(g.log.at(-1).text, 'lantern');
 });
 
@@ -139,7 +142,7 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
             for (let c = 0; c < 32; c++) {
               if (!lamp[r][c]) continue;
               assert.ok(!wall[r][c], `seed ${seed}, floor ${depth}: the lantern crosses the wall at ${c},${r}`);
-              if (r > 0 && wall[r - 1][c]) touches = true;
+              if ((r > 0 && wall[r - 1][c]) || wall[r][c - 1] || wall[r][c + 1]) touches = true;
             }
           }
           assert.ok(touches, `seed ${seed}, floor ${depth}: the lantern at ${x},${y} touches its wall`);
@@ -236,7 +239,7 @@ test('the torch: lit at a lantern beside you, it lights round you while it is in
   const ids = () => view(g).abilities.map((a) => a.id);
   [g.x, g.y] = [3, 4]; // by the hole, no lantern beside you
   assert.ok(!ids().includes('light'));
-  [g.x, g.y] = [2, 1]; // under the left lantern
+  [g.x, g.y] = [1, 3]; // beside the left lantern
   assert.ok(ids().includes('light'));
   assert.equal(view(g).abilities.find((a) => a.id === 'light').label, 'light torch');
   const turn = g.turn;
@@ -246,10 +249,11 @@ test('the torch: lit at a lantern beside you, it lights round you while it is in
   assert.ok(!ids().includes('light'), 'lit, there is nothing more to light');
   // diagonally beside a lantern will do too
   torch.lit = false;
-  [g.x, g.y] = [3, 1];
+  [g.x, g.y] = [1, 2];
   assert.ok(ids().includes('light'));
   torch.lit = true;
-  // at the dark foot of the room, it lights round you
+  // with the lanterns gone, the foot of the room is dark, and it lights round you
+  room.lanterns = [];
   [g.x, g.y] = [1, 5];
   act(g, { type: 'wait' });
   assert.ok(!roomLight(room)[at(3, 5)], 'the foot of the room is dark');
@@ -310,8 +314,10 @@ test('tall things block light and sight: the closet does, the chest does not', (
     assert.equal(fov(t, 3, 1)[at(3, 4)], !blocks, `${thing}: seen past`);
   }
   // in the top room: pushed out from the wall, the closet throws a shadow where it stands
+  // (by the left lantern alone: the two light the room from either side)
   const g = risen();
   const room = currentRoom(g);
+  room.lanterns = [{ x: 0, y: 3 }];
   const before = roomLight(room);
   [g.x, g.y] = [TOP_FLOOR.closet.x - 1, TOP_FLOOR.closet.y];
   act(g, { type: 'ability', id: 'push:closet' });

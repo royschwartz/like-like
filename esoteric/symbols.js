@@ -547,12 +547,32 @@ export function lanternTop(wall) {
   }
   return SHOWN - high;
 }
-const lanternsAt = new Map(); // the lantern's top -> its mask
-// The lantern, hung under the wall drawn as `wallMask` in its square.
-export function lanternMask(wallMask) {
-  const top = wallMask ? lanternTop(inkGrid(wallMask)) : SHOWN - lanternGrid.length;
-  if (!lanternsAt.has(top)) lanternsAt.set(top, inkMask(SHOWN, stamp(LANTERN_LEFT, top, rowsOf(lanternGrid))));
-  return lanternsAt.get(top);
+// On a wall at its left or right (`side` 'w' or 'e', where the wall is; December 3: "for the
+// starting chamber one torch on either side of the chamber"): upright still, in the middle down
+// the square, and as near the wall as it goes without crossing its ink, so it touches it.
+const LANTERN_SIDE_TOP = Math.floor((SHOWN - lanternGrid.length) / 2);
+export function lanternLeft(wall, side) {
+  const wide = lanternGrid[0].length;
+  const top = LANTERN_SIDE_TOP;
+  const hits = (left) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r]?.[left + c]));
+  const step = side === 'w' ? -1 : 1; // toward the wall
+  let left = side === 'w' ? SHOWN - wide : 0;
+  while (left + step >= 0 && left + step <= SHOWN - wide && !hits(left + step)) {
+    left += step;
+    if (hits(left + step)) break;
+  }
+  return left;
+}
+const lanternsAt = new Map(); // where the lantern is -> its mask
+// The lantern, hung on the wall drawn as `wallMask` in its square: under it, or beside it.
+export function lanternMask(wallMask, side = 'n') {
+  const grid = wallMask ? inkGrid(wallMask) : null;
+  const [left, top] = side === 'n' || !grid
+    ? [LANTERN_LEFT, grid ? lanternTop(grid) : SHOWN - lanternGrid.length]
+    : [lanternLeft(grid, side), LANTERN_SIDE_TOP];
+  const key = `${left},${top}`;
+  if (!lanternsAt.has(key)) lanternsAt.set(key, inkMask(SHOWN, stamp(left, top, rowsOf(lanternGrid))));
+  return lanternsAt.get(key);
 }
 
 // The spiral is drawn at two thirds of the size it was traced at (decision 310): about 17

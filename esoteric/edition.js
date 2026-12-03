@@ -103,10 +103,12 @@ export function paintEsoteric(cell, x, y, env) {
   const terrain = kind === 'wall' || kind === 'floor';
   const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style, !!cell.lantern) : symbolMask(kind);
   // A lantern on the wall (December 2): his drawing, smaller, under the wall's line and touching
-  // it, in its own colour, gold for now, as the torch is.
+  // it, in its own colour, gold for now, as the torch is. On a wall at the room's left or right
+  // side, beside the wall's line, upright (December 3).
   if (kind === 'wall' && cell.lantern) {
     const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
-    return { ch: '', fg, bg, mask, label: TEXT.readout.who.lantern, glints: lanternMask(mask), glintInk: lit };
+    const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : 'n';
+    return { ch: '', fg, bg, mask, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit };
   }
   return { ch: '', fg, bg, mask, label };
 }

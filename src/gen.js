@@ -449,9 +449,10 @@ export const TOP_FLOOR = {
   // stained shirt, touched (it holds a memory), and the rope; then none, one or two of `clothes`
   closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'], always: [{ key: 'stainedShirt', touched: true }, { key: 'rope' }] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
-  // two lanterns on the top wall, either side of the closet, over the bed and the chest's
-  // sides of the room (December 2; where, Claude's)
-  lanterns: [{ x: 2, y: 0 }, { x: 4, y: 0 }],
+  // two lanterns, one on either side of the room, in the middle of its left and right walls
+  // (December 3: "for the starting chamber one torch on either side of the chamber"; until then
+  // on the top wall, December 2)
+  lanterns: [{ x: 0, y: 3 }, { x: 6, y: 3 }],
 };
 
 // What the closet holds in a game: always his stained shirt, which is touched ("connected to
@@ -494,19 +495,21 @@ export function backTo(room, thing) {
 // walls and generally be placed there" (December 3): each on a square of open floor with a
 // wall straight beside it. And, Claude's: one the lanterns light, so you can see them from
 // somewhere; never beside the bed, so you can always get up; never beside the hole, straight
-// on, so you can always reach it. From its own rng, so it changes no other luck.
+// on, so you can always reach it; never straight in front of a lantern, which it would hide.
+// From its own rng, so it changes no other luck.
 export function placeFurniture(room, rng) {
   const { size, idx } = terrainGrid(room.t);
   const reach = CONFIG.light.lantern;
   const lit = (x, y) => (room.lanterns ?? []).some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 <= reach * reach);
   const near = (a, x, y) => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) <= 1;
   const byHole = (x, y) => Math.abs(room.hole.x - x) + Math.abs(room.hole.y - y) === 1;
+  const byLantern = (x, y) => (room.lanterns ?? []).some((l) => Math.abs(l.x - x) + Math.abs(l.y - y) === 1);
   const byWall = (x, y) => [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => room.t[idx(x + dx, y + dy)] === 'wall');
   const spots = [];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const c = room.t[idx(x, y)];
     if (c !== 'floor' && c !== 'chest' && c !== 'closet') continue;
-    if (!byWall(x, y) || !lit(x, y) || near(room.bed, x, y) || byHole(x, y)) continue;
+    if (!byWall(x, y) || !lit(x, y) || near(room.bed, x, y) || byHole(x, y) || byLantern(x, y)) continue;
     spots.push({ x, y });
   }
   const [chest, closet] = shuffle(rng, spots);
