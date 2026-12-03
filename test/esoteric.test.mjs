@@ -6,7 +6,7 @@ import { levelDistances } from '../src/gen.js';
 import { los } from '../src/fov.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
-import { putToad } from './helpers.mjs';
+import { putToad, inTheLight } from './helpers.mjs';
 
 const visible = (t, thing = null) => ({ t, thing, state: 'visible' });
 // You wake with nothing (November 28); these take the chest's dagger, in hand.
@@ -403,7 +403,7 @@ function besideEncounter(kind) {
   assert.fail(`no clear step into ${kind}`);
 }
 
-test('holding on the toad or the statue observes it; one tap from across the room walks into its event', () => {
+test('holding on the toad or the statue observes it; one tap from across the room walks into its event', () => inTheLight(() => {
   for (const [kind, seed, firstLine] of [
     ['toad', 3, 'the giant toad sleeps ruefully'],
     ['statue', 12, 'a wild man with open arms'],
@@ -424,7 +424,7 @@ test('holding on the toad or the statue observes it; one tap from across the roo
     assert.equal(Math.max(Math.abs(x - g.x), Math.abs(y - g.y)), 1);
     assert.equal(view(g).going, false);
   }
-});
+}));
 
 // Decisions 386 to 391: holding on a thing says one plain line, "entity, activity, kind of
 // terrain its on", and the line changes as the thing does and as you learn.
@@ -460,7 +460,7 @@ test('the toad says one plain line: who, doing what, on what; never its locket, 
   assert.equal(view(g).event, null, 'observing never opens its page');
 });
 
-test('the toad’s line changes as it does: wounded, hostile once it is up, and the ground under it', () => {
+test('the toad’s line changes as it does: wounded, hostile once it is up, and the ground under it', () => inTheLight(() => {
   const { g, room, said } = readoutGame();
   const toad = putToad(g, 5, 3, true);
   toad.key = false;
@@ -480,7 +480,7 @@ test('the toad’s line changes as it does: wounded, hostile once it is up, and 
   room.t[toad.y * 7 + toad.x] = 'entrance'; // ground with no word of his: no ground part
   toad.asleep = true;
   assert.equal(observe(), 'toad, sleeping');
-});
+}));
 
 test('the ground, a corpse and an item on the floor each say one plain line; a gap is the ground beside it; walls keep their slot', () => {
   const { g, room, said } = readoutGame();

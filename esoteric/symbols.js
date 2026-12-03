@@ -367,6 +367,27 @@ export const drawn = {
 .##....................................##
 ##.....................................###
 ##......................................##`,
+  // His lantern (December 2: "there are also lanterns that are attached to walls (see this
+  // attachment)"), from his picture (from-roy/2026-12-02-lantern.png), which is his pixels at
+  // one time: 25 by 16, cut out as it is. Drawn at the caves' size, so shown one of his pixels
+  // to one, as he drew it (lanternMask, below).
+  lantern: `
+...........##
+..........####
+.........######
+........########
+#........########
+###......##.#####.....###
+.##########..#####..####
+..########...#########
+...#######...########
+....#####.....#####
+.....####......###
+......####.....###
+........###.####
+..........#####
+...........##
+............#`,
 };
 // The hole in the floor (November 29: "the hole should be demarcated if possible", "just use a
 // hole similar to the one you drew in brown, a little more high def but still 1 bit"). Claude's,
@@ -411,7 +432,7 @@ export function holeMask() {
 }
 
 // The closets are kept apart: they are drawn at the caves' own resolution, not at 96 to a square.
-const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !kind.startsWith('closet')).map(([kind, rows]) => [kind, shownMask(rows)]));
+const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !kind.startsWith('closet') && kind !== 'lantern').map(([kind, rows]) => [kind, shownMask(rows)]));
 
 // The closet (December 1: "add a closet to the chamber"). He drew it at the caves' size, 36
 // across, a little wider than a square (32), and open 42: until "closet should be smaller" (the
@@ -435,6 +456,17 @@ const closetMasks = {
 // The closet, open or closed, on its square.
 export function closetMask(open) {
   return open ? closetMasks.open : closetMasks.closed;
+}
+
+// The lantern on a wall (December 2), upright as he drew it, one of his pixels to one, in the
+// middle across and at the foot of the wall's square: under the line of the wall, which runs
+// along the square's middle, facing into the room. Where it hangs is Claude's.
+const LANTERN_ROWS = drawn.lantern.trim().split('\n');
+const LANTERN_WIDE = Math.max(...LANTERN_ROWS.map((row) => row.length));
+export const LANTERN_AT = { left: Math.floor((SHOWN - LANTERN_WIDE) / 2), top: SHOWN - LANTERN_ROWS.length };
+const lanternDrawn = inkMask(SHOWN, stamp(LANTERN_AT.left, LANTERN_AT.top, drawn.lantern.trim()));
+export function lanternMask() {
+  return lanternDrawn;
 }
 
 // The spiral is drawn at two thirds of the size it was traced at (decision 310): about 17

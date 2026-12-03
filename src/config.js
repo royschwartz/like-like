@@ -17,6 +17,15 @@ export const CONFIG = {
   // Chance a level's entrance is in grass; otherwise it is on dirt (plain floor).
   entranceInGrass: 0.5,
 
+  // Light (December 2: "program in light sources"), in the esoteric edition only. You see what
+  // is lit and in a straight line, and what is within `near` squares of you in the dark. How
+  // far each source lights, in squares as the crow flies: each glowing grass, a lantern on a
+  // wall ("lanterns that are attached to walls"), and a passageway to the next room ("light
+  // also comes out passageways between rooms"). `lanternChance`: the chance a room of the caves
+  // has a lantern, below the first floor (the top room has two, and the toad's room one).
+  // Claude's numbers, all of them.
+  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, lanternChance: 0.5 },
+
   // In the archived original, you make out more about the toad this many steps from you, or
   // nearer: its key and its song (steps go eight ways, so a diagonal counts as one).
   observeClose: 2,

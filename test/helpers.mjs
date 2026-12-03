@@ -47,6 +47,18 @@ export function randomActions(seed, n) {
   return Array.from({ length: n }, () => randomAction(r));
 }
 
+// Every square seen as if lit, for a test about something other than light (December 2): you
+// make out the whole room, as you did before there was dark.
+export function inTheLight(fn) {
+  const near = CONFIG.light.near;
+  CONFIG.light.near = 99;
+  try {
+    return fn();
+  } finally {
+    CONFIG.light.near = near;
+  }
+}
+
 // Put a toad in the current room, wherever a test wants to meet it.
 export function putToad(g, x, y, asleep = false) {
   const room = currentRoom(g);

@@ -4,7 +4,7 @@
 
 import { CONFIG } from './config.js';
 import { roomGrid, terrainGrid } from './grid.js';
-import { int, chance, pick, weighted, shuffle } from './rng.js';
+import { makeRng, int, chance, pick, weighted, shuffle } from './rng.js';
 
 // Public helpers for the original eleven-wide rooms.
 const standardGrid = roomGrid(CONFIG.roomSize);
@@ -389,7 +389,38 @@ function roomState(id, gx, gy, key, nb, t) {
     loose: [], // items lying on the floor, thrown there (esoteric): [{ key, x, y, ... }]
     seen: new Array(t.length).fill(false),
     memCorpse: new Array(t.length).fill(false),
+    lanterns: [], // lanterns on its walls (December 2): [{ x, y }], wall cells that stay wall
   };
+}
+
+// ---- lanterns (December 2: "there are also lanterns that are attached to walls") ----
+// Where a lantern can hang: a wall over open ground, in a straight run of wall, with nothing
+// open over it, so it hangs upright as he drew it, under the line of the wall, facing into the
+// room. Never beside a gap, stairs or the golden door: wall either side.
+export function lanternSpots(t) {
+  const { size, idx } = terrainGrid(t);
+  const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 'void' : t[idx(x, y)]);
+  const open = (c) => c === 'floor' || c === 'grass';
+  const out = [];
+  for (let y = 0; y < size - 1; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      if (at(x, y) !== 'wall' || !open(at(x, y + 1))) continue;
+      if (at(x - 1, y) !== 'wall' || at(x + 1, y) !== 'wall') continue;
+      if (open(at(x, y - 1)) || at(x, y - 1) === 'wall') continue;
+      out.push([x, y]);
+    }
+  }
+  return out;
+}
+
+// One lantern on a room's wall, with chance `odds`, from the room's own luck, so it changes
+// nothing else a seed makes.
+function hangLantern(room, odds) {
+  const rng = makeRng(((room.key | 0) ^ 0x1a47e2) >>> 0);
+  room.lanterns = [];
+  if (!chance(rng, odds)) return;
+  const spot = pick(rng, lanternSpots(room.t));
+  if (spot) room.lanterns.push({ x: spot[0], y: spot[1] });
 }
 
 // The top of the dungeon (November 28): "you wake up in a room at the highest level". One
@@ -415,6 +446,9 @@ export const TOP_FLOOR = {
   chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
   closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
+  // two lanterns on the top wall, either side of the closet, over the bed and the chest's
+  // sides of the room (December 2; where, Claude's)
+  lanterns: [{ x: 2, y: 0 }, { x: 4, y: 0 }],
 };
 
 // What the closet holds in a game: "0-2 items of clothing, this is randomized", none twice,
@@ -442,6 +476,7 @@ function topFloor(grid) {
   room.bed = { x: bed.x, y: bed.y };
   room.chest = { x: chest.x, y: chest.y, items: chest.items.map((it) => ({ ...it })) };
   room.closet = { x: closet.x, y: closet.y, open: false, items: [] };
+  room.lanterns = TOP_FLOOR.lanterns.map((l) => ({ ...l }));
   // rope: 'loose' in the hole, 'tied' to something in the room (tiedTo) and down it, or null
   room.hole = {
     x: hole.x, y: hole.y, out: { ...hole.out }, rope: null, tiedTo: null,
@@ -498,6 +533,9 @@ function firstFloor(rng, grid) {
   const level = { depth: 1, rooms: [first, mother, toad], entrance, stairs: null, toadRoom: null };
   makeToadRoom(rng, toad, level, true);
   ensureGrass(rng, toad);
+  // His drawn room has only its grass and where you come in, and her room nothing but her:
+  // no lanterns. The toad's room has one.
+  hangLantern(toad, 1);
   return level;
 }
 
@@ -521,6 +559,13 @@ function ensureGrass(rng, room) {
 // keep going the way you went (decision 340). If the first room can't have them there, they go
 // anywhere stairs may.
 export function makeLevel(rng, depth, edition, up = null) {
+  const level = makeFloor(rng, depth, edition, up);
+  // below the first floor, a lantern in a room by chance, each room by its own luck
+  if (edition === 'esoteric' && depth >= 2) for (const room of level.rooms) hangLantern(room, CONFIG.light.lanternChance);
+  return level;
+}
+
+function makeFloor(rng, depth, edition, up) {
   const drawn = edition === 'esoteric';
   const grid = drawn ? roomGrid(CONFIG.esotericInteriorSize + 2) : standardGrid;
   const { idx } = grid;

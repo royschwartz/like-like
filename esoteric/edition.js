@@ -1,5 +1,5 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, closetMask } from './symbols.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, closetMask, lanternMask } from './symbols.js';
 import { terrainMask, grassMasks } from './terrain.js';
 
 const tiles = {
@@ -35,6 +35,7 @@ const GRASS_INKS = { plain: ['--shoot', '--chalk'], purple: ['--grass-purple', '
 
 // Items on the floor: the sword steel, the golden key gold, the worms pink. The chest's three
 // (November 28): the dagger steel, the spear wood, the torch gold, for now.
+const LANTERN_INK = '--sulphur';
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
 export function paintEsoteric(cell, x, y, env) {
@@ -91,6 +92,12 @@ export function paintEsoteric(cell, x, y, env) {
   }
   const terrain = kind === 'wall' || kind === 'floor';
   const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style) : symbolMask(kind);
+  // A lantern on the wall (December 2): his drawing under the wall's line, in its own colour,
+  // gold for now, as the torch is.
+  if (kind === 'wall' && cell.lantern) {
+    const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
+    return { ch: '', fg, bg, mask, label: TEXT.readout.who.lantern, glints: lanternMask(), glintInk: lit };
+  }
   return { ch: '', fg, bg, mask, label };
 }
 

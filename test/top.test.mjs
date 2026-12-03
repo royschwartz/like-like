@@ -50,7 +50,8 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   const floor = 3 * 7 + 4;
   const wall = 6 * 7 + 1;
   assert.notEqual(paintEsoteric(v.cells[floor], 4, 3, env).mask, paintEsoteric(v.cells[floor], 4, 3, cave).mask);
-  assert.notEqual(paintEsoteric(v.cells[wall], 1, 6, env).mask, paintEsoteric(v.cells[wall], 1, 6, cave).mask);
+  const footWall = { ...v.cells[wall], state: 'visible' }; // at the dark foot of the room: as if in sight
+  assert.notEqual(paintEsoteric(footWall, 1, 6, env).mask, paintEsoteric(footWall, 1, 6, cave).mask);
   // the bed and the chest each have their own sign, one bit
   const bed = paintEsoteric(v.cells[TOP_FLOOR.bed.y * 7 + TOP_FLOOR.bed.x], TOP_FLOOR.bed.x, TOP_FLOOR.bed.y, env);
   const chest = paintEsoteric(v.cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x], TOP_FLOOR.chest.x, TOP_FLOOR.chest.y, env);

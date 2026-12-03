@@ -6,7 +6,7 @@ import { terrainGrid } from './grid.js';
 import { TEXT, isSlot } from './text.js';
 import { makeRng, chance, float, pick, deriveSeed } from './rng.js';
 import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells, fillCloset } from './gen.js';
-import { fov, frame, los } from './fov.js';
+import { fov, frame, los, light, litFov } from './fov.js';
 import { NEIGHBOURS, chebyshev, cutsCorner, isStep, stepsFrom, walkDown } from './path.js';
 
 const SQUARE_MENUS = ['inv', 'act', 'psy', 'sys'];
@@ -139,6 +139,12 @@ export function motherAt(room, x, y) {
 // What kind of grass a room has: 'glowing', 'purple' (purple-green) or plain (null).
 const grassOf = (room) => room.grass ?? null;
 
+// Is there a lantern on the wall at cell i?
+function lanternAt(room, i) {
+  const { size } = terrainGrid(room.t);
+  return (room.lanterns ?? []).some((l) => l.y * size + l.x === i);
+}
+
 function hasItem(g, key) {
   return g.items.some((it) => it.key === key);
 }
@@ -220,11 +226,34 @@ function logView(g) {
   return rows;
 }
 
+// What is lit in a room (December 2: "I want you to program in light sources"): its glowing
+// grass ("glowing grass is a light source"), the lanterns on its walls, and its passageways to
+// the next room ("light also comes out passageways between rooms"), each as far as
+// CONFIG.light says and never behind a wall or the bust.
+export function roomLight(room) {
+  const L = CONFIG.light;
+  const sources = (room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: L.lantern }));
+  const { size } = terrainGrid(room.t);
+  const glows = grassOf(room) === 'glowing';
+  room.t.forEach((c, i) => {
+    const reach = c === 'door' ? L.passage : c === 'grass' && glows ? L.grass : 0;
+    if (reach) sources.push({ x: i % size, y: Math.floor(i / size), reach });
+  });
+  return light(room.t, sources, size);
+}
+
+// What you see from where you stand. In the esoteric edition, what is lit and in a straight
+// line, and what is beside you in the dark; in the archived original, all in a straight line.
+function sightFrom(g, room) {
+  if (g.edition !== 'esoteric') return fov(room.t, g.x, g.y);
+  return litFov(room.t, g.x, g.y, roomLight(room), CONFIG.light.near);
+}
+
 // Remember what is in sight now.
 function see(g) {
   const room = currentRoom(g);
   const { size } = terrainGrid(room.t);
-  const vis = fov(room.t, g.x, g.y);
+  const vis = sightFrom(g, room);
   const shown = frame(room.t, vis);
   for (let i = 0; i < room.t.length; i++) {
     if (shown[i]) room.seen[i] = true;
@@ -1280,7 +1309,7 @@ function makeNoise(g, ev) {
   const toad = room.toad;
   if (toad && toad.asleep && chance(g.rng, CONFIG.noiseWakes)) {
     wake(g, toad);
-    if (los(room.t, g.x, g.y, toad.x, toad.y)) say(g, TEXT.log.toadWakes, 'plain');
+    if (sightFrom(g, room)[terrainGrid(room.t).idx(toad.x, toad.y)]) say(g, TEXT.log.toadWakes, 'plain');
   }
   ev.push({ type: 'noise' });
 }
@@ -1543,7 +1572,7 @@ function sense(g, ev) {
 function awakeInSight(g) {
   const room = currentRoom(g);
   const t = room.toad;
-  return !!t && !t.asleep && los(room.t, g.x, g.y, t.x, t.y);
+  return !!t && !t.asleep && sightFrom(g, room)[terrainGrid(room.t).idx(t.x, t.y)];
 }
 
 // Resting and digging take several turns, and stop as soon as something awake is in
@@ -2103,6 +2132,7 @@ function observableEsoteric(g, room, i, thing) {
   if (room.t[i] === 'bed') return one('bed', readout('readout.bed', [r.who.bed]));
   if (room.t[i] === 'chest') return one('chest', readout('readout.chest', [r.who.chest]));
   if (room.t[i] === 'closet') return one('closet', readout('readout.closet', [r.who.closet]));
+  if (lanternAt(room, i)) return one('lantern', readout('readout.lantern', [r.who.lantern]));
   // a hole is seen only while a rope comes down it (above, its rope; below, the rope)
   if (room.t[i] === 'hole') return one('hole', readout('readout.hole', room.hole?.rope ? [r.who.hole, r.who.rope] : [r.who.hole]));
   if (room.t[i] === 'rope') return one('rope', readout('readout.rope', [r.who.rope]));
@@ -2135,7 +2165,7 @@ function observable(g, room, i, thing) {
 
 function sight(g) {
   const room = currentRoom(g);
-  const vis = fov(room.t, g.x, g.y); //  true sight: the toad and corpses
+  const vis = sightFrom(g, room); //  true sight: the toad and corpses
   const shown = frame(room.t, vis); // sight plus the walls around it: cell state
   const sensed = g.sensedTurn === g.turn && g.sensedRoom === g.room;
   return { room, vis, shown, sensed };
@@ -2953,14 +2983,14 @@ function toadInView(g) {
   const room = currentRoom(g);
   const { idx } = terrainGrid(room.t);
   const t = room.toad;
-  return !!t && fov(room.t, g.x, g.y)[idx(t.x, t.y)];
+  return !!t && sightFrom(g, room)[idx(t.x, t.y)];
 }
 
 // The woman in her gap, in a straight line of sight: the rule she is drawn by (thingAt).
 function motherInView(g) {
   const room = currentRoom(g);
   const m = room.mother;
-  return !!m && los(room.t, g.x, g.y, m.x, m.y);
+  return !!m && sightFrom(g, room)[terrainGrid(room.t).idx(m.x, m.y)];
 }
 
 // One step of a travel to (tx, ty). `first`: the press that starts it, which may wait
@@ -3146,6 +3176,7 @@ export function view(g) {
     if (room.t[i] === 'grass' && grassOf(room)) cell.grass = grassOf(room);
     if (room.t[i] === 'hole') cell.rope = !!room.hole?.rope;
     if (room.t[i] === 'closet') cell.open = !!room.closet?.open;
+    if (lanternAt(room, i)) cell.lantern = true;
     cells.push(cell);
   }
   const ctx = contextId(g);

@@ -4,7 +4,7 @@ import { act, currentRoom, newGame, view } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { terrainGrid } from '../src/grid.js';
-import { putToad } from './helpers.mjs';
+import { putToad, inTheLight } from './helpers.mjs';
 import { chromeLift } from '../esoteric/center.js';
 
 const start = () => newGame({ seed: 7, edition: 'esoteric' });
@@ -165,7 +165,7 @@ test('inspecting the first room\'s grass: it glows; nothing under it, and no dig
   assert.ok(!shortcuts(g).includes('dig'));
 });
 
-test('holding on grass uses its local name without learning to dig', () => {
+test('holding on grass uses its local name without learning to dig', () => inTheLight(() => {
   const g = start();
   const observeGrass = (x, y, name) => {
     const cell = view(g).cells[y * 7 + x];
@@ -181,7 +181,7 @@ test('holding on grass uses its local name without learning to dig', () => {
   const i = view(g).cells.findIndex((c) => c.t === 'grass' && c.state === 'visible' && !c.thing);
   assert.ok(i >= 0);
   observeGrass(i % 7, Math.floor(i / 7), 'purplish grass');
-});
+}));
 
 test('inspecting the toad\'s purple-green grass: the ground struggles, and you can dig for worms', () => {
   for (let seed = 1; seed <= 30; seed++) {

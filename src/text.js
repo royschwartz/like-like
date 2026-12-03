@@ -238,6 +238,8 @@ export const TEXT = {
       rope: 'rope',
       // HIS word (December 1): "these are closets". Also the top of its page.
       closet: 'closet',
+      // HIS word (December 2): "there are also lanterns that are attached to walls".
+      lantern: 'lantern',
     },
     // HIS (December 1). A thing you walk into titles its page with its name, in capitals,
     // underlined: "for chest CHEST underlined, STATUE statue underlined". The chest, the
