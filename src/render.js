@@ -1245,8 +1245,9 @@ function linkGained(el, link) {
 
 // The least the actions row's words are set, as a share of their size, to fit two actions.
 const ROW_FIT_LEAST = 0.8;
-// How far above the middle of wait the star's middle is, in the type's size (December 3).
-const STAR_LIFT = 0.1;
+// How far above the middle of wait the star's middle is, in the type's size (December 3: "a
+// little bit higher", then "move the star a little bit down").
+const STAR_LIFT = 0.05;
 
 // Put the ink of a short mark ("*", "...") in the middle of its button. A line of type is
 // centred by its line, not its ink: Monaco draws "*" high and Menlo near the middle, and

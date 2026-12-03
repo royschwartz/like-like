@@ -281,11 +281,14 @@
   font-size: calc(var(--text-size) * var(--act-size));
 }
 #buttons [hidden] { display: none; }
-/* Wait's line higher, just under the stat row, the star with it, and the line below where it
-   was, so what you can do is farther apart (December 3: "for abilities the star should be
-   higher and more spacing used between abilities"). The star is moved to its level with wait
-   (render.js) without making its line any taller. */
-#controls > #buttons { margin-top: calc(var(--text-size) * .25); }
+/* The stat row, wait's line and the line below it evenly apart (December 3: "space the line
+   evenly - wait line is too close to menu line"): the space above wait's line and the space
+   under it are the same, the gap between the two rows taken out of the second. The star is
+   moved to its level with wait (render.js) without making its line any taller. */
+#controls > #buttons {
+  margin-top: auto;
+  margin-bottom: calc(var(--control-gap) * -1);
+}
 #buttons > #btn-act {
   padding-block: 0;
   line-height: 1;
