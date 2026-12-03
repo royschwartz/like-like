@@ -2894,6 +2894,20 @@ const PSYCHE_CHOICES = [
   { key: 'options', run: 'options' },
 ];
 
+// The page the word menu opens (December 3: "when you click on menu you should have ability
+// to go to inventory / memory / psyche / as well as options (this one spaced down to separate
+// it from those)", "nothing else should be shown"): those four, options set apart below the
+// other three, no title and no way back to choose; a press anywhere else closes it.
+const MENU_CHOICES = [
+  { key: 'inventory', run: 'inventory' },
+  { key: 'memories', run: 'memories' },
+  { key: 'psyche', run: 'psyche' },
+  { key: 'options', run: 'options', apart: true },
+];
+function openMenuPage(g, ev) {
+  openEvent(g, { id: 'menu', passages: [] }, ev);
+}
+
 // A memory on its way back comes back once its turn is reached, when the action
 // under way has room to say so and you are not resting or digging.
 function recallDue(g, ev) {
@@ -2926,6 +2940,7 @@ function eventOptions(g) {
   if (e.id === 'statue') return statueOptions(g);
   if (e.id === 'psyche') return [...PSYCHE_CHOICES.map(({ key, run }) => ({ label: TEXT.button[key], kind: 'action', run })), BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
+  if (e.id === 'menu') return MENU_CHOICES.map(({ key, run, apart }) => ({ label: TEXT.button[key], kind: 'action', run, ...(apart && { apart }) }));
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
   // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
   // back or accept the finger, which all go on the same ("no matter what the choice is it
@@ -3183,6 +3198,11 @@ function eventChoose(g, i, ev) {
       (o.run === 'memories' ? openMemories : openOptions)(g, ev);
       g.event.parentEvent = e;
       break;
+    case 'psyche':
+      e.cursor = i;
+      openPsyche(g, ev);
+      g.event.parentEvent = e;
+      break;
     // the options page: the same as the settings menu's
     case 'look':
     case 'outlines':
@@ -3403,6 +3423,11 @@ function eventAct(g, a, ev) {
     }
   }
   if (g.event.id === 'abilities' && a.type === 'menu' && a.id === 'act') {
+    g.event = null;
+    return true;
+  }
+  // the menu's page has no way back to choose: back, or menu again, closes it
+  if (g.event.id === 'menu' && (a.type === 'back' || (a.type === 'menu' && a.id === 'options'))) {
     g.event = null;
     return true;
   }
@@ -3682,10 +3707,10 @@ export function act(g, a) {
         openInventory(g, ev);
         break;
       }
-      // the button that says menu, at the end of the stat row: the options (December 3:
-      // "when you click on that you go to the menu (not psyche)")
+      // the button that says menu, at the end of the stat row: its page, the way to the
+      // inventory, the memories, the psyche and the options (December 3)
       if (g.edition === 'esoteric' && a.id === 'options') {
-        openOptions(g, ev);
+        openMenuPage(g, ev);
         break;
       }
       if (!SQUARE_MENUS.includes(a.id)) return [];
@@ -3803,9 +3828,10 @@ export function view(g) {
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
-      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }) })),
+      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }) })),
       cursor: e.cursor,
       out: pressOut(g),
+      away: e.id === 'menu', // a press anywhere but on a choice closes it
     };
   }
   let inv = null;

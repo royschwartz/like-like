@@ -445,10 +445,13 @@ const holeDrawn = shownMask(HOLE);
 export function holeMask() {
   return holeDrawn;
 }
-// A hole in the ceiling, seen from below, with no rope down it: the ring filled in, solid ("we
-// should still see them if they have no rope they should be solid shaped hole", December 3).
-// What the ring closes round is ink: every pixel no way out to the edge of the drawing reaches.
-const solidHoleDrawn = (() => {
+// A hole in the ceiling, seen from below: the ring filled in, solid ("we should still see them
+// if they have no rope they should be solid shaped hole", December 3), with a rope down it or
+// without ("make the change where the hole looks solid if it is above you", "this should apply
+// for both holes with ropes and regular holes. no black inside the hole, can be one solid
+// color, even with the rope", December 3). What the ring closes round is ink: every pixel no
+// way out to the edge of the drawing reaches.
+const solidHoleRows = (() => {
   const grid = inkRows(HOLE.trim());
   const h = grid.length;
   const w = grid[0].length;
@@ -461,10 +464,24 @@ const solidHoleDrawn = (() => {
     out[y][x] = true;
     todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
-  return shownMask(rowsOf(grid.map((row, y) => row.map((on, x) => on || !out[y][x]))));
+  return rowsOf(grid.map((row, y) => row.map((on, x) => on || !out[y][x])));
 })();
+const solidHoleDrawn = shownMask(solidHoleRows);
 export function solidHoleMask() {
   return solidHoleDrawn;
+}
+// With a rope down it: the same solid hole, where it is without one, and under it the rope as
+// it hangs below the ring of the old hole from above (the entrance's rows under its ring, the
+// rope and its coil on the floor), one pixel of the square each, its top under the hole's foot.
+const ROPE_BELOW = stamps.entrance.trim().split('\n').slice(8).join('\n');
+const ropeHoleDrawn = (() => {
+  const grid = shownDrawing(solidHoleRows);
+  const left = Math.floor((SHOWN - grid[0].length) / 2);
+  const top = Math.floor((SHOWN - grid.length) / 2);
+  return inkMask(SHOWN, stamp(left, top, rowsOf(grid)) + stamp(left - 1, top + grid.length, ROPE_BELOW));
+})();
+export function ropeHoleMask() {
+  return ropeHoleDrawn;
 }
 
 // The closets are kept apart: they are drawn at the caves' own resolution, not at 96 to a square.

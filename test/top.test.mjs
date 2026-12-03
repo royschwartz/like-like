@@ -9,7 +9,7 @@ import { newGame, act, view, currentRoom, playerDamage, nameOf } from '../src/ga
 import { TOP_FLOOR, setFurniture, placeFurniture } from '../src/gen.js';
 import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
-import { holeMask, solidHoleMask, chestMask, closetMask, symbolMask, drawn, HOLE } from '../esoteric/symbols.js';
+import { holeMask, solidHoleMask, ropeHoleMask, chestMask, closetMask, symbolMask, drawn, HOLE } from '../esoteric/symbols.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { putToad } from './helpers.mjs';
@@ -585,10 +585,15 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   choose(g, TEXT.hole.climb);
   assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 0, h.x, h.y]);
   assert.deepEqual(g.afflictions, [], 'down a rope, nothing to land on');
-  // from below, the hole in the ceiling is marked with its rope: the rope through a ring
+  // from below, the hole in the ceiling is solid, with its rope hanging from it ("this should
+  // apply for both holes with ropes and regular holes. no black inside the hole", December 3)
   const under = view(g);
   const underEnv = { size: 7, key: under.room.key, style: under.room.style, cells: under.cells };
-  assert.equal(paintEsoteric({ ...under.cells[h.y * 7 + h.x], thing: null }, h.x, h.y, underEnv).mask, symbolMask('entrance'));
+  assert.equal(paintEsoteric({ ...under.cells[h.y * 7 + h.x], thing: null }, h.x, h.y, underEnv).mask, ropeHoleMask());
+  // the same hole, where it is with none, and the rope under it
+  const solidPath = decodeURIComponent(solidHoleMask()).match(/d="([^"]*)"/)[1];
+  assert.ok(decodeURIComponent(ropeHoleMask()).includes(solidPath));
+  assert.ok(inkBox(ropeHoleMask())[1] > inkBox(solidHoleMask())[1] + 5);
   assert.ok(view(g).abilities.some((a) => a.id === 'climb'));
   act(g, { type: 'ability', id: 'climb' });
   assert.deepEqual([g.depth, g.x, g.y], [0, h.out.x, h.out.y]);

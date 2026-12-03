@@ -1,5 +1,5 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
 import { terrainMask, grassMasks } from './terrain.js';
 
 const tiles = {
@@ -83,11 +83,11 @@ export function paintEsoteric(cell, x, y, env) {
 
   // The hole in the floor is a ring, in place of a tile, with or without a rope in it ("just
   // use a hole similar to the one you drew in brown, a little more high def but still 1 bit",
-  // "no rope"). The rope below a hole in the ceiling is the first room's old hole, the rope
-  // through a ring ("I think your hole from above in the esoteric room was all right"):
-  // "only holes in ceilings with ropes get marked with rope".
+  // "no rope"). Under a hole in the ceiling with a rope down it, the hole solid, as it is with
+  // none, and the rope hanging from it ("no black inside the hole, can be one solid color, even
+  // with the rope", December 3): "only holes in ceilings with ropes get marked with rope".
   if (kind === 'hole') return { ch: '', fg, bg, label, mask: holeMask() };
-  if (kind === 'rope') return { ch: '', fg, bg, label, mask: symbolMask('entrance') };
+  if (kind === 'rope') return { ch: '', fg, bg, label, mask: ropeHoleMask() };
   // the closet, open once you have walked into it
   // turned with its back to the wall it stands against (December 3)
   if (kind === 'closet') return { ch: '', fg, bg, label, mask: closetMask(!!cell.open, cell.back) };

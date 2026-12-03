@@ -281,6 +281,16 @@
   font-size: calc(var(--text-size) * var(--act-size));
 }
 #buttons [hidden] { display: none; }
+/* Wait's line higher, just under the stat row, the star with it, and the line below where it
+   was, so what you can do is farther apart (December 3: "for abilities the star should be
+   higher and more spacing used between abilities"). The star is moved to its level with wait
+   (render.js) without making its line any taller. */
+#controls > #buttons { margin-top: calc(var(--text-size) * .25); }
+#buttons > #btn-act {
+  padding-block: 0;
+  line-height: 1;
+  transform: translateY(var(--ink-y, 0em));
+}
 
 /* Wait is always offered, just left of the star; the variable actions take the room
    before it. With nothing to do where you stand, the first place stays empty. */
@@ -293,6 +303,7 @@
    where you stand has room on its line (December 3) */
 #buttons > #btn-wait {
   width: auto;
+  height: auto; /* not the original's square: its line no taller than a line (December 3) */
   padding-inline: calc(var(--u) * 2);
 }
 #btn-context.empty { visibility: hidden; }
@@ -449,6 +460,9 @@
   align-items: first baseline;
   padding-block: max(0px, calc((var(--u) * 10 - 1.2em) / 2));
 }
+/* A choice set apart from those above it: the menu's options, "spaced down to separate it
+   from those" (December 3). */
+#event-links .link[data-apart] { margin-top: calc(var(--text-size) * 1.6); }
 /* Choices are in the regular face. What you say aloud ("literal dialogue from you") was in
    capitals (November 23); since November 28 it is in quotes and lower case, as all speech
    is ("this is how we're going to dialogue from now on. change all instances"), and the

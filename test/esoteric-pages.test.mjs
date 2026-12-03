@@ -429,3 +429,33 @@ test('the psyche leads to the inventory, the memories and the options, and back 
   assert.ok(labels.includes(TEXT.menu.fullScreen));
   assert.deepEqual(act(f, { type: 'choose', index: labels.indexOf(TEXT.menu.fullScreen) }), [{ type: 'fullscreen', on: true }]);
 });
+
+test('menu: inventory, memories, psyche, then options set apart; nothing else, and a press elsewhere closes it', () => {
+  const g = start();
+  const turn = g.turn;
+  menu(g, 'options');
+  const v = view(g);
+  assert.equal(v.event.id, 'menu');
+  // "when you click on menu you should have ability to go to inventory / memory / psyche / as
+  // well as options (this one spaced down to separate it from those)", "nothing else should be shown"
+  assert.deepEqual(v.event.lines, [], 'no title');
+  assert.deepEqual(v.event.options.map((o) => [o.label, !!o.apart]), [
+    [TEXT.button.inventory, false], [TEXT.button.memories, false], [TEXT.button.psyche, false], [TEXT.button.options, true],
+  ]);
+  assert.equal(v.event.away, true, 'a press anywhere but on a choice closes it');
+  assert.equal(v.event.out, false);
+  const choose = (label) => act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === label) });
+  for (const [label, id] of [[TEXT.button.inventory, 'inventory'], [TEXT.button.memories, 'memories'], [TEXT.button.psyche, 'psyche'], [TEXT.button.options, 'options']]) {
+    choose(label);
+    assert.equal(g.event.id, id);
+    back(g);
+    assert.equal(g.event.id, 'menu', `back from ${id} to the menu`);
+  }
+  back(g);
+  assert.equal(g.event, null);
+  // menu again closes it too
+  menu(g, 'options');
+  menu(g, 'options');
+  assert.equal(g.event, null);
+  assert.equal(g.turn, turn, 'no turn');
+});

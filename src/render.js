@@ -932,6 +932,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         link.dataset.kind = o.kind;
         // what you say aloud is set in capitals (controls.css)
         if (o.said) link.dataset.said = '';
+        // set apart from those above it (the menu's options, December 3)
+        if (o.apart) link.dataset.apart = '';
         link.textContent = o.place ? `${words(o.label)} [${words(o.place)}]` : words(o.label);
         link.disabled = !!o.disabled;
         // Items (and memories) are things in a list, under the text, not choices; the
@@ -1006,7 +1008,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnWait, (esoteric ? TEXT.button.waitName : TEXT.button.wait) ?? '');
     setText(btnUse, TEXT.button.use ?? '');
     // the two labels that are marks, not words: their ink in the middle of the button; the
-    // esoteric star's level with the middle of wait's small letters beside it
+    // esoteric star's level with the middle of wait beside it
     centreInk(menuButtons.act, esoteric ? btnWait : null);
     if (!esoteric) centreInk(btnWait);
     const shortcuts = view.abilities || [];
@@ -1271,8 +1273,9 @@ function centreInk(el, level = null) {
   };
   const mark = below(cs, el.textContent);
   if (mark == null) return;
-  // where it should be, in em of its own size: the line's middle, or the small letters'
-  const xs = ls ? below(ls, 'x') : null;
+  // where it should be, in em of its own size: the line's middle, or the middle of the word
+  // beside it (the star beside wait, December 3: "the star should be higher")
+  const xs = ls ? below(ls, level.textContent || 'x') : null;
   const target = xs == null ? 0 : (xs * parseFloat(ls.fontSize)) / parseFloat(cs.fontSize);
   el.style.setProperty('--ink-y', `${(target - mark).toFixed(3)}em`);
 }

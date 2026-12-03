@@ -262,6 +262,12 @@ function turn(repeated, target = null) {
     if (!repeated && !renderer.busy()) run({ type: 'choose', index: 0 });
     return true;
   }
+  // the menu's page: a press anywhere but on one of its choices closes it (December 3)
+  if (event.away) {
+    if (target?.closest?.('[data-choose]')) return false;
+    if (!repeated) run({ type: 'back' });
+    return true;
+  }
   if (event.options.length) return false;
   if (!repeated) renderer.goOn(() => run({ type: 'next' }));
   return true;
