@@ -59,6 +59,19 @@ function apply([a, b, c, d, e, f], x, y) {
   return [a * x + c * y + e, b * x + d * y + f];
 }
 
+// The ink of the svg mask `svgUrl` as rows of true and false, one to each unit of its square:
+// for where a drawing goes beside another (a lantern under its wall), never for the screen.
+export function inkGrid(svgUrl) {
+  const { size, rects } = parse(svgUrl);
+  const grid = Array.from({ length: size }, () => new Array(size).fill(false));
+  for (const [x0, y0, x1, y1] of rects) {
+    for (let y = Math.max(0, Math.round(y0)); y < Math.min(size, Math.round(y1)); y++) {
+      for (let x = Math.max(0, Math.round(x0)); x < Math.min(size, Math.round(x1)); x++) grid[y][x] = true;
+    }
+  }
+  return grid;
+}
+
 // The svg mask `svgUrl` as a picture `n` screen pixels square, as a css url. Each edge of a
 // rectangle of ink goes to the nearest pixel edge, the same edge for the same place, so ink
 // that touches stays touching and ink apart stays apart where the screen has room; a

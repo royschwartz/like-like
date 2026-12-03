@@ -23,6 +23,8 @@ export const TEXT = {
     tie: (name) => `tie rope to ${name}`,
     slink: 'slink it down the hole',
     untie: '[untie the rope]',
+    // PLAIN, from his words (December 2): "you can light it on lanterns", the torch.
+    light: 'light torch',
     push: (name) => `push ${name}`,
     pull: (name) => `pull ${name}`,
     pushWhich: 'push which way',

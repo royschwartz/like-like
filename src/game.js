@@ -230,9 +230,9 @@ function logView(g) {
 // grass ("glowing grass is a light source"), the lanterns on its walls, and its passageways to
 // the next room ("light also comes out passageways between rooms"), each as far as
 // CONFIG.light says and never behind a wall or the bust.
-export function roomLight(room) {
+export function roomLight(room, extra = []) {
   const L = CONFIG.light;
-  const sources = (room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: L.lantern }));
+  const sources = [...extra, ...(room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: L.lantern }))];
   const { size } = terrainGrid(room.t);
   const glows = grassOf(room) === 'glowing';
   room.t.forEach((c, i) => {
@@ -244,9 +244,31 @@ export function roomLight(room) {
 
 // What you see from where you stand. In the esoteric edition, what is lit and in a straight
 // line, and what is beside you in the dark; in the archived original, all in a straight line.
+// A lit torch in your hands lights round you ("yes torch lights", December 2).
 function sightFrom(g, room) {
   if (g.edition !== 'esoteric') return fov(room.t, g.x, g.y);
-  return litFov(room.t, g.x, g.y, roomLight(room), CONFIG.light.near);
+  const own = heldTorch(g)?.lit ? [{ x: g.x, y: g.y, reach: CONFIG.light.torch }] : [];
+  return litFov(room.t, g.x, g.y, roomLight(room, own), CONFIG.light.near);
+}
+
+// The torch in your hands, lit or not, or null.
+function heldTorch(g) {
+  return g.items.find((it) => it.key === 'torch' && atOf(it) === 'hand') ?? null;
+}
+
+// You can light the torch in your hands at a lantern beside you ("you can light it on
+// lanterns", December 2).
+function canLightTorch(g) {
+  const torch = heldTorch(g);
+  if (!torch || torch.lit) return false;
+  const room = currentRoom(g);
+  const { idx } = terrainGrid(room.t);
+  return around(g).some((c) => lanternAt(room, idx(c.x, c.y)));
+}
+
+function lightTorch(g, ev) {
+  heldTorch(g).lit = true;
+  endTurn(g, ev);
 }
 
 // Remember what is in sight now.
@@ -531,7 +553,7 @@ function fromBox(g, box, name, i) {
     const other = g.edition === 'esoteric' ? held(g) : null;
     if (!other || !placesFor(it.key).includes('hand') || wornOf(other.key)) return say(g, TEXT.log.handsFull, 'plain');
     g.items.splice(g.items.indexOf(other), 1);
-    const { inHand, at, ...put } = other;
+    const { inHand, at, lit, ...put } = other;
     items.splice(i, 1, put);
     say(g, TEXT.log.putIn(nameOf(other), name), 'plain');
   } else items.splice(i, 1);
@@ -1086,7 +1108,7 @@ function throwAt(g, tx, ty, ev) {
   if (!it || (tx === g.x && ty === g.y)) return;
   const room = currentRoom(g);
   const name = nameOf(it);
-  const { inHand, at, ...rest } = it;
+  const { inHand, at, lit, ...rest } = it;
   const line = throwLine(g, tx, ty);
   g.items.splice(i, 1);
   // a weapon may wear where it lands, more likely down a hole; it never goes (December 2:
@@ -1200,6 +1222,8 @@ function variableIds(g) {
   if (ground === 'grass') ids.push('inspect');
   // on the rope down from a hole: up it ("so you can get back up")
   if (ground === 'rope' && room.ropeUp) ids.push('climb');
+  // the torch in your hands, at a lantern beside you
+  if (canLightTorch(g)) ids.push('light');
   // the rope, by what's beside you ("an ability that you get when you're near to something")
   const near = around(g);
   if (hasItem(g, 'rope')) for (const what of Object.keys(TIES)) if (near.some((c) => c.t === what)) ids.push(`tie:${what}`);
@@ -1243,7 +1267,7 @@ function abilityLabel(id) {
   if (id === 'throw') return TEXT.item.throw;
   const [verb, what] = String(id ?? '').split(':');
   if (what) return TEXT.ability[verb](TEXT.readout.who[what]);
-  if (id === 'slink' || id === 'untie') return TEXT.ability[id];
+  if (id === 'slink' || id === 'untie' || id === 'light') return TEXT.ability[id];
   return id === 'wait' ? TEXT.button.waitName : TEXT.context[id] ?? TEXT.menu[id];
 }
 
@@ -1262,6 +1286,7 @@ function runAbility(g, id, ev) {
     case 'climb': return climbRope(g, ev);
     case 'slink': return slinkRope(g);
     case 'untie': return untieRope(g);
+    case 'light': return lightTorch(g, ev);
     case 'throw': {
       // what you carry, to choose one; then where (startAim)
       const lines = [TEXT.item.throw];
@@ -1872,6 +1897,7 @@ function wield(g, it) {
     const to = putAwayTo(g, it);
     if (!to) return null;
     Object.assign(it, { at: to, inHand: false });
+    delete it.lit; // a torch goes out when it leaves your hands
     line = TEXT.log.putAway(name);
   } else {
     const other = held(g);
@@ -1885,6 +1911,7 @@ function wield(g, it) {
         return TEXT.log.handsFull;
       }
       Object.assign(other, { at: to, inHand: false });
+      delete other.lit;
     }
     Object.assign(it, { at: 'hand', inHand: true });
     line = TEXT.log.inHand(name);
@@ -1898,7 +1925,7 @@ function drop(g, i, ev) {
   const it = g.items[i];
   if (!it) return;
   g.items.splice(i, 1);
-  const { inHand, at, ...rest } = it;
+  const { inHand, at, lit, ...rest } = it;
   looseIn(currentRoom(g)).push({ ...rest, x: g.x, y: g.y });
   say(g, TEXT.log.drops(nameOf(it)), 'plain');
   g.event = null;
@@ -1973,7 +2000,7 @@ const fitsLocket = (it) => !HOLDABLE.has(it.key) && it.key !== 'locket';
 // edition the item's name in that line is underlined and opens its page (November 23:
 // "objects that you gain that are noted in the status should be underlined").
 function gain(g, it, text, kind = 'plain') {
-  const { inHand, x, y, at, ...rest } = it;
+  const { inHand, x, y, at, lit, ...rest } = it; // whatever you gain comes unlit
   const place = g.edition === 'esoteric' ? placeFor(g, rest.key) ?? 'kept' : null;
   g.items.push(place ? { ...rest, at: place, inHand: place === 'hand' } : { ...rest, inHand: false });
   say(g, text, kind).item = it.key;

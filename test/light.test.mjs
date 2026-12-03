@@ -9,8 +9,12 @@ import { makeLevel, lanternSpots, TOP_FLOOR } from '../src/gen.js';
 import { light, litFov, fov, frame } from '../src/fov.js';
 import { makeRng } from '../src/rng.js';
 import { CONFIG } from '../src/config.js';
+import { TEXT } from '../src/text.js';
 import { paintEsoteric } from '../esoteric/edition.js';
-import { drawn, lanternMask, LANTERN_AT } from '../esoteric/symbols.js';
+import { drawn, lanternMask, lanternGrid, lanternTop, LANTERN_HALVED } from '../esoteric/symbols.js';
+import { terrainMask } from '../esoteric/terrain.js';
+import { inkGrid } from '../esoteric/pixels.js';
+import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
 import { putToad } from './helpers.mjs';
 
 const at = (x, y) => y * 7 + x;
@@ -94,8 +98,8 @@ test('the top room: two lanterns on its top wall, which light it down to the hol
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const paint = paintEsoteric(cell, 2, 0, env);
   const plain = paintEsoteric({ ...cell, lantern: undefined }, 2, 0, env);
-  assert.equal(paint.mask, plain.mask, 'the wall under it is drawn as ever');
-  assert.equal(paint.glints, lanternMask());
+  assert.equal(paint.mask, plain.mask, 'the top room’s wall under it is drawn as ever');
+  assert.equal(paint.glints, lanternMask(paint.mask));
   assert.match(paint.glintInk, /--sulphur/);
   assert.equal(paint.label, 'lantern');
   // holding on it says its name, his word
@@ -103,18 +107,51 @@ test('the top room: two lanterns on its top wall, which light it down to the hol
   assert.equal(g.log.at(-1).text, 'lantern');
 });
 
-test('his lantern is drawn exactly, 25 by 16, one of his pixels to one, at the foot of the wall square', () => {
+test('his lantern, cut exactly, 25 by 16, is shown at half that, one bit: "much smaller 50% at least"', () => {
   const rows = drawn.lantern.trim().split('\n');
   assert.equal(rows.length, 16);
   assert.equal(Math.max(...rows.map((r) => r.length)), 25);
   assert.ok(rows.every((r) => /^[.#]+$/.test(r)), 'one bit');
-  assert.deepEqual(LANTERN_AT, { left: 3, top: 16 });
-  const svg = decodeURIComponent(lanternMask());
+  assert.equal(LANTERN_HALVED, 2);
+  assert.deepEqual(lanternGrid, coarseDrawing(inkRows(drawn.lantern.trim()), 2), 'two of his pixels to one, by the closet’s rule');
+  assert.equal(lanternGrid[0].length, 13);
+  assert.equal(lanternGrid.length, 8);
+  const svg = decodeURIComponent(lanternMask(null));
   assert.match(svg, /viewBox="0 0 32 32"/);
   assert.match(svg, /crispEdges/);
-  // every run of his ink is one rectangle, a pixel high, where he put it
-  const runs = rows.flatMap((r) => [...r.matchAll(/#+/g)]).length;
-  assert.equal(svg.match(/M[\d.]+ [\d.]+h/g).length, runs);
+});
+
+test('every lantern touches the wall it hangs on, and never crosses its line', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const depth of [0, 1, 2, 3]) {
+      for (const room of makeLevel(makeRng(seed), depth, 'esoteric').rooms) {
+        for (const { x, y } of room.lanterns) {
+          const cells = room.t.map((t) => ({ t, lantern: t === 'wall' && room.lanterns.some((l) => l.x === x && l.y === y) }));
+          const paint = paintEsoteric({ ...cells[at(x, y)], state: 'visible', lantern: true }, x, y, { size: 7, key: room.key, style: room.style ?? null, cells });
+          const wall = inkGrid(paint.mask);
+          const lamp = inkGrid(paint.glints);
+          let touches = false;
+          for (let r = 0; r < 32; r++) {
+            for (let c = 0; c < 32; c++) {
+              if (!lamp[r][c]) continue;
+              assert.ok(!wall[r][c], `seed ${seed}, floor ${depth}: the lantern crosses the wall at ${c},${r}`);
+              if (r > 0 && wall[r - 1][c]) touches = true;
+            }
+          }
+          assert.ok(touches, `seed ${seed}, floor ${depth}: the lantern at ${x},${y} touches its wall`);
+          n++;
+        }
+      }
+    }
+  }
+  assert.ok(n > 100);
+  // in the caves a wall with a lantern is a swell, never a hollow, so there is room under it
+  const cells = bare().map((t) => ({ t }));
+  for (let key = 0; key < 64; key++) {
+    const wall = inkGrid(terrainMask('wall', 2, 0, cells, 7, key, null, true));
+    assert.ok(lanternTop(wall) + lanternGrid.length <= 32);
+  }
 });
 
 test('lanterns hang on a straight run of wall over open ground, never beside a gap; below the first floor, by chance', () => {
@@ -182,3 +219,78 @@ test('the archived original has no dark: all in a straight line is seen', () => 
     view(g).cells.forEach((c, i) => assert.equal(c.state === 'visible', inLine[i]));
   }
 });
+
+// "yes torch lights you can light it on lanterns" (December 2)
+function withTorch(g) {
+  g.items.push({ key: 'torch', at: 'hand', inHand: true });
+  return g.items.at(-1);
+}
+
+test('the torch: lit at a lantern beside you, it lights round you while it is in your hands', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  const torch = withTorch(g);
+  const ids = () => view(g).abilities.map((a) => a.id);
+  [g.x, g.y] = [3, 4]; // by the hole, no lantern beside you
+  assert.ok(!ids().includes('light'));
+  [g.x, g.y] = [2, 1]; // under the left lantern
+  assert.ok(ids().includes('light'));
+  assert.equal(view(g).abilities.find((a) => a.id === 'light').label, 'light torch');
+  const turn = g.turn;
+  act(g, { type: 'ability', id: 'light' });
+  assert.equal(torch.lit, true);
+  assert.equal(g.turn, turn + 1, 'it takes a turn');
+  assert.ok(!ids().includes('light'), 'lit, there is nothing more to light');
+  // diagonally beside a lantern will do too
+  torch.lit = false;
+  [g.x, g.y] = [3, 1];
+  assert.ok(ids().includes('light'));
+  torch.lit = true;
+  // at the dark foot of the room, it lights round you
+  [g.x, g.y] = [1, 5];
+  act(g, { type: 'wait' });
+  assert.ok(!roomLight(room)[at(3, 5)], 'the foot of the room is dark');
+  assert.equal(view(g).cells[at(3, 5)].state, 'visible', 'two squares off, lit by the torch');
+  torch.lit = false;
+  assert.equal(view(g).cells[at(3, 5)].state, 'remembered', 'unlit, it is dark again');
+  // no torch in your hands, nothing to light
+  const h = risen();
+  [h.x, h.y] = [2, 1];
+  assert.ok(!view(h).abilities.some((a) => a.id === 'light'));
+});
+
+test('a lit torch goes out when it leaves your hands', () => {
+  const g = risen();
+  const torch = withTorch(g);
+  torch.lit = true;
+  [g.x, g.y] = [2, 2]; // off the bed
+  // dropped and taken up again
+  const i = g.items.indexOf(torch);
+  act(g, { type: 'menu', id: 'inv' });
+  const page = (label) => view(g).event.options.findIndex((o) => o.label === label);
+  act(g, { type: 'choose', index: i });
+  assert.ok(view(g).event, 'its page');
+  const drop = page(TEXT.item.drop);
+  assert.notEqual(drop, -1);
+  act(g, { type: 'choose', index: drop });
+  assert.ok(!g.items.some((it) => it.key === 'torch'));
+  act(g, { type: 'back' });
+  act(g, { type: 'move', dir: 'e' });
+  act(g, { type: 'move', dir: 'w' });
+  const again = g.items.find((it) => it.key === 'torch');
+  assert.ok(again, 'taken up again');
+  assert.ok(!again.lit, 'it went out');
+});
+
+test('a lit torch put away in a holster goes out', () => {
+  const g = risen();
+  g.items.push({ key: 'belt', at: 'worn', inHand: false });
+  const torch = withTorch(g);
+  torch.lit = true;
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: g.items.indexOf(torch) });
+  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.item.unequip) });
+  assert.equal(torch.at, 'holster');
+  assert.ok(!torch.lit);
+});
+

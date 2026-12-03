@@ -1,5 +1,6 @@
 import { stamp, inkMask } from './ink.js';
 import { COARSE, inkRows, rowsOf, coarseDrawing } from './coarse.js';
+import { inkGrid } from './pixels.js';
 
 // Object stamps on a 36-pixel square. Dots leave the ground showing through.
 // The player is his spiral; the portrait and the cut stair treads follow marks in his room drawing.
@@ -369,8 +370,8 @@ export const drawn = {
 ##......................................##`,
   // His lantern (December 2: "there are also lanterns that are attached to walls (see this
   // attachment)"), from his picture (from-roy/2026-12-02-lantern.png), which is his pixels at
-  // one time: 25 by 16, cut out as it is. Drawn at the caves' size, so shown one of his pixels
-  // to one, as he drew it (lanternMask, below).
+  // one time: 25 by 16, cut out as it is. Shown at half that, "much smaller 50% at least"
+  // (lanternMask, below).
   lantern: `
 ...........##
 ..........####
@@ -458,15 +459,33 @@ export function closetMask(open) {
   return open ? closetMasks.open : closetMasks.closed;
 }
 
-// The lantern on a wall (December 2), upright as he drew it, one of his pixels to one, in the
-// middle across and at the foot of the wall's square: under the line of the wall, which runs
-// along the square's middle, facing into the room. Where it hangs is Claude's.
-const LANTERN_ROWS = drawn.lantern.trim().split('\n');
-const LANTERN_WIDE = Math.max(...LANTERN_ROWS.map((row) => row.length));
-export const LANTERN_AT = { left: Math.floor((SHOWN - LANTERN_WIDE) / 2), top: SHOWN - LANTERN_ROWS.length };
-const lanternDrawn = inkMask(SHOWN, stamp(LANTERN_AT.left, LANTERN_AT.top, drawn.lantern.trim()));
-export function lanternMask() {
-  return lanternDrawn;
+// The lantern on a wall (December 2), upright as he drew it, under the wall's line, facing into
+// the room. "lanters should be much smaller 50% at least and touching the walls": two of his
+// pixels to one each way, by coarse.js's rule (one bit, never grey), 13 by 8, as the closet was
+// made smaller; in the middle across, and as high as it goes without crossing the wall's ink,
+// so it touches the wall drawn in its square, whichever piece of wall that is.
+export const LANTERN_HALVED = 2;
+export const lanternGrid = coarseDrawing(inkRows(drawn.lantern.trim()), LANTERN_HALVED);
+const LANTERN_LEFT = Math.floor((SHOWN - lanternGrid[0].length) / 2);
+// How far down the square the lantern's top is, under a wall whose ink is `wall` (rows of true
+// and false, SHOWN square): the lowest place, from the foot of the square up, where a pixel of
+// it is just under a pixel of the wall; at the foot if none is.
+export function lanternTop(wall) {
+  const high = lanternGrid.length;
+  const below = (top) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r - 1]?.[LANTERN_LEFT + c]));
+  const crosses = (top) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r]?.[LANTERN_LEFT + c]));
+  for (let top = SHOWN - high; top >= 1; top--) {
+    if (crosses(top)) break;
+    if (below(top)) return top;
+  }
+  return SHOWN - high;
+}
+const lanternsAt = new Map(); // the lantern's top -> its mask
+// The lantern, hung under the wall drawn as `wallMask` in its square.
+export function lanternMask(wallMask) {
+  const top = wallMask ? lanternTop(inkGrid(wallMask)) : SHOWN - lanternGrid.length;
+  if (!lanternsAt.has(top)) lanternsAt.set(top, inkMask(SHOWN, stamp(LANTERN_LEFT, top, rowsOf(lanternGrid))));
+  return lanternsAt.get(top);
 }
 
 // The spiral is drawn at two thirds of the size it was traced at (decision 310): about 17

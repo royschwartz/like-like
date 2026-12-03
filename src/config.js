@@ -24,7 +24,8 @@ export const CONFIG = {
   // also comes out passageways between rooms"). `lanternChance`: the chance a room of the caves
   // has a lantern, below the first floor (the top room has two, and the toad's room one).
   // Claude's numbers, all of them.
-  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, lanternChance: 0.5 },
+  // `torch`: how far a lit torch in your hands lights round you ("yes torch lights").
+  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5, lanternChance: 0.5 },
 
   // In the archived original, you make out more about the toad this many steps from you, or
   // nearer: its key and its song (steps go eight ways, so a diagonal counts as one).

@@ -91,12 +91,12 @@ export function paintEsoteric(cell, x, y, env) {
     return { ch: '', fg: dim(body), bg, mask, label, glints, glintInk: dim(tips) };
   }
   const terrain = kind === 'wall' || kind === 'floor';
-  const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style) : symbolMask(kind);
-  // A lantern on the wall (December 2): his drawing under the wall's line, in its own colour,
-  // gold for now, as the torch is.
+  const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style, !!cell.lantern) : symbolMask(kind);
+  // A lantern on the wall (December 2): his drawing, smaller, under the wall's line and touching
+  // it, in its own colour, gold for now, as the torch is.
   if (kind === 'wall' && cell.lantern) {
     const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
-    return { ch: '', fg, bg, mask, label: TEXT.readout.who.lantern, glints: lanternMask(), glintInk: lit };
+    return { ch: '', fg, bg, mask, label: TEXT.readout.who.lantern, glints: lanternMask(mask), glintInk: lit };
   }
   return { ch: '', fg, bg, mask, label };
 }

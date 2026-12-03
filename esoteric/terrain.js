@@ -820,7 +820,9 @@ function builtWall(x, y, edges) {
 // never changes as more of the room comes into view (decision 282): a length of wall
 // running out of sight is never drawn as a pillar first.
 // style: 'tiled' for the top floor's room (its tiles and its walls), else the caves below.
-export function terrainMask(tile, x, y, cells, size, roomKey, style = null) {
+// hung: a lantern hangs on this wall (December 2). A wall along the top is then always a swell,
+// never a hollow, so the lantern has room under it to touch it ("touching the walls").
+export function terrainMask(tile, x, y, cells, size, roomKey, style = null, hung = false) {
   if (style === 'tiled') {
     if (tile === 'floor') return floorTile(x, y, roomKey);
     if (tile !== 'wall') return null;
@@ -837,7 +839,7 @@ export function terrainMask(tile, x, y, cells, size, roomKey, style = null) {
     if (x === Math.floor(size / 2) - 1 && (y === 0 || y === size - 1)) {
       return waves[y === 0 ? 0 : 1][1];
     }
-    const beat = rhythm[(x + 3 * y + (roomKey >>> 2)) & 15];
+    const beat = hung ? 0 : rhythm[(x + 3 * y + (roomKey >>> 2)) & 15];
     return waves[beat][variation];
   }
   if (edges === (N | S)) {
