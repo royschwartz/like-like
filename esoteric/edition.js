@@ -36,6 +36,10 @@ const GRASS_INKS = { plain: ['--shoot', '--chalk'], purple: ['--grass-purple', '
 // Items on the floor: the sword steel, the golden key gold, the worms pink. The chest's three
 // (November 28): the dagger steel, the spear wood, the torch gold, for now.
 const LANTERN_INK = '--sulphur';
+// A coloured light on the ground and the walls it reaches (December 3: the mother "gives off a
+// bright magenta light"): their ink, in place of white, while you see them.
+const LIGHT_INK = { magenta: '--light-magenta' };
+const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
 export function paintEsoteric(cell, x, y, env) {
@@ -51,7 +55,8 @@ export function paintEsoteric(cell, x, y, env) {
     return { ch: '', fg, bg, mask: itemMask(key), label: TEXT.thing[key].replace(/[[\]]/g, '') };
   }
   const kind = cell.thing?.kind ?? cell.t;
-  const [ink, name] = tiles[kind];
+  const [own, name] = tiles[kind];
+  const ink = cell.tint && TAKES_LIGHT.has(kind) ? LIGHT_INK[cell.tint] ?? own : own;
   const color = `var(${ink})`;
   const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${color} 44%, ${bg})` : color;
   const label = (cell.label ?? name).replace(/[[\]]/g, '');

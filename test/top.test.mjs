@@ -54,7 +54,10 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.notEqual(paintEsoteric(footWall, 1, 6, env).mask, paintEsoteric(footWall, 1, 6, cave).mask);
   // the bed and the chest each have their own sign, one bit
   const bed = paintEsoteric(v.cells[TOP_FLOOR.bed.y * 7 + TOP_FLOOR.bed.x], TOP_FLOOR.bed.x, TOP_FLOOR.bed.y, env);
-  const chest = paintEsoteric(v.cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x], TOP_FLOOR.chest.x, TOP_FLOOR.chest.y, env);
+  // the closet, tall, hides the chest behind it on the top row (December 3): a step down, it shows
+  assert.equal(v.cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x].state, 'unknown');
+  act(g, { type: 'move', dir: 's' });
+  const chest = paintEsoteric(view(g).cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x], TOP_FLOOR.chest.x, TOP_FLOOR.chest.y, env);
   assert.ok(bed.mask.startsWith('url(') && chest.mask.startsWith('url('));
   assert.notEqual(bed.mask, chest.mask);
   assert.match(decodeURIComponent(bed.mask), /crispEdges/);

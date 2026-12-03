@@ -59,6 +59,7 @@
   --steel: #a9bdd6;
   --worm: #f09aa6;
   --mother: #a54cff;
+  --light-magenta: #ff45d6; /* her light on the ground and walls: "a bright magenta light" */
   --grass-purple: #a35ff0;
   --trail-hot: rgb(255 255 195 / 36%);
   --trail-dim: rgb(255 255 195 / 16%);
@@ -79,6 +80,7 @@
   --steel: #46586e;
   --worm: #a8455a;
   --mother: #5f1fa3;
+  --light-magenta: #c2189a;
   --grass-purple: #6a2aa8;
 }
 

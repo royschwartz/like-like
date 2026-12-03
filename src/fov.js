@@ -5,7 +5,9 @@
 // los(a, b) is true when a straight line either way is clear, so it is
 // symmetric: in the light, if you see the toad, it sees you. The toad sees in the dark.
 
-const blocksSight = (c) => c === 'wall' || c === 'golddoor' || c === 'statue' || c === 'void';
+// Tall things block it too, and light with it: the closet does, the chest doesn't (December 3:
+// "a chest would be deemed below lantern level but a closet not").
+const blocksSight = (c) => c === 'wall' || c === 'golddoor' || c === 'statue' || c === 'void' || c === 'closet';
 // Drawn with the walls: shown when a walkable cell beside it is in sight.
 const solid = (c) => c === 'wall' || c === 'door' || c === 'golddoor' || c === 'statue' || c === 'upstairs';
 

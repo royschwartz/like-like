@@ -236,7 +236,7 @@ function logView(g) {
 // CONFIG.light says and never behind a wall or the bust.
 export function roomLight(room, extra = []) {
   const L = CONFIG.light;
-  const sources = [...extra, ...(room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: L.lantern }))];
+  const sources = [...extra, ...glowing(room), ...(room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: L.lantern }))];
   const { size } = terrainGrid(room.t);
   const glows = grassOf(room) === 'glowing';
   room.t.forEach((c, i) => {
@@ -244,6 +244,28 @@ export function roomLight(room, extra = []) {
     if (reach) sources.push({ x: i % size, y: Math.floor(i / size), reach });
   });
   return light(room.t, sources, size);
+}
+
+// The entities that give off light (December 3: "all magic entities will give off some amount
+// of light", "living beings like monsters don't give off light, though sometimes they do, eg
+// the mother/cloaked woman gives off a bright magenta light"): the bust, a little; the mother,
+// brightly, in her colour. The toad gives none.
+function glowing(room) {
+  const L = CONFIG.light;
+  const out = [];
+  if (room.statue) out.push({ x: room.statue.x, y: room.statue.y, reach: L.statue });
+  if (room.mother) out.push({ x: room.mother.x, y: room.mother.y, reach: L.mother, tint: 'magenta' });
+  return out;
+}
+
+// The colour of the light on each square of a room, where a coloured light reaches: its name,
+// or null. For the screen only.
+export function roomTint(room) {
+  const tint = new Array(room.t.length).fill(null);
+  for (const source of glowing(room).filter((s) => s.tint)) {
+    light(room.t, [source]).forEach((lit, i) => { if (lit) tint[i] = source.tint; });
+  }
+  return tint;
 }
 
 // What you see from where you stand. In the esoteric edition, what is lit and in a straight
@@ -3661,6 +3683,7 @@ export function act(g, a) {
 
 export function view(g) {
   const { room, vis, shown, sensed } = sight(g);
+  const tint = g.edition === 'esoteric' ? roomTint(room) : null;
   const cells = [];
   for (let i = 0; i < room.t.length; i++) {
     const state = room.t[i] === 'void' ? 'unknown' : shown[i] ? 'visible' : room.seen[i] ? 'remembered' : 'unknown';
@@ -3681,6 +3704,8 @@ export function view(g) {
     if (room.t[i] === 'hole') cell.rope = !!room.hole?.rope;
     if (room.t[i] === 'closet') cell.open = !!room.closet?.open;
     if (lanternAt(room, i)) cell.lantern = true;
+    // in a coloured light, while you see it (the mother's magenta)
+    if (tint?.[i] && state === 'visible') cell.tint = tint[i];
     cells.push(cell);
   }
   const ctx = contextId(g);

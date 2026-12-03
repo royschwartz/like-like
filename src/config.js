@@ -25,7 +25,12 @@ export const CONFIG = {
   // has a lantern, below the first floor (the top room has two, and the toad's room one).
   // Claude's numbers, all of them.
   // `torch`: how far a lit torch in your hands lights round you ("yes torch lights").
-  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5, lanternChance: 0.5 },
+  // December 3: "all magic entities will give off some amount of light but sometimes only 1 sq
+  // or 2 sq radius. living beings like monsters don't give off light, though sometimes they
+  // do, eg the mother/cloaked woman gives off a bright magenta light". `statue`: the bust, a
+  // square round it; `mother`: hers, bright, and magenta on the screen. The toad gives none.
+  // "you will be able to see adjacent squares, but not beyond if there is no light": `near`.
+  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5, lanternChance: 0.5, statue: 1.5, mother: 3.5 },
 
   // In the archived original, you make out more about the toad this many steps from you, or
   // nearer: its key and its song (steps go eight ways, so a diagonal counts as one).
