@@ -1021,7 +1021,9 @@ function attack(g, room, toad, ev) {
   wound(g, room, toad, dmg, ev);
 }
 
-// The toad takes dmg; at none left it dies, and its corpse keeps its key.
+// The toad takes dmg; at none left it dies, and its corpse keeps its key. In the esoteric
+// edition its locket was inside it ("the locket is inside, when you kill it", December 2):
+// its corpse holds it, the key in it.
 function wound(g, room, toad, dmg, ev) {
   toad.hp -= dmg;
   if (toad.hp <= 0) {
@@ -2307,10 +2309,9 @@ function openEvent(g, e, ev, keepMenu = false) {
 // on its chain is one of what observing it goes round, already had, and you can go for it.
 function openToad(g, ev) {
   if (g.edition === 'esoteric') {
-    // its locket only while it still has its key
-    const t = TEXT.toadEsoteric;
-    const lines = currentRoom(g).toad.key ? [...t.opening, t.locket] : t.opening;
-    return openEvent(g, { id: 'toad', title: TEXT.readout.who.toad, passages: paragraphs(lines) }, ev);
+    // Its song is not heard yet: "listen more" brings it. Nothing of its locket: "the toad no
+    // longer has the locket. the locket is inside, when you kill it" (December 2).
+    return openEvent(g, { id: 'toad', title: TEXT.readout.title.toad, passages: paragraphs(TEXT.toadEsoteric.opening), heard: 0, over: false }, ev);
   }
   const toad = currentRoom(g).toad;
   // Its key, if you have not been told of it, then that it sings: "it" right after the
@@ -2538,8 +2539,9 @@ function eventOptions(g) {
   if (!e.over && e.id === 'toad') {
     const toad = currentRoom(g).toad;
     if (g.edition === 'esoteric') {
-      // "you cannot talk to it"
-      if (toad.key) list.push({ label: TEXT.toadEsoteric.key, kind: 'action', run: 'key' });
+      // "you cannot talk to it"; you can listen ("> listen more", December 2). Its locket is
+      // inside it, and never to grab.
+      list.push({ label: TEXT.toad.options.listen, kind: 'action', run: 'listen' });
       list.push({ label: TEXT.toadEsoteric.attack, kind: 'action', run: 'attack' });
       return [...list, BACK];
     }
@@ -2583,7 +2585,7 @@ function eventChoose(g, i, ev) {
       break;
     }
     case 'touch':
-      statuePage(g, 'approach', statue.warm, ev);
+      statuePage(g, 'approach', statue.cold, ev);
       break;
     case 'inspectStatue':
       statuePage(g, 'approach', statue.engraving, ev);
@@ -2767,6 +2769,23 @@ function eventChoose(g, i, ev) {
       e.heard++;
       e.now = 0;
       const verses = TEXT.toad.verses;
+      if (g.edition === 'esoteric') {
+        // The first listen: you get closer, and its first verse. Then the old song, a verse a
+        // listen, and the listen after the last wakes it ("bring back the old song", December
+        // 2). A verse is one paragraph, in quotation marks, as what the mother says is.
+        const verse = (n) => TEXT.toadEsoteric.verses[n].map(prose);
+        if (e.heard === 1) e.passages = [[prose(TEXT.toadEsoteric.closer)], verse(0)];
+        else if (e.heard === 2) {
+          e.passages = [verse(1), [prose(TEXT.toad.stirs)]];
+          toad.stirred = true;
+        } else if (e.heard === 3) e.passages = [[prose(TEXT.toad.growls)], verse(2)];
+        else {
+          e.passages = paragraphs(TEXT.toad.wakes);
+          wake(g, toad);
+          e.over = true;
+        }
+        break;
+      }
       if (e.heard <= verses.length) {
         e.passages = [verses[e.heard - 1].map(sung)];
         if (e.heard === 3) e.passages.unshift([prose(TEXT.toad.growls)]); // before it (188)

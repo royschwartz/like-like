@@ -246,8 +246,9 @@ export const TEXT = {
     // HIS (December 1). A thing you walk into titles its page with its name, in capitals,
     // underlined: "for chest CHEST underlined, STATUE statue underlined". The chest, the
     // closet, the hole and the toad by their names above; the cloaked woman by hers, which
-    // changes once you have met her; the statue by this.
-    title: { statue: 'statue' },
+    // changes once you have met her; the statue by this. The toad's page is GOLDEN TOAD, as
+    // he titled it (December 2); holding on it still says "toad".
+    title: { statue: 'statue', toad: 'golden toad' },
     modifier: { wounded: 'wounded' },
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
     // the first room's grass, the toad room's purple-green grass (decision 371), bare ground,
@@ -272,40 +273,58 @@ export const TEXT = {
   // and these two are not used, kept for him to place.
   // Its page (November 23): "the giant toad sleeps ruefully", its muscles, and the locket
   // while it still has it. "you cannot talk to it": no talk. "should be try to grab the locket".
+  // HIS rewrite (December 2), under GOLDEN TOAD: the opening as one paragraph ("we're going
+  // back to a more paragraph oriented style"), then "> listen more" and closer, and after it
+  // "the old song": TEXT.toad's verses, stirs, growls and wakes, a verse in quotation marks
+  // as anything said aloud is ("keep the formatting consistent with the mother convo").
+  // "the toad no longer has the locket. the locket is inside, when you kill it" (December 2):
+  // locket and key, its line on the page and the choice to grab it, are not used now, kept
+  // for him to place; its corpse holds the locket.
   toadEsoteric: {
     asleep: 'a toad sleeping in the dirt',
     chain: 'around the toad’s neck is necklace holding a golden key',
-    opening: ['the giant toad sleeps ruefully', 'its muscles are exposed'],
+    opening: ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds'],
+    closer: 'you get closer. you’re sure of it now, the toad is singing!',
+    // its song as it is said on its page: TEXT.toad.verses, each verse in quotation marks,
+    // opened on its first line and closed on its last (the archived original keeps its own)
+    verses: [
+      ['"when i was small', 'a mischievous girl did i love', 'who i let open my mouth', 'and she pulled out my tongue"'],
+      ['"and she didn\'t care', 'so she never knew', 'that my tongue grew back"'],
+      ['"i changed for a long time', 'now i\'m coming back different"'],
+    ],
     locket: 'it wears a golden locket around its neck',
     key: 'try to grab the locket',
     attack: 'attack the toad',
   },
-  // HIS. Walking up to the statue, and touching and inspecting it (November 23): "in general
-  // lines should be broken apart", so each sentence is a paragraph of its own.
+  // HIS. Walking up to the statue, and touching and inspecting it (November 23).
   statueEsoteric: {
-    // HIS rewrite (December 2): the opening, the engraving and the warmth, each sentence a
-    // paragraph (decision 406). "you pause next to the statue" and "you feel slightly
-    // different after touching it" are not in it. talk, "[talk to it] (remove this option)",
-    // is not a choice now; kept for him to place.
-    opening: ['a wild man with open arms', 'his granite eyes blaze with passion and discontent'],
+    // HIS rewrite (December 2): the opening, the engraving and the touch, each a paragraph as
+    // he wrote it, its sentences together ("we're going back to a more paragraph oriented
+    // style", later that day, in place of a sentence a paragraph). "you pause next to the
+    // statue" and "you feel slightly different after touching it" are not in it. talk,
+    // "[talk to it] (remove this option)", is not a choice now; kept for him to place.
+    // "make the statue cold not warm" (December 2): it was "it is surprisingly warm".
+    opening: ['a wild man with open arms. his granite eyes blaze with passion and discontent'],
     touch: 'touch the statue',
-    warm: ['it is surprisingly warm'],
+    cold: ['it is surprisingly cold'],
     inspect: 'inspect the statue',
-    engraving: ['there is an engraving near the bottom, a streak of flame running cross the base', 'it moves as the stone is still'],
+    engraving: ['there is an engraving near the bottom, a streak of flame running cross the base. it moves as the stone is still'],
     talk: 'talk to it',
     offer: 'place an item in its arms',
     glow: (name, plural) => `the ${name} ${plural ? 'glow' : 'glows'} and the statue emits a low hum`,
-    // "in general lines should be broken apart" (November 23): a sentence a paragraph.
+    // His paragraphs, as he first wrote them (November 20), their sentences together again:
+    // "format the dialogue and descriptions to match. we're going back to a more paragraph
+    // oriented style" (December 2; a sentence a paragraph between, November 23).
     // What is said, his or yours, is in quotes and lower case, in place of capitals: "this is
-    // how we're going to dialogue from now on. change all instances" (November 28). "I" and
-    // "DEE" keep their capitals, as he writes them.
-    greeting: ['"I live"', '"thank you"', '"I am DEE"', '"we used to know each other"', '"I’ve been on your side since day one"'],
+    // how we're going to dialogue from now on. change all instances" (November 28); "no caps
+    // on the speech too" (December 2). "I" and "DEE" keep their capitals, as he writes them.
+    greeting: ['"I live. thank you"', '"I am DEE. we used to know each other"', '"I’ve been on your side since day one"'],
     where: '"where am I?"',
     world: ['"the world was destroyed, that\'s true"'],
     who: '"who are you?"',
-    friend: ['"I am DEE, your old friend"', '"remember?"', '"I showed you the hole"'],
+    friend: ['"I am DEE, your old friend"', '"remember? I showed you the hole"'],
     continue: 'continue',
-    farewell: ['DEE shudders', '"I am getting sleepy"', '"bring me something else"', '"and put some love into it"'],
+    farewell: ['DEE shudders', '"I am getting sleepy. bring me something else"', '"and put some love into it"'],
     end: 'end',
     gained: 'gained new ability: imbue',
   },
@@ -330,7 +349,7 @@ export const TEXT = {
     // his, for the last "listen more" (decision 189), in place of "the toad wakes up"
     wakes: ['its eyelids flutter, then it sees you', 'immediately you know it is bloodthirsty'],
     success: 'success!',
-    failure: ['failure!', 'the toad wakes up'], // a paragraph each (November 23)
+    failure: ['failure! the toad wakes up'], // one paragraph again, as he wrote it (December 2)
     // HIS, from "(listen more)", "(go for the key)", "(attack!)", "(back)".
     options: { listen: 'listen more', key: 'go for the key', attack: 'attack!', back: 'back' },
   },
@@ -344,14 +363,15 @@ export const TEXT = {
   // him to place. What is said is in quotes and lower case (November 28, as DEE's); "MY" is
   // his emphasis. December 2, his rewrite of her page: the opening, both answers and the
   // seizing. A question you ask her goes away once she has answered it ("this is a new
-  // principle"). Her answer to "can I help you?" is a paragraph a sentence (decision 406).
+  // principle"). Her answer to "can I help you?" is one paragraph, as in his picture ("we're
+  // going back to a more paragraph oriented style", December 2).
   mother: {
     room: 'the room is cold and you are suddenly afraid',
     opening: ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"'],
     talk: 'she keeps mumbling about her baby',
     answers: {
       happened: ['she looks at you as if offended'],
-      help: ['"it\'s ok, I see my baby where there is light"', '"a baby\'s face reflects the universe"'],
+      help: ['"it\'s ok, I see my baby where there is light. a baby\'s face reflects the universe"'],
     },
     death: [
       'as you move towards her she seizes you, hands passing through your body as if it were butter',
@@ -443,14 +463,12 @@ export const TEXT = {
     heals: (name) => `[your ${name} heals]`,
   },
 
-  // HIS. Memories, by what wakes them. Each line is a paragraph of the event: "in general
-  // lines should be broken apart" (November 23), so each sentence is one.
+  // HIS. Memories, by what wakes them. Each line is a paragraph of the event, as he wrote
+  // them (November 11): two. They were a sentence each from November 23 to December 2
+  // ("we're going back to a more paragraph oriented style").
   memories: {
     worms: [
-      'memory!',
-      'you are standing amongst people wearing full bodied suits, all white',
-      'you are in a suit yourself',
-      'the figure next to you extends his hand, upon which rests a single, normal looking worm',
+      'memory! you are standing amongst people wearing full bodied suits, all white. you are in a suit yourself. the figure next to you extends his hand, upon which rests a single, normal looking worm',
       '"we have programmed these worms to consume harmful substances that are in the ground, or just about any substance"',
     ],
   },

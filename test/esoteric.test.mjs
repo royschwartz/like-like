@@ -321,7 +321,7 @@ test('speaking to the woman and looking through items return to her choices, and
   assert.deepEqual(eventLabels(g), motherChoices.slice(1));
   chooseLabel(g, '"can I help you?"');
   assert.equal(title(), 'MOTHER');
-  assert.deepEqual(eventLines(g), ['"it\'s ok, I see my baby where there is light"', '"a baby\'s face reflects the universe"']);
+  assert.deepEqual(eventLines(g), ['"it\'s ok, I see my baby where there is light. a baby\'s face reflects the universe"']);
   const unasked = motherChoices.slice(2);
   assert.deepEqual(eventLabels(g), unasked);
   chooseLabel(g, 'item');
@@ -405,8 +405,8 @@ function besideEncounter(kind) {
 
 test('holding on the toad or the statue observes it; one tap from across the room walks into its event', () => inTheLight(() => {
   for (const [kind, seed, firstLine] of [
-    ['toad', 3, 'the giant toad sleeps ruefully'],
-    ['statue', 12, 'a wild man with open arms'],
+    ['toad', 3, 'it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds'],
+    ['statue', 12, 'a wild man with open arms. his granite eyes blaze with passion and discontent'],
   ]) {
     const g = newGame({ edition: 'esoteric', seed });
     for (const dir of ['n', 'e', 'e', 'e']) act(g, { type: 'move', dir });
@@ -535,91 +535,101 @@ test('choosing to attack the sleeping toad strikes it and spends a turn', () => 
   assert.equal(view(g).event, null);
 });
 
-test('walking into the sleeping toad opens its encounter and grabbing the key can succeed or wake it', () => {
-  const chance = CONFIG.keyChance.calm;
-  try {
-    for (const succeeds of [true, false]) {
-      CONFIG.keyChance.calm = succeeds ? 1 : 0;
-      const { g, target: toad, bump } = besideEncounter('toad');
-      g.speed = 1; // "it never works until your speed (hidden attribute) or whatever becomes active"
-      const turn = g.turn;
-      bump();
-      assert.deepEqual(eventLines(g), ['the giant toad sleeps ruefully', 'its muscles are exposed', 'it wears a golden locket around its neck']);
-      // "you cannot talk to it"; no choice here is said aloud
-      assert.deepEqual(eventLabels(g), ['try to grab the locket', 'attack the toad', 'back']);
-      assert.ok(view(g).event.options.every((o) => !o.said));
-      chooseLabel(g, 'back');
-      assert.equal(view(g).event, null);
-      bump();
-      chooseLabel(g, 'try to grab the locket');
-      assert.equal(toad.asleep, succeeds);
-      assert.equal(toad.key, !succeeds);
-      // the key comes in the toad's locket (November 23)
-      assert.equal(g.items.filter((item) => item.key === 'locket' && item.holds?.key === 'key').length, Number(succeeds));
-      assert.equal(g.turn, turn);
-      if (succeeds) {
-        chooseLabel(g, 'back');
-        bump();
-        // the locket line goes with it
-        assert.deepEqual(eventLines(g), ['the giant toad sleeps ruefully', 'its muscles are exposed']);
-        assert.deepEqual(eventLabels(g), ['attack the toad', 'back']);
-        chooseLabel(g, 'back');
-        // Leave the stolen locket on the floor, then kill the toad with the dagger.
-        toad.hp = playerDamage(g);
-        for (const item of [TEXT.thing.locket, TEXT.thing.dagger]) {
-          act(g, { type: 'menu', id: 'inv' });
-          chooseLabel(g, item);
-          chooseLabel(g, TEXT.item.throw);
-          act(g, { type: 'travel', x: toad.x, y: toad.y });
-        }
-        const room = g.level.rooms[g.room];
-        assert.equal(room.toad, null);
-        assert.deepEqual(room.corpses.at(-1).items, []);
-        assert.equal(room.loose.filter((it) => it.key === 'locket' && it.holds?.key === 'key').length, 1);
-      }
-    }
-  } finally {
-    CONFIG.keyChance.calm = chance;
-  }
+// December 2: his page under GOLDEN TOAD, "> listen more", then "bring back the old song".
+// "the toad no longer has the locket. the locket is inside, when you kill it".
+test('walking into the sleeping toad opens its page; listening brings its song a verse at a time, and the last listen wakes it', () => {
+  const { g, target: toad, bump } = besideEncounter('toad');
+  const turn = g.turn;
+  bump();
+  assert.equal(view(g).event.lines[0].text, 'GOLDEN TOAD');
+  assert.ok(view(g).event.lines[0].title);
+  assert.deepEqual(eventLines(g), ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds']);
+  // "you cannot talk to it"; no choice here is said aloud; nothing of its locket
+  assert.deepEqual(eventLabels(g), ['listen more', 'attack the toad', 'back']);
+  assert.ok(view(g).event.options.every((o) => !o.said));
+  chooseLabel(g, 'back');
+  assert.equal(view(g).event, null);
+  bump();
+  // closer, and the first verse: one paragraph, in quotation marks
+  chooseLabel(g, 'listen more');
+  assert.deepEqual(view(g).event.lines.filter((l) => !l.title).map((l) => [l.text, l.passage]), [
+    ['you get closer. you’re sure of it now, the toad is singing!', 1],
+    ['"when i was small', 2],
+    ['a mischievous girl did i love', 2],
+    ['who i let open my mouth', 2],
+    ['and she pulled out my tongue"', 2],
+  ]);
+  assert.ok(view(g).event.lines.every((l) => !l.song));
+  assert.deepEqual(eventLabels(g), ['listen more', 'attack the toad', 'back']);
+  chooseLabel(g, 'listen more');
+  assert.deepEqual(eventLines(g), ['"and she didn\'t care', 'so she never knew', 'that my tongue grew back"', 'the toad stirs momentarily, then continues']);
+  assert.equal(toad.stirred, true);
+  chooseLabel(g, 'listen more');
+  assert.deepEqual(eventLines(g), ['its voice becomes lower, almost like a growl', '"i changed for a long time', 'now i\'m coming back different"']);
+  assert.equal(toad.asleep, true);
+  chooseLabel(g, 'listen more');
+  assert.deepEqual(eventLines(g), ['its eyelids flutter, then it sees you', 'immediately you know it is bloodthirsty']);
+  assert.equal(toad.asleep, false);
+  assert.deepEqual(eventLabels(g), ['back']);
+  assert.equal(g.turn, turn, 'listening takes no turn');
+  assert.equal(toad.key, true, 'its locket is still inside it');
 });
 
 // November 23: "the key should be in a locket, a locket that opens when you inspect it", and
 // "objects that you gain that are noted in the status should be underlined and this opens up
 // to their inventory page showing automatic inspect".
 test('the toad’s key is in its locket: the locket’s name in the log opens its page inspected, it opens, the key comes out and something small goes in', () => {
-  const chance = CONFIG.keyChance.calm;
-  try {
-    CONFIG.keyChance.calm = 1;
-    const { g, bump } = besideEncounter('toad');
-    g.speed = 1;
-    const turn = g.turn;
+  {
+    // a page's words, without where the thing is ("[held]")
+    const words = (g) => view(g).event.lines.filter((l) => !l.title && !l.bracket).map((l) => l.text);
+    // it was inside the toad: kill it, stand on its corpse and take it
+    const { g, target: toad, bump } = besideEncounter('toad');
+    toad.hp = playerDamage(g);
     bump();
-    chooseLabel(g, 'try to grab the locket');
+    chooseLabel(g, 'attack the toad');
+    [g.x, g.y] = [toad.x, toad.y];
+    // with the dagger in your hands and no pocket, there is nowhere to put it
+    act(g, { type: 'context' });
+    act(g, { type: 'choose', index: 1 });
+    chooseLabel(g, 'locket');
+    assert.equal(view(g).log.at(-1).text, TEXT.log.handsFull);
+    assert.deepEqual(eventLabels(g), ['locket', 'back']);
     chooseLabel(g, 'back');
+    act(g, { type: 'back' });
+    g.items = g.items.filter((it) => it.key !== 'dagger');
+    const turn = g.turn;
+    act(g, { type: 'context' });
+    assert.equal(view(g).menu.id, 'corpse');
+    act(g, { type: 'choose', index: 1 });
+    assert.deepEqual(eventLabels(g), ['locket', 'back']);
+    chooseLabel(g, 'locket');
+    chooseLabel(g, 'back');
+    act(g, { type: 'back' });
     assert.equal(view(g).event, null);
+    assert.equal(view(g).menu, null);
     // the log names it, underlined
     const taken = view(g).log.at(-1);
     assert.equal(taken.text, 'you take the locket');
     assert.deepEqual(taken.link, { key: 'locket', name: 'locket', held: true });
     // tapping it: its page, inspected; the first time it opens and you find the key
     assert.deepEqual(act(g, { type: 'gained', key: 'locket' }), [{ type: 'event', id: 'item' }]);
-    assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', 'you open the locket and find a golden key']);
-    assert.equal(view(g).event.now, 1, 'what inspect said is what this brought');
+    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', 'you open the locket and find a golden key']);
+    assert.equal(view(g).event.now, 2, 'what inspect said is what this brought, under its name and where it is');
     assert.deepEqual(eventLabels(g), ['take the golden key', 'inspect', 'throw', 'drop', 'back']);
     // afterwards, it says what it holds
     chooseLabel(g, 'inspect');
-    assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', 'the locket contains a golden key']);
+    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', 'the locket contains a golden key']);
     // take the key: it is yours, named in the log, and the locket is empty
     chooseLabel(g, 'take the golden key');
     assert.ok(g.items.some((it) => it.key === 'key'));
     assert.deepEqual(view(g).log.at(-1).link, { key: 'key', name: 'golden key', held: true });
-    assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', 'the locket is empty but you feel a cool energy bound within it']);
+    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', 'the locket is empty but you feel a cool energy bound within it']);
     assert.deepEqual(eventLabels(g), ['place item inside locket', 'inspect', 'throw', 'drop', 'back']);
     // place something: what fits, one row a kind, not the sword
     g.items.push({ key: 'worms', inHand: false }, { key: 'worms', inHand: false });
     chooseLabel(g, 'place item inside locket');
     assert.equal(view(g).event.id, 'locketPlace');
-    assert.deepEqual(eventLines(g), ['place item inside locket']);
+    assert.deepEqual(words(g), ['place item inside locket']);
     assert.deepEqual(eventLabels(g), [TEXT.thing.key, TEXT.thing.worms, 'back']);
     chooseLabel(g, 'back');
     assert.equal(view(g).event.id, 'item', 'back to the locket');
@@ -627,7 +637,7 @@ test('the toad’s key is in its locket: the locket’s name in the log opens it
     chooseLabel(g, TEXT.thing.key);
     // back on its page, which says what it holds; the key is no longer yours
     assert.equal(view(g).event.id, 'item');
-    assert.deepEqual(eventLines(g), ['locket', 'the locket is engraved with a half moon', `the locket contains a ${TEXT.thing.key}`]);
+    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', `the locket contains a ${TEXT.thing.key}`]);
     assert.deepEqual(eventLabels(g), [`take the ${TEXT.thing.key}`, 'inspect', 'throw', 'drop', 'back']);
     assert.ok(!g.items.some((it) => it.key === 'key'));
     assert.equal(g.items.filter((it) => it.key === 'worms').length, 2);
@@ -642,32 +652,12 @@ test('the toad’s key is in its locket: the locket’s name in the log opens it
     // through the inventory the page opens as before, and inspect says what it holds
     act(g, { type: 'menu', id: 'inv' });
     chooseLabel(g, 'locket');
-    assert.deepEqual(eventLines(g), ['locket']);
+    assert.deepEqual(words(g), ['locket']);
     assert.deepEqual(eventLabels(g), ['inspect', 'throw', 'drop', 'back']);
     chooseLabel(g, 'inspect');
     assert.deepEqual(eventLabels(g)[0], `take the ${TEXT.thing.key}`);
     chooseLabel(g, `take the ${TEXT.thing.key}`);
     assert.ok(g.items.some((it) => it.key === 'key'));
-  } finally {
-    CONFIG.keyChance.calm = chance;
-  }
-});
-
-test('grabbing the locket never works until your hidden speed is active', () => {
-  const chance = CONFIG.keyChance.calm;
-  try {
-    CONFIG.keyChance.calm = 1; // even when it would always work
-    const { g, target: toad, bump } = besideEncounter('toad');
-    assert.equal(g.speed, CONFIG.player.speed);
-    assert.ok(!(g.speed > 0), 'it is not active to begin with');
-    bump();
-    chooseLabel(g, 'try to grab the locket');
-    assert.deepEqual(eventLines(g), ['failure!', 'the toad wakes up']);
-    assert.equal(toad.asleep, false);
-    assert.equal(toad.key, true, 'the toad keeps its locket');
-    assert.ok(!g.items.some((it) => it.key === 'locket'));
-  } finally {
-    CONFIG.keyChance.calm = chance;
   }
 });
 
@@ -684,7 +674,7 @@ test('the toad killed with its locket leaves it on its corpse, key inside', () =
 test('an offering wakes DEE, who answers exactly one question before teaching imbue', () => {
   const questions = [
     ['"where am I?"', ['"the world was destroyed, that\'s true"']],
-    ['"who are you?"', ['"I am DEE, your old friend"', '"remember?"', '"I showed you the hole"']],
+    ['"who are you?"', ['"I am DEE, your old friend"', '"remember? I showed you the hole"']],
   ];
   for (const [question, answer] of questions) {
     const { g, target, bump } = besideEncounter('statue');
@@ -703,15 +693,15 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
     const approach = ['touch the statue', 'inspect the statue', 'place an item in its arms', 'back'];
     for (const choice of ['back', 'back']) {
       bump();
-      assert.deepEqual(eventLines(g), ['a wild man with open arms', 'his granite eyes blaze with passion and discontent']);
+      assert.deepEqual(eventLines(g), ['a wild man with open arms. his granite eyes blaze with passion and discontent']);
       assert.deepEqual(eventLabels(g), approach);
       assert.ok(view(g).event.options.every((o) => !o.said));
       // touching and inspecting say more, each sentence a paragraph, and keep the choices
       chooseLabel(g, 'touch the statue');
-      assert.deepEqual(eventLines(g), ['it is surprisingly warm']);
+      assert.deepEqual(eventLines(g), ['it is surprisingly cold']);
       assert.deepEqual(eventLabels(g), approach);
       chooseLabel(g, 'inspect the statue');
-      assert.deepEqual(eventLines(g), ['there is an engraving near the bottom, a streak of flame running cross the base', 'it moves as the stone is still']);
+      assert.deepEqual(eventLines(g), ['there is an engraving near the bottom, a streak of flame running cross the base. it moves as the stone is still']);
       assert.deepEqual(eventLabels(g), approach);
       chooseLabel(g, choice);
       assert.equal(view(g).event, null);
@@ -726,10 +716,8 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
     chooseLabel(g, TEXT.thing.dagger);
     assert.deepEqual(eventLines(g), [
       `the ${TEXT.thing.dagger} glows and the statue emits a low hum`,
-      '"I live"',
-      '"thank you"',
-      '"I am DEE"',
-      '"we used to know each other"',
+      '"I live. thank you"',
+      '"I am DEE. we used to know each other"',
       '"I’ve been on your side since day one"',
     ]);
     assert.deepEqual(eventLabels(g), questions.map(([label]) => label));
@@ -741,7 +729,7 @@ test('an offering wakes DEE, who answers exactly one question before teaching im
     act(g, { type: 'back' });
     assert.deepEqual(eventLabels(g), ['continue']);
     chooseLabel(g, 'continue');
-    assert.deepEqual(eventLines(g), ['DEE shudders', '"I am getting sleepy"', '"bring me something else"', '"and put some love into it"']);
+    assert.deepEqual(eventLines(g), ['DEE shudders', '"I am getting sleepy. bring me something else"', '"and put some love into it"']);
     assert.deepEqual(eventLabels(g), ['end']);
     chooseLabel(g, 'end');
     assert.equal(view(g).event, null);
