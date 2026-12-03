@@ -138,21 +138,23 @@ export const TEXT = {
   },
 
   // What inspect says about an item. [...]: his to write. HIS: the worms.
+  // CLAUDE'S (December 3), at his asking: "can you create descriptions for all generic items
+  // in the game". The dagger to the sneakers, and what is added when a thing is diminished or
+  // ruined (December 2: "the description will feature more info"). Each says plainly what the
+  // thing does (CONFIG.carry, CONFIG.wears). Stand-ins, his to change.
   slot: {
     sword: '[sword]',
-    dagger: '[dagger]',
-    // [...]: what inspecting it adds when it is diminished or ruined (December 2: "the
-    // description will feature more info"), his to write.
-    diminished: '[diminished]',
-    ruined: '[ruined]',
-    spear: '[wooden spear]',
-    torch: '[torch]',
-    rope: '[rope]',
-    shirt: '[shirt]',
-    belt: '[belt + holster]',
-    pants: '[pants]',
-    pocketShirt: '[shirt with pockets]',
-    sneakers: '[sneakers]',
+    dagger: 'a short blade, its grip wrapped in old cord. it fits a holster',
+    diminished: "it has taken some knocks and won't hit as hard as it did",
+    ruined: "it is close to falling apart and hits half as hard. it can't get much worse",
+    spear: 'a long shaft of pale wood, sharpened to a point. too long for a holster',
+    torch: 'a stick with oily rags bound round one end. it takes a flame from a lantern',
+    rope: 'a coil of rough rope. tie it to something solid and you can climb back up',
+    shirt: 'a plain shirt, worn soft. it fits you',
+    belt: 'a belt with a holster at the hip. it holds a dagger or a torch, not a spear',
+    pants: 'heavy pants with two deep pockets, each for a small thing or a few tiny ones',
+    pocketShirt: 'a shirt with one pocket over the heart, for a small thing or a few tiny ones',
+    sneakers: "soft-soled sneakers. you'd land better in these, if you had to jump",
     key: '[golden key, description]',
     worms: 'the worms look normal, but you cannot help but imagine them as limbless people',
   },
