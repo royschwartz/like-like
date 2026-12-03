@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, roomLight, roomTint } from '../src/game.js';
-import { makeLevel, lanternSpots, TOP_FLOOR } from '../src/gen.js';
+import { makeLevel, lanternSpots, TOP_FLOOR, setFurniture } from '../src/gen.js';
 import { light, litFov, fov, frame } from '../src/fov.js';
 import { makeRng } from '../src/rng.js';
 import { CONFIG } from '../src/config.js';
@@ -26,6 +26,9 @@ function bare() {
 }
 function risen(seed = 7) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
+  // the chest and the closet where they first were, by the top wall (in a game: random places)
+  setFurniture(g.level.rooms[0], { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
+  g.level.rooms[0].seen.fill(false);
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
   act(g, { type: 'choose', index: 0 });
   return g;

@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 import { terrainGrid } from './grid.js';
 import { TEXT, isSlot } from './text.js';
 import { makeRng, chance, float, int, pick, deriveSeed } from './rng.js';
-import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells, fillCloset } from './gen.js';
+import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells, fillCloset, placeFurniture } from './gen.js';
 import { fov, frame, los, light, litFov } from './fov.js';
 import { NEIGHBOURS, chebyshev, cutsCorner, isStep, stepsFrom, walkDown } from './path.js';
 
@@ -24,6 +24,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
   const top = esoteric ? makeLevel(rng, 0, edition) : null;
   // the closet's clothes, from their own rng
   if (top) fillCloset(top.rooms[0].closet, makeRng((seed ^ 0xc105e7) >>> 0));
+  // and where the chest and the closet stand (December 3), from theirs
+  if (top) placeFurniture(top.rooms[0], makeRng((seed ^ 0xfa57) >>> 0));
   const inBed = esoteric && opening;
   const level = inBed ? top : first;
   const g = {

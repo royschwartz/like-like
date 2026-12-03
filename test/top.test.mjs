@@ -6,16 +6,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, playerDamage, nameOf } from '../src/game.js';
-import { TOP_FLOOR } from '../src/gen.js';
+import { TOP_FLOOR, setFurniture, placeFurniture } from '../src/gen.js';
+import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { holeMask, symbolMask, drawn, HOLE } from '../esoteric/symbols.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { putToad } from './helpers.mjs';
 
-// A game in bed at the top, risen.
-function risen(seed = 7) {
+// A game in bed at the top, risen. The chest and the closet stand in random places in a game
+// (December 3); here they are put where they first were, by the top wall, unless `asMade`.
+function risen(seed = 7, asMade = false) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
+  if (!asMade) {
+    setFurniture(g.level.rooms[0], { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
+    g.level.rooms[0].seen.fill(false);
+  }
   for (let k = 0; k < 4; k++) act(g, { type: 'next' }); // to where you open your eyes
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
@@ -122,6 +128,43 @@ function unbreakable(fn) {
     CONFIG.wears.thrown = was;
   }
 }
+
+// December 3: "the chest and closet can be in random places".
+test('the chest and the closet stand in random places: lit floor, not beside the bed, not at the hole’s sides', () => {
+  const where = { chest: new Set(), closet: new Set() };
+  const h = TOP_FLOOR.hole;
+  const bed = TOP_FLOOR.bed;
+  for (let seed = 1; seed <= 300; seed++) {
+    const g = risen(seed, true);
+    const room = currentRoom(g);
+    const { chest, closet } = room;
+    assert.notDeepEqual([chest.x, chest.y], [closet.x, closet.y]);
+    for (const [what, box] of [['chest', chest], ['closet', closet]]) {
+      where[what].add(`${box.x},${box.y}`);
+      assert.equal(room.t[box.y * 7 + box.x], what);
+      assert.ok(Math.max(Math.abs(box.x - bed.x), Math.abs(box.y - bed.y)) > 1, 'not beside the bed');
+      assert.notEqual(Math.abs(box.x - h.x) + Math.abs(box.y - h.y), 1, 'not at a side of the hole');
+      assert.ok(room.lanterns.some((l) => Math.hypot(l.x - box.x, l.y - box.y) <= CONFIG.light.lantern), 'where the lanterns light');
+    }
+    assert.equal(room.t.filter((c) => c === 'chest').length, 1);
+    assert.equal(room.t.filter((c) => c === 'closet').length, 1);
+    assert.equal(room.t[bed.y * 7 + bed.x], 'bed');
+    assert.equal(room.t[h.y * 7 + h.x], 'hole');
+    // what they hold is as ever, and both open where they stand
+    assert.deepEqual(chest.items.map((it) => it.key), ['dagger', 'spear', 'torch']);
+    assert.deepEqual(closet.items.slice(0, 2).map((it) => it.key), ['stainedShirt', 'rope']);
+    // you can always step off the bed
+    act(g, { type: 'move', dir: 'e' });
+    assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y]);
+  }
+  assert.ok(where.chest.size > 8 && where.closet.size > 8, `${where.chest.size} and ${where.closet.size} places`);
+  const again = (seed) => { const r = currentRoom(risen(seed, true)); return [r.chest.x, r.chest.y, r.closet.x, r.closet.y]; };
+  assert.deepEqual(again(12), again(12), 'the same for a seed');
+  const fresh = new Array(49).fill('floor');
+  const moved = { t: fresh, chest: { x: 1, y: 1 }, closet: { x: 2, y: 2 }, bed, hole: h, lanterns: TOP_FLOOR.lanterns };
+  placeFurniture(moved, makeRng(5));
+  assert.equal(fresh.filter((c) => c === 'chest').length + fresh.filter((c) => c === 'closet').length, 2);
+});
 
 test('the closet: in the middle of the top wall, inside its square, closed until you walk into it', () => {
   const g = risen();
