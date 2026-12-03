@@ -687,7 +687,7 @@ test('cut off a piece of rope with the dagger or the sword: two ropes, each to u
   assert.equal(g.floors[0].rooms[0].hole.rope, 'down', 'the first still hangs there');
 });
 
-test('put items back in the chest or the closet, as well as take them; what you wear stays on', () => {
+test('put items back in the chest or the closet, as well as take them; what you wear too', () => {
   const g = risen();
   const room = currentRoom(g);
   g.items.push({ key: 'torch', at: 'hand', inHand: true, lit: true }, { key: 'sneakers', at: 'worn', inHand: false });
@@ -701,15 +701,22 @@ test('put items back in the chest or the closet, as well as take them; what you 
   choose(g, TEXT.menu.putBack);
   assert.equal(view(g).event.id, 'putBack');
   assert.deepEqual(view(g).event.lines.map((l) => l.text), ['closet']);
-  assert.deepEqual(labels(g), [TEXT.thing.torch, TEXT.menu.back], 'not what you wear');
+  assert.deepEqual(labels(g), [TEXT.thing.torch, TEXT.thing.sneakers, TEXT.menu.back], 'what you wear too');
   choose(g, TEXT.thing.torch);
   assert.deepEqual(g.items.map((it) => it.key), ['sneakers']);
   assert.deepEqual(room.closet.items.at(-1), { key: 'torch' }, 'unlit, out of your hands');
   assert.equal(g.log.at(-1).text, TEXT.log.putIn(TEXT.thing.torch, TEXT.readout.who.closet));
-  assert.deepEqual(labels(g), [TEXT.menu.back], 'blank, nothing more to put');
   act(g, { type: 'back' });
   assert.equal(view(g).event.id, 'closet', 'back to the closet');
   assert.ok(labels(g).includes(TEXT.thing.torch));
+  // "you should be able to put items back whenever as long as you have items that can be put back"
+  assert.equal(labels(g).at(-2), TEXT.menu.putBack, 'wearing only the sneakers, still');
+  choose(g, TEXT.menu.putBack);
+  choose(g, TEXT.thing.sneakers);
+  assert.deepEqual(g.items, []);
+  assert.deepEqual(room.closet.items.at(-1), { key: 'sneakers' });
+  assert.deepEqual(labels(g), [TEXT.menu.back], 'blank, nothing more to put');
+  act(g, { type: 'back' });
   assert.ok(!labels(g).includes(TEXT.menu.putBack), 'nothing to put back now');
   assert.equal(g.turn, turn, 'no turn');
   // the chest too
@@ -720,6 +727,31 @@ test('put items back in the chest or the closet, as well as take them; what you 
   choose(g, TEXT.menu.putBack);
   choose(g, TEXT.thing.torch);
   assert.deepEqual(room.chest.items.at(-1), { key: 'torch' });
+});
+
+test('clothes put back: what was in their pockets or holster goes to your hands, or down at your feet', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  room.closet.items = [];
+  g.items.push(
+    { key: 'pants', at: 'worn', inHand: false },
+    { key: 'belt', at: 'worn', inHand: false },
+    { key: 'dagger', at: 'holster', inHand: false },
+    { key: 'worms', at: 'pocket', inHand: false },
+  );
+  const c = TOP_FLOOR.closet;
+  [g.x, g.y] = [c.x, c.y + 1];
+  act(g, { type: 'move', dir: 'n' });
+  choose(g, TEXT.menu.putBack);
+  // the belt off: the dagger, into your empty hands
+  choose(g, TEXT.thing.belt);
+  assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['pants', 'worn'], ['dagger', 'hand'], ['worms', 'pocket']]);
+  // the pants off: the worms have nowhere, and are put down where you stand
+  choose(g, TEXT.thing.pants);
+  assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand']]);
+  assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['worms', g.x, g.y]]);
+  assert.equal(g.log.at(-1).text, TEXT.log.drops(nameOf({ key: 'worms' })));
+  assert.deepEqual(room.closet.items.map((it) => it.key), ['belt', 'pants']);
 });
 
 test('chests and closets turn their backs to the wall, and turn again when pushed to another', () => {

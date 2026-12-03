@@ -910,15 +910,41 @@ function chestPassages(g, e) {
 }
 
 // Putting thing i you carry into the chest or the closet (`what`): as it came, unlit, not in
-// your hands. What you wear stays on.
+// your hands. What you wear comes off and goes in too (December 3), and what was in its
+// pockets or its holster goes where else it fits on you, or down at your feet.
 function intoBox(g, what, i) {
   const it = g.items[i];
   const box = currentRoom(g)[what];
-  if (!it || !box || atOf(it) === 'worn') return;
+  if (!it || !box) return;
   g.items.splice(i, 1);
   const { inHand, at, lit, ...put } = it;
   box.items.push(put);
   say(g, TEXT.log.putIn(nameOf(it), TEXT.readout.who[what]), 'plain');
+  if (atOf(it) === 'worn') resettle(g);
+}
+
+// After something worn comes off: what no longer fits where it is (a pocket, a holster, a pack
+// that went with it) goes to the first other place it fits, or is put down where you stand.
+function resettle(g) {
+  const cap = capacity(g);
+  for (const at of ['pocket', 'holster', 'pack']) {
+    const stay = [];
+    for (const it of g.items.filter((x) => atOf(x) === at)) {
+      if (taken(at, [...stay, it.key]) <= cap[at]) {
+        stay.push(it.key);
+        continue;
+      }
+      const to = placesFor(it.key).find((p) => p !== at && fits(g, p, it.key));
+      if (to) {
+        Object.assign(it, { at: to, inHand: to === 'hand' });
+        continue;
+      }
+      g.items.splice(g.items.indexOf(it), 1);
+      const { inHand, at: _, lit, ...rest } = it;
+      looseIn(currentRoom(g)).push({ ...rest, x: g.x, y: g.y });
+      say(g, TEXT.log.drops(nameOf(it)), 'plain');
+    }
+  }
 }
 
 // Taking thing i from a chest or closet (box). With nowhere to carry it, what is in your hands
@@ -2966,12 +2992,13 @@ function eventOptions(g) {
   if (e.id === 'chest' || e.id === 'closet') {
     currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i }));
     // and back the other way ("you should have the option to put items back in a closet/ chest
-    // as well as take them", December 3), while you carry something you don't wear
-    if (g.items.some((it) => atOf(it) !== 'worn')) list.push({ label: TEXT.menu.putBack, kind: 'action', run: 'putBack' });
+    // as well as take them", December 3), whenever you carry anything, what you wear too ("you
+    // should be able to put items back whenever as long as you have items that can be put back")
+    if (g.items.length) list.push({ label: TEXT.menu.putBack, kind: 'action', run: 'putBack' });
   }
   if (e.id === 'putBack') {
-    // what you carry, but what you wear, to put in it
-    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'intoBox', arg: i }));
+    // what you carry, what you wear too, to put in it
+    g.items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'intoBox', arg: i }));
   }
   if (e.id === 'loot') {
     (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'take', arg: i }));
