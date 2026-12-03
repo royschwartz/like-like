@@ -130,6 +130,36 @@ export const CONFIG = {
   // sleepsAfter: an awake toad that hasn't seen you for this many turns falls asleep again,
   // where it is (decision 193). Your turns count wherever you are.
   toad: { hp: 8, damage: 2, hits: 0.6, wander: 0.5, sleepsAfter: 200 },
+  // The toad's life, in the main game only (December 2: "program in the ability for entities
+  // like the toad to wander between rooms. though the toad should have a home area. the
+  // purplish grass. it eats worms there. if that ground is affected it will change, grow weaken
+  // etc."). The rules and every number are Claude's, provisional. It wakes by itself when it
+  // is hungry, goes to its grass and eats, roams, and goes home to sleep. Awake like this it
+  // leaves you alone; woken or struck by you it is hostile, as before. Turns are the turns you
+  // spend on its floor: a floor you are not on stays as you left it.
+  // firstHunger: its first hunger comes this many turns after you first reach its floor,
+  //   [fewest, most]; hungryEvery: and then this many after each meal.
+  // fill: a meal of this many helpings of worms keeps it as it is; fewer, and it weakens a
+  //   step. From the ground it eats only up to its fill.
+  // gorge: worms lying on its grass it eats up to this many, and a meal of this many grows it
+  //   a step.
+  // steps: how many steps weaker or larger than it began it can be; each is `hp` hp and `hits`
+  //   of its chance to hit, less or more.
+  // roam: after a meal it roams this many turns, [fewest, most]; stroll: the chance, each of
+  //   those turns, that it takes a step; away: the chance its next walk is to a room next door;
+  //   range: never farther than this many rooms from its own; grass: the chance a walk in its
+  //   own room is to its grass.
+  // lost: going home, it sleeps where it is if it has not got there in this many turns; and
+  //   kept from its food this many turns, it gives the meal up, with what it has eaten.
+  life: {
+    firstHunger: [80, 160], hungryEvery: [220, 280],
+    fill: 2, gorge: 4, steps: 2, hp: 2, hits: 0.1,
+    roam: [40, 80], stroll: 0.6, away: 0.4, range: 1, grass: 0.5, lost: 60,
+  },
+  // The worms under the purplish grass (Claude's, provisional): how many helpings a room's
+  // grass holds as a rule, and how many turns one takes to come back. A dig takes one, and so
+  // does each the toad eats.
+  worms: { usual: 4, regrow: 60 },
   toadLevel: 1,
   toadExtraRoom: 1, //   level 1 has this many rooms more than it would (never more than 4)
   closetSize: 3, //      the small room behind the golden door is this many cells across, inside (1 to 3)

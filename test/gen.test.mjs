@@ -107,7 +107,7 @@ function checkToad(level) {
   const toad = room.toad;
   assert.deepEqual(
     { ...toad, x: 0, y: 0, home: 0 },
-    { x: 0, y: 0, home: 0, hp: CONFIG.toad.hp, asleep: true, stirred: false, key: true, lastSeen: null },
+    { x: 0, y: 0, home: 0, homeRoom: tr, hp: CONFIG.toad.hp, asleep: true, stirred: false, key: true, lastSeen: null },
   );
   assert.deepEqual(toad.home, { x: toad.x, y: toad.y });
   assert.ok(['floor', 'grass'].includes(room.t[idx(toad.x, toad.y)]), 'toad on open ground');

@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { terrainGrid } from './grid.js';
 import { TEXT, isSlot } from './text.js';
-import { makeRng, chance, float, pick, deriveSeed } from './rng.js';
+import { makeRng, chance, float, int, pick, deriveSeed } from './rng.js';
 import { DIRS, STEP, OPP, walkable, makeLevel, arrivalCells, fillCloset } from './gen.js';
 import { fov, frame, los, light, litFov } from './fov.js';
 import { NEIGHBOURS, chebyshev, cutsCorner, isStep, stepsFrom, walkDown } from './path.js';
@@ -62,6 +62,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     afflictions: [],
     // what breaks and how you land: its own chances, so they change nothing else's luck
     fateRng: makeRng((seed ^ 0xb0a7e5) >>> 0),
+    // what animals do by themselves (when they are hungry, where they walk): its own chances too
+    lifeRng: makeRng((seed ^ 0x11fe0a) >>> 0),
     // esoteric: the rope tied to something: { depth, room, what, x, y, end: 'held' | 'down' |
     // 'lying', ex, ey }, or null
     tether: null,
@@ -356,39 +358,80 @@ function endTurn(g, ev, report, idle = true) {
   return r;
 }
 
+// Every animal on the floor acts, wherever you are, and the worms come back (the main game,
+// December 2); in the archived original, only the toad of the room you are in, as ever.
 function toadActs(g, ev) {
-  const room = currentRoom(g);
-  const toad = room.toad;
-  if (!toad) return { hit: false, died: false };
-  const hit = toadTurn(g, room, toad, ev);
-  if (g.hp <= 0) {
-    die(g, ev);
-    return { hit, died: true };
+  const main = g.edition === 'esoteric';
+  if (main) growWorms(g.level);
+  let hit = false;
+  for (const toad of (main ? g.level.rooms : [currentRoom(g)]).map((r) => r.toad).filter(Boolean)) {
+    const room = g.level.rooms.find((r) => r.toad === toad);
+    if (!room) continue;
+    if (toadTurn(g, room, toad, ev)) hit = true;
+    if (g.hp <= 0) {
+      die(g, ev);
+      return { hit, died: true };
+    }
   }
   return { hit, died: false };
 }
 
-// Woken, by its song, a blow, noise or a grab for its key. It stays awake until it has not
-// seen you for CONFIG.toad.sleepsAfter turns: "it should take much longer for monsters to
-// fall asleep again" (decision 193).
+// Woken by you: by its song, a blow, noise or a grab for its key. It is hostile, whatever it
+// was about, and stays awake until it has not seen you for CONFIG.toad.sleepsAfter turns: "it
+// should take much longer for monsters to fall asleep again" (decision 193).
 function wake(g, toad) {
   toad.asleep = false;
+  toad.calm = false;
   toad.sawAt = g.turn;
 }
 
-// The toad's turn. Asleep, it does nothing: only its event, a blow or noise wakes it.
-// Returns true if it hit you.
+// Has this toad a life of its own (December 2)? The main game's, whose room has worms under
+// its grass. A toad without one never wakes by itself or leaves its room.
+const lives = (g, toad) => g.edition === 'esoteric' && toad.homeRoom != null && !!g.level.rooms[toad.homeRoom]?.worms;
+
+// What its food has made of it: its hp whole, and its chance to hit.
+const toadMaxHp = (toad) => CONFIG.toad.hp + (toad.vigour ?? 0) * CONFIG.life.hp;
+const toadHitChance = (toad) => CONFIG.toad.hits + (toad.vigour ?? 0) * CONFIG.life.hits;
+
+// The toad's turn, in whatever room it is. Asleep, it does nothing: only its event, a blow,
+// noise or (with a life of its own) hunger wakes it. Returns true if it hit you.
 function toadTurn(g, room, toad, ev) {
-  if (!toad.asleep && g.turn - (toad.sawAt ?? g.turn) >= CONFIG.toad.sleepsAfter) {
-    toad.asleep = true;
+  const here = room === currentRoom(g);
+  const alive = lives(g, toad);
+  if (alive) {
+    toad.eating = false;
+    toad.age ??= 0; // its own turns: those you have spent on its floor
+    toad.hungryAt ??= toad.age + int(g.lifeRng, ...CONFIG.life.firstHunger);
+    toad.age++;
+    // hungry: it wakes by itself, calm, and goes to eat; hostile, it waits until that is over
+    if (toad.age >= toad.hungryAt && toad.doing !== 'feeding' && (toad.asleep || toad.calm)) {
+      toad.asleep = false;
+      toad.calm = true;
+      toad.stirred = false;
+      toad.doing = 'feeding';
+      toad.goal = null;
+    }
+  }
+  if (!toad.asleep && !toad.calm && g.turn - (toad.sawAt ?? g.turn) >= CONFIG.toad.sleepsAfter) {
     toad.stirred = false;
     toad.lastSeen = null;
+    if (alive) {
+      // its anger over, it goes to eat if it is hungry, and otherwise home to sleep
+      toad.calm = true;
+      toad.doing = toad.age >= toad.hungryAt ? 'feeding' : 'homing';
+      toad.goal = null;
+      toad.homingSince = toad.age;
+    } else toad.asleep = true;
   }
   if (toad.asleep) return false;
-  if (los(room.t, toad.x, toad.y, g.x, g.y)) {
+  if (toad.calm) {
+    liveOn(g, room, toad);
+    return false;
+  }
+  if (here && los(room.t, toad.x, toad.y, g.x, g.y)) {
     toad.lastSeen = { x: g.x, y: g.y };
     toad.sawAt = g.turn;
-    if (isStep(room.t, toad.x, toad.y, g.x, g.y)) return toadAttacks(g, ev);
+    if (isStep(room.t, toad.x, toad.y, g.x, g.y)) return toadAttacks(g, toad, ev);
     stepToward(g, room, toad, g.x, g.y);
     return false;
   }
@@ -397,17 +440,18 @@ function toadTurn(g, room, toad, ev) {
     if (!moved || (toad.x === toad.lastSeen.x && toad.y === toad.lastSeen.y)) toad.lastSeen = null;
     return false;
   }
-  if (chance(g.rng, CONFIG.toad.wander)) {
+  // in a room you are not in, from its own chances, so it changes none of yours
+  if (chance(here ? g.rng : g.lifeRng, CONFIG.toad.wander)) {
     const options = NEIGHBOURS.map(([dx, dy]) => [toad.x + dx, toad.y + dy]).filter(
       ([x, y]) => isStep(room.t, toad.x, toad.y, x, y) && mayStand(g, room, x, y, toad),
     );
-    if (options.length) [toad.x, toad.y] = pick(g.rng, options);
+    if (options.length) [toad.x, toad.y] = pick(here ? g.rng : g.lifeRng, options);
   }
   return false;
 }
 
-function toadAttacks(g, ev) {
-  const hit = chance(g.rng, CONFIG.toad.hits);
+function toadAttacks(g, toad, ev) {
+  const hit = chance(g.rng, toadHitChance(toad));
   const dmg = hit ? CONFIG.toad.damage : 0;
   ev.push({ type: 'attack', by: 'toad', x: g.x, y: g.y, hit, dmg });
   if (!hit) {
@@ -443,6 +487,242 @@ function stepToward(g, room, toad, tx, ty) {
   return true;
 }
 
+// ---- the life of animals (the main game, December 2) --------------------------------------
+// "program in the ability for entities like the toad to wander between rooms. though the toad
+// should have a home area. the purplish grass. it eats worms there. if that ground is affected
+// it will change, grow weaken etc." The rules are Claude's, provisional; the numbers are
+// CONFIG.life and CONFIG.worms. A toad with a life of its own wakes when it is hungry, goes
+// to its grass and eats, roams (into the rooms beside its own too), then goes home to sleep.
+// Awake by itself it is calm: it goes about this and leaves you alone, until you strike it.
+// What it found to eat changes it: too little and it weakens a step, a feast and it grows one.
+
+// The worms under the grass come back, one helping at a time, up to what the ground holds as
+// a rule.
+function growWorms(level) {
+  for (const room of level.rooms) {
+    const w = room.worms;
+    if (!w) continue;
+    if (w.now >= CONFIG.worms.usual) w.since = 0;
+    else if (++w.since >= CONFIG.worms.regrow) {
+      w.now++;
+      w.since = 0;
+    }
+  }
+}
+
+// The squares of a room an animal could be put on or walk to: open ground it may stand on.
+function standable(g, room, toad) {
+  const { size } = terrainGrid(room.t);
+  const out = [];
+  room.t.forEach((c, i) => {
+    const [x, y] = [i % size, Math.floor(i / size)];
+    if ((c === 'floor' || c === 'grass') && mayStand(g, room, x, y, toad)) out.push([x, y]);
+  });
+  return out;
+}
+
+// The side of room `from` to leave by on the shortest way through the rooms to room `to`;
+// null if there is none.
+function wayTo(level, from, to) {
+  const seen = new Set([to]);
+  let edge = [to];
+  while (edge.length) {
+    const next = [];
+    for (const id of edge) {
+      for (const d of DIRS) {
+        const n = level.rooms[id].nb[d];
+        if (n === null || n === undefined || seen.has(n)) continue;
+        if (n === from) return OPP[d];
+        seen.add(n);
+        next.push(n);
+      }
+    }
+    edge = next;
+  }
+  return null;
+}
+
+// The rooms within n rooms of room `from`, itself included: a Set of ids.
+function roomsNear(level, from, n) {
+  const near = new Set([from]);
+  let edge = [from];
+  for (let k = 0; k < n; k++) {
+    const next = [];
+    for (const id of edge) {
+      for (const d of DIRS) {
+        const m = level.rooms[id].nb[d];
+        if (m === null || m === undefined || near.has(m)) continue;
+        near.add(m);
+        next.push(m);
+      }
+    }
+    edge = next;
+  }
+  return near;
+}
+
+// Toward and through the gap on side `dir`, into the next room. A gap is one square wide, and
+// an animal never stands in it or on the square just inside it (creatureBlocked), so it goes
+// through in one move: from a square beside the one just inside, to one beside the one just
+// inside the next room, straight on if it can. You, standing just inside either end, are in
+// its way. Returns whether it moved.
+function throughGap(g, room, toad, dir) {
+  const next = g.level.rooms[room.nb[dir]];
+  if (!next) return false;
+  const [ax, ay] = terrainGrid(room.t).arrivals[dir];
+  if (!isStep(room.t, toad.x, toad.y, ax, ay)) return stepToward(g, room, toad, ax, ay);
+  if (next.toad) return false; // a room holds one animal, for now
+  const [bx, by] = terrainGrid(next.t).arrivals[OPP[dir]];
+  const you = currentRoom(g);
+  if ((you === room && g.x === ax && g.y === ay) || (you === next && g.x === bx && g.y === by)) return false;
+  const [dx, dy] = STEP[dir];
+  const spot = [[dx, dy], ...NEIGHBOURS]
+    .map(([nx, ny]) => [bx + nx, by + ny])
+    .find(([x, y]) => isStep(next.t, bx, by, x, y) && mayStand(g, next, x, y, toad));
+  if (!spot) return false;
+  room.toad = null;
+  next.toad = toad;
+  [toad.x, toad.y] = spot;
+  toad.lastSeen = null;
+  return true;
+}
+
+// A step toward (x, y) in room `to` (its id), through the gaps on the way: 'there', 'moved',
+// or 'stuck'.
+function goTo(g, room, toad, to, x, y) {
+  if (room.id !== to) {
+    const dir = wayTo(g.level, room.id, to);
+    return dir && throughGap(g, room, toad, dir) ? 'moved' : 'stuck';
+  }
+  if (toad.x === x && toad.y === y) return 'there';
+  return stepToward(g, room, toad, x, y) ? 'moved' : 'stuck';
+}
+
+// A calm toad's turn: what it is about.
+function liveOn(g, room, toad) {
+  if (toad.doing === 'feeding') return feed(g, room, toad);
+  if (toad.doing === 'roaming' && toad.age < toad.roamUntil) return roam(g, room, toad);
+  if (toad.doing !== 'homing') {
+    toad.doing = 'homing';
+    toad.goal = null;
+    toad.homingSince = toad.age;
+  }
+  goHome(g, room, toad);
+}
+
+// Hungry: home to its grass. Worms lying on the grass first, each where it lies, up to a
+// gorge; then from the ground, on the nearest grass, up to its fill. A helping a turn. With
+// no grass to reach, or nothing more to eat, the meal is over; and kept from its food (you in
+// the only way there, say) for CONFIG.life.lost turns, it gives up, with what it has eaten.
+function feed(g, room, toad) {
+  const L = CONFIG.life;
+  const home = g.level.rooms[toad.homeRoom];
+  toad.ate ??= 0;
+  const went = (moved) => {
+    toad.kept = moved ? 0 : (toad.kept ?? 0) + 1;
+    if (toad.kept >= L.lost) endMeal(g, toad);
+  };
+  if (room !== home) return went(goTo(g, room, toad, home.id) === 'moved');
+  const { idx } = terrainGrid(home.t);
+  const loose = looseIn(home);
+  const lying = (x, y) => loose.find((it) => it.key === 'worms' && it.x === x && it.y === y);
+  const onGrass = home.t[idx(toad.x, toad.y)] === 'grass';
+  const here = onGrass && lying(toad.x, toad.y);
+  if (here && toad.ate < L.gorge) {
+    loose.splice(loose.indexOf(here), 1);
+    return eats(toad);
+  }
+  // the nearest grass it can get to, of those squares: [x, y], or null
+  const blocked = creatureBlocked(home);
+  const dist = stepsFrom(home.t, [idx(toad.x, toad.y)], (i) => !blocked[i]);
+  const grass = standable(g, home, toad).filter(([x, y]) => home.t[idx(x, y)] === 'grass' && dist[idx(x, y)] >= 0);
+  const nearest = (spots) => spots.reduce((best, s) => (!best || dist[idx(...s)] < dist[idx(...best)] ? s : best), null);
+  const feast = toad.ate < L.gorge ? nearest(grass.filter(([x, y]) => lying(x, y))) : null;
+  if (feast) return went(stepToward(g, home, toad, ...feast));
+  if (!onGrass) {
+    const spot = nearest(grass);
+    if (spot) return went(stepToward(g, home, toad, ...spot));
+  } else if (toad.ate < L.fill && home.worms.now > 0) {
+    home.worms.now--;
+    return eats(toad);
+  }
+  endMeal(g, toad);
+}
+
+function eats(toad) {
+  toad.ate++;
+  toad.eating = true;
+  toad.kept = 0;
+}
+
+// The meal over: what it found makes it what it is. Less than its fill, a step weaker; a
+// gorge, a step larger; its fill, as it is, or a step back toward what it was if it had
+// weakened. Then it roams.
+function endMeal(g, toad) {
+  const L = CONFIG.life;
+  const ate = toad.ate ?? 0;
+  const was = toad.vigour ?? 0;
+  let now = was;
+  if (ate >= L.gorge) now = Math.min(L.steps, was + 1);
+  else if (ate < L.fill) now = Math.max(-L.steps, was - 1);
+  else if (was < 0) now = was + 1;
+  toad.vigour = now;
+  toad.hp = Math.max(1, Math.min(toadMaxHp(toad), toad.hp + (now - was) * L.hp));
+  toad.ate = 0;
+  toad.kept = 0;
+  toad.hungryAt = toad.age + int(g.lifeRng, ...L.hungryEvery);
+  toad.doing = 'roaming';
+  toad.roamUntil = toad.age + int(g.lifeRng, ...L.roam);
+  toad.goal = null;
+}
+
+// Roaming: a walk to somewhere in the room it is in, or in a room next door that is near
+// enough to home, a step at a time and not every turn; then another.
+function roam(g, room, toad) {
+  const L = CONFIG.life;
+  if (!chance(g.lifeRng, L.stroll)) return;
+  toad.goal ??= walkGoal(g, room, toad);
+  if (!toad.goal) return;
+  if (goTo(g, room, toad, toad.goal.room, toad.goal.x, toad.goal.y) !== 'moved') toad.goal = null;
+}
+
+function walkGoal(g, room, toad) {
+  const L = CONFIG.life;
+  const near = roomsNear(g.level, toad.homeRoom, L.range);
+  const beside = DIRS.map((d) => room.nb[d]).filter((n) => n !== null && n !== undefined && near.has(n) && !g.level.rooms[n].toad);
+  const to = beside.length && chance(g.lifeRng, L.away) ? g.level.rooms[pick(g.lifeRng, beside)] : room;
+  const { idx } = terrainGrid(to.t);
+  let spots = standable(g, to, toad);
+  // at home, as often as not, to its grass
+  const grass = to.id === toad.homeRoom ? spots.filter(([x, y]) => to.t[idx(x, y)] === 'grass') : [];
+  if (grass.length && chance(g.lifeRng, L.grass)) spots = grass;
+  if (!spots.length) return null;
+  const [x, y] = pick(g.lifeRng, spots);
+  return { room: to.id, x, y };
+}
+
+// Home to where it sleeps, and asleep there; beside it if something is on it; and where it
+// is, if it cannot get home.
+function goHome(g, room, toad) {
+  const { x, y } = toad.home;
+  const r = goTo(g, room, toad, toad.homeRoom, x, y);
+  const beside = room.id === toad.homeRoom && chebyshev(toad.x, toad.y, x, y) <= 1;
+  if (r === 'there' || (r === 'stuck' && beside) || toad.age - toad.homingSince >= CONFIG.life.lost) {
+    toad.asleep = true;
+    toad.calm = false;
+    toad.doing = null;
+    toad.goal = null;
+  }
+}
+
+// Arriving on a square an animal is on (down a hole, by stairs): it moves to the nearest free.
+function clearUnder(g) {
+  const room = currentRoom(g);
+  const toad = toadAt(room, g.x, g.y);
+  const spot = toad && nearestFree(g, room, g.x, g.y, toad);
+  if (spot) [toad.x, toad.y] = spot;
+}
+
 // You die, whole again. In the archived original, back at the level's entrance: the toad
 // never leaves its room, and its room is never the entrance's, so nothing can be standing
 // there. In the main game you wake on the last bed you slept in, on its floor ("when you
@@ -460,8 +740,14 @@ function die(g, ev) {
   // The toad goes back to where it slept, still awake and bloodthirsty: "the toad should be
   // awake and bloodthirsty when you come back" (decision 191). It sleeps again only after
   // a long time without seeing you (193).
+  // One that has left its room goes back to it (the main game, December 2); one going about its
+  // own day, calm or asleep, stays as it is.
   const tr = g.level.toadRoom;
-  if (tr !== null && tr !== undefined && g.level.rooms[tr].toad) toadGoesHome(g, g.level.rooms[tr]);
+  for (const room of g.level.rooms) {
+    const t = room.toad;
+    if (!t) continue;
+    if (lives(g, t) ? !t.asleep && !t.calm : room.id === tr) toadGoesHome(g, room);
+  }
   if (g.bed) return wakeInBed(g);
   const e = g.level.entrance;
   g.room = e.room;
@@ -485,6 +771,7 @@ function goToFloor(g, depth, room, x, y) {
   }
   g.room = room;
   [g.x, g.y] = [x, y];
+  clearUnder(g);
   g.menu = null;
   g.inv = null;
   g.going = null;
@@ -918,9 +1205,19 @@ const putAwayTo = (g, it, free = null) => placesFor(it.key).find((at) => at !== 
 function toadGoesHome(g, room) {
   const t = room.toad;
   t.lastSeen = null;
+  // from another room, back to its own, if nothing else is in it
+  const home = g.level.rooms[t.homeRoom ?? room.id] ?? room;
+  if (home !== room && !home.toad) {
+    room.toad = null;
+    home.toad = t;
+    t.x = -1; // nowhere yet: put where it slept, below
+    room = home;
+  }
+  t.goal = null;
   if (t.x === t.home.x && t.y === t.home.y) return;
   const best = mayStand(g, room, t.home.x, t.home.y, t) ? [t.home.x, t.home.y] : nearestFree(g, room, t.home.x, t.home.y, t);
   if (best) [t.x, t.y] = best;
+  else if (t.x < 0) [t.x, t.y] = [t.home.x, t.home.y];
 }
 
 // ---- your actions ------------------------------------------------------
@@ -1375,6 +1672,7 @@ function descend(g, ev) {
   g.room = e.room;
   g.x = e.x;
   g.y = e.y;
+  clearUnder(g);
   g.menu = null;
   g.inv = null;
   g.going = null;
@@ -1397,6 +1695,7 @@ function ascend(g, ev) {
   g.room = s.room;
   g.x = s.x - STEP[s.side][0];
   g.y = s.y - STEP[s.side][1];
+  clearUnder(g);
   g.menu = null;
   g.inv = null;
   g.going = null;
@@ -1549,8 +1848,11 @@ function inspectGround(g, ev) {
   endTurn(g, ev, () => {
     const lines = TEXT.inspect[kind];
     if (kind === 'purple') {
-      if (!canSay(g, lines.struggles)) return;
-      say(g, lines.struggles, 'observe');
+      // with no worms left in it, the ground is still (December 2): his to write
+      const ground = currentRoom(g).worms;
+      const line = ground && ground.now <= 0 ? lines.still : lines.struggles;
+      if (!canSay(g, line)) return;
+      say(g, line, 'observe');
       // An ability gained is said with what gained it, though the two run past two lines:
       // his two lines, one after the other (provisional).
       if (!g.knowsWorms) say(g, lines.gained, 'good');
@@ -1596,10 +1898,11 @@ function sense(g, ev) {
   }, false);
 }
 
+// Something awake that would come for you: a calm toad, going about its day, is not.
 function awakeInSight(g) {
   const room = currentRoom(g);
   const t = room.toad;
-  return !!t && !t.asleep && sightFrom(g, room)[terrainGrid(room.t).idx(t.x, t.y)];
+  return !!t && !t.asleep && !t.calm && sightFrom(g, room)[terrainGrid(room.t).idx(t.x, t.y)];
 }
 
 // Resting and digging take several turns, and stop as soon as something awake is in
@@ -1650,11 +1953,18 @@ function canDig(g) {
 function dig(g, ev) {
   say(g, TEXT.log.dig, 'plain');
   if (quietTurns(g, CONFIG.digTurns, TEXT.log.digStopped, ev)) {
-    // with nowhere to carry them, they lie where you dug (December 1)
-    if (canCarry(g, 'worms')) gain(g, { key: 'worms' }, TEXT.log.digFound, 'good');
+    // Ground that keeps count of its worms (the toad's grass, December 2) gives one helping a
+    // dig, and none when it has none left: dug out, or eaten.
+    const ground = currentRoom(g).worms;
+    if (ground && ground.now <= 0) say(g, TEXT.log.digNothing, 'plain');
     else {
-      looseIn(currentRoom(g)).push({ key: 'worms', x: g.x, y: g.y });
-      say(g, TEXT.log.digFound, 'good');
+      if (ground) ground.now--;
+      // with nowhere to carry them, they lie where you dug (December 1)
+      if (canCarry(g, 'worms')) gain(g, { key: 'worms' }, TEXT.log.digFound, 'good');
+      else {
+        looseIn(currentRoom(g)).push({ key: 'worms', x: g.x, y: g.y });
+        say(g, TEXT.log.digFound, 'good');
+      }
     }
     ev.push({ type: 'dig', x: g.x, y: g.y });
   }
@@ -2136,12 +2446,18 @@ function readout(id, parts, found = []) {
 // The toad: "wounded" once it has lost any hp; sleeping, or hostile, since awake it attacks
 // on sight ("toad, hostile, dirt", decision 395); its ground. Never its locket: "you only see
 // the locket on the toad when you walk into it, never through observation" (November 23).
+// Since December 2 a toad that woke by itself is calm, and reads "awake", his neutral word, or
+// "eating" on a turn it eats; and what it has found to eat shows before its name, weakened or
+// grown ("if that ground is affected it will change, grow weaken etc.").
 function toadReadout(g, room) {
   const t = room.toad;
   const r = TEXT.readout;
   const { idx } = terrainGrid(room.t);
-  const who = t.hp < CONFIG.toad.hp ? r.modified(r.modifier.wounded, r.who.toad) : r.who.toad;
-  return readout('readout.toad', [who, t.asleep ? r.doing.asleep : r.doing.hostile, groundWord(room, idx(t.x, t.y))]);
+  let who = r.who.toad;
+  if (t.vigour) who = r.modified(t.vigour < 0 ? r.modifier.weakened : r.modifier.grown, who);
+  if (t.hp < toadMaxHp(t)) who = r.modified(r.modifier.wounded, who);
+  const doing = t.asleep ? r.doing.asleep : !t.calm ? r.doing.hostile : t.eating ? r.doing.eating : r.doing.awake;
+  return readout('readout.toad', [who, doing, groundWord(room, idx(t.x, t.y))]);
 }
 
 // What holding on cell i says in the main game: { key, unit, list }, a list of one.

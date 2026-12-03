@@ -249,8 +249,12 @@ export const TEXT = {
     // changes once you have met her; the statue by this. The toad's page is GOLDEN TOAD, as
     // he titled it (December 2); holding on it still says "toad".
     title: { statue: 'statue', toad: 'golden toad' },
-    modifier: { wounded: 'wounded' },
-    doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile' },
+    // PLAIN, from his words (December 2: "if that ground is affected it will change, grow
+    // weaken etc."): weakened and grown, the toad a step or more weaker or larger than it began.
+    modifier: { wounded: 'wounded', weakened: 'weakened', grown: 'grown' },
+    // PLAIN, from his words (December 2: "it eats worms there"): eating. A toad that woke by
+    // itself is "awake", his neutral word; one you woke or struck is "hostile".
+    doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile', eating: 'eating' },
     // the first room's grass, the toad room's purple-green grass (decision 371), bare ground,
     // and the top room's floor, one plain tile to a square: HIS, "just plain tile, 1 tile"
     // (November 29).
@@ -430,6 +434,9 @@ export const TEXT = {
     purple: {
       struggles: 'the ground struggles gently beneath your hand',
       gained: 'gained new ability: dig for worms',
+      // [...]: the same ground with no worms left in it, dug out or eaten (December 2), his
+      // to write.
+      still: '[the ground, no worms in it]',
     },
   },
 
@@ -574,6 +581,8 @@ export const TEXT = {
     // [...]. Digging, his to write.
     dig: '[you dig]',
     digFound: '[you find worms]',
+    // [...]: digging where the ground has none left (December 2), his to write.
+    digNothing: '[you find no worms]',
     digStopped: '[you stop digging]',
     // HIS: "you have a memory".
     memory: 'you have a memory',

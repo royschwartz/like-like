@@ -533,6 +533,9 @@ function firstFloor(rng, grid) {
   const level = { depth: 1, rooms: [first, mother, toad], entrance, stairs: null, toadRoom: null };
   makeToadRoom(rng, toad, level, true);
   ensureGrass(rng, toad);
+  // the worms under its grass, the toad's food (December 2: "it eats worms there"): how many
+  // helpings the ground holds now, and how long since one came back
+  toad.worms = { now: CONFIG.worms.usual, since: 0 };
   // His drawn room has only its grass and where you come in, and her room nothing but her:
   // no lanterns. The toad's room has one.
   hangLantern(toad, 1);
@@ -817,7 +820,8 @@ function makeToadRoom(rng, room, level, drawn = false) {
         room.t = t;
         room.statue = { x: statue[0], y: statue[1], spoke: false };
         const [x, y] = spot;
-        room.toad = { x, y, home: { x, y }, hp: CONFIG.toad.hp, asleep: true, stirred: false, key: true, lastSeen: null };
+        // homeRoom: the room it sleeps and feeds in; in the main game it can leave it (December 2)
+        room.toad = { x, y, home: { x, y }, homeRoom: room.id, hp: CONFIG.toad.hp, asleep: true, stirred: false, key: true, lastSeen: null };
         level.toadRoom = room.id;
         level.stairs = { room: room.id, x: shape.corner[0], y: shape.corner[1] };
         if (drawn) {
