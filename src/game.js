@@ -497,16 +497,31 @@ function stepToward(g, room, toad, tx, ty) {
 // What it found to eat changes it: too little and it weakens a step, a feast and it grows one.
 
 // The worms under the grass come back, one helping at a time, up to what the ground holds as
-// a rule.
+// a rule; and grass that was eaten comes back, very slowly, a square at a time and only
+// beside grass that is left ("grass which doesn't grow back, or grows back very slowly",
+// December 3): eaten to its last square, it is gone.
 function growWorms(level) {
   for (const room of level.rooms) {
     const w = room.worms;
-    if (!w) continue;
-    if (w.now >= CONFIG.worms.usual) w.since = 0;
-    else if (++w.since >= CONFIG.worms.regrow) {
-      w.now++;
-      w.since = 0;
+    if (w) {
+      if (w.now >= CONFIG.worms.usual) w.since = 0;
+      else if (++w.since >= CONFIG.worms.regrow) {
+        w.now++;
+        w.since = 0;
+      }
     }
+    if (!room.eaten?.length || !(CONFIG.grass.back > 0)) continue;
+    room.grassSince = (room.grassSince ?? 0) + 1;
+    if (room.grassSince < CONFIG.grass.back) continue;
+    room.grassSince = 0;
+    const { size } = terrainGrid(room.t);
+    const besideGrass = (i) =>
+      NEIGHBOURS.some(([dx, dy]) => {
+        const [x, y] = [(i % size) + dx, Math.floor(i / size) + dy];
+        return x >= 0 && y >= 0 && x < size && y < size && room.t[y * size + x] === 'grass';
+      });
+    const k = room.eaten.findIndex((i) => room.t[i] === 'floor' && besideGrass(i));
+    if (k >= 0) room.t[room.eaten.splice(k, 1)[0]] = 'grass';
   }
 }
 
@@ -611,9 +626,10 @@ function liveOn(g, room, toad) {
 }
 
 // Hungry: home to its grass. Worms lying on the grass first, each where it lies, up to a
-// gorge; then from the ground, on the nearest grass, up to its fill. A helping a turn. With
-// no grass to reach, or nothing more to eat, the meal is over; and kept from its food (you in
-// the only way there, say) for CONFIG.life.lost turns, it gives up, with what it has eaten.
+// gorge; then from the ground, on the nearest grass, up to its fill; and short of worms, the
+// grass itself, a square a helping, up to its fill. A helping a turn. With no grass to
+// reach, or nothing more to eat, the meal is over; and kept from its food (you in the only
+// way there, say) for CONFIG.life.lost turns, it gives up, with what it has eaten.
 function feed(g, room, toad) {
   const L = CONFIG.life;
   const home = g.level.rooms[toad.homeRoom];
@@ -644,6 +660,12 @@ function feed(g, room, toad) {
     if (spot) return went(stepToward(g, home, toad, ...spot));
   } else if (toad.ate < L.fill && home.worms.now > 0) {
     home.worms.now--;
+    return eats(toad);
+  } else if (toad.ate < L.fill && L.grazes) {
+    // no worms under it: the grass itself, which is finite (December 3). The square is dirt
+    // now, kept as eaten for when it comes back, and its next helping is the next square.
+    home.t[idx(toad.x, toad.y)] = 'floor';
+    (home.eaten ??= []).push(idx(toad.x, toad.y));
     return eats(toad);
   }
   endMeal(g, toad);
@@ -1951,19 +1973,26 @@ function canDig(g) {
 }
 
 function dig(g, ev) {
-  say(g, TEXT.log.dig, 'plain');
+  // Ground that keeps count of its worms (the toad's grass, December 2) gives one helping a
+  // dig, and none when it has none left: dug out, or eaten.
+  const ground = currentRoom(g).worms;
+  // With nowhere to carry them (no pocket, and your hands full) you find them and are told you
+  // can't take them: "sometimes you may not have pockets to put them in. so you wouldn't be
+  // able to take them with you and it will give you that message" (December 3). An action
+  // says two lines at most, so then the digging itself goes unsaid.
+  const cantTake = !canCarry(g, 'worms') && !(ground && ground.now <= 0);
+  if (!cantTake) say(g, TEXT.log.dig, 'plain');
   if (quietTurns(g, CONFIG.digTurns, TEXT.log.digStopped, ev)) {
-    // Ground that keeps count of its worms (the toad's grass, December 2) gives one helping a
-    // dig, and none when it has none left: dug out, or eaten.
-    const ground = currentRoom(g).worms;
     if (ground && ground.now <= 0) say(g, TEXT.log.digNothing, 'plain');
     else {
       if (ground) ground.now--;
-      // with nowhere to carry them, they lie where you dug (December 1)
+      // they lie where you dug (December 1), until a hand or a pocket is free for them: "you
+      // may need to put your primary down and then you can hold them in your hand"
       if (canCarry(g, 'worms')) gain(g, { key: 'worms' }, TEXT.log.digFound, 'good');
       else {
         looseIn(currentRoom(g)).push({ key: 'worms', x: g.x, y: g.y });
         say(g, TEXT.log.digFound, 'good');
+        if (canSay(g, TEXT.log.handsFull)) say(g, TEXT.log.handsFull, 'plain');
       }
     }
     ev.push({ type: 'dig', x: g.x, y: g.y });

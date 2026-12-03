@@ -151,15 +151,23 @@ export const CONFIG = {
   //   own room is to its grass.
   // lost: going home, it sleeps where it is if it has not got there in this many turns; and
   //   kept from its food this many turns, it gives the meal up, with what it has eaten.
+  // grazes: short of worms, it eats the grass it stands on to make up its fill (December 3:
+  //   "so toad may eat grass"), a square a helping; false, and it eats worms only.
   life: {
     firstHunger: [80, 160], hungryEvery: [220, 280],
     fill: 2, gorge: 4, steps: 2, hp: 2, hits: 0.1,
-    roam: [40, 80], stroll: 0.6, away: 0.4, range: 1, grass: 0.5, lost: 60,
+    roam: [40, 80], stroll: 0.6, away: 0.4, range: 1, grass: 0.5, lost: 60, grazes: true,
   },
   // The worms under the purplish grass (Claude's, provisional): how many helpings a room's
   // grass holds as a rule, and how many turns one takes to come back. A dig takes one, and so
   // does each the toad eats.
   worms: { usual: 4, regrow: 60 },
+  // Finite food (December 3: "entities may do stuff like eat fine environment rather than
+  // rewewables like worms. so toad may eat grass which doesn't grow back, or grows back very
+  // slowly"). Claude's, provisional. A square of grass that is eaten is dirt. back: one eaten
+  // square is grass again every this many turns, and only beside grass that is left, so grass
+  // eaten to its last square never comes back; 0, and none ever does.
+  grass: { back: 400 },
   toadLevel: 1,
   toadExtraRoom: 1, //   level 1 has this many rooms more than it would (never more than 4)
   closetSize: 3, //      the small room behind the golden door is this many cells across, inside (1 to 3)
