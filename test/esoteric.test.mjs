@@ -556,9 +556,9 @@ test('walking into the sleeping toad opens its page; listening brings its song a
   chooseLabel(g, 'listen more');
   assert.deepEqual(view(g).event.lines.filter((l) => !l.title).map((l) => [l.text, l.passage]), [
     ['you get closer. you’re sure of it now, the toad is singing!', 1],
-    ['"when i was small', 2],
-    ['a mischievous girl did i love', 2],
-    ['who i let open my mouth', 2],
+    ['"when I was small', 2],
+    ['a mischievous girl did I love', 2],
+    ['who I let open my mouth', 2],
     ['and she pulled out my tongue"', 2],
   ]);
   assert.ok(view(g).event.lines.every((l) => !l.song));
@@ -567,7 +567,7 @@ test('walking into the sleeping toad opens its page; listening brings its song a
   assert.deepEqual(eventLines(g), ['"and she didn\'t care', 'so she never knew', 'that my tongue grew back"', 'the toad stirs momentarily, then continues']);
   assert.equal(toad.stirred, true);
   chooseLabel(g, 'listen more');
-  assert.deepEqual(eventLines(g), ['its voice becomes lower, almost like a growl', '"i changed for a long time', 'now i\'m coming back different"']);
+  assert.deepEqual(eventLines(g), ['its voice becomes lower, almost like a growl', '"I changed for a long time', 'now I\'m coming back different"']);
   assert.equal(toad.asleep, true);
   chooseLabel(g, 'listen more');
   assert.deepEqual(eventLines(g), ['its eyelids flutter, then it sees you', 'immediately you know it is bloodthirsty']);

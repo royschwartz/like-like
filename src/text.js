@@ -326,11 +326,13 @@ export const TEXT = {
     opening: ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds'],
     closer: 'you get closer. you’re sure of it now, the toad is singing!',
     // its song as it is said on its page: TEXT.toad.verses, each verse in quotation marks,
-    // opened on its first line and closed on its last (the archived original keeps its own)
+    // opened on its first line and closed on its last (the archived original keeps its own).
+    // Every I a capital, and the lines close together (December 3: "include quotes at the
+    // beginning and end", "single line it, you know no double space", "capitalize all the Is")
     verses: [
-      ['"when i was small', 'a mischievous girl did i love', 'who i let open my mouth', 'and she pulled out my tongue"'],
+      ['"when I was small', 'a mischievous girl did I love', 'who I let open my mouth', 'and she pulled out my tongue"'],
       ['"and she didn\'t care', 'so she never knew', 'that my tongue grew back"'],
-      ['"i changed for a long time', 'now i\'m coming back different"'],
+      ['"I changed for a long time', 'now I\'m coming back different"'],
     ],
     locket: 'it wears a golden locket around its neck',
     key: 'try to grab the locket',

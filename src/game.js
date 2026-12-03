@@ -3293,8 +3293,9 @@ function eventChoose(g, i, ev) {
       if (g.edition === 'esoteric') {
         // The first listen: you get closer, and its first verse. Then the old song, a verse a
         // listen, and the listen after the last wakes it ("bring back the old song", December
-        // 2). A verse is one paragraph, in quotation marks, as what the mother says is.
-        const verse = (n) => TEXT.toadEsoteric.verses[n].map(prose);
+        // 2). A verse is one paragraph, in quotation marks, as what the mother says is, its
+        // lines close together ("single line it, you know no double space", December 3).
+        const verse = (n) => TEXT.toadEsoteric.verses[n].map((t) => ({ ...prose(t), look: 'close' }));
         if (e.heard === 1) e.passages = [[prose(TEXT.toadEsoteric.closer)], verse(0)];
         else if (e.heard === 2) {
           e.passages = [verse(1), [prose(TEXT.toad.stirs)]];

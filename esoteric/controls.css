@@ -535,6 +535,9 @@
   text-underline-offset: .22em;
   text-decoration-skip-ink: none;
 }
+/* The toad's verses: a verse's lines one under the other, with no space between ("single
+   line it, you know no double space", December 3). */
+#event .passage > .ev-line.close + .ev-line.close { margin-top: 0; }
 #event[data-id="loot"] .passage:first-child {
   color: color-mix(in srgb, #ff7467 var(--text-brightness, 100%), black);
 }
