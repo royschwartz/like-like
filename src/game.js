@@ -60,6 +60,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     // esoteric: what ails you, [{ id: 'sprain' | 'broken', until }], healed at turn `until`.
     // They carry on past death ("afflictions carry on past death", December 1).
     afflictions: [],
+    // hidden: what pushing and pulling spend, back with time and sleep (December 3)
+    energy: CONFIG.energy.max,
     // what breaks and how you land: its own chances, so they change nothing else's luck
     fateRng: makeRng((seed ^ 0xb0a7e5) >>> 0),
     // what animals do by themselves (when they are hungry, where they walk): its own chances too
@@ -366,6 +368,7 @@ function endTurn(g, ev, report, idle = true) {
   const r = toadActs(g, ev);
   g.turn++;
   heal(g);
+  recover(g);
   if (g.edition === 'esoteric') burnTorch(g);
   see(g);
   if (!r.died) report?.();
@@ -776,6 +779,7 @@ function die(g, ev) {
   say(g, TEXT.log.youDie, 'bad');
   ev.push({ type: 'death' });
   g.hp = g.maxHp;
+  g.energy = CONFIG.energy.max;
   g.menu = null;
   g.inv = null;
   g.event = null;
@@ -845,6 +849,7 @@ function intoBed(g, x, y, ev) {
   say(g, TEXT.log.sleep, 'good');
   g.turn += CONFIG.sleep.turns;
   g.hp = g.maxHp;
+  g.energy = CONFIG.energy.max;
   g.bed = { depth: g.depth, room: g.room };
   [g.x, g.y] = [x, y];
   g.wokeAt = g.turn;
@@ -930,11 +935,12 @@ function ropeDown(g, room, down) {
   b.room.ropeUp = down ? { depth: g.depth, room: room.id, x: hole.out.x, y: hole.out.y } : null;
 }
 
-// What the rope can be tied to, and whether it holds: the bed does; the chest, which moves,
-// does not ("the chest is not secure!").
-const TIES = { bed: true, chest: false };
-// What can be pushed and pulled ("you can also pull and push objects like the chest").
-const MOVABLE = new Set(['chest']);
+// What the rope can be tied to, and whether it holds: the bed does; the chest and the closet,
+// which move, do not ("the chest is not secure!").
+const TIES = { bed: true, chest: false, closet: false };
+// What can be pushed and pulled ("you can also pull and push objects like the chest";
+// December 3: "chest, closet, can be pushed pulled with effort").
+const MOVABLE = new Set(['chest', 'closet']);
 
 // The tied rope, if it's on this floor and in this room.
 const tetherHere = (g) => !!g.tether && g.tether.depth === g.depth && g.tether.room === g.room;
@@ -1005,14 +1011,55 @@ function takeRope(g) {
   gain(g, { key: 'rope' }, TEXT.log.take(TEXT.thing.rope));
 }
 
+// The rope as a way down the hole you are at (December 3: "if you have rope there should be
+// option to descend using the rope (tie it to secure place and descend"): the rope already
+// down it; or its tied end in your hands; or the rope carried, with something secure to tie
+// it to no farther from the hole than the rope is long. null with none of these.
+function ropeWay(g) {
+  const room = currentRoom(g);
+  const hole = room.hole;
+  if (!hole) return null;
+  if (hole.rope === 'down' && tetherHere(g)) return { kind: 'down' };
+  if (hole.rope) return null;
+  if (holding(g)) return { kind: 'held' };
+  if (!hasItem(g, 'rope') || g.tether) return null;
+  const { size, idx } = terrainGrid(room.t);
+  let best = null;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const what = room.t[idx(x, y)];
+    const d = chebyshev(x, y, hole.x, hole.y);
+    if (TIES[what] && d <= CONFIG.rope.length && (!best || d < best.d)) best = { kind: 'tie', what, x, y, d };
+  }
+  return best;
+}
+
+// "climb down" (December 3: "replace jump down the hole with climb down"): the rope is tied
+// to what is secure, if it isn't yet, goes down the hole, and you go down it. It stays there,
+// to climb back up.
+function climbDown(g, ev) {
+  const room = currentRoom(g);
+  const way = ropeWay(g);
+  if (!way) return;
+  if (way.kind === 'tie') {
+    g.items.splice(g.items.findIndex((it) => it.key === 'rope'), 1);
+    g.tether = { depth: g.depth, room: g.room, what: way.what, x: way.x, y: way.y, end: 'down' };
+    say(g, TEXT.log.tied(TEXT.readout.who[way.what]), 'plain');
+  }
+  if (way.kind !== 'down') {
+    g.tether.end = 'down';
+    ropeDown(g, room, true);
+  }
+  jumpDown(g, ev, true);
+}
+
 // Down the hole: you land on the square under it, as down stairs, and nothing acts. Holding
-// the rope, you go down it, and it stays down.
-function jumpDown(g, ev) {
+// the rope, or climbing down it (`byRope`), you go down it, and it stays down.
+function jumpDown(g, ev, byRope = false) {
   const room = currentRoom(g);
   const { below } = room.hole;
   if (!levelAt(g, below.depth)) return;
-  // down the rope you hold there is nothing to land on; jumped, you may get hurt (December 1)
-  const roped = holding(g);
+  // down the rope there is nothing to land on; jumped, you may get hurt (December 1)
+  const roped = byRope || holding(g);
   if (holding(g) && !room.hole.rope) {
     g.tether.end = 'down';
     ropeDown(g, room, true);
@@ -1095,41 +1142,43 @@ function climbRope(g, ev) {
 // "you can also pull and push objects like the chest. push which way, pull which way, after you
 // select". Beside a thing that moves, straight on (not from a corner), `*` offers push and pull;
 // then a page of which way. Pushing moves it one square away from you or to either side, and
-// you stay. Pulling, you step back or to either side and it comes after you, one square the same
-// way. It goes only onto open ground with nothing on it, or into a hole, and down it falls, with
-// what's in it, to the square below or the nearest open one there.
+// you step into the square it was in ("when you push you move into the space the object was
+// in", December 3). Pulling, you step back or to either side and it comes after you, one square
+// the same way. It goes only onto open ground with nothing on it: never into a wall, and never
+// down the hole ("they are too large to be pushed down the hole"). The chest and the closet
+// both move, "with effort": each push or pull spends energy, a hidden stat, which comes back
+// with time and sleep (CONFIG.energy; "which differs from tiredness which is more clock based").
 
 const WAYS = ['n', 'e', 's', 'w'];
 
-// The thing that moves beside you, straight on: { what, x, y } or null.
-function movableBeside(g) {
-  const c = around(g).find((n) => n.straight && MOVABLE.has(n.t));
-  return c ? { what: c.t, x: c.x, y: c.y } : null;
-}
+// The things that move beside you, straight on: [{ what, x, y }]. And the one of a kind
+// (`what`: 'chest', 'closet'), or null: between the two, each is its own push and pull.
+const movablesBeside = (g) => around(g).filter((n) => n.straight && MOVABLE.has(n.t)).map((c) => ({ what: c.t, x: c.x, y: c.y }));
+const movableBeside = (g, what) => movablesBeside(g).find((m) => m.what === what) ?? null;
 
 // Can a thing be moved onto (x, y)? `you`: your square counts as free (you are leaving it).
 function openForThing(g, room, x, y, you = false) {
   const { idx, size } = terrainGrid(room.t);
   if (x < 0 || y < 0 || x >= size || y >= size) return false;
   const t = room.t[idx(x, y)];
-  if (t === 'hole') return true;
-  if (t !== 'floor' && t !== 'grass') return false;
+  if (t !== 'floor' && t !== 'grass') return false; // not a wall, nor the hole
   if (x === g.x && y === g.y && !you) return false;
   if (toadAt(room, x, y) || motherAt(room, x, y) || looseAt(room, x, y) || corpseAt(room, x, y)) return false;
   return !(tetherHere(g) && g.tether.end === 'lying' && g.tether.ex === x && g.tether.ey === y);
 }
 
 // Where a push or a pull that way would take it, and you: null if it can't go that way.
-function shovePlan(g, mode, way) {
+function shovePlan(g, mode, way, what) {
   const room = currentRoom(g);
-  const thing = movableBeside(g);
+  const thing = movableBeside(g, what);
   if (!thing) return null;
   const [dx, dy] = STEP[way];
   const away = dx * (thing.x - g.x) + dy * (thing.y - g.y); // 1 away, 0 to the side, -1 toward
   const to = { x: thing.x + dx, y: thing.y + dy };
   if (mode === 'push') {
-    if (away < 0 || !openForThing(g, room, to.x, to.y)) return null;
-    return { thing, to, you: { x: g.x, y: g.y } };
+    // you step into its square as it goes; holding a tied rope, only as far as it reaches
+    if (away < 0 || !openForThing(g, room, to.x, to.y) || !ropeReaches(g, thing.x, thing.y)) return null;
+    return { thing, to, you: { x: thing.x, y: thing.y } };
   }
   if (away > 0) return null;
   const you = { x: g.x + dx, y: g.y + dy };
@@ -1141,55 +1190,38 @@ function shovePlan(g, mode, way) {
   return { thing, to, you };
 }
 
-function openShove(g, mode, ev) {
-  const thing = movableBeside(g);
-  if (!thing) return;
+function openShove(g, mode, what, ev) {
+  if (!movableBeside(g, what)) return;
   const lines = [mode === 'push' ? TEXT.ability.pushWhich : TEXT.ability.pullWhich];
-  if (!WAYS.some((w) => shovePlan(g, mode, w))) lines.push(TEXT.menu.nothing);
-  openEvent(g, { id: 'shove', mode, passages: paragraphs(lines) }, ev);
+  if (!WAYS.some((w) => shovePlan(g, mode, w, what))) lines.push(TEXT.menu.nothing);
+  openEvent(g, { id: 'shove', mode, what, passages: paragraphs(lines) }, ev);
 }
 
-function shove(g, mode, way, ev) {
-  const plan = shovePlan(g, mode, way);
+function shove(g, mode, way, what, ev) {
+  const plan = shovePlan(g, mode, way, what);
   if (!plan) return;
+  // "with effort": too little energy left, and it doesn't move
+  if ((g.energy ?? CONFIG.energy.max) < CONFIG.energy.shove) return say(g, TEXT.log.spent, 'plain');
+  g.energy = (g.energy ?? CONFIG.energy.max) - CONFIG.energy.shove;
   const room = currentRoom(g);
   const { idx } = terrainGrid(room.t);
   const { thing, to, you } = plan;
-  const chest = room.chest;
-  room.t[idx(thing.x, thing.y)] = chest.under ?? 'floor';
+  const box = room[thing.what]; // the chest or the closet
+  room.t[idx(thing.x, thing.y)] = box.under ?? 'floor';
   [g.x, g.y] = [you.x, you.y];
   say(g, (mode === 'push' ? TEXT.log.push : TEXT.log.pull)(TEXT.readout.who[thing.what]), 'plain');
   ev.push({ type: mode, x: to.x, y: to.y });
-  if (room.t[idx(to.x, to.y)] === 'hole') chestFalls(g, room);
-  else {
-    chest.under = room.t[idx(to.x, to.y)];
-    room.t[idx(to.x, to.y)] = 'chest';
-    [chest.x, chest.y] = [to.x, to.y];
-  }
+  box.under = room.t[idx(to.x, to.y)];
+  room.t[idx(to.x, to.y)] = thing.what;
+  [box.x, box.y] = [to.x, to.y];
   pickUp(g, room);
   endTurn(g, ev);
 }
 
-// Down the hole with it: on the square under it, or the nearest open one there.
-function chestFalls(g, room) {
-  const chest = room.chest;
-  room.chest = null;
-  say(g, TEXT.log.fallsDown(TEXT.readout.who.chest), 'plain');
-  const b = holeBelow(g, room.hole);
-  if (!b) return;
-  const { size, idx } = terrainGrid(b.room.t);
-  const { x: bx, y: by } = room.hole.below;
-  let best = null;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const t = b.room.t[idx(x, y)];
-    if (t !== 'floor' && t !== 'grass') continue;
-    if (toadAt(b.room, x, y) || looseAt(b.room, x, y) || corpseAt(b.room, x, y)) continue;
-    const d = chebyshev(x, y, bx, by);
-    if (!best || d < best.d) best = { x, y, d };
-  }
-  if (!best || b.room.chest) return; // nowhere for it, or a chest there already: lost below
-  b.room.chest = { x: best.x, y: best.y, items: chest.items, under: b.room.t[idx(best.x, best.y)] };
-  b.room.t[idx(best.x, best.y)] = 'chest';
+// Energy comes back with time: one every CONFIG.energy.back turns (December 3). Hidden.
+function recover(g) {
+  const { max, back } = CONFIG.energy;
+  if (g.energy != null && g.energy < max && g.turn % back === 0) g.energy++;
 }
 
 // ---- carrying (November 28, December 1) --------------------------------------------------
@@ -1585,9 +1617,8 @@ function variableIds(g) {
   if (hasItem(g, 'rope')) for (const what of Object.keys(TIES)) if (near.some((c) => c.t === what)) ids.push(`tie:${what}`);
   if (holding(g) && room.hole && !room.hole.rope && near.some((c) => c.t === 'hole')) ids.push('slink');
   if (tetherHere(g) && chebyshev(g.x, g.y, g.tether.x, g.tether.y) === 1) ids.push('untie');
-  // a thing that moves, straight beside you
-  const thing = movableBeside(g);
-  if (thing) ids.push(`push:${thing.what}`, `pull:${thing.what}`);
+  // each thing that moves, straight beside you
+  for (const thing of movablesBeside(g)) ids.push(`push:${thing.what}`, `pull:${thing.what}`);
   const quiet = !awakeInSight(g);
   if (quiet && g.hp < g.maxHp) ids.push('rest');
   if (quiet && g.knowsWorms && canDig(g)) ids.push('dig');
@@ -1630,7 +1661,7 @@ function abilityLabel(id) {
 function runAbility(g, id, ev) {
   const [verb, what] = String(id ?? '').split(':');
   if (verb === 'tie') return tieRope(g, what);
-  if (verb === 'push' || verb === 'pull') return openShove(g, verb, ev);
+  if (verb === 'push' || verb === 'pull') return openShove(g, verb, what, ev);
   switch (id) {
     case 'stairs': return descend(g, ev);
     case 'corpse': return openMenu(g, 'corpse');
@@ -2899,11 +2930,12 @@ function eventOptions(g) {
     // the rope, while it is in the hole or down it: a thing to take, or pull up, not a choice
     if (hole.rope === 'loose' || (hole.rope === 'down' && tetherHere(g))) list.push({ label: TEXT.thing.rope, kind: 'item', run: 'takeRope' });
     if (holding(g) && !hole.rope) list.push({ label: TEXT.ability.slink, kind: 'action', run: 'slink' });
-    list.push({ label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
+    // with the rope, you climb down in place of jumping (December 3)
+    list.push(ropeWay(g) ? { label: TEXT.hole.climb, kind: 'action', run: 'climbHole' } : { label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
   }
   if (e.id === 'shove') {
     // which way it can go, of the four
-    for (const way of WAYS) if (shovePlan(g, e.mode, way)) list.push({ label: TEXT.ability.ways[way], kind: 'action', run: 'shoveWay', arg: way });
+    for (const way of WAYS) if (shovePlan(g, e.mode, way, e.what)) list.push({ label: TEXT.ability.ways[way], kind: 'action', run: 'shoveWay', arg: way });
   }
   if (e.id === 'throw') {
     g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'aim', arg: i }));
@@ -3035,11 +3067,15 @@ function eventChoose(g, i, ev) {
       break;
     case 'shoveWay':
       g.event = null;
-      shove(g, e.mode, o.arg, ev);
+      shove(g, e.mode, o.arg, e.what, ev);
       break;
     case 'jumpHole':
       g.event = null;
       jumpDown(g, ev);
+      break;
+    case 'climbHole':
+      g.event = null;
+      climbDown(g, ev);
       break;
     case 'aim':
       startAim(g, o.arg);

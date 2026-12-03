@@ -444,24 +444,22 @@ function hangLantern(room, odds) {
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1 },
   chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
-  // `touched`: the clothes that hold a memory, his to write; the stained shirt is the first
-  // (December 3)
-  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'], touched: ['stainedShirt'] },
+  // `always` (December 3: "let's make sure there's a rope and that shirt in the closet"): his
+  // stained shirt, touched (it holds a memory), and the rope; then none, one or two of `clothes`
+  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'], always: [{ key: 'stainedShirt', touched: true }, { key: 'rope' }] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
   // two lanterns on the top wall, either side of the closet, over the bed and the chest's
   // sides of the room (December 2; where, Claude's)
   lanterns: [{ x: 2, y: 0 }, { x: 4, y: 0 }],
 };
 
-// What the closet holds in a game: "0-2 items of clothing, this is randomized", none twice,
-// and perhaps one of them touched ("connected to your past life and have a memory attached to
-// it"; what it remembers is his to write). From its own rng, so it changes no other luck.
+// What the closet holds in a game: always his stained shirt, which is touched ("connected to
+// your past life and have a memory attached to it"), and the rope (December 3); then "0-2 items
+// of clothing, this is randomized", none twice. From its own rng, so it changes no other luck.
 export function fillCloset(closet, rng) {
-  const { most, touched } = CONFIG.wardrobe;
-  const items = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => ({ key }));
-  // the touched one is one of his own, in the place of one of these
-  if (items.length && chance(rng, touched)) Object.assign(pick(rng, items), { key: pick(rng, TOP_FLOOR.closet.touched), touched: true });
-  closet.items = items;
+  const { most } = CONFIG.wardrobe;
+  const clothes = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => ({ key }));
+  closet.items = [...TOP_FLOOR.closet.always.map((it) => ({ ...it })), ...clothes];
 }
 
 function topFloor(grid) {

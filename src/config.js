@@ -94,9 +94,15 @@ export const CONFIG = {
   // this is randomized", and "there's a chance that one of these items will be touched, meaning
   // connected to your past life and have a memory attached to it" ("i'll write that later"). At
   // most `most`, each as likely; the chance one of them is touched is Claude's.
-  // The touched one is his stained shirt, the one written so far (December 3: "the shirt is a
-  // non-generic one"): it takes the place of one of the closet's clothes.
-  wardrobe: { most: 2, touched: 0.5 },
+  // His stained shirt, the touched one written so far, and the rope are always there as well
+  // (December 3: "let's make sure there's a rope and that shirt in the closet").
+  wardrobe: { most: 2 },
+
+  // Energy (December 3): "chest, closet, can be pushed pulled with effort (consumes energy a
+  // hidden stat - which differs from tiredness which is more clock based)". Never shown.
+  // Claude's numbers: you have `max`; a push or a pull takes `shove`, and with less than that
+  // left you can't; one comes back every `back` turns, and all of it when you sleep or die.
+  energy: { max: 8, shove: 2, back: 12 },
 
   // Throwing a weapon can wear it, and nothing thrown is ever gone (December 2: "thrown weapons
   // and items don't gone, just go to ruined or diminished - according to some calculus"; until

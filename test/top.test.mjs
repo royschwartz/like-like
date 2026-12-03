@@ -267,24 +267,30 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   }
 });
 
-test('the closet holds none, one or two of his clothes, none twice, now and then one touched', () => {
+// December 3: "let's make sure there's a rope and that shirt in the closet".
+test('the closet always holds his stained shirt and the rope, then none, one or two of his clothes, none twice', () => {
   const counts = [0, 0, 0];
-  let touched = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const items = newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
-    counts[items.length]++;
-    // the touched one is his stained shirt (December 3), in the place of one of the others
-    assert.ok(items.every((it) => (it.touched ? TOP_FLOOR.closet.touched : TOP_FLOOR.closet.clothes).includes(it.key)));
-    assert.equal(new Set(items.map((it) => it.key)).size, items.length);
-    assert.ok(items.filter((it) => it.touched).length <= 1);
-    touched += items.filter((it) => it.touched).length;
+    assert.deepEqual(items.slice(0, 2), [{ key: 'stainedShirt', touched: true }, { key: 'rope' }]);
+    const clothes = items.slice(2);
+    counts[clothes.length]++;
+    assert.ok(clothes.every((it) => TOP_FLOOR.closet.clothes.includes(it.key)));
+    assert.equal(new Set(clothes.map((it) => it.key)).size, clothes.length);
   }
   assert.ok(counts.every((n) => n > 70), `counts ${counts}`);
-  assert.ok(touched > 60 && touched < 140, `touched ${touched}`);
   const again = (seed) => newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
   assert.deepEqual(again(9), again(9), 'the same for a seed');
   assert.deepEqual(TOP_FLOOR.closet.clothes.map((key) => TEXT.thing[key]),
     ['shirt', 'belt + holster', 'pants', TEXT.thing.pocketShirt, 'sneakers']);
+  // taken from it: the shirt worn at once, the rope into your hands
+  const g = risen();
+  [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
+  act(g, { type: 'move', dir: 'n' });
+  assert.deepEqual(labels(g).slice(0, 2), [TEXT.thing.stainedShirt, TEXT.thing.rope]);
+  choose(g, TEXT.thing.rope);
+  choose(g, TEXT.thing.stainedShirt);
+  assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['rope', 'hand'], ['stainedShirt', 'worn']]);
 });
 
 test('clothes from the closet are worn at once, with your hands full, and stay on', () => {
@@ -473,8 +479,9 @@ const choose = (g, label) => {
   return act(g, { type: 'choose', index: k });
 };
 
-// There is no rope in the hole yet ("remove the rope from the hole because it's not in there
-// yet", November 29). Its rules stay for when it is, so these put it in first.
+// There is no rope in the hole ("remove the rope from the hole because it's not in there
+// yet", November 29): since December 3 it is in the closet. The hole's own rules for a rope
+// lying in it stay, so these put it in first.
 const withRope = (g) => {
   currentRoom(g).hole.rope = 'loose';
   return g;
@@ -503,7 +510,9 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   // take it: no rope, the hole as it was
   choose(g, TEXT.thing.rope);
   assert.ok(g.items.some((it) => it.key === 'rope'));
-  assert.deepEqual(labels(g), [TEXT.hole.jump, TEXT.menu.back]);
+  // with the rope, and the bed within its length of the hole, you climb down in place of
+  // jumping (December 3: "replace jump down the hole with climb down")
+  assert.deepEqual(labels(g), [TEXT.hole.climb, TEXT.menu.back]);
   act(g, { type: 'back' });
   assert.equal(cell().rope, false);
   assert.equal(paintEsoteric(cell(), h.x, h.y, env).mask, holeMask());
@@ -534,9 +543,11 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   assert.equal(cell().rope, true);
   const below = g.floors[1].rooms[0];
   assert.equal(below.t[h.y * 7 + h.x], 'rope');
-  // down the hole, onto the rope's square, and back up it, out beside the hole
+  // down the hole by it, onto the rope's square, and back up it, out beside the hole
   atHole(g);
-  choose(g, TEXT.hole.jump);
+  assert.deepEqual(labels(g), [TEXT.thing.rope, TEXT.hole.climb, TEXT.menu.back]);
+  choose(g, TEXT.hole.climb);
+  assert.deepEqual(g.afflictions, [], 'down a rope, nothing to land on');
   assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 0, h.x, h.y]);
   // from below, the hole in the ceiling is marked with its rope: the old hole, the rope
   // through a ring
@@ -551,8 +562,9 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   choose(g, TEXT.thing.rope);
   assert.equal(g.tether.end, 'held');
   assert.equal(below.t[h.y * 7 + h.x], 'floor');
-  // jumping in holding it, you go down it, and it stays down
-  choose(g, TEXT.hole.jump);
+  // holding it, you climb down it, and it stays down
+  assert.deepEqual(labels(g), [TEXT.ability.slink, TEXT.hole.climb, TEXT.menu.back]);
+  choose(g, TEXT.hole.climb);
   assert.equal(g.depth, 1);
   assert.equal(below.t[h.y * 7 + h.x], 'rope');
   act(g, { type: 'ability', id: 'climb' });
@@ -591,7 +603,10 @@ test('let go of, the rope’s end lies where you were, and stepping there takes 
   assert.equal(g.log.at(-1).text, TEXT.log.holdRope);
 });
 
-test('push and pull the chest: which way, after you choose; into the hole it falls, with what is in it', () => {
+// December 3: "you should not be able to push the chest into a wall. chest, closet, can be pushed
+// pulled with effort (consumes energy a hidden stat ...) they are too large to be pushed down
+// the hole. when you push you move into the space the object was in".
+test('push and pull the chest and the closet: which way, after you choose; you step in after a push; never into a wall or the hole', () => {
   const g = risen();
   const room = currentRoom(g);
   const h = holeAt();
@@ -610,33 +625,130 @@ test('push and pull the chest: which way, after you choose; into the hole it fal
   assert.equal(view(g).event, null);
   assert.equal(g.turn, turn + 1);
   assert.deepEqual([room.chest.x, room.chest.y], [5, 2]);
-  assert.equal(at(5, 1), 'floor');
+  assert.deepEqual([g.x, g.y], [5, 1], 'you step into the square it was in');
   assert.equal(at(5, 2), 'chest');
   assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
-  // from above it: pull up (you step back) or to either side
-  [g.x, g.y] = [5, 1];
+  // from above it: pull to the side (you can't step back into the wall)
   act(g, { type: 'ability', id: 'pull:chest' });
   assert.deepEqual(view(g).event.lines.map((l) => l.text), [TEXT.ability.pullWhich]);
   assert.deepEqual(labels(g), [TEXT.ability.ways.w, TEXT.menu.back]);
   choose(g, TEXT.ability.ways.w);
   assert.deepEqual([g.x, g.y, room.chest.x, room.chest.y], [4, 1, 4, 2]);
-  // pushed along to the hole and into it: it falls, its things in it, to the square below
-  room.chest.items = [{ key: 'torch' }];
-  [g.x, g.y] = [4, 1];
+  // above the hole: it goes to either side, never down it ("too large")
+  g.energy = CONFIG.energy.max;
   act(g, { type: 'ability', id: 'push:chest' });
-  choose(g, TEXT.ability.ways.s); // to (4, 3)
+  choose(g, TEXT.ability.ways.s); // to (4, 3), you to (4, 2)
   [g.x, g.y] = [5, 3];
   act(g, { type: 'ability', id: 'push:chest' });
-  choose(g, TEXT.ability.ways.w); // to (3, 3)
+  choose(g, TEXT.ability.ways.w); // to (3, 3), over the hole at (3, 4)
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 4, 3]);
   [g.x, g.y] = [3, 2];
   act(g, { type: 'ability', id: 'push:chest' });
-  choose(g, TEXT.ability.ways.s); // into the hole at (3, 4)
-  assert.equal(room.chest, null);
-  assert.equal(at(3, 3), 'floor');
-  assert.equal(g.log.at(-1).text, TEXT.log.fallsDown(TEXT.readout.who.chest));
-  const below = g.floors[1].rooms[0];
-  assert.deepEqual([below.chest.x, below.chest.y, below.chest.items], [h.x, h.y, [{ key: 'torch' }]]);
-  assert.equal(below.t[h.y * 7 + h.x], 'chest');
+  assert.deepEqual(labels(g), [TEXT.ability.ways.e, TEXT.ability.ways.w, TEXT.menu.back]);
+  act(g, { type: 'back' });
+  assert.equal(at(h.x, h.y), 'hole');
+  // the closet moves too, and still opens where it stands
+  g.energy = CONFIG.energy.max;
+  const closet = TOP_FLOOR.closet;
+  [g.x, g.y] = [closet.x - 1, closet.y];
+  act(g, { type: 'ability', id: 'push:closet' });
+  assert.deepEqual(labels(g), [TEXT.ability.ways.e, TEXT.ability.ways.s, TEXT.menu.back]);
+  choose(g, TEXT.ability.ways.e);
+  assert.deepEqual([room.closet.x, room.closet.y, g.x, g.y], [closet.x + 1, closet.y, closet.x, closet.y]);
+  assert.equal(at(closet.x, closet.y), 'floor');
+  assert.equal(at(closet.x + 1, closet.y), 'closet');
+  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.closet));
+  act(g, { type: 'move', dir: 'e' });
+  assert.equal(view(g).event.id, 'closet');
+  act(g, { type: 'back' });
+  // neither is secure to tie a rope to
+  g.items.push({ key: 'rope', at: 'hand', inHand: true });
+  act(g, { type: 'ability', id: 'tie:closet' });
+  assert.equal(g.log.at(-1).text, TEXT.rope.notSecure(TEXT.readout.who.closet));
+  g.items.pop();
+  // however they are pushed and pulled, neither ends up in a wall, in the hole, or on the other
+  const walls = room.t.filter((c) => c === 'wall').length;
+  let seed = 11;
+  const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let k = 0; k < 400; k++) {
+    const what = ['chest', 'closet'][rand(2)];
+    const box = room[what];
+    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][rand(4)];
+    if (!['floor'].includes(at(box.x + dx, box.y + dy))) continue;
+    [g.x, g.y] = [box.x + dx, box.y + dy];
+    g.energy = CONFIG.energy.max;
+    act(g, { type: 'ability', id: `${['push', 'pull'][rand(2)]}:${what}` });
+    if (view(g).event?.id !== 'shove') continue;
+    const ways = labels(g).slice(0, -1);
+    if (ways.length) choose(g, ways[rand(ways.length)]);
+    else act(g, { type: 'back' });
+    assert.equal(room.t.filter((c) => c === 'wall').length, walls, 'the walls are whole');
+    assert.equal(at(h.x, h.y), 'hole');
+    assert.equal(at(room.chest.x, room.chest.y), 'chest');
+    assert.equal(at(room.closet.x, room.closet.y), 'closet');
+    assert.equal(room.t.filter((c) => c === 'chest' || c === 'closet').length, 2);
+    assert.notEqual(at(g.x, g.y), 'wall');
+  }
+});
+
+test('pushing and pulling take energy, hidden: spent, it won’t move; it comes back with time and sleep', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  const { max, shove, back } = CONFIG.energy;
+  assert.equal(g.energy, max);
+  assert.ok(!JSON.stringify(view(g)).includes('energy'), 'never shown');
+  // back and forth along the top row until there is too little left
+  const push = (way) => { act(g, { type: 'ability', id: 'push:chest' }); choose(g, way); };
+  [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
+  push(TEXT.ability.ways.s); // chest (5, 2), you (5, 1)
+  let moves = 1;
+  while (g.energy >= shove) {
+    push(TEXT.ability.ways.s);
+    moves++;
+  }
+  assert.equal(moves, Math.floor(max / shove));
+  const was = [room.chest.x, room.chest.y, g.x, g.y, g.turn];
+  act(g, { type: 'ability', id: 'pull:chest' });
+  choose(g, TEXT.ability.ways.n);
+  assert.equal(g.log.at(-1).text, TEXT.log.spent);
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y, g.turn], was, 'nothing moves, no turn');
+  // it comes back, one every `back` turns
+  for (let k = 0; k < back * shove; k++) act(g, { type: 'wait' });
+  assert.ok(g.energy >= shove);
+  act(g, { type: 'ability', id: 'pull:chest' });
+  choose(g, TEXT.ability.ways.n);
+  assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.chest));
+  // all of it, when you die and wake
+  g.energy = 0;
+  putToad(g, g.x - 1, g.y);
+  g.hp = 0;
+  act(g, { type: 'wait' });
+  assert.equal(g.energy, max);
+});
+
+test('with the rope, you climb down the hole in place of jumping: it is tied to the bed, and you can climb back', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = risen(seed);
+    const h = holeAt();
+    atHole(g);
+    assert.deepEqual(labels(g), [TEXT.hole.jump, TEXT.menu.back], 'no rope: jump');
+    act(g, { type: 'back' });
+    g.items.push({ key: 'rope', at: 'hand', inHand: true });
+    atHole(g);
+    assert.deepEqual(labels(g), [TEXT.hole.climb, TEXT.menu.back]);
+    choose(g, TEXT.hole.climb);
+    assert.deepEqual([g.depth, g.x, g.y], [1, h.x, h.y]);
+    assert.deepEqual(g.afflictions, [], 'never hurt down a rope');
+    assert.ok(!g.items.some((it) => it.key === 'rope'), 'the rope stays tied above');
+    assert.deepEqual([g.tether.what, g.tether.end], ['bed', 'down']);
+    assert.ok(g.log.some((l) => l.text === TEXT.log.tied(TEXT.readout.who.bed)));
+    assert.ok(view(g).abilities.some((a) => a.id === 'climb'));
+    act(g, { type: 'ability', id: 'climb' });
+    assert.deepEqual([g.depth, g.x, g.y], [0, h.out.x, h.out.y]);
+    // down it again, as it hangs there
+    atHole(g);
+    assert.deepEqual(labels(g), [TEXT.thing.rope, TEXT.hole.climb, TEXT.menu.back]);
+  }
 });
 
 test('throw: from the abilities, choose a thing, then where; down the hole it shows up below', () => unbreakable(() => {

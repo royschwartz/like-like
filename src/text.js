@@ -12,6 +12,9 @@ export const TEXT = {
   // HIS (November 28). The hole's page: "jump into the hole" is his, from the opening it had
   // before. The rope is listed on the page to take ("or you can take the rope with you").
   hole: {
+    // HIS (December 3): with the rope, in place of the jump ("replace jump down the hole with
+    // climb down"): it is tied to something secure and you go down it.
+    climb: 'climb down',
     jump: 'jump into the hole',
   },
 
@@ -588,6 +591,8 @@ export const TEXT = {
     // [...]. Nowhere to carry it (December 1: "you can only carry one weapon at a time"), his
     // to write. And what you held put in the chest or closet in place of what you took.
     handsFull: '[your hands are full]',
+    // [...]. Too little energy left to push or pull (December 3: "with effort"), his to write.
+    spent: '[you are too worn out to move it]',
     putIn: (name, box) => `[you put the ${name} in the ${box}]`,
     // [...]. A thrown weapon worn a step (December 2: "thrown weapons and items don't gone,
     // just go to ruined or diminished"), his to write: its name, and how it is now.
