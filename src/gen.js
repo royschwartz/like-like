@@ -474,21 +474,23 @@ export function setFurniture(room, places) {
   }
 }
 
-// "the chest and closet can be in random places" (December 3). Where, Claude's: each on a
-// square of open floor the lanterns light, so you can see them from somewhere; never beside
-// the bed, so you can always get up; never beside the hole, straight on, so you can always
-// reach it. From its own rng, so it changes no other luck.
+// "the chest and closet can be in random places", "closet and chests should start against
+// walls and generally be placed there" (December 3): each on a square of open floor with a
+// wall straight beside it. And, Claude's: one the lanterns light, so you can see them from
+// somewhere; never beside the bed, so you can always get up; never beside the hole, straight
+// on, so you can always reach it. From its own rng, so it changes no other luck.
 export function placeFurniture(room, rng) {
   const { size, idx } = terrainGrid(room.t);
   const reach = CONFIG.light.lantern;
   const lit = (x, y) => (room.lanterns ?? []).some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 <= reach * reach);
   const near = (a, x, y) => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) <= 1;
   const byHole = (x, y) => Math.abs(room.hole.x - x) + Math.abs(room.hole.y - y) === 1;
+  const byWall = (x, y) => [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => room.t[idx(x + dx, y + dy)] === 'wall');
   const spots = [];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const c = room.t[idx(x, y)];
     if (c !== 'floor' && c !== 'chest' && c !== 'closet') continue;
-    if (!lit(x, y) || near(room.bed, x, y) || byHole(x, y)) continue;
+    if (!byWall(x, y) || !lit(x, y) || near(room.bed, x, y) || byHole(x, y)) continue;
     spots.push({ x, y });
   }
   const [chest, closet] = shuffle(rng, spots);

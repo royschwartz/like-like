@@ -129,8 +129,9 @@ function unbreakable(fn) {
   }
 }
 
-// December 3: "the chest and closet can be in random places".
-test('the chest and the closet stand in random places: lit floor, not beside the bed, not at the hole’s sides', () => {
+// December 3: "the chest and closet can be in random places", "closet and chests should start
+// against walls and generally be placed there".
+test('the chest and the closet stand in random places against the walls: lit floor, not beside the bed, not at the hole’s sides', () => {
   const where = { chest: new Set(), closet: new Set() };
   const h = TOP_FLOOR.hole;
   const bed = TOP_FLOOR.bed;
@@ -142,6 +143,7 @@ test('the chest and the closet stand in random places: lit floor, not beside the
     for (const [what, box] of [['chest', chest], ['closet', closet]]) {
       where[what].add(`${box.x},${box.y}`);
       assert.equal(room.t[box.y * 7 + box.x], what);
+      assert.ok([[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => room.t[(box.y + dy) * 7 + box.x + dx] === 'wall'), 'against a wall');
       assert.ok(Math.max(Math.abs(box.x - bed.x), Math.abs(box.y - bed.y)) > 1, 'not beside the bed');
       assert.notEqual(Math.abs(box.x - h.x) + Math.abs(box.y - h.y), 1, 'not at a side of the hole');
       assert.ok(room.lanterns.some((l) => Math.hypot(l.x - box.x, l.y - box.y) <= CONFIG.light.lantern), 'where the lanterns light');
@@ -157,10 +159,10 @@ test('the chest and the closet stand in random places: lit floor, not beside the
     act(g, { type: 'move', dir: 'e' });
     assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y]);
   }
-  assert.ok(where.chest.size > 8 && where.closet.size > 8, `${where.chest.size} and ${where.closet.size} places`);
+  assert.ok(where.chest.size > 5 && where.closet.size > 5, `${where.chest.size} and ${where.closet.size} places`);
   const again = (seed) => { const r = currentRoom(risen(seed, true)); return [r.chest.x, r.chest.y, r.closet.x, r.closet.y]; };
   assert.deepEqual(again(12), again(12), 'the same for a seed');
-  const fresh = new Array(49).fill('floor');
+  const fresh = new Array(49).fill('floor').map((c, i) => (i % 7 === 0 || i % 7 === 6 || i < 7 || i >= 42 ? 'wall' : c));
   const moved = { t: fresh, chest: { x: 1, y: 1 }, closet: { x: 2, y: 2 }, bed, hole: h, lanterns: TOP_FLOOR.lanterns };
   placeFurniture(moved, makeRng(5));
   assert.equal(fresh.filter((c) => c === 'chest').length + fresh.filter((c) => c === 'closet').length, 2);
