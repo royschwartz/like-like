@@ -449,8 +449,8 @@
   text-underline-offset: .22em;
   text-decoration-skip-ink: none;
 }
-/* A thing you walk into titles its page with its name, in capitals, underlined (December 1:
-   "for chest CHEST underlined, STATUE statue underlined"; game.js puts the capitals in). */
+/* A thing you walk into titles its page with its name, underlined (December 1), in lower case
+   but for a proper name such as MOTHER (December 3). */
 #event .ev-line.title,
 #event .ev-line.heading {
   text-decoration: underline;

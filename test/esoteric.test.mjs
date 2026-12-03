@@ -311,7 +311,7 @@ test('speaking to the woman and looking through items return to her choices, and
   assert.equal(g.going, null);
   // his rewrite of her page (December 2)
   const title = () => view(g).event.lines.find((l) => l.title)?.text;
-  assert.equal(title(), 'CLOAKED WOMAN');
+  assert.equal(title(), 'cloaked woman');
   assert.deepEqual(eventLines(g), ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"']);
   assert.deepEqual(eventLabels(g), motherChoices);
   // what you say to her is marked as said, and only that (November 23); it is in quotes (28)
@@ -340,8 +340,8 @@ test('speaking to the woman and looking through items return to her choices, and
   assert.equal(view(g).event, null);
   assert.deepEqual([g.room, g.x, g.y, g.turn], [1, 1, 3, turn]);
   act(g, { type: 'observe', x: 0, y: 3 });
-  assert.equal(view(g).log.at(-1).text, 'mother, awake, dirt');
-  assert.equal(view(g).cells[3 * 7].label, 'mother, awake, dirt');
+  assert.equal(view(g).log.at(-1).text, 'MOTHER, awake, dirt');
+  assert.equal(view(g).cells[3 * 7].label, 'MOTHER, awake, dirt');
   // back to her: MOTHER from the first screen, and what she answered stays asked
   act(g, { type: 'move', dir: 'w' });
   assert.equal(title(), 'MOTHER');
@@ -543,7 +543,7 @@ test('walking into the sleeping toad opens its page; listening brings its song a
   const { g, target: toad, bump } = besideEncounter('toad');
   const turn = g.turn;
   bump();
-  assert.equal(view(g).event.lines[0].text, 'GOLDEN TOAD');
+  assert.equal(view(g).event.lines[0].text, 'golden toad');
   assert.ok(view(g).event.lines[0].title);
   assert.deepEqual(eventLines(g), ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds']);
   // "you cannot talk to it"; no choice here is said aloud; nothing of its locket

@@ -1299,7 +1299,7 @@ function step(g, dx, dy, ev) {
   if (c === 'hole') return openHole(g, ev); // its page, no turn
   if (c === 'bed') return intoBed(g, x, y, ev);
   // She stays in the gap. Walking into her opens the encounter without spending a turn.
-  // Her page is titled CLOAKED WOMAN until she has spoken of her baby, on its first screen,
+  // Her page is titled cloaked woman until she has spoken of her baby, on its first screen,
   // and MOTHER after ("it correctly changes CLOAKED WOMAN to MOTHER after she talks about
   // her baby", December 2).
   const mother = motherAt(room, x, y);
@@ -3660,9 +3660,10 @@ export function view(g) {
   let event = null;
   if (g.event) {
     const e = g.event;
-    // A thing you walk into titles its page, in capitals, underlined, above all else on it
-    // (December 1: "for chest CHEST underlined, STATUE statue underlined"): a passage of its own.
-    const title = g.edition === 'esoteric' && e.title ? [{ text: e.title.toUpperCase(), song: false, slot: false, passage: 0, title: true }] : [];
+    // A thing you walk into titles its page with its name, underlined, above all else on it
+    // (December 1), a passage of its own: in lower case, as everything is, but for a proper name
+    // (December 3: "use lowercase fro everything except for the proper noun names / MOTHER").
+    const title = g.edition === 'esoteric' && e.title ? [{ text: e.title, song: false, slot: false, passage: 0, title: true }] : [];
     const shift = title.length;
     event = {
       id: e.id,

@@ -255,7 +255,8 @@ export const TEXT = {
     who: {
       toad: 'toad',
       mother: 'cloaked woman',
-      motherKnown: 'mother',
+      // HIS (December 3): MOTHER is a proper name, in capitals, as DEE is.
+      motherKnown: 'MOTHER',
       statue: 'statue of a man',
       statueKnown: 'statue of DEE',
       golddoor: 'golden door',
@@ -271,10 +272,11 @@ export const TEXT = {
       // HIS word (December 2): "there are also lanterns that are attached to walls".
       lantern: 'lantern',
     },
-    // HIS (December 1). A thing you walk into titles its page with its name, in capitals,
-    // underlined: "for chest CHEST underlined, STATUE statue underlined". The chest, the
+    // HIS (December 1). A thing you walk into titles its page with its name, underlined, in
+    // lower case but for a proper name (December 3: "all the capitalized stuff like this should
+    // go away. use lowercase fro everything except for the proper noun names"). The chest, the
     // closet, the hole and the toad by their names above; the cloaked woman by hers, which
-    // changes once you have met her; the statue by this. The toad's page is GOLDEN TOAD, as
+    // changes once you have met her; the statue by this. The toad's page is golden toad, as
     // he titled it (December 2); holding on it still says "toad".
     title: { statue: 'statue', toad: 'golden toad' },
     // PLAIN, from his words (December 2: "if that ground is affected it will change, grow
