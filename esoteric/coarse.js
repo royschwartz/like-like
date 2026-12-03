@@ -33,19 +33,40 @@ export function rowsOf(grid) {
   return grid.map((row) => row.map((on) => (on ? '#' : '.')).join('')).join('\n');
 }
 
-// `grid` with `k` of its pixels to one, each way. The coarse pixels' edges fall `dx` across and
-// `dy` down from the drawing's corner, inside the first coarse pixel (0 to k - 1).
-export function coarsen(grid, k = COARSE, dx = 0, dy = 0) {
-  const need = least(k);
-  const down = Math.ceil((grid.length + dy) / k);
-  const across = Math.ceil((grid[0].length + dx) / k);
-  return Array.from({ length: down }, (_, y) => Array.from({ length: across }, (_, x) => {
-    let ink = 0;
-    for (let r = y * k - dy; r < (y + 1) * k - dy; r++) {
-      for (let c = x * k - dx; c < (x + 1) * k - dx; c++) if (grid[r]?.[c]) ink++;
+// How much of his pixel `c` (one wide) lies between a and b.
+const overlap = (a, b, c) => Math.max(0, Math.min(b, c + 1) - Math.max(a, c));
+
+// The coarse pixel at (x, y), with `k` of his pixels to one each way and its edges `dx` across
+// and `dy` down from the drawing's corner: each of his pixels under it, with how much of it lies
+// under it (all of it, when k is whole; part, at its edges, when k is not), and how much of the
+// coarse pixel is his ink.
+function under(grid, k, dx, dy, x, y) {
+  const [x0, y0] = [x * k - dx, y * k - dy];
+  const cells = [];
+  let ink = 0;
+  for (let r = Math.floor(y0); r < Math.ceil(y0 + k - 1e-9); r++) {
+    for (let c = Math.floor(x0); c < Math.ceil(x0 + k - 1e-9); c++) {
+      const part = overlap(x0, x0 + k, c) * overlap(y0, y0 + k, r);
+      if (part <= 1e-9) continue;
+      const on = !!grid[r]?.[c];
+      cells.push([on, part]);
+      if (on) ink += part;
     }
-    return ink >= need;
-  }));
+  }
+  return { cells, ink };
+}
+
+// `grid` with `k` of its pixels to one, each way. The coarse pixels' edges fall `dx` across and
+// `dy` down from the drawing's corner, inside the first coarse pixel (0 up to k). k need not be
+// whole (the bed, December 3): then a coarse pixel takes in parts of his pixels at its edges,
+// and is ink by the same rule, his ink under it at least a line of his a pixel wide across
+// LEAST of it.
+export function coarsen(grid, k = COARSE, dx = 0, dy = 0) {
+  const need = Number.isInteger(k) ? least(k) : k * LEAST - 1e-9;
+  const down = Math.ceil((grid.length + dy) / k - 1e-9);
+  const across = Math.ceil((grid[0].length + dx) / k - 1e-9);
+  return Array.from({ length: down }, (_, y) => Array.from({ length: across }, (_, x) =>
+    under(grid, k, dx, dy, x, y).ink >= need));
 }
 
 // How far a coarse drawing is from his: of his pixels, how many are not as he drew them once it
@@ -53,9 +74,7 @@ export function coarsen(grid, k = COARSE, dx = 0, dy = 0) {
 export function changed(grid, coarse, k = COARSE, dx = 0, dy = 0) {
   let n = 0;
   coarse.forEach((row, y) => row.forEach((on, x) => {
-    for (let r = y * k - dy; r < (y + 1) * k - dy; r++) {
-      for (let c = x * k - dx; c < (x + 1) * k - dx; c++) if (!!grid[r]?.[c] !== on) n++;
-    }
+    for (const [his, part] of under(grid, k, dx, dy, x, y).cells) if (his !== on) n += part;
   }));
   return n;
 }
@@ -67,12 +86,15 @@ export function changed(grid, coarse, k = COARSE, dx = 0, dy = 0) {
 // the corner). The empty edges are cut away, for the drawing to be set in the middle of its
 // square.
 export function coarseDrawing(grid, k = COARSE) {
+  // where they can fall: each of his pixels, when k is whole; twelfths of a coarse pixel when not
+  const steps = Number.isInteger(k) ? k : 12;
   let best = null;
-  for (let dy = 0; dy < k; dy++) {
-    for (let dx = 0; dx < k; dx++) {
+  for (let j = 0; j < steps; j++) {
+    for (let i = 0; i < steps; i++) {
+      const [dx, dy] = [(k * i) / steps, (k * j) / steps];
       const coarse = coarsen(grid, k, dx, dy);
       const off = changed(grid, coarse, k, dx, dy);
-      if (!best || off < best.off) best = { coarse, off, dx, dy };
+      if (!best || off < best.off - 1e-9) best = { coarse, off, dx, dy };
     }
   }
   return trimmed(best.coarse);

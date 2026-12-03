@@ -60,11 +60,13 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.match(decodeURIComponent(bed.mask), /crispEdges/);
   // "the bed and chest are swapped" (November 29): the bed is his small box with panels, 75 by
   // 37; the chest the box from his first drawing, 59 by 49. Kept as he drew them, and shown
-  // three of his pixels to one ("make things more low res in the chamber"): 25 by 13, 21 by 16
+  // three of his pixels to one ("make things more low res in the chamber"): the chest 21 by 16;
+  // the bed, since December 3, as wide as its square ("bed shood be bigger. max size of the
+  // frame"), 75/32 of his pixels to one: 32 by 16
   const size = (rows) => [Math.max(...rows.trim().split('\n').map((row) => row.length)), rows.trim().split('\n').length];
   assert.deepEqual(size(drawn.bed), [75, 37]);
   assert.deepEqual(size(drawn.chest), [59, 49]);
-  assert.deepEqual(inkBox(bed.mask), [25, 13]);
+  assert.deepEqual(inkBox(bed.mask), [32, 16]);
   assert.deepEqual(inkBox(chest.mask), [21, 16]);
   // the hole, Claude's: one bit, drawn 58 by 28 and shown 20 by 10
   const hole = paintEsoteric(v.cells[TOP_FLOOR.hole.y * 7 + TOP_FLOOR.hole.x], TOP_FLOOR.hole.x, TOP_FLOOR.hole.y, env);

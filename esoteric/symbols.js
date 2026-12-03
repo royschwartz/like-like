@@ -435,6 +435,13 @@ export function holeMask() {
 // The closets are kept apart: they are drawn at the caves' own resolution, not at 96 to a square.
 const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !kind.startsWith('closet') && kind !== 'lantern').map(([kind, rows]) => [kind, shownMask(rows)]));
 
+// The bed as large as its square (December 3: "bed shood be bigger. max size of the frame",
+// "redo the whole image with the original sized image"): cut again from his drawing, 75 across,
+// with as many of his pixels to one as fill the square's 32 (75/32, about 2.3, not 3), by
+// coarse.js's rule, one bit, never grey. 32 by 16, from 25 by 13.
+export const bedGrid = coarseDrawing(inkRows(drawn.bed.trim()), inkRows(drawn.bed.trim())[0].length / SHOWN);
+drawnMasks.bed = inkMask(SHOWN, stamp(Math.floor((SHOWN - bedGrid[0].length) / 2), Math.floor((SHOWN - bedGrid.length) / 2), rowsOf(bedGrid)));
+
 // The closet (December 1: "add a closet to the chamber"). He drew it at the caves' size, 36
 // across, a little wider than a square (32), and open 42: until "closet should be smaller" (the
 // same day) it was drawn one of his pixels to one, over the edges of the squares beside it. Now
