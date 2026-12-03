@@ -195,7 +195,7 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // the title, where the blank black screen was (December 2): LIKE LIKE in big letters,
       // the version smaller a space below, then the instructions, verbatim
       // ("it could be lower case, but still big"; "instructions: / tap to move, hold to observe")
-      assert.deepEqual(w.title, ['like like', 'v .1', 'instructions:', 'tap to move, hold to observe']);
+      assert.deepEqual(w.title, ['like like', 'v .2', 'instructions:', 'tap to move, hold to observe']);
       assert.deepEqual(lines(g), w.title);
       assert.deepEqual(view(g).event.options, []);
       assert.equal(view(g).event.page, 'title');

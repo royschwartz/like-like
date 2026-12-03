@@ -76,8 +76,9 @@ export const TEXT = {
     // (version number let's start using start at v .1) / then below that / verbatim /
     // INSTRUCTIONS: tap to move, hold to observe"). Then: "it could be lower case, but still
     // big, let's try that", and "instructions: / tap to move, hold to observe (fit this on one
-    // line)": the name, the version, and the instructions on two lines of their own.
-    title: ['like like', 'v .1', 'instructions:', 'tap to move, hold to observe'],
+    // line)": the name, the version, and the instructions on two lines of their own. v .2 since
+    // December 3 ("post this on the github site as the updated like like version").
+    title: ['like like', 'v .2', 'instructions:', 'tap to move, hold to observe'],
     voice: ['"would you dare question what we have created?"'],
     open: ['you open your eyes, momentarily'],
     rise: 'rise from your bed',
