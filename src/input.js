@@ -70,7 +70,7 @@ export function bindInput(root, dispatch, timing = {}, size = CONFIG.roomSize, t
     // press in the gutter onto the nearest tile. Check the contact center.
     if (e.pointerType === 'touch' && doc.documentElement?.dataset.edition === 'esoteric') {
       const point = doc.elementFromPoint?.(e.clientX, e.clientY);
-      if (target?.closest?.('#stats')) {
+      if (target?.closest?.('#bar, #stats')) {
         target = point?.closest('#map [data-cell]') ?? target;
       } else if (target?.closest?.('#map [data-cell]') && point && !point.closest('#map-wrap')) {
         target = point;

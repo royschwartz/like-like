@@ -16,6 +16,9 @@ export const TEXT = {
     // climb down"): it is tied to something secure and you go down it.
     climb: 'climb down',
     jump: 'jump into the hole',
+    // HIS (December 3): "you should have the option to tie the rope when you go to the hole,
+    // should not be specified what you tied it to"
+    tie: 'tie the rope',
   },
 
   // HIS (November 28). Abilities by what's beside you: "you will get a tie rope to x option in
@@ -104,10 +107,9 @@ export const TEXT = {
 
   // HIS, from his drawing of the screen.
   stat: { str: 'str', love: 'love', hp: 'hp', will: 'will', unknown: '??' },
-  // HIS: inv, psy, *, use, and "..." for wait ("change wait to ..."). PLAIN: menu, a neutral
-  // control (restart, the look). The menu button shows a square, not this word ("put in a
-  // menu style icon, like a square or something instead of saying menu"); the word is only
-  // its name for a screen reader.
+  // HIS: inv, psy, *, use, and "..." for wait ("change wait to ..."). HIS (December 3): menu,
+  // the word on the button at the end of the stat row, in place of his claw ("remove the
+  // slashes and instead add a button that says menu"); it opens the options.
   button: {
     inv: 'inv', psy: 'psy', act: '*', wait: '...', use: 'use', sys: 'menu',
     inventory: 'inventory', psyche: 'psyche', memories: 'memories', abilities: 'abilities', waitName: 'wait',
@@ -574,6 +576,9 @@ export const TEXT = {
     // hole, untied and back in your hands, pulled up out of the hole, let go of, its end
     // taken up again, and pulled tight at its length.
     tied: (name) => `[you tie the rope to the ${name}]`,
+    // [...]. Tied from the hole's page, or on the way down it, never saying to what (December
+    // 3: "should not be specified what you tied it to"), his to write.
+    tiedAtHole: '[you tie the rope]',
     slink: '[you slink it down the hole]',
     untie: '[you untie the rope]',
     pullUp: '[you pull the rope up]',

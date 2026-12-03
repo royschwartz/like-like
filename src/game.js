@@ -1057,6 +1057,19 @@ function ropeWay(g) {
   return best;
 }
 
+// At the hole, the rope carried: tied to what is secure and in reach, and its end in your
+// hands, as tying it beside the bed does. The page and the log never say what it is tied to
+// (December 3: "you should have the option to tie the rope when you go to the hole, should
+// not be specified what you tied it to"). With `end` 'down', it goes on down the hole.
+function tieAtHole(g, end = 'held') {
+  const way = ropeWay(g);
+  if (way?.kind !== 'tie') return false;
+  g.items.splice(g.items.findIndex((it) => it.key === 'rope'), 1);
+  g.tether = { depth: g.depth, room: g.room, what: way.what, x: way.x, y: way.y, end };
+  say(g, TEXT.log.tiedAtHole, 'plain');
+  return true;
+}
+
 // "climb down" (December 3: "replace jump down the hole with climb down"): the rope is tied
 // to what is secure, if it isn't yet, goes down the hole, and you go down it. It stays there,
 // to climb back up.
@@ -1064,11 +1077,7 @@ function climbDown(g, ev) {
   const room = currentRoom(g);
   const way = ropeWay(g);
   if (!way) return;
-  if (way.kind === 'tie') {
-    g.items.splice(g.items.findIndex((it) => it.key === 'rope'), 1);
-    g.tether = { depth: g.depth, room: g.room, what: way.what, x: way.x, y: way.y, end: 'down' };
-    say(g, TEXT.log.tied(TEXT.readout.who[way.what]), 'plain');
-  }
+  if (way.kind === 'tie') tieAtHole(g, 'down');
   if (way.kind !== 'down') {
     g.tether.end = 'down';
     ropeDown(g, room, true);
@@ -2954,8 +2963,11 @@ function eventOptions(g) {
     // the rope, while it is in the hole or down it: a thing to take, or pull up, not a choice
     if (hole.rope === 'loose' || (hole.rope === 'down' && tetherHere(g))) list.push({ label: TEXT.thing.rope, kind: 'item', run: 'takeRope' });
     if (holding(g) && !hole.rope) list.push({ label: TEXT.ability.slink, kind: 'action', run: 'slink' });
+    // carrying it, with something secure in reach: tie it, not saying to what (December 3)
+    const way = ropeWay(g);
+    if (way?.kind === 'tie') list.push({ label: TEXT.hole.tie, kind: 'action', run: 'tieHole' });
     // with the rope, you climb down in place of jumping (December 3)
-    list.push(ropeWay(g) ? { label: TEXT.hole.climb, kind: 'action', run: 'climbHole' } : { label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
+    list.push(way ? { label: TEXT.hole.climb, kind: 'action', run: 'climbHole' } : { label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
   }
   if (e.id === 'shove') {
     // which way it can go, of the four
@@ -3096,6 +3108,9 @@ function eventChoose(g, i, ev) {
     case 'jumpHole':
       g.event = null;
       jumpDown(g, ev);
+      break;
+    case 'tieHole':
+      tieAtHole(g);
       break;
     case 'climbHole':
       g.event = null;
@@ -3634,6 +3649,12 @@ export function act(g, a) {
         openInventory(g, ev);
         break;
       }
+      // the button that says menu, at the end of the stat row: the options (December 3:
+      // "when you click on that you go to the menu (not psyche)")
+      if (g.edition === 'esoteric' && a.id === 'options') {
+        openOptions(g, ev);
+        break;
+      }
       if (!SQUARE_MENUS.includes(a.id)) return [];
       if (g.edition === 'esoteric' && a.id === 'act') {
         if (!g.inv && !g.menu) openEvent(g, { id: 'abilities', passages: [[prose(TEXT.button.abilities)]] }, ev);
@@ -3671,6 +3692,12 @@ export function act(g, a) {
       if (!canTarget(g, a)) return [];
       if (corpseMenuOpen(g) && !(a.x === g.x && a.y === g.y)) g.menu = null;
       else if (corpseMenuOpen(g)) return [];
+      // a tap on yourself opens the inventory (December 3: "clicking on the @ symbol brings
+      // you to inventory"); in the archived original it waits
+      if (g.edition === 'esoteric' && a.x === g.x && a.y === g.y) {
+        openInventory(g, ev);
+        break;
+      }
       travel(g, a.x, a.y, ev, true);
       break;
     case 'continue':

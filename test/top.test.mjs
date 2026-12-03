@@ -558,9 +558,9 @@ test('the hole: the rope in it, never drawn in it; take it, tie it to the bed, s
   // take it: no rope, the hole as it was
   choose(g, TEXT.thing.rope);
   assert.ok(g.items.some((it) => it.key === 'rope'));
-  // with the rope, and the bed within its length of the hole, you climb down in place of
-  // jumping (December 3: "replace jump down the hole with climb down")
-  assert.deepEqual(labels(g), [TEXT.hole.climb, TEXT.menu.back]);
+  // with the rope, and the bed within its length of the hole, you can tie it, and you climb
+  // down in place of jumping (December 3: "replace jump down the hole with climb down")
+  assert.deepEqual(labels(g), [TEXT.hole.tie, TEXT.hole.climb, TEXT.menu.back]);
   act(g, { type: 'back' });
   assert.equal(cell().rope, false);
   assert.equal(paintEsoteric(cell(), h.x, h.y, env).mask, holeMask());
@@ -783,13 +783,15 @@ test('with the rope, you climb down the hole in place of jumping: it is tied to 
     act(g, { type: 'back' });
     g.items.push({ key: 'rope', at: 'hand', inHand: true });
     atHole(g);
-    assert.deepEqual(labels(g), [TEXT.hole.climb, TEXT.menu.back]);
+    assert.deepEqual(labels(g), [TEXT.hole.tie, TEXT.hole.climb, TEXT.menu.back]);
     choose(g, TEXT.hole.climb);
     assert.deepEqual([g.depth, g.x, g.y], [1, h.x, h.y]);
     assert.deepEqual(g.afflictions, [], 'never hurt down a rope');
     assert.ok(!g.items.some((it) => it.key === 'rope'), 'the rope stays tied above');
     assert.deepEqual([g.tether.what, g.tether.end], ['bed', 'down']);
-    assert.ok(g.log.some((l) => l.text === TEXT.log.tied(TEXT.readout.who.bed)));
+    // tied on the way down, never saying to what
+    assert.ok(g.log.some((l) => l.text === TEXT.log.tiedAtHole));
+    assert.ok(!g.log.some((l) => l.text === TEXT.log.tied(TEXT.readout.who.bed)));
     assert.ok(view(g).abilities.some((a) => a.id === 'climb'));
     act(g, { type: 'ability', id: 'climb' });
     assert.deepEqual([g.depth, g.x, g.y], [0, h.out.x, h.out.y]);
@@ -797,6 +799,57 @@ test('with the rope, you climb down the hole in place of jumping: it is tied to 
     atHole(g);
     assert.deepEqual(labels(g), [TEXT.thing.rope, TEXT.hole.climb, TEXT.menu.back]);
   }
+});
+
+test('at the hole, carrying the rope: tie it, not saying to what, then slink it down or climb down', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = risen(seed);
+    const h = holeAt();
+    g.items.push({ key: 'rope', at: 'hand', inHand: true });
+    atHole(g);
+    // "you should have the option to tie the rope when you go to the hole, should not be
+    // specified what you tied it to" (December 3)
+    assert.equal(TEXT.hole.tie, 'tie the rope');
+    choose(g, TEXT.hole.tie);
+    assert.equal(view(g).event?.id, 'hole', 'the page stays open');
+    assert.equal(g.log.at(-1).text, TEXT.log.tiedAtHole);
+    assert.ok(!g.items.some((it) => it.key === 'rope'));
+    assert.deepEqual([g.tether.what, g.tether.end], ['bed', 'held']);
+    assert.deepEqual(labels(g), [TEXT.ability.slink, TEXT.hole.climb, TEXT.menu.back]);
+    choose(g, TEXT.hole.climb);
+    assert.deepEqual([g.depth, g.x, g.y], [1, h.x, h.y]);
+    assert.deepEqual(g.afflictions, []);
+    assert.equal(g.tether.end, 'down');
+  }
+  // with nothing secure in reach, no tie and no climb: the jump
+  const g = risen();
+  g.items.push({ key: 'rope', at: 'hand', inHand: true });
+  const room = currentRoom(g);
+  room.t[room.t.indexOf('bed')] = 'floor';
+  atHole(g);
+  assert.deepEqual(labels(g), [TEXT.hole.jump, TEXT.menu.back]);
+});
+
+test('a tap on yourself opens the inventory; the menu button opens the options', () => {
+  const g = risen();
+  const turn = g.turn;
+  // "clicking on the @ symbol brings you to inventory" (December 3)
+  act(g, { type: 'travel', x: g.x, y: g.y });
+  assert.equal(view(g).event?.id, 'inventory');
+  assert.equal(g.turn, turn, 'no wait');
+  act(g, { type: 'back' });
+  assert.equal(view(g).event, null);
+  // "add a button that says menu / when you click on that you go to the menu (not psyche)"
+  act(g, { type: 'menu', id: 'options' });
+  assert.equal(view(g).event?.id, 'options');
+  act(g, { type: 'back' });
+  assert.equal(view(g).event, null);
+  // the book, to the memories; the stats, to the psyche
+  act(g, { type: 'menu', id: 'memories' });
+  assert.equal(view(g).event?.id, 'memories');
+  act(g, { type: 'back' });
+  act(g, { type: 'menu', id: 'psy' });
+  assert.equal(view(g).event?.id, 'psyche');
 });
 
 test('throw: from the abilities, choose a thing, then where; down the hole it shows up below', () => unbreakable(() => {

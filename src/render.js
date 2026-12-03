@@ -21,7 +21,7 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // withMarks: draw the marks round a held or aimed square (marks.js). The marks study
 // draws its own, so it turns these off.
 // moreMark: the esoteric edition's square for "more", a new version of it each call: given,
-// it is set as --more on each item listed as it is made. (The stat row ends in his claw.)
+// it is set as --more on each item listed as it is made.
 // stairs: the edition's way of going up and down stairs (esoteric/stairs.js), made with
 // { host, size, num, paint, pixels }; without it, taking stairs blacks the map for two frames.
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
@@ -46,6 +46,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const btnContext = $('btn-context');
   const btnSecondary = $('btn-secondary');
   const btnMemories = $('btn-memories');
+  const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
   const statRow = $('stats');
   const menuButtons = { inv: $('btn-inv'), psy: $('btn-psy'), act: $('btn-act'), sys: $('btn-sys') };
   const btnWait = $('btn-wait');
@@ -984,6 +985,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       nameOnly(btnMemories, TEXT.button.memories);
       setAttr(btnMemories, 'title', TEXT.button.memories);
     }
+    setText(btnMenu, TEXT.button.sys);
     if (esoteric) {
       setAttr(menuButtons.act, 'aria-label', TEXT.button.abilities);
       setAttr(menuButtons.act, 'title', TEXT.button.abilities);
@@ -997,8 +999,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // The esoteric edition writes wait out, as its list of abilities does.
     setText(btnWait, (esoteric ? TEXT.button.waitName : TEXT.button.wait) ?? '');
     setText(btnUse, TEXT.button.use ?? '');
-    // the two labels that are marks, not words: their ink in the middle of the button
-    centreInk(menuButtons.act);
+    // the two labels that are marks, not words: their ink in the middle of the button; the
+    // esoteric star's level with the middle of wait's small letters beside it
+    centreInk(menuButtons.act, esoteric ? btnWait : null);
     if (!esoteric) centreInk(btnWait);
     const shortcuts = view.abilities || [];
     const ctx = btnSecondary && !view.inv ? shortcuts[0] || {} : shortcuts[0] || view.context || {};
@@ -1016,13 +1019,43 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnContext, ctx.label == null ? '' : ctx.label);
     if (ctx.id) setAttr(btnContext, 'data-context', ctx.id);
     else btnContext.removeAttribute('data-context');
-    // A second variable action only if the row has room for it beside wait and the star:
-    // its words set smaller to fit, down to ROW_FIT_LEAST of their size, and else left off.
-    if (btnSecondary) {
+    // What you can do where you stand goes at the start of wait's line, as many as fit there
+    // in order ("they should at times come up on the same line as wait and * depending on text
+    // length, you could even fit two on that line maybe", December 3), as far apart as they
+    // are on the line below; the rest go on the line below, as before. There, a second is set
+    // smaller to fit, down to ROW_FIT_LEAST of its size, and else left off.
+    // (The older studies' pages have one row for all of them: there they stay.)
+    const below = btnSecondary && $('choices');
+    if (below) {
+      const top = btnWait.parentElement;
+      below.style.removeProperty('--row-fit');
+      const gap = (el) => parseFloat(win.getComputedStyle(el).columnGap) || 0;
+      const apart = gap(below);
+      const free = top.clientWidth - btnWait.offsetWidth - menuButtons.act.offsetWidth - gap(top);
+      const width = (b) => (b.hidden ? 0 : b.getBoundingClientRect().width);
+      let up = 0;
+      if (!view.inv && ctx.label && width(btnContext) + apart <= free) {
+        up = !btnSecondary.hidden && width(btnContext) + width(btnSecondary) + 2 * apart <= free ? 2 : 1;
+      }
+      // moved only when its place changes, so a button under a finger stays put
+      const put = (btn, parent, before) => {
+        if (btn.parentElement !== parent || btn.nextElementSibling !== before) parent.insertBefore(btn, before);
+      };
+      if (up === 2) {
+        put(btnSecondary, top, btnWait);
+        put(btnContext, top, btnSecondary);
+      } else {
+        put(btnSecondary, below, null);
+        if (up === 1) put(btnContext, top, btnWait);
+        else put(btnContext, below, btnSecondary);
+      }
+    }
+    // (up on wait's line, both fit, by the measure above)
+    if (btnSecondary && (!below || btnSecondary.parentElement === below)) {
       const row = btnSecondary.parentElement;
-      row.style.removeProperty('--row-fit');
+      if (row !== below) row.style.removeProperty('--row-fit');
       if (!btnSecondary.hidden && row.scrollWidth > row.clientWidth + 1) {
-        const words = [btnContext, btnSecondary, btnWait].reduce((w, b) => w + (b.hidden ? 0 : b.getBoundingClientRect().width), 0);
+        const words = [btnContext, btnSecondary, btnWait].reduce((w, b) => w + (b.parentElement === row && !b.hidden ? b.getBoundingClientRect().width : 0), 0);
         const fit = (words - (row.scrollWidth - row.clientWidth) - 2) / words;
         if (fit >= ROW_FIT_LEAST) row.style.setProperty('--row-fit', fit.toFixed(3));
         if (row.scrollWidth > row.clientWidth + 1) {
@@ -1208,23 +1241,34 @@ const ROW_FIT_LEAST = 0.8;
 // centred by its line, not its ink: Monaco draws "*" high and Menlo near the middle, and
 // "..." sits on the baseline in both. So measure the mark in the font the device actually
 // uses and give the button --ink-y, how far to move it, in em (style.css pads it by that).
+// Given `level`, a button of words in the same row, the mark's ink goes level with the middle
+// of their small letters (an "x") instead of the middle of the line.
 let inkCanvas = null;
-function centreInk(el) {
+function centreInk(el, level = null) {
   if (!el) return;
-  const cs = el.ownerDocument.defaultView.getComputedStyle(el);
-  const key = `${el.textContent}|${cs.fontFamily}`;
+  const win = el.ownerDocument.defaultView;
+  const cs = win.getComputedStyle(el);
+  const ls = level ? win.getComputedStyle(level) : null;
+  const key = `${el.textContent}|${cs.fontFamily}|${cs.fontSize}|${ls ? `${ls.fontFamily}|${ls.fontSize}` : ''}`;
   if (el.dataset.ink === key) return;
   el.dataset.ink = key;
   if (!el.textContent) return;
   inkCanvas = inkCanvas || el.ownerDocument.createElement('canvas').getContext('2d');
   if (!inkCanvas) return;
-  inkCanvas.font = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`;
-  const m = inkCanvas.measureText(el.textContent);
-  const parts = [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent];
-  if (!parts.every(Number.isFinite)) return; // an old browser: leave it on its line
-  // where the ink's middle is, below the middle of the line, in em
-  const below = (parts[0] - parts[1] + parts[3] - parts[2]) / 2 / 100;
-  el.style.setProperty('--ink-y', `${(-below).toFixed(3)}em`);
+  // where the ink of `text` has its middle, below the middle of the line, in em of that font
+  const below = (style, text) => {
+    inkCanvas.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
+    const m = inkCanvas.measureText(text);
+    const parts = [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent];
+    if (!parts.every(Number.isFinite)) return null; // an old browser: leave it on its line
+    return (parts[0] - parts[1] + parts[3] - parts[2]) / 2 / 100;
+  };
+  const mark = below(cs, el.textContent);
+  if (mark == null) return;
+  // where it should be, in em of its own size: the line's middle, or the small letters'
+  const xs = ls ? below(ls, 'x') : null;
+  const target = xs == null ? 0 : (xs * parseFloat(ls.fontSize)) / parseFloat(cs.fontSize);
+  el.style.setProperty('--ink-y', `${(target - mark).toFixed(3)}em`);
 }
 
 // A button drawn as a picture (the menu's square): its word is its name, not its text.

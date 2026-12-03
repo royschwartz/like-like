@@ -68,7 +68,51 @@
   outline: 1px solid currentColor;
 }
 
-#stats {
+/* The stat row (December 3): the stats, which open the psyche, all of them one button ("clicking
+   on any of the stats brings you to psyche or that entire bar"); then his book, which opens
+   the memories; then the word menu, which opens the options. All five evenly apart, from one
+   side to the other, as the stats and the claw were: the stats' button takes three of the
+   row's five columns (a subgrid), so a press between two stats is a press on it. */
+#bar {
+  grid-area: 3 / 1;
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: space-between;
+  height: var(--control-height);
+  width: 100%;
+  padding-inline: var(--control-side);
+  background: var(--slab);
+  font-size: var(--text-size);
+}
+#bar .btn {
+  background: var(--slab);
+  color: var(--paper);
+  font-size: var(--text-size);
+  box-shadow: none;
+}
+#bar > #stats {
+  grid-column: 1 / 4;
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: normal;
+  align-items: center;
+  justify-items: start;
+  position: relative;
+  padding: 0;
+}
+#btn-memories,
+#btn-menu {
+  padding-inline: calc(var(--u) * .5);
+}
+#btn-menu { margin-right: calc(var(--u) * -.5); }
+@supports not (grid-template-columns: subgrid) {
+  #bar { display: flex; gap: calc(var(--text-size) * 1.6); }
+  #bar > #stats { flex: 1 1 auto; display: flex; justify-content: space-between; }
+}
+/* The studies' pages keep the stat row as the game had it until December 3: one button, the
+   way to the psyche, ending in his claw (traced from his drawing in esoteric/icons.js). */
+#screen > #stats {
   grid-area: 3 / 1;
   align-self: end;
   height: var(--control-height);
@@ -81,6 +125,17 @@
   color: var(--paper);
   font-size: var(--text-size);
 }
+#screen > #stats::after {
+  content: "";
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  background: currentColor;
+  -webkit-mask: var(--icon-claw) center / contain no-repeat;
+  mask: var(--icon-claw) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+#screen > #stats.down { background: var(--paper); color: var(--slab); }
 /* "square means more" (decisions 314, 316): a small hollow square, black inside, drawn
    by hand in several versions in esoteric/more.js; each one made takes a different version
    (render.js sets it as --more). At the end of the stat row, which opens the psyche, and
@@ -143,20 +198,19 @@
 /* After a song, two lines' space before what follows ("add more space after spell them well",
    November 29). */
 #event .song + .passage { margin-top: calc(var(--ev-gap) * 2); }
-/* At the end of the stat row, his claw in place of the square (November 23): the way to the
-   psyche, and from it the inventory, the memories and the options. Traced from his drawing
-   in esoteric/icons.js. */
-#stats::after {
+/* His book, in the stat row, from his drawing in esoteric/icons.js (it was below the room
+   until November 23). His claw, which ended the row from then until December 3, is gone. */
+#btn-memories::before {
   content: "";
   flex: none;
-  width: 1.4em;
-  height: 1.4em;
+  width: 1.5em;
+  height: 1.5em;
   background: currentColor;
-  -webkit-mask: var(--icon-claw) center / contain no-repeat;
-  mask: var(--icon-claw) center / contain no-repeat;
+  -webkit-mask: var(--icon-book) center / contain no-repeat;
+  mask: var(--icon-book) center / contain no-repeat;
   image-rendering: pixelated;
 }
-#stats.down { background: var(--paper); color: var(--slab); }
+#bar .btn.down { background: var(--paper); color: var(--slab); }
 #stats.down .stat .v { color: inherit; }
 
 #controls {
@@ -189,6 +243,15 @@
   gap: calc(var(--text-size) * 2.5);
 }
 #choices .btn { flex: none; }
+/* What you can do where you stand, at the start of wait's line when it fits there (December
+   3; render.js puts it there): from the left, as far from the next as on the line below. */
+#buttons > #btn-context,
+#buttons > #btn-secondary {
+  flex: none;
+  margin-right: calc(var(--text-size) * 2.5 - 2 * var(--u));
+}
+#buttons > #btn-context + #btn-wait,
+#buttons > #btn-secondary + #btn-wait { margin-left: auto; }
 #choices [hidden] { display: none; }
 #controls[data-menu] #choices { display: none; }
 /* Two actions, wait and the star too long for the row ("inspect", "dig for worms"): their
@@ -204,7 +267,16 @@
   flex: 1 1 auto;
   justify-content: flex-start;
 }
-#btn-act { flex: 0 0 var(--control-height); }
+/* The star, bigger than the words (December 3: "the * should be bigger and lined up and centered
+   vertically"): its box as wide as the word menu's above it, and in line with it, so the star
+   is under the middle of menu (the face is monospaced, each letter .6 of its size across);
+   render.js sets its ink level with the middle of wait's small letters. */
+#btn-act {
+  --act-size: 1.7;
+  flex: 0 0 calc(var(--text-size) * 2.4 + var(--u));
+  margin-right: calc(var(--u) * -.5);
+  font-size: calc(var(--text-size) * var(--act-size));
+}
 #buttons [hidden] { display: none; }
 
 /* Wait is always offered, just left of the star; the variable actions take the room
@@ -213,6 +285,12 @@
   flex: 0 0 auto;
   padding-top: 0;
   padding-bottom: 0;
+}
+/* as wide as its word and a little more (not the original's square), so what you can do
+   where you stand has room on its line (December 3) */
+#buttons > #btn-wait {
+  width: auto;
+  padding-inline: calc(var(--u) * 2);
 }
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
@@ -244,7 +322,6 @@
   height: max(var(--control-height), 2.8em);
 }
 #btn-sys,
-#btn-memories,
 #btn-inv {
   color: var(--paper);
   background: var(--slab);
@@ -259,7 +336,6 @@
    Smaller than at first, twice (decisions 265, 278, 286); the drawings are unchanged. */
 #btn-sys::before,
 #btn-event-sys::before,
-#btn-memories::before,
 #btn-inv::before {
   content: "";
   width: 1.8em;
@@ -270,12 +346,10 @@
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
 }
-#btn-memories { --icon: var(--icon-book); }
 #btn-inv { --icon: var(--icon-pot); }
 #btn-sys,
 #btn-event-sys { --icon: var(--icon-dots); }
 
-#screen[data-screen="inv"] #btn-memories,
 #screen[data-screen="inv"] #btn-secondary,
 #screen[data-screen="inv"] #btn-inv::before { display: none; }
 #screen[data-screen="inv"] #btn-inv {
@@ -287,7 +361,7 @@
 
 #controls[data-menu] #navigation > :not(#btn-sys) { display: none; }
 /* Settings occupy the same three rows as the stats, abilities and icons. */
-#screen:has(> #controls[data-menu="sys"]) > #stats { visibility: hidden; }
+#screen:has(> #controls[data-menu="sys"]) > #bar { visibility: hidden; }
 #controls[data-menu="sys"] {
   grid-area: 3 / 1 / 5;
   display: grid;

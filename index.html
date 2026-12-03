@@ -13,20 +13,20 @@
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="esoteric/edition.css?v=17">
 <link rel="stylesheet" href="esoteric/type.css?v=14">
-<link rel="stylesheet" href="esoteric/controls.css?v=48">
+<link rel="stylesheet" href="esoteric/controls.css?v=49">
 <!-- Load matching room geometry, pointer input and art even with a previous edition cached. -->
 <script type="importmap">
 {
   "imports": {
     "./src/config.js": "./src/config.js?v=17",
-    "./src/game.js": "./src/game.js?v=40",
+    "./src/game.js": "./src/game.js?v=41",
     "./src/gen.js": "./src/gen.js?v=16",
     "./src/fov.js": "./src/fov.js?v=4",
     "./src/path.js": "./src/path.js?v=4",
-    "./src/render.js": "./src/render.js?v=35",
+    "./src/render.js": "./src/render.js?v=36",
     "./src/marks.js": "./src/marks.js?v=4",
-    "./src/text.js": "./src/text.js?v=42",
-    "./src/input.js": "./src/input.js?v=11",
+    "./src/text.js": "./src/text.js?v=43",
+    "./src/input.js": "./src/input.js?v=12",
     "./esoteric/edition.js": "./esoteric/edition.js?v=19",
     "./esoteric/more.js": "./esoteric/more.js?v=3",
     "./esoteric/stairs.js": "./esoteric/stairs.js?v=3",
@@ -55,7 +55,14 @@
       </div>
     </section>
 
-    <button id="stats" class="btn" type="button" data-menu="psy"></button>
+    <!-- the stat row: the stats open the psyche, the book the memories, and menu the options
+         (December 3: "remove the slashes and instead add a button that says menu", "bring
+         back the book which leads to the memories submenu") -->
+    <div id="bar">
+      <button id="stats" class="btn" type="button" data-menu="psy"></button>
+      <button id="btn-memories" class="btn" type="button" data-menu="memories"></button>
+      <button id="btn-menu" class="btn" type="button" data-menu="options"></button>
+    </div>
 
     <section id="event" hidden aria-live="polite">
       <div id="event-lines"></div>
@@ -66,7 +73,8 @@
 
     <section id="controls">
       <!-- wait and the star on one line; what you can do where you stand on the line below
-           ("the other ones that show up should go on the line below", November 23) -->
+           ("the other ones that show up should go on the line below", November 23), or at the
+           start of wait's line when it fits there (December 3; render.js moves it) -->
       <div id="buttons">
         <button id="btn-wait" class="btn" type="button" data-action="wait" data-repeat></button>
         <button id="btn-act" class="btn" type="button" data-menu="act"></button>
@@ -95,7 +103,7 @@
   </label>
 </template>
 <script type="module" src="esoteric/center.js?v=1"></script>
-<script type="module" src="esoteric/icons.js?v=7"></script>
+<script type="module" src="esoteric/icons.js?v=8"></script>
 <script type="module" src="esoteric/brightness.js?v=4"></script>
 <script type="module" src="./src/main.js?v=20"></script>
 </body>

@@ -188,9 +188,11 @@ function iconMask(name, rows) {
 export const iconMasks = Object.fromEntries(Object.entries(icons).map(([name, rows]) => [name, iconMask(name, rows)]));
 
 // One bit (esoteric/pixels.js): each icon as a picture at the size it is shown, made again
-// when that changes (the window, the screen, the size of the text). The claw is 1.4 of the
-// stat row's type (controls.css); the others are no longer shown (decision 419).
-const SHOWN = { claw: ['stats', 1.4] };
+// when that changes (the window, the screen, the size of the text). The book is 1.5 of the
+// stat row's type (controls.css), back since December 3 ("bring back the book which leads to
+// the memories submenu"); the claw, 1.4 of it, only on the studies' pages since then; the pot
+// and the dots are no longer shown.
+const SHOWN = { book: ['btn-memories', 1.5], claw: ['stats', 1.4] };
 if (typeof document !== 'undefined') {
   const root = document.documentElement;
   const fit = () => {
