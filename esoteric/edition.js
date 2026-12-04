@@ -1,6 +1,7 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask, LANTERN_WIDE } from './symbols.js';
-import { terrainMask, grassMasks } from './terrain.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
+import { terrainMask, grassMasks, WALL_WIDE } from './terrain.js';
+import { inkGrid } from './pixels.js';
 
 const tiles = {
   floor:     ['--chalk', TEXT.observe.dirt],
@@ -44,7 +45,45 @@ const LIGHT_INK = { magenta: '--light-magenta' };
 const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
+// Where a drawing goes in its square, since the walls came in (December 3: "the walls might be
+// pushed in even further, maybe close to where the @ symbol is", then "expand the grid"). The
+// screen shows a room from the middle of its outside squares, so what stands in one of those (you
+// in a doorway, the stairs) is drawn RING_IN of the square's 32 pixels nearer the room, all of
+// it on the screen. In the top room, whose line lies WALL_KEEP pixels into the squares beside
+// it, a thing too big for what is left of its square (the bed, which fills it) is drawn just
+// clear of the line. As paint.shiftX and shiftY, in pixels of a square 32 across.
+const RING_IN = 9;
+const WALL_KEEP = 8;
+const inkSpans = new Map(); // a mask -> where its ink is, on a square 32 across
+function inkSpan(mask) {
+  if (!inkSpans.has(mask)) {
+    const grid = inkGrid(mask);
+    const k = 32 / grid.length;
+    const rows = grid.map((row) => row.some(Boolean));
+    const cols = grid[0].map((_, c) => grid.some((row) => row[c]));
+    inkSpans.set(mask, rows.includes(true)
+      ? { left: cols.indexOf(true) * k, right: (cols.lastIndexOf(true) + 1) * k, top: rows.indexOf(true) * k, bottom: (rows.lastIndexOf(true) + 1) * k }
+      : null);
+  }
+  return inkSpans.get(mask);
+}
 export function paintEsoteric(cell, x, y, env) {
+  const paint = drawnEsoteric(cell, x, y, env);
+  if (!paint.mask || paint.wide) return paint; // a wall's drawing is already where it goes
+  const edge = env.size - 1;
+  const ring = [x === 0 ? RING_IN : x === edge ? -RING_IN : 0, y === 0 ? RING_IN : y === edge ? -RING_IN : 0];
+  if (ring[0] || ring[1]) return { ...paint, shiftX: ring[0], shiftY: ring[1] };
+  if (env.style !== 'tiled') return paint;
+  const span = inkSpan(paint.mask);
+  if (!span) return paint;
+  const walled = (dx, dy) => env.cells?.[(y + dy) * env.size + x + dx]?.t === 'wall';
+  // half a pixel of grace: your sign's ring comes to the line and is left where it is
+  const off = (near, far, a, b) => (near && a < WALL_KEEP - 0.5 ? Math.ceil(WALL_KEEP - a) : 0) - (far && b > 32 - WALL_KEEP + 0.5 ? Math.ceil(b - (32 - WALL_KEEP)) : 0);
+  const [shiftX, shiftY] = [off(walled(-1, 0), walled(1, 0), span.left, span.right), off(walled(0, -1), walled(0, 1), span.top, span.bottom)];
+  return shiftX || shiftY ? { ...paint, shiftX, shiftY } : paint;
+}
+
+function drawnEsoteric(cell, x, y, env) {
   const bg = 'var(--unknown)';
   if (!cell || cell.state === 'unknown') return { ch: '', bg, fg: bg };
 
@@ -104,14 +143,15 @@ export function paintEsoteric(cell, x, y, env) {
   const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style, !!cell.lantern) : symbolMask(kind);
   // A lantern on the wall (December 2): his drawing, smaller, under the wall's line and touching
   // it, in its own colour, gold for now, as the torch is. On a wall at the room's left or right
-  // side, beside the wall's line, upright (December 3), and then over the edge of the wall's
-  // square, in the open square before it, the wall being at the room's side of its own: its
-  // drawing is on a square LANTERN_WIDE times as big (glintsWide).
+  // side, upright (December 3), set in the wall's line. A wall's drawing, and its lantern's, is
+  // on a square WALL_WIDE times its own (wide, glintsWide): the wall lies along the edge of the
+  // open ground it faces (terrain.js).
   if (kind === 'wall' && cell.lantern) {
     const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
     const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : 'n';
-    return { ch: '', fg, bg, mask, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: side === 'n' ? undefined : LANTERN_WIDE };
+    return { ch: '', fg, bg, mask, wide: WALL_WIDE, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: WALL_WIDE };
   }
+  if (kind === 'wall') return { ch: '', fg, bg, mask, wide: mask ? WALL_WIDE : undefined, label };
   return { ch: '', fg, bg, mask, label };
 }
 

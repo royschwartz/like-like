@@ -103,8 +103,17 @@ test('the top room: two lanterns, one on either side of it, which light it all b
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const paint = paintEsoteric(cell, 0, 3, env);
   const plain = paintEsoteric({ ...cell, lantern: undefined }, 0, 3, env);
-  assert.equal(paint.mask, plain.mask, 'the top room’s wall under it is drawn as ever');
-  assert.equal(paint.glints, lanternMask(paint.mask, 'w'), 'beside the left wall, upright');
+  // set in the wall's line, which is left empty where it sits (December 3: "push the lanterns
+  // in a little bit more too"): the wall elsewhere is drawn as ever
+  const [hung, bare32] = [inkGrid(paint.mask), inkGrid(plain.mask)];
+  assert.equal(hung.length, 64, 'a wall’s drawing is on a square twice its own');
+  for (let r = 0; r < 64; r++) for (let c = 0; c < 64; c++) {
+    const set = r >= 16 + 9 && r < 16 + 9 + 13;
+    assert.equal(hung[r][c], set ? false : bare32[r][c], `the wall at ${c},${r}`);
+  }
+  assert.equal(paint.wide, 2);
+  assert.equal(paint.glintsWide, 2);
+  assert.equal(paint.glints, lanternMask(paint.mask, 'w'), 'in the left wall, upright');
   assert.equal(paintEsoteric(v.cells[at(6, 3)], 6, 3, env).glints, lanternMask(paintEsoteric(v.cells[at(6, 3)], 6, 3, env).mask, 'e'));
   assert.match(paint.glintInk, /--sulphur/);
   assert.equal(paint.label, 'lantern');
@@ -137,31 +146,41 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
           const paint = paintEsoteric({ ...cells[at(x, y)], state: 'visible', lantern: true }, x, y, { size: 7, key: room.key, style: room.style ?? null, cells });
           const wall = inkGrid(paint.mask);
           const lamp = inkGrid(paint.glints);
-          // beside a wall it is on a bigger square, the wall's square in its middle, to stand
-          // over the edge of it (December 3, the walls pushed in)
-          assert.equal(lamp.length, 32 * (paint.glintsWide ?? 1));
-          const over = (lamp.length - 32) / 2;
+          // both on a square twice the wall's, the wall's own in its middle: the wall lies
+          // along the edge of the open ground (December 3, the walls pushed in)
+          assert.equal(paint.wide, 2);
+          assert.equal(paint.glintsWide, 2);
+          assert.equal(lamp.length, 64);
+          assert.equal(wall.length, 64);
           let touches = false;
+          const cols = [];
           for (let r = 0; r < lamp.length; r++) {
             for (let c = 0; c < lamp.length; c++) {
               if (!lamp[r][c]) continue;
-              const [wr, wc] = [r - over, c - over];
-              assert.ok(!wall[wr]?.[wc], `seed ${seed}, floor ${depth}: the lantern crosses the wall at ${wc},${wr}`);
-              if (wall[wr - 1]?.[wc] || wall[wr]?.[wc - 1] || wall[wr]?.[wc + 1]) touches = true;
+              cols.push(c);
+              assert.ok(!wall[r][c], `seed ${seed}, floor ${depth}: the lantern crosses the wall at ${c},${r}`);
+              if (wall[r - 1]?.[c] || wall[r][c - 1] || wall[r][c + 1]) touches = true;
             }
           }
-          assert.ok(touches, `seed ${seed}, floor ${depth}: the lantern at ${x},${y} touches its wall`);
+          if (room.style === 'tiled') {
+            // set in the top room's line, where the line is left empty: across the same pixels
+            const line = [];
+            wall.forEach((row) => row.forEach((on, c) => on && line.push(c)));
+            assert.ok(Math.min(...cols) <= Math.min(...line) && Math.max(...cols) >= Math.max(...line) - 1, `seed ${seed}: the lantern at ${x},${y} is in the line`);
+          } else assert.ok(touches, `seed ${seed}, floor ${depth}: the lantern at ${x},${y} touches its wall`);
           n++;
         }
       }
     }
   }
   assert.ok(n > 100);
-  // in the caves a wall with a lantern is a swell, never a hollow, so there is room under it
+  // in the caves a wall with a lantern is a swell, never a hollow, so there is room under it:
+  // the lantern ends no more than a pixel into the open square below (the wall's own square is
+  // rows 16 to 47 of its drawing's 64)
   const cells = bare().map((t) => ({ t }));
   for (let key = 0; key < 64; key++) {
     const wall = inkGrid(terrainMask('wall', 2, 0, cells, 7, key, null, true));
-    assert.ok(lanternTop(wall) + lanternGrid.length <= 32);
+    assert.ok(lanternTop(wall) + lanternGrid.length <= 48 + 1, `room ${key}: ${lanternTop(wall)}`);
   }
 });
 

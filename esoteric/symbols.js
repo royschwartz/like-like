@@ -1,6 +1,7 @@
 import { stamp, inkMask } from './ink.js';
 import { COARSE, inkRows, rowsOf, coarseDrawing } from './coarse.js';
 import { inkGrid } from './pixels.js';
+import { WALL_IN, LANTERN_SET } from './terrain.js';
 
 // Object stamps on a 36-pixel square. Dots leave the ground showing through.
 // The player is his spiral; the portrait and the cut stair treads follow marks in his room drawing.
@@ -533,66 +534,57 @@ export function chestMask(back = 'n') {
 // so it touches the wall drawn in its square, whichever piece of wall that is.
 export const LANTERN_HALVED = 2;
 export const lanternGrid = coarseDrawing(inkRows(drawn.lantern.trim()), LANTERN_HALVED);
-const LANTERN_LEFT = Math.floor((SHOWN - lanternGrid[0].length) / 2);
-// How far down the square the lantern's top is, under a wall whose ink is `wall` (rows of true
-// and false, SHOWN square): the lowest place, from the foot of the square up, where a pixel of
-// it is just under a pixel of the wall; at the foot if none is.
+// How far down the lantern's top is, under a wall whose ink is `wall` (rows of true and false:
+// the wall's square, or since December 3 a square some times as big with the wall's in its
+// middle, the wall lying along the edge of its own): the lowest place, from the foot up, where
+// a pixel of it is just under a pixel of the wall; at the foot of the wall's own square if none
+// is. In the pixels of `wall`.
 export function lanternTop(wall) {
   const high = lanternGrid.length;
-  const below = (top) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r - 1]?.[LANTERN_LEFT + c]));
-  const crosses = (top) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r]?.[LANTERN_LEFT + c]));
-  for (let top = SHOWN - high; top >= 1; top--) {
+  const left = Math.floor((wall.length - lanternGrid[0].length) / 2);
+  const below = (top) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r - 1]?.[left + c]));
+  const crosses = (top) => lanternGrid.some((row, r) => row.some((on, c) => on && wall[top + r]?.[left + c]));
+  for (let top = wall.length - high; top >= 1; top--) {
     if (crosses(top)) break;
     if (below(top)) return top;
   }
-  return SHOWN - high;
+  return (wall.length + SHOWN) / 2 - high;
 }
 // On a wall at its left or right (`side` 'w' or 'e', where the wall is; December 3: "for the
 // starting chamber one torch on either side of the chamber"): turned a quarter, so the side
 // that touches a top wall faces its own wall ("the lanterns are facing the wrong way, you should
 // rotate them and make sure they're touching the walls and pressed against them kind of"), his
-// pixels turned, none redrawn; in the middle down the square, and as near the wall as it goes
-// without crossing its ink, so it is pressed against it.
+// pixels turned, none redrawn; in the middle down the square.
 //
-// December 3: the wall is at the room's side of its square now ("the walls should be pushed in",
-// terrain.js), with no room left beside it there, so a lantern beside a wall stands over the
-// edge of the wall's square, in the open square before it. Its mask is a square LANTERN_WIDE
-// times the wall's, the wall's square in its middle, and the screen draws it over the squares
-// beside (edition.css). It comes toward the wall from that far out, and never goes past the
-// wall's own square.
+// Later that day the walls came in to the edge of the open ground and past it ("the walls
+// might be pushed in even further", terrain.js), and "push the lanterns in a little bit more
+// too": the lantern is set in the wall's line, which is left empty where it sits (terrain.js,
+// LANTERN_SET), its face level with the room's side of the line.
 const turnLeft = (grid) => grid[0].map((_, c) => grid.map((row) => row[grid[0].length - 1 - c]));
 const turnRight = (grid) => grid[0].map((_, c) => grid.map((row) => row[c]).reverse());
 export const lanternSides = { w: turnLeft(lanternGrid), e: turnRight(lanternGrid) };
-export const LANTERN_WIDE = 2;
-const LANTERN_OVER = (SHOWN * (LANTERN_WIDE - 1)) / 2; // how far over the square's edge its mask goes
-// Where its left side is, across the wall's square: under 0 or past SHOWN, over the edge.
-export function lanternLeft(wall, side) {
-  const grid = lanternSides[side];
-  const wide = grid[0].length;
-  const top = Math.floor((SHOWN - grid.length) / 2);
-  const hits = (left) => grid.some((row, r) => row.some((on, c) => on && wall[top + r]?.[left + c]));
-  const step = side === 'w' ? -1 : 1; // toward the wall
-  let left = side === 'w' ? SHOWN + LANTERN_OVER - wide : -LANTERN_OVER;
-  const last = side === 'w' ? 0 : SHOWN - wide; // against the far side of the wall's square
-  while (left !== last && !hits(left + step)) left += step;
-  return left;
+// Where its left side is, across the wall's own square (past SHOWN or under 0: in the open
+// square beside): the line is 6 across, a pixel in from the open square's edge, and it is 8.
+export function lanternLeft(side) {
+  const wide = lanternSides[side][0].length;
+  const face = WALL_IN / COARSE + WALL_LINE; // the room's side of the line, from the square's edge
+  return side === 'w' ? SHOWN + face - wide : -face;
 }
+const WALL_LINE = 6;
 const lanternsAt = new Map(); // where the lantern is, and which way -> its mask
-// The lantern, hung on the wall drawn as `wallMask` in its square: under it, or beside it
-// (then on a square LANTERN_WIDE times as big, the wall's square in its middle).
+// The lantern, hung on the wall drawn as `wallMask`: under it, or (side 'w' or 'e') set in it.
+// Its mask is a square the size of the wall's, the wall's own square in its middle.
 export function lanternMask(wallMask, side = 'n') {
   const grid = wallMask ? inkGrid(wallMask) : null;
+  const size = grid ? grid.length : SHOWN;
+  const over = (size - SHOWN) / 2;
   const beside = (side === 'w' || side === 'e') && grid;
   const lamp = beside ? lanternSides[side] : lanternGrid;
   const [left, top] = beside
-    ? [lanternLeft(grid, side), Math.floor((SHOWN - lamp.length) / 2)]
-    : [LANTERN_LEFT, grid ? lanternTop(grid) : SHOWN - lanternGrid.length];
-  const key = `${beside ? side : 'n'},${left},${top}`;
-  if (!lanternsAt.has(key)) {
-    lanternsAt.set(key, beside
-      ? inkMask(SHOWN * LANTERN_WIDE, stamp(left + LANTERN_OVER, top + LANTERN_OVER, rowsOf(lamp)))
-      : inkMask(SHOWN, stamp(left, top, rowsOf(lamp))));
-  }
+    ? [over + lanternLeft(side), over + LANTERN_SET.top]
+    : [Math.floor((size - lamp[0].length) / 2), grid ? lanternTop(grid) : SHOWN - lamp.length];
+  const key = `${beside ? side : 'n'},${size},${left},${top}`;
+  if (!lanternsAt.has(key)) lanternsAt.set(key, inkMask(size, stamp(left, top, rowsOf(lamp))));
   return lanternsAt.get(key);
 }
 

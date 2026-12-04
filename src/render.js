@@ -274,6 +274,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         el.toggleAttribute('data-drawing', !!paint.mask);
         el.toggleAttribute('data-wide', !!paint.wide);
       }
+      if (last?.shiftX !== paint.shiftX || last?.shiftY !== paint.shiftY) {
+        // a drawing set off the middle of its square (edition.js): so many of its 32 pixels
+        const set = (name, v) => (v ? el.style.setProperty(name, `${(v / 32) * 100}%`) : el.style.removeProperty(name));
+        set('--shift-x', paint.shiftX);
+        set('--shift-y', paint.shiftY);
+        el.toggleAttribute('data-shift', !!(paint.shiftX || paint.shiftY));
+      }
       if (last?.glints !== paint.glints) {
         // a second drawing that stands over its square's edge (a lantern beside its wall) is on
         // a square `glintsWide` times as big, as a wide drawing is

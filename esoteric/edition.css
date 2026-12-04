@@ -84,11 +84,15 @@
   --grass-purple: #6a2aa8;
 }
 
-/* Seven equal tracks run to the edge. The drawn walls have their own
-   clearance inside the outer tiles. */
+/* Seven equal tracks. Since December 3 a wall is drawn along the edge of the open ground it
+   faces, so the outer half of a room's outside squares is empty ("the walls might be pushed in
+   even further"), and the grid is made bigger to take that up ("then expand the grid (stretch
+   scale)", "keep the lower levels scaled this way too"): the screen shows the middle six of the
+   seven squares, on every floor, each square a sixth of the board. The map, its marks and its
+   sliding copies are all in this box, a twelfth of the board over each edge. */
 #map-field {
   position: absolute;
-  inset: 0;
+  inset: calc(100% / -12);
 }
 /* The outermost wall ink has five brush pixels of clearance. Keep the
    larger incoming hit inside four of those pixels, even after rounding. */
@@ -97,10 +101,14 @@
 }
 
 .map {
-  font-size: calc(var(--u) * 72 / var(--room-size, 7));
+  font-size: calc(var(--u) * 72 / (var(--room-size, 7) - 1));
 }
+/* A square has no ground of its own colour: the map's is under them all, so a drawing that lies
+   over the edge of its square (a wall, a lantern, the bed by its wall) is never covered by the
+   square beside it. */
 .map .c {
   margin: 0;
+  background-color: transparent;
 }
 /* Only the ink is masked. The hit area and the trail still occupy the whole cell. */
 .map .c[data-drawing]::before,
@@ -127,15 +135,24 @@
 .map .c[data-wide]::before {
   inset: -50%;
 }
-/* A lantern beside its wall (December 3) stands over the edge of the wall's square, in the open
-   square before it: its drawing is on a square twice as big too, and is not cut off at the
-   wall's square. It takes no presses, so the square under it is still the one pressed. */
-.map .c[data-glints-wide] {
-  z-index: 1;
+.map .c[data-wide],
+.map .c[data-glints-wide],
+.map .c[data-shift] {
   overflow: visible;
 }
+/* A lantern's drawing is on a square as big as its wall's (December 3). */
 .map .c[data-glints-wide]::after {
   inset: -50%;
+}
+/* A drawing set off the middle of its square: what stands in a room's outside squares, nearer
+   the room, and a thing kept clear of the top room's wall (edition.js). Moved as a box, never
+   transformed, so it stays one bit. */
+.map .c[data-shift]::before,
+.map .c[data-shift]::after {
+  left: var(--shift-x, 0%);
+  right: calc(-1 * var(--shift-x, 0%));
+  top: var(--shift-y, 0%);
+  bottom: calc(-1 * var(--shift-y, 0%));
 }
 
 #event {

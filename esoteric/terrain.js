@@ -1,4 +1,4 @@
-import { stamp, inkMask, movedMask } from './ink.js';
+import { stamp, inkMask, inkMaskOf } from './ink.js';
 import { COARSE, coarsen, rowsOf } from './coarse.js';
 // ---- variance -------------------------------------------------------------------------------
 // The same drawings many ways, all his pixels ("use your own judgement for this algorithm. you
@@ -27,23 +27,34 @@ function chooser(seed) {
   };
 }
 
-// ---- walls pushed in (December 3) -----------------------------------------------------------
+// ---- walls along the edge of the open ground (December 3) -----------------------------------
 // "I think the walls should be pushed in so the things near the edge are actually near the edge",
-// "they should be pushed in for the lower levels too", "too much of a gap doesn't look right.
-// closet should be almost against the wall without disrupting the grid too much". A wall on the
-// outside of a room was drawn through the middle of its square, half a square and more from
-// anything standing beside it. Now it is drawn at the room's side of its square: the same
-// pixels, moved toward the room, as far as they go without leaving the square, so the squares
-// are where they were. Walls inside a room stay in the middle of theirs. How far, in pixels of
-// a square 32 across (tuning, provisional): the caves' waves reach from 5 to 26 of the 32 and
-// stop a pixel short of the open ground; the top room's line, 7 across, stops a pixel short too.
-export const PUSH = { caves: 4, tiled: 11 };
-// How far the wall in column or row `v` of a room `size` across is moved: in from either edge.
-const inward = (v, size, by) => (size && v === 0 ? by : size && v === size - 1 ? -by : 0);
-// The move of the wall square at (x, y), [across, down], in pixels of a square 32 across.
-export function wallPush(x, y, size, style = null) {
-  const by = style === 'tiled' ? PUSH.tiled : PUSH.caves;
-  return [inward(x, size, by), inward(y, size, by)];
+// "they should be pushed in for the lower levels too", "closet should be almost against the
+// wall"; then "in general the walls might be pushed in even further, maybe close to where the @
+// symbol is if its near them", "where the border of the @ symbol is at least". A wall was drawn
+// through the middle of its own square, half a square and more from whatever stood beside it.
+// Now a wall is drawn along the edge of the open ground it faces: one length of wall to each
+// side of its square that has open ground beyond, on the line between the two squares, so two
+// lengths that turn a corner meet at the corner of the squares, and a wall with ground on both
+// sides shows both its faces. Open ground is anything that isn't wall or the nothing outside a
+// room; a doorway, a door and stairs count, so the wall runs along their sides too.
+//
+// A length of wall lies over the edge of its square, so a wall's drawing is on a square
+// WALL_WIDE times its own, its own square in the middle (edition.css draws it over the squares
+// beside). With the walls there, the outer half of a room's outside squares is empty, and the
+// screen shows the room from the middle of them (edition.css: "then expand the grid").
+export const WALL_WIDE = 2;
+const SQUARE = 32; // a square as it is shown
+const OVER = (SQUARE * (WALL_WIDE - 1)) / 2; // a wall's drawing goes this far over each edge
+const FACE_N = 1, FACE_E = 2, FACE_S = 4, FACE_W = 8;
+const SIDES = [[FACE_N, 0, -1], [FACE_E, 1, 0], [FACE_S, 0, 1], [FACE_W, -1, 0]];
+const kindAt = (cells, size, x, y) => (x < 0 || y < 0 || x >= size || y >= size ? null : cells?.[y * size + x]?.t ?? null);
+const isOpen = (t) => !!t && t !== 'wall' && t !== 'void';
+// Which sides of the wall at (x, y) face open ground: N 1, E 2, S 4, W 8.
+export function wallFaces(x, y, cells, size) {
+  let faces = 0;
+  for (const [side, dx, dy] of SIDES) if (isOpen(kindAt(cells, size, x + dx, y + dy))) faces |= side;
+  return faces;
 }
 
 // ---- the caves (November 19) ---------------------------------------------------------
@@ -802,45 +813,99 @@ function floorTile(x, y, roomKey) {
 // stretching but just taking a portion of the image I gave you") is the half of each line that
 // falls in its square: the same pixels a whole length of wall would have there, cut off at the
 // middle, never squeezed. As rows of booleans, DRAWN square.
-//
-// size: the room's, when the wall is one of its outside walls to be pushed in (December 3,
-// PUSH above): the strip is then at the room's side of its square, not its middle, the same
-// pixels of it along its length, and a corner is where the two pushed lines meet. Without it,
-// the wall through the middle of its square, as it was.
-export function wallGrid(x, y, edges, size = 0) {
+export function wallGrid(x, y, edges) {
   const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
-  const left = WALL_LEFT + inward(x, size, PUSH.tiled * COARSE); // the upright strip, across
-  const top = WALL_LEFT + inward(y, size, PUSH.tiled * COARSE); // the strip on its side, down
-  const [midX, midY] = [left + WALL_ACROSS / 2, top + WALL_ACROSS / 2]; // where the two meet
+  const half = DRAWN / 2;
   const down = (from, to) => {
     for (let r = from; r < to; r++) {
-      for (let c = -WALL_SHIFT; c < WALL_ACROSS + WALL_SHIFT; c++) if (wallInk(x, y * DRAWN + r, c, true)) grid[r][left + c] = true;
+      for (let c = -WALL_SHIFT; c < WALL_ACROSS + WALL_SHIFT; c++) if (wallInk(x, y * DRAWN + r, c, true)) grid[r][WALL_LEFT + c] = true;
     }
   };
   const across = (from, to) => {
     for (let c = from; c < to; c++) {
-      for (let k = -WALL_SHIFT; k < WALL_ACROSS + WALL_SHIFT; k++) if (wallInk(y, x * DRAWN + c, k, false)) grid[top + k][c] = true;
+      for (let k = -WALL_SHIFT; k < WALL_ACROSS + WALL_SHIFT; k++) if (wallInk(y, x * DRAWN + c, k, false)) grid[WALL_LEFT + k][c] = true;
     }
   };
-  if (edges & N) down(0, midY);
-  if (edges & S) down(midY, DRAWN);
-  if (edges & W) across(0, midX);
-  if (edges & E) across(midX, DRAWN);
+  if (edges & N) down(0, half);
+  if (edges & S) down(half, DRAWN);
+  if (edges & W) across(0, half);
+  if (edges & E) across(half, DRAWN);
   if (!edges) down(0, DRAWN); // a wall on its own: one length, upright
   return grid;
 }
 // The wall square as it is shown: put together from his pixels, then three of them to one.
 // The coarse pixels' edges are the squares' edges too, so a wall still runs on from square to
 // square unbroken.
-export function shownWall(x, y, edges, size = 0) {
-  return coarsen(wallGrid(x, y, edges, size));
+export function shownWall(x, y, edges) {
+  return coarsen(wallGrid(x, y, edges));
+}
+
+// The top room's wall as it is drawn now (December 3, "the walls might be pushed in even
+// further, maybe close to where the @ symbol is", "where the border of the @ symbol is at
+// least"): his long double line along each side of the wall's square that faces open ground,
+// just inside the open square, WALL_IN of his pixels from its edge, so its far side is where
+// the ring of your sign comes to when you stand there. The same strokes, in order along the
+// line they lie on, as ever. Where two lines turn a corner each is cut where they meet (or
+// runs on to meet the other, round a corner that sticks out), never stretched. As rows of
+// booleans, his pixels, on a square WALL_WIDE times the wall's, the wall's in its middle.
+// gap: rows (or columns) of the wall's square left empty along an upright line, [from, to),
+// where a lantern is set in it.
+export const WALL_IN = 3;
+const WALL_MEET = WALL_IN + WALL_ACROSS / 2; // from the squares' corner to where two lines meet
+export function facedWallGrid(x, y, cells, size, gap = null) {
+  const faces = wallFaces(x, y, cells, size);
+  if (!faces) return null;
+  const wide = DRAWN * WALL_WIDE;
+  const origin = (wide - DRAWN) / 2;
+  const grid = Array.from({ length: wide }, () => Array(wide).fill(false));
+  const put = (r, c) => {
+    if (r >= -origin && c >= -origin && r < DRAWN + origin && c < DRAWN + origin) grid[origin + r][origin + c] = true;
+  };
+  for (const [side, dx, dy] of SIDES) {
+    if (!(faces & side)) continue;
+    const upright = dx !== 0;
+    // how each end is cut short (a corner turning in) or runs on (a corner sticking out)
+    const end = (step) => {
+      const [ax, ay] = upright ? [0, step] : [step, 0];
+      const ground = kindAt(cells, size, x + dx + ax, y + dy + ay); // beside the open square, along the wall
+      if (ground === 'wall') return WALL_MEET;
+      return isOpen(ground) && isOpen(kindAt(cells, size, x + ax, y + ay)) ? -WALL_MEET : 0;
+    };
+    const [from, to] = [end(-1), DRAWN - end(1)];
+    // the near side of the line, across: in the open square, WALL_IN from its edge
+    const near = dx > 0 || dy > 0 ? DRAWN + WALL_IN : -WALL_IN - WALL_ACROSS;
+    const line = upright ? x + (dx > 0 ? 1 : 0) : y + (dy > 0 ? 1 : 0); // the edge it lies along
+    for (let k = from; k < to; k++) {
+      if (upright && gap && k >= gap[0] && k < gap[1]) continue;
+      for (let c = -WALL_SHIFT; c < WALL_ACROSS + WALL_SHIFT; c++) {
+        if (!wallInk(line, (upright ? y : x) * DRAWN + k, c, upright)) continue;
+        if (upright) put(k, near + c);
+        else put(near + c, k);
+      }
+    }
+  }
+  return grid;
 }
 const builtWalls = new Map();
-function builtWall(x, y, edges, size) {
-  const key = `${x},${y},${edges},${size}`;
-  if (!builtWalls.has(key)) builtWalls.set(key, gridMask(shownWall(x, y, edges, size)));
+function builtWall(x, y, cells, size, gap) {
+  const faces = wallFaces(x, y, cells, size);
+  if (!faces) return null;
+  // what shapes it: its faces, and what is beside each end of each
+  const round = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => {
+    const t = kindAt(cells, size, x + dx, y + dy);
+    return t === 'wall' ? 'w' : isOpen(t) ? 'o' : '-';
+  })).join('');
+  const key = `${x},${y},${round},${gap ?? ''}`;
+  if (!builtWalls.has(key)) {
+    const shown = coarsen(facedWallGrid(x, y, cells, size, gap));
+    builtWalls.set(key, inkMask(SQUARE * WALL_WIDE, stamp(0, 0, rowsOf(shown))));
+  }
   return builtWalls.get(key);
 }
+// Where a lantern is set in an upright wall of the top room: the rows of the wall's square it
+// takes, in his pixels, the line left empty there (symbols.js puts the lantern in them).
+export const LANTERN_SET = { top: 9, high: 13 }; // in pixels of the square as shown
+const LANTERN_GAP = [LANTERN_SET.top * COARSE, (LANTERN_SET.top + LANTERN_SET.high) * COARSE];
 
 // A wall is shaped by the walls really beside it, seen or not, so what you see of it
 // never changes as more of the room comes into view (decision 282): a length of wall
@@ -848,35 +913,51 @@ function builtWall(x, y, edges, size) {
 // style: 'tiled' for the top floor's room (its tiles and its walls), else the caves below.
 // hung: a lantern hangs on this wall (December 2). A wall along the top is then always a swell,
 // never a hollow, so the lantern has room under it to touch it ("touching the walls").
+// A wall's mask is on a square WALL_WIDE times its own (December 3, above); null for a wall
+// with no open ground beside it, which has nothing to draw.
 export function terrainMask(tile, x, y, cells, size, roomKey, style = null, hung = false) {
   if (style === 'tiled') {
     if (tile === 'floor') return floorTile(x, y, roomKey);
     if (tile !== 'wall') return null;
-    return builtWall(x, y, wallEdges(x, y, cells, size), size);
+    return builtWall(x, y, cells, size, hung ? LANTERN_GAP : null);
   }
   const seed = Math.imul(x + 1, 179) ^ Math.imul(y + 1, 541) ^ (roomKey | 0);
   const variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
   if (tile === 'floor') return floorMasks[variation];
   if (tile !== 'wall') return null;
-  // a wall on the room's outside is moved in toward the room (December 3, PUSH above)
-  return movedMask(caveWall(x, y, cells, size, roomKey, variation, hung), ...wallPush(x, y, size));
+  return caveWall(x, y, cells, size, roomKey, hung);
 }
-// The caves' wall square at (x, y), in the middle of its square, as it was drawn before
-// November 28.
-function caveWall(x, y, cells, size, roomKey, variation, hung) {
-  const edges = wallEdges(x, y, cells, size);
-  if (edges === (E | W)) {
-    // Match the height of one crest beside the central passage on each rim.
-    // The rest of the wall keeps its irregular rhythm.
-    if (x === Math.floor(size / 2) - 1 && (y === 0 || y === size - 1)) {
-      return waves[y === 0 ? 0 : 1][1];
+// The caves' wall at (x, y): one of his waves, whole, to each side that faces open ground, its
+// middle on the edge of the square (December 3, above). The waves are the lengths of wall of
+// his drawn room, as they were before November 28; its bends, ends and forks are not used now,
+// two lengths meeting at the squares' corner instead.
+const TURNS = [0, 1, 2, 3].map((orientation) => `${orientation >= 2 ? rotate(90) : ''} ${orientation % 2 ? 'translate(0 32) scale(1 -1)' : ''}`);
+const caveWalls = new Map();
+function caveWall(x, y, cells, size, roomKey, hung) {
+  const faces = wallFaces(x, y, cells, size);
+  if (!faces) return null;
+  const lengths = [];
+  for (const [side, dx, dy] of SIDES) {
+    if (!(faces & side)) continue;
+    const upright = side === FACE_E || side === FACE_W;
+    const other = side === FACE_N || side === FACE_W ? 7 : 0; // a wall's two faces keep their own time
+    const seed = Math.imul(x + 1, 179) ^ Math.imul(y + 1, 541) ^ (roomKey | 0) ^ Math.imul(other, 0x2545f491);
+    let variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
+    let beat;
+    if (upright) beat = rhythm[(y + 3 * x + (roomKey >>> 6) + other) & 15];
+    else {
+      // under a lantern always a swell, away from the ground, so it has room to hang
+      beat = hung && side === FACE_S ? 0 : rhythm[(x + 3 * y + (roomKey >>> 2) + other) & 15];
+      // Match the height of one crest beside the central passage on each rim.
+      const rim = (y === 0 && side === FACE_S) || (y === size - 1 && side === FACE_N);
+      if (rim && x === Math.floor(size / 2) - 1) [beat, variation] = [y === 0 ? 0 : 1, 1];
     }
-    const beat = hung ? 0 : rhythm[(x + 3 * y + (roomKey >>> 2)) & 15];
-    return waves[beat][variation];
+    lengths.push([side, (upright ? 2 : 0) + beat, variation, OVER + dx * (SQUARE / 2), OVER + dy * (SQUARE / 2)]);
   }
-  if (edges === (N | S)) {
-    const beat = rhythm[(y + 3 * x + (roomKey >>> 6)) & 15];
-    return waves[2 + beat][variation];
+  const key = lengths.map((l) => l.slice(0, 3).join('.')).join('|');
+  if (!caveWalls.has(key)) {
+    caveWalls.set(key, inkMaskOf(SQUARE * WALL_WIDE, lengths.map(([, orientation, variation, left, top]) => (
+      { path: swells[variation], transform: `translate(${left} ${top}) ${TURNS[orientation]}` }))));
   }
-  return wallMasks[edges];
+  return caveWalls.get(key);
 }
