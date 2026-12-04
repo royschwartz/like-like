@@ -160,16 +160,28 @@
 #event[data-id="toad"] {
   --ev-song: #b7cf9c;
 }
-/* Sensing: "sensing should also create a screen of different color. rooms project a color which
-   can clue you into things" (December 3). The page's ground is the colour its room projects.
-   "the color change should be way more subtlke than what you have, barely noticeable, still
-   very black": each is black with a little of its colour in it, about a tenth of the way to
-   the colour. The shades are tuning, provisional; which room has which is CONFIG.sense.colors. */
-#event[data-id="sense"][data-color="red"] { --ev-bg: #1c0907; }
-#event[data-id="sense"][data-color="green"] { --ev-bg: #07170b; }
-#event[data-id="sense"][data-color="blue"] { --ev-bg: #080c1f; }
-#event[data-id="sense"][data-color="yellow"] { --ev-bg: #171204; }
-#event[data-id="sense"][data-color="magenta"] { --ev-bg: #1b071a; }
+/* A page's colour: "sensing should also create a screen of different color. rooms project a
+   color which can clue you into things" (December 3); "choose a color for every sense page, or
+   programatically determine it", "do the same for memories", "you can use jodorowsky's color
+   system" (December 4). The ground of a sense page is the colour its room projects, and of a
+   memory's page the colour chosen for it: which is which is the game's (CONFIG.sense,
+   CONFIG.memoryColors), by these names. "the color change should be way more subtlke than what
+   you have, barely noticeable, still very black": each is black with a little of its colour in
+   it, about a tenth of the way there. The eleven are The Way of Tarot's (pages 69–73), a light
+   and a deep of blue, yellow and green; magenta is his, the mother's light. The shades are
+   tuning, provisional. Black is the page as every other page is. */
+#event[data-color="violet"] { --ev-bg: #120a1e; }
+#event[data-color="white"] { --ev-bg: #141414; }
+#event[data-color="light-blue"] { --ev-bg: #0a1418; }
+#event[data-color="deep-blue"] { --ev-bg: #070a20; }
+#event[data-color="light-yellow"] { --ev-bg: #181709; }
+#event[data-color="deep-yellow"] { --ev-bg: #1a1103; }
+#event[data-color="flesh"] { --ev-bg: #1b1211; }
+#event[data-color="red"] { --ev-bg: #1c0907; }
+#event[data-color="light-green"] { --ev-bg: #0f1809; }
+#event[data-color="deep-green"] { --ev-bg: #04160a; }
+#event[data-color="black"] { --ev-bg: #000; }
+#event[data-color="magenta"] { --ev-bg: #1b071a; }
 
 /* --- going up and down stairs (decision 346, esoteric/stairs.js) ---
    You go as the first tread folds away, the treads go one a frame, the screen rolls over

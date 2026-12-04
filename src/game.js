@@ -1737,8 +1737,9 @@ function runAbility(g, id, ev) {
 //
 // "sensing should also create a screen of different color. rooms project a color which can
 // clue you into things", "you get this when you sense": the page is the colour its room
-// projects (CONFIG.sense.colors, by the room's sense id; the screen has the shades), or the
-// plain black of every other page where a room has none yet.
+// projects. December 4: "choose a color for every sense page, or programatically determine
+// it": it is worked out from the room as it is when you sense (senseColor, below), so every
+// room has one, and it changes as the room does. The screen has the shades.
 
 // His "room/passage": a room whose open ground is one square wide all along, nowhere two
 // squares across both ways, is a passage.
@@ -1776,12 +1777,27 @@ function senseParts(g) {
   };
 }
 
-// The colour the room projects, by name, for its page: the mother's room's is her light's, and
-// goes with her.
-function senseColor(room) {
-  const id = room.sense?.id;
-  if (id === 'mother' && !room.mother) return null;
-  return CONFIG.sense.colors[id] ?? null;
+// The colour the room projects, by name, for its page ("choose a color for every sense page,
+// or programatically determine it", "you can use jodorowsky's color system", December 4).
+// What can be true of a room, by the names CONFIG.sense.projects puts in order and gives a
+// colour: the first that is true of the room now is its colour, else CONFIG.sense.bare. So the
+// colour is a clue to what is there, seen or not: the toad's room is one colour with the toad
+// asleep in it, another with it hostile, another with it away, another with its worms eaten.
+const PROJECTS = {
+  mother: (room) => !!room.mother,
+  hostile: (room) => !!room.toad && !room.toad.asleep && !room.toad.calm,
+  animal: (room) => !!room.toad,
+  glowing: (room) => grassOf(room) === 'glowing' && room.t.includes('grass'),
+  worms: (room) => (room.worms?.now ?? 0) > 0 && room.t.includes('grass'),
+  magic: (room) => !!room.statue,
+  built: (room) => room.style === 'tiled',
+  down: (room) => room.t.includes('stairs') || room.t.includes('hole'),
+  up: (room) => room.t.includes('upstairs') || room.t.includes('rope') || !!room.holesAbove?.length,
+  grass: (room) => room.t.includes('grass'),
+  lantern: (room) => !!room.lanterns?.length,
+};
+export function senseColor(room) {
+  return CONFIG.sense.projects.find(([what]) => PROJECTS[what](room))?.[1] ?? CONFIG.sense.bare;
 }
 
 // The page: a paragraph for each sense that has something written, its sentences together
@@ -2932,7 +2948,8 @@ function openDee(g, ev) {
 function openMemory(g, id, ev, keepMenu = false) {
   const from = g.edition === 'esoteric' ? MEMORY_FROM[id]?.() : null;
   const passages = [...(from ? [[{ text: from, song: false, heading: true }]] : []), ...TEXT.memories[id].map((l) => [prose(l)])];
-  openEvent(g, { id: 'memory', memory: id, passages, over: true }, ev, keepMenu);
+  // its page's colour, chosen for it ("do the same for memories", December 4)
+  openEvent(g, { id: 'memory', memory: id, color: CONFIG.memoryColors[id] ?? null, passages, over: true }, ev, keepMenu);
 }
 
 function openPsyche(g, ev) {
@@ -3888,7 +3905,7 @@ export function view(g) {
       ],
       now: e.now > 0 ? e.now + shift : e.now,
       page: e.page ?? null, // which of its screens, where it has several (the waking)
-      color: e.color ?? null, // the colour its room projects, by name (sense)
+      color: e.color ?? null, // the page's colour, by name: a sensed room's, a memory's
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once

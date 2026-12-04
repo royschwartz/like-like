@@ -32,13 +32,36 @@ export const CONFIG = {
   // "you will be able to see adjacent squares, but not beyond if there is no light": `near`.
   light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5, lanternChance: 0.5, statue: 1.5, mother: 3.5 },
 
-  // Sense (December 3): "sensing should also create a screen of different color. rooms project
-  // a color which can clue you into things". The colour each room projects, by its sense id, as
-  // a name the screen has a shade for (edition.css); a room with none has the plain black page.
-  // Claude's, provisional, from what each room already shows: the chamber's warm air, the first
-  // room's living grass, the mother's magenta light, the toad's gold. Which colour means what
-  // is his to say.
-  sense: { colors: { top: 'red', first: 'green', mother: 'magenta', toad: 'yellow' } },
+  // The colour of a page (December 3 and 4). "sensing should also create a screen of different
+  // color. rooms project a color which can clue you into things"; then "choose a color for
+  // every sense page, or programatically determine it", "do the same for memories", "you can
+  // use jodorowsky's color system". The colours are the eleven of The Way of Tarot (pages
+  // 69–73), each with its good face and its bad one, and his magenta, the mother's light. They
+  // are names here; the screen has a shade for each (edition.css). The rule, its order and
+  // every choice are Claude's, provisional.
+  //
+  // A room's is worked out when you sense it, from the room as it is then: the first of
+  // `projects` that is true of it (what each name tests is PROJECTS in game.js), else `bare`.
+  sense: {
+    projects: [
+      ['mother', 'magenta'], //       the cloaked woman is in it: her light, in his word
+      ['hostile', 'red'], //          an animal in it is hostile: activity, the animal; criminal violence
+      ['animal', 'deep-yellow'], //   an animal in it, asleep or calm (the golden toad): receptive intelligence; madness
+      ['glowing', 'light-green'], //  glowing grass: nature toward the sky; dependence on the mother
+      ['worms', 'deep-green'], //     grass with worms under it: nourishing nature; being swallowed
+      ['magic', 'violet'], //         a magic thing stands in it (the bust): wisdom, the impersonal; sacrifice, death
+      ['built', 'flesh'], //          built and lived in (the top chamber): the human, living; repression
+      ['down', 'deep-blue'], //       a way down, stairs or a hole in the floor: open to the earth; tyranny
+      ['up', 'light-blue'], //        a way up, stairs or a hole overhead: open to the sky; stillness
+      ['grass', 'light-green'], //    plain grass
+      ['lantern', 'light-yellow'], // a lantern on its wall: active intelligence, awareness; dryness
+    ],
+    bare: 'black', //                 none of them, bare rock: the fertile dark, work in the depths
+  },
+  // A memory's page has one too, chosen by what the memory is. The worms': white (the suits,
+  // "all white": purity; deadly cold, fear). The shirt's: red (criminal violence). Every memory
+  // in text.js has one here.
+  memoryColors: { worms: 'white', shirt: 'red' },
 
   // In the archived original, you make out more about the toad this many steps from you, or
   // nearer: its key and its song (steps go eight ways, so a diagonal counts as one).

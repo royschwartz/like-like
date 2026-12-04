@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, view, currentRoom } from '../src/game.js';
-import { TOP_FLOOR, setFurniture } from '../src/gen.js';
+import { readFileSync } from 'node:fs';
+import { newGame, act, view, currentRoom, senseColor } from '../src/game.js';
+import { TOP_FLOOR, setFurniture, makeLevel } from '../src/gen.js';
+import { makeRng } from '../src/rng.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
 
@@ -561,7 +563,7 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
     'there is no smell',
     'you are tingling all over',
   ]);
-  assert.equal(view(g).event.color, null);
+  assert.equal(view(g).event.color, 'black', 'her light went with her: bare rock');
   act(g, { type: 'back' });
   mother.mother = she;
   // a room that is not one square wide all along: "the room is cast abysmal magenta"
@@ -574,34 +576,114 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
 });
 
-test('sense: the page is the colour its room projects; no other page has one', () => {
+// The names the screen has a shade for (edition.css): the eleven colours of The Way of Tarot
+// and his magenta.
+const SHADES = [...readFileSync(new URL('../esoteric/edition.css', import.meta.url), 'utf8').matchAll(/#event\[data-color="([a-z-]+)"\]/g)].map((m) => m[1]);
+
+test('sense: every room’s page has a colour, worked out from the room as it is', () => {
   // "sensing should also create a screen of different color. rooms project a color which can
-  // clue you into things", "you get this when you sense" (December 3)
+  // clue you into things", "you get this when you sense" (December 3); "choose a color for
+  // every sense page, or programatically determine it", "you can use jodorowsky's color
+  // system" (December 4)
+  assert.deepEqual([...SHADES].sort(), ['black', 'deep-blue', 'deep-green', 'deep-yellow', 'flesh', 'light-blue',
+    'light-green', 'light-yellow', 'magenta', 'red', 'violet', 'white']);
+  for (const [what, color] of [...CONFIG.sense.projects, ['bare', CONFIG.sense.bare]]) {
+    assert.ok(SHADES.includes(color), `${what}: the screen has a shade for ${color}`);
+  }
+  const paged = (g) => {
+    sensed(g);
+    const c = view(g).event.color;
+    act(g, { type: 'back' });
+    return c;
+  };
+  // the top chamber, built and lived in
   const top = awake();
   [top.x, top.y] = [3, 3];
-  sensed(top);
-  assert.equal(view(top).event.color, 'red');
-  act(top, { type: 'back' });
+  assert.equal(paged(top), 'flesh');
+  // the first room, its grass glowing; the mother's, her light
   const g = newGame({ seed: 7, edition: 'esoteric' });
-  const colors = [];
-  for (const k of [0, 1, 2]) {
-    g.room = k;
-    const room = currentRoom(g);
-    room.toad = null;
-    [g.x, g.y] = k === 2 ? [room.statue.x - 1, room.statue.y] : [3, 3];
-    sensed(g);
-    colors.push(view(g).event.color);
-    act(g, { type: 'back' });
+  [g.x, g.y] = [3, 3];
+  assert.equal(paged(g), 'light-green');
+  g.room = 1;
+  assert.equal(paged(g), 'magenta');
+  // the toad's room changes as it does: the toad asleep or calm, hostile, away; its worms
+  // eaten; and then what else is there, one thing at a time
+  g.room = 2;
+  const room = currentRoom(g);
+  const toad = room.toad;
+  [g.x, g.y] = [room.statue.x - 1, room.statue.y];
+  assert.equal(toad.asleep, true);
+  assert.equal(paged(g), 'deep-yellow', 'the page says what the rule does');
+  Object.assign(toad, { asleep: false, calm: true });
+  assert.equal(senseColor(room), 'deep-yellow', 'awake by itself');
+  toad.calm = false;
+  assert.equal(senseColor(room), 'red', 'hostile');
+  room.toad = null;
+  assert.equal(senseColor(room), 'deep-green', 'away: its grass, with worms under it');
+  assert.equal(paged(g), 'deep-green');
+  room.worms.now = 0;
+  assert.equal(senseColor(room), 'violet', 'the worms eaten: the bust');
+  room.statue = null;
+  assert.ok(room.t.includes('stairs'));
+  assert.equal(senseColor(room), 'deep-blue', 'a way down');
+  room.t = room.t.map((c) => (c === 'stairs' ? 'upstairs' : c));
+  assert.equal(senseColor(room), 'light-blue', 'a way up');
+  room.t = room.t.map((c) => (c === 'upstairs' ? 'wall' : c));
+  assert.equal(senseColor(room), 'light-green', 'grass');
+  room.holesAbove = [{ x: 3, y: 3 }];
+  assert.equal(senseColor(room), 'light-blue', 'a hole overhead');
+  room.holesAbove = [];
+  room.t = room.t.map((c) => (c === 'grass' ? 'floor' : c));
+  assert.ok(room.lanterns.length);
+  assert.equal(senseColor(room), 'light-yellow', 'a lantern');
+  room.lanterns = [];
+  assert.equal(senseColor(room), 'black', 'bare rock');
+  assert.equal(paged(g), 'black');
+  // the toad gone into the first room: that room is the toad's colour while it is there
+  const first = g.level.rooms[0];
+  first.toad = toad;
+  assert.equal(senseColor(first), 'red');
+  toad.calm = true;
+  assert.equal(senseColor(first), 'deep-yellow');
+  first.toad = null;
+  // every room of the floors below has one the screen has a shade for
+  const seen = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    for (let depth = 2; depth <= 4; depth++) {
+      for (const made of makeLevel(makeRng(seed * 10 + depth), depth, 'esoteric').rooms) {
+        const c = senseColor(made);
+        assert.ok(SHADES.includes(c), c);
+        seen.add(c);
+      }
+    }
   }
-  assert.deepEqual(colors, ['green', 'magenta', 'yellow'], 'the first room, the mother’s, the toad’s');
-  assert.deepEqual(CONFIG.sense.colors, { top: 'red', first: 'green', mother: 'magenta', toad: 'yellow' });
-  // a room with no colour of its own yet: the plain page
-  delete currentRoom(g).sense;
-  sensed(g);
-  assert.equal(view(g).event.color, null);
-  act(g, { type: 'back' });
-  // and a page that is not sense has none
-  const closet = awake();
-  act(closet, { type: 'menu', id: 'sys' });
-  assert.ok(!view(closet).event?.color);
+  assert.deepEqual([...seen].sort(), ['black', 'deep-blue', 'light-blue', 'light-green', 'light-yellow']);
+});
+
+test('a memory’s page has the colour chosen for it, and every memory has one; no other page has a colour', () => {
+  // "do the same for memories" (December 4)
+  assert.deepEqual(Object.keys(CONFIG.memoryColors).sort(), Object.keys(TEXT.memories).sort());
+  for (const color of Object.values(CONFIG.memoryColors)) assert.ok(SHADES.includes(color), color);
+  const g = start();
+  g.memories.push('worms', 'shirt');
+  menu(g, 'memories');
+  assert.ok(!view(g).event.color, 'the list of them has none');
+  for (const [k, id] of ['worms', 'shirt'].entries()) {
+    act(g, { type: 'choose', index: k });
+    assert.equal(view(g).event.id, 'memory');
+    assert.equal(view(g).event.color, CONFIG.memoryColors[id]);
+    back(g);
+    assert.ok(!view(g).event.color, 'and back at the list, none');
+  }
+  assert.deepEqual(CONFIG.memoryColors, { worms: 'white', shirt: 'red' });
+  // a memory as it comes back: the same
+  const came = start();
+  came.recall = { id: 'worms', turn: came.turn + 1 };
+  act(came, { type: 'wait' });
+  assert.equal(view(came).event.id, 'memory');
+  assert.equal(view(came).event.color, 'white');
+  // and a page that is neither has none
+  const other = awake();
+  act(other, { type: 'menu', id: 'sys' });
+  assert.ok(!view(other).event?.color);
 });
