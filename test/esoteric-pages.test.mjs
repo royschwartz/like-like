@@ -293,8 +293,8 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   // unequip (December 1)
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event.id, 'item');
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand, TEXT.slot.dagger]);
-  assert.equal(view(g).event.lines[1].bracket, true, 'in brackets: [held]');
+  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand, TEXT.slot.dagger, TEXT.inCondition(TEXT.condition.good)]);
+  assert.equal(view(g).event.lines[1].bracket, true, 'in brackets: [in hand]');
   const labels = () => view(g).event.options.map((o) => o.label);
   assert.deepEqual(labels(), [TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
   assert.ok(view(g).event.options.every((o) => o.kind !== 'item'), 'all choices');
@@ -374,7 +374,7 @@ test('a thrown item lands where you tap, takes the turn, closes the pages, and i
     assert.equal(it.key, 'dagger');
     assert.deepEqual([it.x, it.y], [g.x, g.y - 2], `${seed}: where it was thrown`);
     const i = it.y * Math.sqrt(room.t.length) + it.x;
-    assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'dagger' });
+    assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'dagger', sort: 'weapon' });
     // walk there and it is yours again, not in hand
     act(g, { type: 'travel', x: it.x, y: it.y });
     for (let k = 0; k < 10 && view(g).going; k++) act(g, { type: 'continue' });

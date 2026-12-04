@@ -527,14 +527,18 @@ test('worms and what you can carry: a pocket, or a free hand; with neither they 
     assert.equal(where('worms'), 'hand');
     assert.equal(lying(), 0);
   }
-  // or dig, put it down, and step back onto them: the worms are in your hand, the dagger lies there
+  // or dig, put it down, and step back onto them: the worms are in your hand. The dagger lies
+  // on a square of its own beside them (December 4: "other items get their own squares")
   {
     const { g, room, dig, drop, lying, where } = setup([{ ...dagger }]);
     dig();
     drop('dagger');
     const [x, y] = [g.x, g.y];
+    const down = room.loose.find((it) => it.key === 'dagger');
+    assert.ok(Math.max(Math.abs(down.x - x), Math.abs(down.y - y)) === 1, 'beside where you stood');
     const dir = ['n', 'e', 's', 'w'].find((d) => {
       const [dx, dy] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[d];
+      if (x + dx === down.x && y + dy === down.y) return false;
       return ['floor', 'grass'].includes(room.t[(y + dy) * SIZE + x + dx]) && mayStand(g, room, x + dx, y + dy);
     });
     const back = { n: 's', e: 'w', s: 'n', w: 'e' }[dir];
@@ -545,12 +549,12 @@ test('worms and what you can carry: a pocket, or a free hand; with neither they 
     assert.equal(where('worms'), 'hand');
     assert.equal(where('dagger'), undefined);
     assert.equal(lying(), 0);
-    assert.ok(room.loose.some((it) => it.key === 'dagger' && it.x === x && it.y === y));
-    assert.deepEqual(said(g, from), [TEXT.log.pickUp(TEXT.thing.worms), TEXT.log.handsFull]);
+    assert.ok(room.loose.some((it) => it === down));
+    assert.deepEqual(said(g, from), [TEXT.log.pickUp(TEXT.thing.worms)]);
   }
   // with pockets they go in a pocket, your primary still in your hand; a full pocket, and no more
   {
-    const { g, dig, lying, where } = setup([{ ...dagger }, { key: 'pocketShirt', at: 'worn', inHand: false }]);
+    const { g, dig, lying, where } = setup([{ ...dagger }, { key: 'shirt', pockets: 1, at: 'worn', inHand: false }]);
     assert.deepEqual(dig(), [TEXT.log.dig, TEXT.log.digFound]);
     assert.equal(where('worms'), 'pocket');
     assert.equal(where('dagger'), 'hand');

@@ -43,6 +43,13 @@ const LANTERN_INK = '--sulphur';
 const LIGHT_INK = { magenta: '--light-magenta' };
 const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
+// What lies on the ground is a sign of the font's, by its kind (December 4): "weapons dropped
+// or thrown will be represented by brogue type up arrow", "armor by '['", and clothing, a pile
+// of it, "will be represented by 'c'". Each in its own colour, as before; armor steel. His
+// drawings of the dagger, the spear, the sword and the torch are kept in symbols.js, not shown
+// on the ground. Anything else keeps its drawing.
+const ITEM_SIGN = { weapon: '↑', armor: '[', clothing: 'c' };
+const SORT_INK = { armor: '--steel' };
 
 // The furniture stands in the middle of its square (December 4: "for the chamber move the
 // furniture into the center"), as everything else does.
@@ -54,9 +61,12 @@ export function paintEsoteric(cell, x, y, env) {
   // An item on the floor, in its own colour (decision 307).
   if (cell.thing?.kind === 'item') {
     const key = cell.thing.key;
-    const ink = `var(${ITEM_INK[key] ?? '--chalk'})`;
+    const sort = cell.thing.sort;
+    const ink = `var(${ITEM_INK[key] ?? SORT_INK[sort] ?? '--chalk'})`;
     const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${ink} 44%, ${bg})` : ink;
-    return { ch: '', fg, bg, mask: itemMask(key), label: TEXT.thing[key].replace(/[[\]]/g, '') };
+    const label = (sort === 'clothing' ? TEXT.readout.who.pile : TEXT.thing[key]).replace(/[[\]]/g, '');
+    if (ITEM_SIGN[sort]) return { ch: ITEM_SIGN[sort], fg, bg, label };
+    return { ch: '', fg, bg, mask: itemMask(key), label };
   }
   const kind = cell.thing?.kind ?? (cell.holeAbove ? 'holeAbove' : cell.t);
   const [own, name] = tiles[kind];

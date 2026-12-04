@@ -285,7 +285,7 @@ function heldTorch(g) {
 // lanterns", December 2).
 function canLightTorch(g) {
   const torch = heldTorch(g);
-  if (!torch || torch.lit || burnLeft(torch) <= 0) return false;
+  if (!torch || torch.lit || burnLeft(torch) <= 0 || gone(torch)) return false;
   const room = currentRoom(g);
   const { idx } = terrainGrid(room.t);
   return around(g).some((c) => lanternAt(room, idx(c.x, c.y)));
@@ -506,6 +506,7 @@ function toadAttacks(g, toad, ev) {
   g.hp -= dmg;
   // The blow that kills you says only that you die (see die): two statuses at most.
   if (g.hp > 0) say(g, TEXT.log.toadHits(dmg), 'bad');
+  if (g.hp > 0) wearWorn(g, CONFIG.wears.struck);
   return true;
 }
 
@@ -930,18 +931,18 @@ function resettle(g) {
   for (const at of ['pocket', 'holster', 'pack']) {
     const stay = [];
     for (const it of g.items.filter((x) => atOf(x) === at)) {
-      if (taken(at, [...stay, it.key]) <= cap[at]) {
+      if (holds(cap, at, [...stay, it.key])) {
         stay.push(it.key);
         continue;
       }
-      const to = placesFor(it.key).find((p) => p !== at && fits(g, p, it.key));
+      const to = placesFor(it.key).find((p) => p !== at && p !== 'worn' && fits(g, p, it.key));
       if (to) {
         Object.assign(it, { at: to, inHand: to === 'hand' });
         continue;
       }
       g.items.splice(g.items.indexOf(it), 1);
       const { inHand, at: _, lit, ...rest } = it;
-      looseIn(currentRoom(g)).push({ ...rest, x: g.x, y: g.y });
+      layDown(currentRoom(g), rest, g.x, g.y);
       say(g, TEXT.log.drops(nameOf(it)), 'plain');
     }
   }
@@ -955,7 +956,7 @@ function fromBox(g, box, name, i) {
   if (!it) return;
   if (!canCarry(g, it.key)) {
     const other = g.edition === 'esoteric' ? held(g) : null;
-    if (!other || !placesFor(it.key).includes('hand') || wornOf(other.key)) return say(g, TEXT.log.handsFull, 'plain');
+    if (!other || !placesFor(it.key).includes('hand')) return say(g, TEXT.log.handsFull, 'plain');
     g.items.splice(g.items.indexOf(other), 1);
     const { inHand, at, lit, ...put } = other;
     items.splice(i, 1, put);
@@ -1109,7 +1110,7 @@ function cutRope(g, i, ev) {
   g.event = null;
   if (canCarry(g, 'rope')) gain(g, { key: 'rope', yards: half }, TEXT.log.cut);
   else {
-    looseIn(currentRoom(g)).push({ key: 'rope', yards: half, x: g.x, y: g.y });
+    layDown(currentRoom(g), { key: 'rope', yards: half }, g.x, g.y);
     say(g, TEXT.log.cut, 'plain');
   }
   endTurn(g, ev);
@@ -1142,6 +1143,7 @@ function jumpDown(g, ev, byRope = false) {
 
 function land(g) {
   const f = CONFIG.fall;
+  wearWorn(g, CONFIG.wears.landing, ['legs', 'feet']);
   // what you wear may soften it (nothing does now: the sneakers guard your feet, December 3)
   const soft = worn(g).reduce((m, w) => m * (w.falls ?? 1), 1);
   const r = float(g.fateRng);
@@ -1290,13 +1292,29 @@ function recover(g) {
 
 const sizeOf = (key) => CONFIG.carry.size[key] ?? 'medium';
 const wornOf = (key) => CONFIG.carry.wear[key] ?? null;
+// What kind of thing it is (CONFIG.items): 'weapon', 'clothing', 'armor', or null.
+const kindOf = (key) => CONFIG.items[key]?.kind ?? null;
+const isClothing = (key) => kindOf(key) === 'clothing';
+// Where on you a piece of clothing is worn: one thing to each place.
+const onOf = (key) => CONFIG.items[key]?.on ?? key;
 // Where a thing is; one without a place (made before December 1, or by a test) is kept.
 const atOf = (it) => it.at ?? (it.inHand ? 'hand' : 'kept');
-const worn = (g) => g.items.filter((it) => atOf(it) === 'worn').map((it) => wornOf(it.key) ?? {});
+// How many pockets a piece of clothing has: its own number, or its kind's (December 4:
+// "amount of pocket and pocket size may differ").
+const pocketsOf = (it) => it.pockets ?? wornOf(it.key)?.pockets ?? 0;
+// What a thing you wear gives: its kind's, with its own pockets; ruined, nothing at all.
+function givesOf(it) {
+  const base = wornOf(it.key);
+  if (!base || gone(it)) return {};
+  return { ...base, pockets: pocketsOf(it), pocketSize: it.pocketSize ?? 'plain' };
+}
+const worn = (g) => g.items.filter((it) => atOf(it) === 'worn').map(givesOf);
 
-// Where each kind of thing may go, in the order it goes there.
+// Where each kind of thing may go, in the order it goes there. Clothing goes on, if you have
+// nothing on there, or else is carried as anything else its size is (December 4: "clothing
+// worn [or not]").
 function placesFor(key) {
-  if (wornOf(key)) return ['worn'];
+  if (wornOf(key)) return ['worn', 'hand', 'pack'];
   const size = sizeOf(key);
   if (size === 'extra large') return [];
   if (size === 'tiny') return ['pocket', 'hand', 'pack'];
@@ -1305,31 +1323,43 @@ function placesFor(key) {
   return ['hand', 'pack'];
 }
 
-// How much each place holds, by what you wear.
+// How much each place holds, by what you wear. Your pockets: how many small things they hold
+// between them (`small`), and how many tiny ones the pockets too small for anything else hold
+// (`tiny`), by each pocket's size (CONFIG.carry.pocketHolds).
 function capacity(g) {
   const on = worn(g);
   const sum = (k) => on.reduce((n, w) => n + (w[k] ?? 0), 0);
+  const { pocketHolds, tinyInSmallPocket } = CONFIG.carry;
+  const pocket = { small: 0, tiny: 0 };
+  for (const w of on) {
+    const each = pocketHolds[w.pocketSize] ?? 1;
+    pocket.small += (w.pockets ?? 0) * each;
+    if (!each) pocket.tiny += (w.pockets ?? 0) * tinyInSmallPocket;
+  }
   return {
     hand: CONFIG.carry.hands,
-    pocket: sum('pockets'),
+    pocket,
     holster: on.some((w) => w.belt) ? sum('holsters') : 0,
     pack: sum('pack'),
-    worn: Infinity,
     kept: Infinity,
   };
 }
 
-// How much of a place these things take: one each, but tiny things in pockets go many to one.
-function taken(at, keys) {
-  if (at !== 'pocket') return keys.length;
+// Whether these things go together in a place that holds `cap`: one each, but in pockets tiny
+// things go many to the room of one small thing, and into pockets too small for anything else.
+function holds(cap, at, keys) {
+  if (at !== 'pocket') return keys.length <= cap[at];
   const tiny = keys.filter((k) => sizeOf(k) === 'tiny').length;
-  return keys.length - tiny + Math.ceil(tiny / CONFIG.carry.tinyPerPocket);
+  const small = keys.length - tiny;
+  return small <= cap.pocket.small && tiny <= cap.pocket.tiny + (cap.pocket.small - small) * CONFIG.carry.tinyPerPocket;
 }
 
-// Whether `key` fits in place `at` beside what is there now, `but` aside.
+// Whether `key` fits in place `at` beside what is there now, `but` aside. Worn: with nothing
+// else on in the same place (one shirt, one pair of pants).
 function fits(g, at, key, but = null) {
+  if (at === 'worn') return !g.items.some((it) => it !== but && atOf(it) === 'worn' && onOf(it.key) === onOf(key));
   const there = g.items.filter((it) => it !== but && atOf(it) === at).map((it) => it.key);
-  return taken(at, [...there, key]) <= capacity(g)[at];
+  return holds(capacity(g), at, [...there, key]);
 }
 
 // Where a thing would go if you took it now, or null: nowhere.
@@ -1339,8 +1369,9 @@ function placeFor(g, key) {
 }
 const canCarry = (g, key) => !!placeFor(g, key);
 const held = (g) => g.items.find((it) => atOf(it) === 'hand') ?? null;
-// Where what is in your hands could go out of them, `free` (a place it might leave) aside, or null.
-const putAwayTo = (g, it, free = null) => placesFor(it.key).find((at) => at !== 'hand' && fits(g, at, it.key, free)) ?? null;
+// Where what is in your hands could go out of them, `free` (a place it might leave) aside, or
+// null. Never onto you: clothing is put on by choosing to.
+const putAwayTo = (g, it, free = null) => placesFor(it.key).find((at) => at !== 'hand' && at !== 'worn' && fits(g, at, it.key, free)) ?? null;
 
 function toadGoesHome(g, room) {
   const t = room.toad;
@@ -1479,6 +1510,47 @@ function wound(g, room, toad, dmg, ev) {
 const looseIn = (room) => (room.loose ??= []);
 const looseAt = (room, x, y) => looseIn(room).find((it) => it.x === x && it.y === y) ?? null;
 
+// ---- what lies on the ground (December 4) ---------------------------------------------------
+// "clothing can be dropped on the ground, where it will form pile of clothing. clothes can be
+// dropped on top of clothes", "only clothing stacks when dropped thrown - other items get their
+// own squares". A thing put down, thrown, or fallen out of a pocket comes to lie where it lands
+// if nothing lies there, or, clothing, if only clothing does; else on the nearest open square
+// that will have it, going round the ground from there. Claude's: nearest is by steps over open
+// ground, the eight ways.
+const LIES_ON = new Set(['floor', 'grass', 'entrance', 'opendoor', 'rope']);
+function mayLie(room, key, x, y) {
+  const there = looseIn(room).filter((it) => it.x === x && it.y === y);
+  return !there.length || (isClothing(key) && there.every((it) => isClothing(it.key)));
+}
+function lieAt(room, key, x, y) {
+  if (mayLie(room, key, x, y)) return { x, y };
+  const { idx, size } = terrainGrid(room.t);
+  const seen = new Set([idx(x, y)]);
+  let ring = [{ x, y }];
+  while (ring.length) {
+    const next = [];
+    for (const c of ring) {
+      // the straight ways first, then the corners
+      for (const [dx, dy] of NEIGHBOURS) {
+        const [nx, ny] = [c.x + dx, c.y + dy];
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size || seen.has(idx(nx, ny))) continue;
+        seen.add(idx(nx, ny));
+        if (!LIES_ON.has(room.t[idx(nx, ny)])) continue;
+        if (mayLie(room, key, nx, ny)) return { x: nx, y: ny };
+        next.push({ x: nx, y: ny });
+      }
+    }
+    ring = next;
+  }
+  return { x, y }; // nowhere else: where it landed after all
+}
+// Lay it down at (x, y), or as near as it may lie: where it lies.
+function layDown(room, it, x, y) {
+  const at = lieAt(room, it.key, x, y);
+  looseIn(room).push({ ...it, x: at.x, y: at.y });
+  return at;
+}
+
 // ---- throwing (esoteric, November 28) -------------------------------------------------------
 // "there is a throw action in the abilities menu. you select an item to throw then where to
 // throw it. down the hole means it shows up there". Choosing an item to throw (from the
@@ -1549,11 +1621,12 @@ function throwAt(g, tx, ty, ev) {
   // a weapon may wear where it lands, more likely down a hole; it never goes (December 2:
   // "thrown weapons and items don't gone, just go to ruined or diminished")
   const was = it.ruin ?? 0;
-  const ruin = g.edition === 'esoteric' ? Math.min(RUIN.length - 1, was + wearing(g, it.key, line.down)) : was;
+  const ruin = g.edition === 'esoteric' ? Math.min(LAST, was + wearing(g, it.key, line.down)) : was;
   const landed = ruin ? { ...rest, ruin } : rest;
+  let lies = line.land;
   if (line.toad) {
     const t = line.toad;
-    looseIn(room).push({ ...landed, x: t.x, y: t.y });
+    lies = layDown(room, landed, t.x, t.y);
     const dmg = HOLDABLE.has(it.key) ? weaponDamage(g, it) : 0;
     wake(g, t);
     ev.push({ type: 'attack', by: 'player', x: t.x, y: t.y, hit: true, dmg });
@@ -1561,27 +1634,66 @@ function throwAt(g, tx, ty, ev) {
     if (dmg) wound(g, room, t, dmg, ev);
   } else if (line.down) {
     const b = holeBelow(g, room.hole);
-    if (b) looseIn(b.room).push({ ...landed, x: room.hole.below.x, y: room.hole.below.y });
+    if (b) layDown(b.room, landed, room.hole.below.x, room.hole.below.y);
     say(g, TEXT.log.throwsDown(name), 'plain');
   } else {
-    looseIn(room).push({ ...landed, x: line.land.x, y: line.land.y });
+    lies = layDown(room, landed, line.land.x, line.land.y);
     say(g, TEXT.log.throws(name), 'plain');
   }
   // what wore where you can see it is said; down the hole, you find out when you get there
-  if (ruin > was && !line.down) say(g, TEXT.log.wears(TEXT.thing[it.key], TEXT.ruin[RUIN[ruin]]), 'plain');
-  ev.push({ type: 'throw', x: line.land.x, y: line.land.y });
+  if (ruin > was && !line.down) sayWorn(g, landed);
+  ev.push({ type: 'throw', x: lies.x, y: lies.y });
   endTurn(g, ev);
 }
 
-// How a thing is: whole, then diminished, then ruined, where it stays (December 2: "go to
-// ruined or diminished"). An item's `ruin` is its place in this list; whole has none.
-const RUIN = ['', 'diminished', 'ruined'];
+// ---- condition (December 4) -----------------------------------------------------------------
+// "when you click on an item you'll see the details about and then what kind of condition it's
+// in. good, fair, poor, broken/ruined", "items become broken, clothes get ruined". A thing's
+// `ruin` is how many steps it has worn: none good, one fair, two poor, and at three (LAST) it is
+// broken, or ruined if it is clothing, where it stays (December 2: nothing is ever gone). It was
+// whole, diminished, ruined, said before the name, until then. What has a condition is what
+// wears: weapons, clothing and armor. Claude's reading: broken and ruined are said wherever the
+// thing is named with how it is (its brackets, the ground's readout); good, fair and poor only
+// on its page.
+const CONDITION = ['good', 'fair', 'poor'];
+const LAST = CONDITION.length;
+const hasCondition = (key) => !!kindOf(key);
+const gone = (it) => (it?.ruin ?? 0) >= LAST;
+const goneWord = (it) => (isClothing(it.key) ? TEXT.condition.ruined : TEXT.condition.broken);
+const conditionOf = (it) => (gone(it) ? goneWord(it) : TEXT.condition[CONDITION[it.ruin ?? 0]]);
+// broken or ruined, of a thing that is; else null
+const brokenWord = (it) => (hasCondition(it.key) && gone(it) ? goneWord(it) : null);
 
-// A thing's name, with how it is before it ("diminished dagger"), as a modifier comes before
-// a name in a readout ("toad can be preceded by an additional modifier, like wounded").
+// A thing's name: what kind of thing it is, plainly ("shirts will be shirts, pants will be
+// pants", December 4). How it is is not in its name.
 export function nameOf(it) {
-  const word = TEXT.ruin[RUIN[it?.ruin ?? 0]];
-  return word ? `${word} ${TEXT.thing[it.key]}` : TEXT.thing[it.key];
+  return TEXT.thing[it.key];
+}
+
+// The log's line for a thing that has just worn a step: the condition it is in now, or that it
+// is broken (ruined, of clothing).
+function sayWorn(g, it) {
+  const name = TEXT.thing[it.key];
+  say(g, gone(it) ? TEXT.log.breaks(name, goneWord(it)) : TEXT.log.wears(name, conditionOf(it)), 'plain');
+}
+
+// What you wear wears too (December 4: "clothes get ruined"). With the chance p, one thing
+// you have on (on one of `where`, if given) wears a step. It is said only when that ruins it,
+// and only if the action has room for the line: the rest you find on its page. Ruined, it
+// gives nothing, and what was in its pockets goes elsewhere or down at your feet. Its own
+// chances, so they change no other luck. Claude's rule.
+function wearWorn(g, p, where = null) {
+  if (g.edition !== 'esoteric') return;
+  const on = g.items.filter((it) => atOf(it) === 'worn' && !gone(it) && (!where || where.includes(onOf(it.key))));
+  if (!on.length) return;
+  g.wearRng ??= makeRng((g.seed ^ 0xc107) >>> 0);
+  if (float(g.wearRng) >= p) return;
+  const it = pick(g.wearRng, on);
+  it.ruin = (it.ruin ?? 0) + 1;
+  if (!gone(it)) return;
+  const line = TEXT.log.breaks(TEXT.thing[it.key], goneWord(it));
+  if (canSay(g, line)) say(g, line, 'plain');
+  resettle(g);
 }
 
 // How many steps a thrown thing wears, "according to some calculus" (December 2), Claude's:
@@ -1604,8 +1716,9 @@ function strength(g) {
 
 // What a weapon does in a blow, held or thrown: strength times its own number.
 function weaponDamage(g, weapon) {
-  const k = CONFIG.wears.damage[weapon.ruin ?? 0]; // less as it wears
-  let dmg = Math.max(1, Math.round(strength(g) * CONFIG.weaponDamagePerStr[weapon.key] * k));
+  // less as it wears; broken, no more than your bare hands
+  const per = gone(weapon) ? CONFIG.fistDamagePerStr : CONFIG.weaponDamagePerStr[weapon.key] * CONFIG.wears.damage[weapon.ruin ?? 0];
+  let dmg = Math.max(1, Math.round(strength(g) * per));
   if (weapon.enchanted) dmg += CONFIG.enchant.swordDamage * (weapon.strong ? 2 : 1);
   return dmg;
 }
@@ -2412,7 +2525,7 @@ function inspected(g, it) {
 }
 
 // Items that can be held: the weapons, and the torch (November 28), one at a time.
-const HOLDABLE = new Set(['sword', 'dagger', 'spear', 'torch']);
+const HOLDABLE = new Set(Object.keys(CONFIG.items).filter((key) => CONFIG.items[key].kind === 'weapon'));
 
 // Use the selected item. A weapon: in hand, or put away. Nothing else has a use yet.
 function use(g) {
@@ -2465,16 +2578,43 @@ function wield(g, it) {
   return line;
 }
 
-// Esoteric: put it down where you stand.
+// Esoteric: put it down where you stand, or as near as it may lie (layDown). What you wear
+// comes off and goes down too (December 4: "clothing can be dropped on the ground"), and what
+// was in its pockets goes where else it fits on you, or down as well.
 function drop(g, i, ev) {
   const it = g.items[i];
   if (!it) return;
   g.items.splice(i, 1);
   const { inHand, at, lit, ...rest } = it;
-  looseIn(currentRoom(g)).push({ ...rest, x: g.x, y: g.y });
+  layDown(currentRoom(g), rest, g.x, g.y);
   say(g, TEXT.log.drops(nameOf(it)), 'plain');
+  if (at === 'worn') resettle(g);
   g.event = null;
   endTurn(g, ev);
+}
+
+// Clothing on and off (December 4: "clothing worn [or not]"). Put on, it goes where it is
+// worn, and what you had on there comes off into the place this was (your hands). Taken off,
+// it goes into your hands, or a pack; with nowhere for it, it stays on. Either way what your
+// pockets no longer hold goes elsewhere or down at your feet. No turn, as equip takes none.
+// Claude's rules.
+const takeOffTo = (g, it) => placesFor(it.key).find((at) => at !== 'worn' && fits(g, at, it.key)) ?? null;
+function dress(g, it) {
+  if (!it || !isClothing(it.key)) return;
+  const name = nameOf(it);
+  if (atOf(it) === 'worn') {
+    const to = takeOffTo(g, it);
+    if (!to) return say(g, TEXT.log.handsFull, 'plain');
+    Object.assign(it, { at: to, inHand: to === 'hand' });
+    say(g, TEXT.log.takeOff(name), 'plain');
+  } else {
+    const from = atOf(it);
+    const on = g.items.find((o) => o !== it && atOf(o) === 'worn' && onOf(o.key) === onOf(it.key));
+    if (on) Object.assign(on, { at: from, inHand: from === 'hand' });
+    Object.assign(it, { at: 'worn', inHand: false });
+    say(g, TEXT.log.putOn(name), 'plain');
+  }
+  resettle(g);
 }
 
 // How an item is, beside it: in hand (or where else it is), enchanted, or nothing.
@@ -2527,23 +2667,35 @@ const MEMORY_FROM = { worms: () => TEXT.thing.worms, shirt: () => TEXT.thing.sta
 // Where a thing you carry is, in the inventory's words (December 1: "sneakers [worn]",
 // "[in holster]", "[held]", "[in pocket]", "this applies to all items and clothing"), or null.
 const placeWord = (it) => TEXT.menu.at[atOf(it)] ?? null;
+// What goes in a thing's brackets where it is listed: where it is, and broken or ruined if it
+// is (December 4: "dagger [in hand, broken]"), or null.
+const stateWords = (it) => [placeWord(it), brokenWord(it)].filter(Boolean).join(', ') || null;
 
 // What inspecting an item says, a paragraph a line. The locket (November 23): its engraving,
 // then the first time it opens and you find its key; afterwards what it holds, or that it is
 // empty.
-// How it is follows what it is (December 2: "the description will feature more info").
+// What condition it is in follows what it is, a line of its own (December 4: "you'll see the
+// details about and then what kind of condition it's in. good, fair, poor, broken/ruined"),
+// for what wears: weapons, clothing, armor.
 // The rope says its length ("x yards"), and a torch how far it has burned, after what it
 // is ("a stick bound with oily rags at the end [half-gone/almost used up]"), December 3.
 function described(it) {
-  const ruin = RUIN[it.ruin ?? 0];
-  if (it.key !== 'locket') return [whatItIs(it), ...(ruin ? [TEXT.slot[ruin]] : [])];
+  const how = hasCondition(it.key) ? [gone(it) ? goneWord(it) : TEXT.inCondition(conditionOf(it))] : [];
+  if (it.key !== 'locket') return [whatItIs(it), ...how];
   const l = TEXT.locket;
   if (!it.opened && it.holds?.key === 'key') return [l.engraved, l.opens];
   return [l.engraved, it.holds ? l.contains(nameOf(it.holds)) : l.empty];
 }
 
+// A shirt and a pair of pants are told apart by their pockets: how many, and their size when
+// it is not the plain one (December 4; his "3 pockets").
+const BY_POCKETS = new Set(['shirt', 'pants']);
 function whatItIs(it) {
   if (it.key === 'rope') return TEXT.slot.rope(yardsOf(it));
+  if (BY_POCKETS.has(it.key)) {
+    const size = TEXT.slot.pocketSize[it.pocketSize];
+    return pocketsOf(it) ? TEXT.slot.pockets(pocketsOf(it), size ? `${size} ` : '') : TEXT.slot.noPockets;
+  }
   const burn = it.key === 'torch' ? burnWord(it) : null;
   return burn ? `${TEXT.slot.torch}. ${burn}` : TEXT.slot[it.key];
 }
@@ -2603,8 +2755,20 @@ function thingAt(g, room, i, vis, shown, sensed) {
   // between you hides her ("mother is visible even with a pillar of cave wall blocking
   // vision", November 22).
   if (vis[i] && motherAt(room, x, y)) return { kind: 'mother' };
-  const item = looseAt(room, x, y);
-  if (item) return item.ruin ? { kind: 'item', key: item.key, ruin: item.ruin } : { kind: 'item', key: item.key };
+  // What lies there. `sort` is its kind, which the map draws it by (December 4: a weapon his
+  // up arrow, armor "[", clothing "c", a pile: `pile` is how many pieces).
+  const lying = looseIn(room).filter((it) => it.x === x && it.y === y);
+  if (lying.length) {
+    const [item] = lying;
+    const sort = kindOf(item.key);
+    return {
+      kind: 'item',
+      key: item.key,
+      ...(item.ruin && { ruin: item.ruin }),
+      ...(sort && { sort }),
+      ...(sort === 'clothing' && { pile: lying.length }),
+    };
+  }
   if (vis[i] ? corpseAt(room, x, y) : room.memCorpse[i]) return { kind: 'corpse' };
   return null;
 }
@@ -2718,7 +2882,13 @@ function observableEsoteric(g, room, i, thing) {
   if (thing?.kind === 'mother') {
     return one('mother', readout('readout.mother', [room.mother.met ? r.who.motherKnown : r.who.mother, r.doing.awake, ground]));
   }
-  if (thing?.kind === 'item') return one('item', readout(`readout.item.${thing.key}`, [nameOf(thing), ground]));
+  // clothing on the ground is a pile of clothing, one piece or many (December 4); anything
+  // else its name, broken before it if it is, as a modifier goes
+  if (thing?.kind === 'item' && thing.sort === 'clothing') return one('item', readout('readout.pile', [r.who.pile, ground]));
+  if (thing?.kind === 'item') {
+    const broken = brokenWord(thing);
+    return one('item', readout(`readout.item.${thing.key}`, [broken ? r.modified(broken, nameOf(thing)) : nameOf(thing), ground]));
+  }
   if (thing?.kind === 'corpse') return one('corpse', readout('readout.corpse', [TEXT.thing.corpse, ground]));
   if (thing?.kind === 'player') return { key: 'you', unit: null, list: sayings('you') };
   if (room.t[i] === 'statue') return one('statue', readout('readout.statue', [room.statue?.spoke ? r.who.statueKnown : r.who.statue]));
@@ -3117,10 +3287,10 @@ function eventOptions(g) {
     list.push(ropeWay(g) ? { label: TEXT.hole.climb, kind: 'action', run: 'climbHole' } : { label: TEXT.hole.jump, kind: 'action', run: 'jumpHole' });
   }
   if (e.id === 'throw') {
-    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'aim', arg: i }));
+    g.items.forEach((it, i) => atOf(it) !== 'worn' && list.push({ label: nameOf(it), kind: 'item', run: 'aim', arg: i, place: stateWords(it) }));
   }
   if (e.id === 'chest' || e.id === 'closet') {
-    currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i }));
+    currentRoom(g)[e.id].items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i, place: brokenWord(it) }));
     // and back the other way ("you should have the option to put items back in a closet/ chest
     // as well as take them", December 3), whenever you carry anything, what you wear too ("you
     // should be able to put items back whenever as long as you have items that can be put back")
@@ -3128,13 +3298,14 @@ function eventOptions(g) {
   }
   if (e.id === 'putBack') {
     // what you carry, what you wear too, to put in it
-    g.items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'intoBox', arg: i }));
+    g.items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'intoBox', arg: i, place: stateWords(it) }));
   }
   if (e.id === 'loot') {
-    (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'take', arg: i }));
+    (corpseHere(g)?.items ?? []).forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'take', arg: i, place: brokenWord(it) }));
   }
   if (e.id === 'inventory') {
-    g.items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'item', arg: i, place: placeWord(it) }));
+    // where each is, and broken or ruined if it is: "dagger [in hand, broken]" (December 4)
+    g.items.forEach((it, i) => list.push({ label: nameOf(it), kind: 'item', run: 'item', arg: i, place: stateWords(it) }));
   }
   if (e.id === 'item') {
     const it = g.items[e.item];
@@ -3150,14 +3321,19 @@ function eventOptions(g) {
       const inHands = g.edition === 'esoteric' ? atOf(it) === 'hand' : it.inHand;
       if (!inHands || g.edition !== 'esoteric' || putAwayTo(g, it)) list.push({ label: inHands ? TEXT.item.unequip : TEXT.item.equip, kind: 'action', run: 'equip' });
     }
-    // what you wear stays on, for now
+    // clothing goes on, and comes off where there is somewhere for it (December 4: "clothing
+    // worn [or not]")
+    if (g.edition === 'esoteric' && isClothing(it?.key)) {
+      const on = atOf(it) === 'worn';
+      if (!on || takeOffTo(g, it)) list.push({ label: on ? TEXT.item.takeOff : TEXT.item.putOn, kind: 'action', run: 'dress' });
+    }
     // a whole rope, with a blade to cut it ("you can use the dagger or sword to cut off a piece
     // of rope. then you can use it twice", December 3)
     if (g.edition === 'esoteric' && canCut(g, it)) list.push({ label: TEXT.item.cut, kind: 'action', run: 'cut' });
-    if (atOf(it) !== 'worn') {
-      list.push({ label: TEXT.item.throw, kind: 'action', run: 'throw' });
-      if (g.edition === 'esoteric') list.push({ label: TEXT.item.drop, kind: 'action', run: 'drop' });
-    }
+    // what you wear is not thrown, but is put down as anything is (December 4: "clothing can
+    // be dropped on the ground")
+    if (atOf(it) !== 'worn') list.push({ label: TEXT.item.throw, kind: 'action', run: 'throw' });
+    if (g.edition === 'esoteric' && it) list.push({ label: TEXT.item.drop, kind: 'action', run: 'drop' });
   }
   if (!e.over && e.id === 'bust') {
     // The bust's opening: what you carry, by name.
@@ -3397,6 +3573,14 @@ function eventChoose(g, i, ev) {
       useItem(g, it);
       e.passages = itemPassages(it, true, e.seen);
       e.now = e.passages.length;
+      break;
+    }
+    case 'dress': {
+      const it = g.items[e.item];
+      dress(g, it);
+      e.passages = itemPassages(it, true, e.seen);
+      e.now = e.passages.length;
+      e.cursor = 0;
       break;
     }
     case 'throw':

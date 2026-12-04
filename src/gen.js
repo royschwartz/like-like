@@ -446,10 +446,11 @@ function hangLantern(room, odds) {
 // sneakers"), a few of them in it in each game (fillCloset).
 export const TOP_FLOOR = {
   bed: { x: 1, y: 1, wake: { x: 1, y: 2 } },
-  chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
+  chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger in fair condition
   // `always` (December 3: "let's make sure there's a rope and that shirt in the closet"): his
   // stained shirt, touched (it holds a memory), and the rope; then none, one or two of `clothes`
-  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'pocketShirt', 'sneakers'], always: [{ key: 'stainedShirt', touched: true }, { key: 'rope' }] },
+  // (a shirt is there twice since December 4: with pockets or without, a shirt is a shirt)
+  closet: { x: 3, y: 1, clothes: ['shirt', 'belt', 'pants', 'shirt', 'sneakers'], always: [{ key: 'stainedShirt', touched: true }, { key: 'rope' }] },
   hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
   // two lanterns, one on either side of the room, in the middle of its left and right walls
   // (December 3: "for the starting chamber one torch on either side of the chamber"; until then
@@ -459,11 +460,28 @@ export const TOP_FLOOR = {
 
 // What the closet holds in a game: always his stained shirt, which is touched ("connected to
 // your past life and have a memory attached to it"), and the rope (December 3); then "0-2 items
-// of clothing, this is randomized", none twice. From its own rng, so it changes no other luck.
+// of clothing, this is randomized". Each is one of its kind's variations (December 4). From its
+// own rng, so it changes no other luck.
 export function fillCloset(closet, rng) {
   const { most } = CONFIG.wardrobe;
-  const clothes = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => ({ key }));
+  const clothes = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => variation(rng, key));
   closet.items = [...TOP_FLOOR.closet.always.map((it) => ({ ...it })), ...clothes];
+}
+
+// One of a generic thing's variations (December 4: "shirts will be shirts, pants will be pants,
+// though amount of pocket and pocket size may differ"): how many pockets it has, their size if
+// it is not the plain one, and the condition it comes in if it is not good (CONFIG.variety).
+export function variation(rng, key) {
+  const v = CONFIG.variety[key] ?? {};
+  const it = { key };
+  if (v.pockets) it.pockets = pick(rng, v.pockets);
+  if (it.pockets && v.pocketSize) {
+    const size = pick(rng, v.pocketSize);
+    if (size !== 'plain') it.pocketSize = size;
+  }
+  const ruin = pick(rng, CONFIG.variety.condition);
+  if (ruin) it.ruin = ruin;
+  return it;
 }
 
 // Put the chest and the closet of a room on these squares, `{ chest: { x, y }, closet: { x, y } }`:

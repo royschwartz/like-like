@@ -235,9 +235,9 @@ test('the squares beside listed things are gone; a memory keeps its square', () 
 test('the chest holds a dagger, a wooden spear and a torch, to take one at a time', () => {
   const g = risen();
   const turn = g.turn;
-  // the dagger is diminished (December 2: how it is, before its name)
+  // the dagger is in fair condition; that is on its page, not in its name (December 4)
   const dagger = nameOf({ key: 'dagger', ruin: 1 });
-  assert.equal(dagger, `${TEXT.ruin.diminished} ${TEXT.thing.dagger}`);
+  assert.equal(dagger, TEXT.thing.dagger);
   act(g, { type: 'travel', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
   for (let i = 0; i < 8 && g.going; i++) act(g, { type: 'continue' });
   const v = view(g);
@@ -341,13 +341,16 @@ test('the closet always holds his stained shirt and the rope, then none, one or 
     const clothes = items.slice(2);
     counts[clothes.length]++;
     assert.ok(clothes.every((it) => TOP_FLOOR.closet.clothes.includes(it.key)));
-    assert.equal(new Set(clothes.map((it) => it.key)).size, clothes.length);
+    // none twice, but a shirt, which may be there with pockets and without
+    const keys = clothes.map((it) => it.key);
+    assert.ok(new Set(keys).size === keys.length || keys.join() === 'shirt,shirt');
   }
   assert.ok(counts.every((n) => n > 70), `counts ${counts}`);
   const again = (seed) => newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
   assert.deepEqual(again(9), again(9), 'the same for a seed');
+  // "shirts will be shirts, pants will be pants" (December 4)
   assert.deepEqual(TOP_FLOOR.closet.clothes.map((key) => TEXT.thing[key]),
-    ['shirt', 'belt + holster', 'pants', TEXT.thing.pocketShirt, 'sneakers']);
+    ['shirt', 'belt + holster', 'pants', 'shirt', 'sneakers']);
   // taken from it: the shirt worn at once, the rope into your hands
   const g = risen();
   [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
@@ -358,7 +361,7 @@ test('the closet always holds his stained shirt and the rope, then none, one or 
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['rope', 'hand'], ['stainedShirt', 'worn']]);
 });
 
-test('clothes from the closet are worn at once, with your hands full, and stay on', () => {
+test('clothes from the closet are put on at once, with your hands full; worn, a thing is not thrown', () => {
   const g = risen();
   const room = currentRoom(g);
   room.closet.items = [{ key: 'pants', touched: true }, { key: 'belt' }];
@@ -373,11 +376,12 @@ test('clothes from the closet are worn at once, with your hands full, and stay o
   assert.equal(g.items[1].touched, true, 'touched, for the memory he will write');
   assert.deepEqual(labels(g), [TEXT.menu.putBack, TEXT.menu.back], 'the spear could go back in');
   act(g, { type: 'back' });
-  // worn, and no throwing or dropping it
+  // worn, and no throwing it; it can be put down (December 4), and with your hands full
+  // there is nowhere to take it off into
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
   assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.at.worn && l.bracket));
-  assert.ok(!labels(g).includes(TEXT.item.throw) && !labels(g).includes(TEXT.item.drop));
+  assert.deepEqual(labels(g), [TEXT.item.drop, TEXT.menu.back]);
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   act(g, { type: 'menu', id: 'act' });
@@ -994,7 +998,7 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
     assert.equal(landed.length, 1, `${seed}: never gone`);
     return { g, ruin: landed[0].ruin ?? 0 };
   };
-  const said = (g, key) => ['diminished', 'ruined'].some((w) => g.log.some((l) => l.text === TEXT.log.wears(TEXT.thing[key], TEXT.ruin[w])));
+  const said = (g, key) => g.log.some((l) => ['fair', 'poor'].some((w) => l.text === TEXT.log.wears(TEXT.thing[key], TEXT.condition[w])));
   const count = (key, down) => {
     let one = 0;
     let two = 0;
@@ -1015,21 +1019,28 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
   assert.ok(spearDown.worn > spear.worn + 0.1, `down a hole ${spearDown.worn}`);
   assert.ok(spearDown.two > 0 && spearDown.two < spearDown.worn / 2, `two steps, now and then ${spearDown.two}`);
   assert.equal(count('worms', false).worn, 0, 'not a weapon');
-  // ruined stays ruined
-  for (let seed = 1; seed <= 40; seed++) assert.equal(throwOnce(seed, 'spear', true, 2).ruin, 2);
-  // it does less as it wears; its name and its page say how it is
+  // broken stays broken, and the log says it is when you see it break
+  for (let seed = 1; seed <= 40; seed++) assert.equal(throwOnce(seed, 'spear', true, 3).ruin, 3);
+  const broke = Array.from({ length: 200 }, (_, k) => throwOnce(k + 1, 'spear', false, 2)).filter((r) => r.ruin === 3);
+  assert.ok(broke.length > 0);
+  assert.ok(broke.every((r) => r.g.log.some((l) => l.text === TEXT.log.breaks(TEXT.thing.spear, TEXT.condition.broken))));
+  // it does less as it wears, and broken no more than your bare hands
   const g = risen();
-  const blows = [0, 1, 2].map((ruin) => {
+  const blows = [0, 1, 2, 3].map((ruin) => {
     g.items = [{ key: 'spear', ruin, at: 'hand', inHand: true }];
     return playerDamage(g);
   });
-  assert.ok(blows[0] > blows[1] && blows[1] > blows[2], `${blows}`);
-  assert.equal(nameOf({ key: 'spear', ruin: 2 }), `${TEXT.ruin.ruined} ${TEXT.thing.spear}`);
+  assert.ok(blows.every((b, i) => !i || b <= blows[i - 1]) && blows[0] > blows[1] && blows[2] > blows[3], `${blows}`);
+  g.items = [];
+  assert.equal(blows[3], playerDamage(g), 'bare hands');
+  // its name never says how it is; its page does, after what it is
+  assert.equal(nameOf({ key: 'spear', ruin: 2 }), TEXT.thing.spear);
   assert.equal(nameOf({ key: 'spear' }), TEXT.thing.spear);
+  g.items = [{ key: 'spear', ruin: 2, at: 'hand', inHand: true }];
   act(g, { type: 'menu', id: 'inv' });
   choose(g, nameOf(g.items[0]));
   const lines = view(g).event.lines.map((l) => l.text);
-  assert.deepEqual(lines.slice(-2), [TEXT.slot.spear, TEXT.slot.ruined]);
+  assert.deepEqual(lines.slice(-2), [TEXT.slot.spear, TEXT.inCondition(TEXT.condition.poor)]);
 });
 
 test('jumping down the hole: a sprain or a broken bone, now and then; they slow you, carry on past death, and heal', () => {
@@ -1106,7 +1117,7 @@ test('a thing you walk into titles its page in lower case; the inventory says wh
   assert.equal(top().title, undefined, 'a submenu has its own title, as before');
   assert.deepEqual(view(g).event.options.filter((o) => o.kind === 'item').map((o) => [o.label, o.place]), [
     ['sneakers', 'worn'], ['pants', 'worn'], ['belt + holster', 'worn'],
-    [TEXT.thing.dagger, 'held'], [TEXT.thing.torch, 'in holster'], [TEXT.thing.key, 'in pocket'],
+    [TEXT.thing.dagger, 'in hand'], [TEXT.thing.torch, 'in holster'], [TEXT.thing.key, 'in pocket'],
   ]);
 });
 
@@ -1193,7 +1204,9 @@ test('a lit torch burns down: half-gone, almost used up, then out, and not lit a
     const lines = view(g).event.lines.map((l) => l.text);
     act(g, { type: 'back' });
     act(g, { type: 'back' });
-    return lines.at(-1);
+    // what it is, then the condition it is in
+    assert.equal(lines.at(-1), TEXT.inCondition(TEXT.condition.good));
+    return lines.at(-2);
   };
   const torch = g.items[0];
   assert.equal(page(), TEXT.slot.torch);
@@ -1229,9 +1242,9 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 0 });
   const lines = () => view(g).event.lines.map((l) => l.text);
-  const shirt = [TEXT.thing.stainedShirt, TEXT.menu.at.worn, TEXT.slot.stainedShirt];
+  const shirt = [TEXT.thing.stainedShirt, TEXT.menu.at.worn, TEXT.slot.stainedShirt, TEXT.inCondition(TEXT.condition.good)];
   assert.deepEqual(lines(), shirt);
-  assert.deepEqual(labels(g), [TEXT.detail.stains.ask, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.detail.stains.ask, TEXT.item.drop, TEXT.menu.back], 'the rope in your hands: nowhere to take it off into');
   assert.deepEqual(g.memories, []);
   // nothing opens a memory you do not have
   assert.deepEqual(act(g, { type: 'memory', id: 'shirt' }), []);
@@ -1240,7 +1253,7 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   assert.deepEqual(view(g).event.lines.at(-1).link, { memory: 'shirt', name: TEXT.gainMemoryWord });
   assert.ok(TEXT.gainMemory.includes(TEXT.gainMemoryWord));
   assert.deepEqual(g.memories, ['shirt']);
-  assert.deepEqual(labels(g), [TEXT.menu.back], 'looked at: the choice is gone while you are here');
+  assert.deepEqual(labels(g), [TEXT.item.drop, TEXT.menu.back], 'looked at: the choice is gone while you are here');
   // the underlined word: the memory's page, which notes what brought it, and back to the shirt
   act(g, { type: 'memory', id: 'shirt' });
   assert.equal(view(g).event.id, 'memory');
@@ -1274,10 +1287,10 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   // the generic shirts have no stains
   for (let k = 0; k < 3; k++) act(g, { type: 'back' });
   assert.equal(view(g).event, null);
-  g.items = [{ key: 'pocketShirt', at: 'worn', inHand: false }];
+  g.items = [{ key: 'shirt', pockets: 1, at: 'worn', inHand: false }];
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 0 });
-  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.item.takeOff, TEXT.item.drop, TEXT.menu.back]);
 });
 
 test('the top room’s tiles and walls vary by turning and flipping, never inverted, his pixels only, the same each time', async () => {

@@ -133,18 +133,24 @@ export const TEXT = {
   // (December 1: "we need to find something new for worn dagger - we could used diminished,
   // ruined / broken"), as "worn" now says what you wear: his first, diminished, which since
   // December 2 is how it is (`ruin`, below), so it is a dagger, diminished.
-  // HIS (December 2): how a thing is, before its name, as it wears: "thrown weapons and items
-  // don't gone, just go to ruined or diminished". Whole has no word.
-  ruin: { diminished: 'diminished', ruined: 'ruined' },
+  // HIS (December 4): what kind of condition a thing is in, on its page after what it is:
+  // "good, fair, poor, broken/ruined", "items become broken, clothes get ruined". Broken and
+  // ruined are also said in its brackets ("dagger [in hand, broken]") and before its name
+  // where it lies on the ground. It replaces diminished and ruined before a name (December 2).
+  condition: { good: 'good', fair: 'fair', poor: 'poor', broken: 'broken', ruined: 'ruined' },
+  // PLAIN, the stand-in for how its page says the first three, with his word "condition";
+  // broken and ruined are said alone.
+  inCondition: (how) => `${how} condition`,
   thing: {
     sword: 'sword', corpse: 'corpse', key: 'golden key', worms: '[worms]', locket: 'locket',
     dagger: 'dagger', spear: 'wooden spear', torch: 'torch',
     // HIS (November 28): "there will also be a rope in the hole"
     rope: 'rope',
     // HIS (December 1), the closet's clothes: "a shirt / belt + holster (...) / pants (with
-    // pockets) / shirt (with pockets) / sneakers". [...]: the shirt with pockets, his to name
-    // apart from the plain one.
-    shirt: 'shirt', belt: 'belt + holster', pants: 'pants', pocketShirt: '[shirt with pockets]', sneakers: 'sneakers',
+    // pockets) / shirt (with pockets) / sneakers". A shirt with pockets is a shirt too
+    // (December 4: "shirts will be shirts, pants will be pants, though amount of pocket and
+    // pocket size may differ").
+    shirt: 'shirt', belt: 'belt + holster', pants: 'pants', sneakers: 'sneakers',
     // HIS (December 3): the stained shirt, "a non-generic one", touched: it holds a memory.
     // He calls it "shirt" ("shirt - stained in several places. pocket over the heart").
     stainedShirt: 'shirt',
@@ -158,20 +164,22 @@ export const TEXT = {
   // follow from them" (design principle 18): a few plain words on what you would see, with
   // what it fits or holds, never what it does for you ("none of this is listed though").
   // CLAUDE'S, following his, stand-ins his to change ("variations you know", "of generic
-  // items"): the plain shirt, the shirt with pockets, the belt + holster, and what is added
-  // when a thing is diminished or ruined (December 2: "the description will feature more info").
+  // items"): the belt + holster, and a shirt's or a pair of pants' pockets when they are not
+  // his three (December 4: "amount of pocket and pocket size may differ"): how many, and their
+  // size when it is not the plain one. What condition a thing is in follows what it is
+  // (`condition`, above).
   slot: {
     sword: '[sword]',
     dagger: 'a nondescript short blade. fits a holster',
-    diminished: 'nicked and worn',
-    ruined: 'cracked, close to falling apart',
     spear: 'a shaft of pale wood, crudely sharpened. too long for a holster',
     torch: 'a stick bound with oily rags at the end',
     rope: (yards) => `${yards} yards`,
-    shirt: 'plain, worn soft',
-    belt: 'worn leather. holster at the hip',
-    pants: '3 pockets',
-    pocketShirt: 'faded. pocket at the chest',
+    belt: 'leather. holster at the hip',
+    // a shirt, or pants: his "3 pockets". {size} is nothing, or one of the two words under
+    // it and a space; with none, the line after.
+    pockets: (n, size) => `${n} ${size}${n === 1 ? 'pocket' : 'pockets'}`,
+    pocketSize: { small: 'small', large: 'large' },
+    noPockets: 'no pockets',
     stainedShirt: 'stained in several places. pocket over the heart',
     sneakers: 'thick soled',
     key: '[golden key, description]',
@@ -281,6 +289,9 @@ export const TEXT = {
       closet: 'closet',
       // HIS word (December 2): "there are also lanterns that are attached to walls".
       lantern: 'lantern',
+      // HIS words (December 4): "clothing can be dropped on the ground, where it will form
+      // pile of clothing". Clothing lying on a square, one piece or many.
+      pile: 'pile of clothing',
     },
     // HIS (December 1). A thing you walk into titles its page with its name, underlined, in
     // lower case but for a proper name (December 3: "all the capitalized stuff like this should
@@ -581,9 +592,11 @@ export const TEXT = {
 
   // What you can do with an item, on its page (esoteric). HIS: equip and throw, from "inspect
   // / equip / throw / do other things to the item"; inspect is TEXT.context.inspect.
-  // PLAIN: unequip, the way back from equip; drop, putting it down where you stand.
+  // PLAIN: unequip, the way back from equip; drop, putting it down where you stand; put on
+  // and take off, for clothing (December 4: "clothing worn [or not]").
   item: {
     equip: 'equip', unequip: 'unequip', throw: 'throw', drop: 'drop',
+    putOn: 'put on', takeOff: 'take off',
     // HIS words (December 3): "you can use the dagger or sword to cut off a piece of rope", on the
     // rope's page while you carry a dagger or the sword
     cut: 'cut off a piece of rope',
@@ -635,8 +648,10 @@ export const TEXT = {
     // it on its page, which the screen puts in brackets: "sneakers [wearing]" ("actually it
     // should be worn not wearing"), "[in holster]",
     // "[held]", "[in pocket]", "etc this applies to all items and clothing". In your hands,
-    // whatever its size, is "held". PLAIN: "in pack", after his, for a pack.
-    at: { hand: 'held', worn: 'worn', pocket: 'in pocket', holster: 'in holster', pack: 'in pack' },
+    // whatever its size, is "in hand" (December 4: "items may be [in hand] or not , clothing
+    // worn [or not]", "dagger [in hand, broken]"; it was "held"). PLAIN: "in pack", after his,
+    // for a pack.
+    at: { hand: 'in hand', worn: 'worn', pocket: 'in pocket', holster: 'in holster', pack: 'in pack' },
     nothing: 'nothing',
     lookDark: 'dark',
     lookPaper: 'paper',
@@ -708,8 +723,11 @@ export const TEXT = {
     spent: '[you are too worn out to move it]',
     putIn: (name, box) => `[you put the ${name} in the ${box}]`,
     // [...]. A thrown weapon worn a step (December 2: "thrown weapons and items don't gone,
-    // just go to ruined or diminished"), his to write: its name, and how it is now.
-    wears: (name, how) => `[the ${name} is ${how}]`,
+    // just go to ruined or diminished"), his to write: its name, and the condition it is in
+    // now, fair or poor; and a thing become broken, or clothing ruined (December 4: "items
+    // become broken, clothes get ruined"): its name, and broken or ruined.
+    wears: (name, how) => `[the ${name} is in ${how} condition]`,
+    breaks: (name, how) => `[the ${name} is ${how}]`,
     // [...]. A lit torch burned to its end (December 3), his to write.
     torchOut: '[the torch burns out]',
     // PLAIN. Putting a thing down where you stand.
@@ -723,6 +741,9 @@ export const TEXT = {
     restStopped: 'you stop resting',
     inHand: (name) => `${name}, in hand`,
     putAway: (name) => `${name}, put away`,
+    // PLAIN, after those two: clothing put on, and taken off (December 4).
+    putOn: (name) => `${name}, put on`,
+    takeOff: (name) => `${name}, taken off`,
     // PLAIN. Throwing an item, and picking one up off the floor (esoteric).
     throws: (name) => `you throw the ${name}`,
     thrownHits: (name, n) => (n ? `the ${name} hits the toad for ${n} damage` : `the ${name} hits the toad`),

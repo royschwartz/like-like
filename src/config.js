@@ -126,25 +126,64 @@ export const CONFIG = {
       worms: 'small',
       dagger: 'medium', torch: 'medium', sword: 'medium',
       spear: 'large', rope: 'large',
+      // clothing you are not wearing (December 4: "clothing worn [or not]"): in your hands
+      shirt: 'large', pants: 'large', sneakers: 'large', belt: 'large', stainedShirt: 'large',
     },
     hands: 1,
     tinyPerPocket: 6, // "many tiny"
+    // Pockets come in sizes (December 4: "amount of pocket and pocket size may differ"). How
+    // many small things a pocket of each size holds, tiny ones `tinyPerPocket` to each small;
+    // a small pocket holds no small thing, only `tinyInSmallPocket` tiny ones. Claude's.
+    pocketHolds: { small: 0, plain: 1, large: 2 },
+    tinyInSmallPocket: 3,
     notInPockets: [], // small things too big for a pocket ("certain small objects"): none yet
     // What each thing you wear gives, by its key: { pockets: n, belt: true, holsters: n, pack: n,
-    // falls: x }. Taken, it is worn at once, and stays on. His clothes (December 1): "a shirt /
+    // falls: x }. Taken, it is put on at once if you have nothing on there, and comes off again
+    // (December 4). His clothes (December 1): "a shirt /
     // belt + holster (...) / pants (with pockets) / shirt (with pockets) / sneakers". How many
     // pockets the shirt has is Claude's; the pants have three (December 3: "pants - 3 pockets").
     // The sneakers (December 3): "sneakers don't help you with jumps but protect from foot
     // injuries" (`feet`, below). `falls`, on a thing you wear, would make a bad landing that
     // many times as likely; nothing has it now.
+    // One shirt may have pockets and another none, in its own size (`pockets`, `pocketSize` on
+    // the thing itself, December 4); these are what a thing has when it says nothing.
     wear: {
       shirt: {},
       belt: { belt: true, holsters: 1 },
       pants: { pockets: 3 },
-      pocketShirt: { pockets: 1 },
       stainedShirt: { pockets: 1 }, // his: "pocket over the heart"
       sneakers: { feet: true },
     },
+  },
+  // What kind of thing each is (December 4). "in terms of items we want to distinguish between
+  // generic items and non generic": `generic` is one of many, which comes in variations and
+  // which Claude may describe (design principle 18); without it, it is the only one, and its
+  // words are his. `kind` says how it is drawn on the ground and how it ends: a weapon ("torch
+  // counts as weapon") is his up arrow and becomes broken; clothing is a pile, c, and gets
+  // ruined; armor, [, of which there is none yet. `on`: where clothing is worn, one thing to
+  // each place (Claude's rule: "clothing worn [or not]").
+  items: {
+    sword: { kind: 'weapon', generic: true },
+    dagger: { kind: 'weapon', generic: true },
+    spear: { kind: 'weapon', generic: true },
+    torch: { kind: 'weapon', generic: true },
+    rope: { generic: true },
+    worms: { generic: true },
+    key: {},
+    locket: {},
+    shirt: { kind: 'clothing', on: 'body', generic: true },
+    pants: { kind: 'clothing', on: 'legs', generic: true },
+    sneakers: { kind: 'clothing', on: 'feet', generic: true },
+    belt: { kind: 'clothing', on: 'waist', generic: true },
+    stainedShirt: { kind: 'clothing', on: 'body' },
+  },
+  // How a generic thing varies, each as likely as it is often listed (December 4: "shirts will
+  // be shirts, pants will be pants, though amount of pocket and pocket size may differ"), and
+  // the condition it comes in: 0 good, 1 fair, 2 poor. Claude's numbers.
+  variety: {
+    shirt: { pockets: [0, 0, 1, 1, 2], pocketSize: ['plain', 'plain', 'small'] },
+    pants: { pockets: [2, 3, 3, 4], pocketSize: ['plain', 'plain', 'small', 'large'] },
+    condition: [0, 0, 0, 1, 1, 2],
   },
   // The closet's clothes (December 1): "For now the closet should contain 0-2 items of clothing,
   // this is randomized", and "there's a chance that one of these items will be touched, meaning
@@ -163,12 +202,17 @@ export const CONFIG = {
   // Throwing a weapon can wear it, and nothing thrown is ever gone (December 2: "thrown weapons
   // and items don't gone, just go to ruined or diminished - according to some calculus"; until
   // then it could break and be gone, December 1: "throwing a weapon can break it depending on
-  // the kind of weapon. throwing down a hole can break it even more"). A thing is whole, then
-  // diminished, then ruined, and stays ruined. The calculus, Claude's: a throw wears it a step
-  // with the chance for its kind (`thrown`; a thing not listed, never), `downHole` times as
-  // likely down a hole; `hard` of those times, two steps. A weapon's blows are `damage` times
-  // what they are whole, by how it is: whole, diminished, ruined.
-  wears: { thrown: { sword: 0.1, dagger: 0.15, spear: 0.25, torch: 0.3 }, downHole: 2, hard: 0.25, damage: [1, 0.75, 0.5] },
+  // the kind of weapon. throwing down a hole can break it even more"). Since December 4 a thing
+  // is in good, fair or poor condition and then broken, or ruined if it is clothing ("good,
+  // fair, poor, broken/ruined", "items become broken, clothes get ruined"), and stays so. The
+  // calculus, Claude's: a throw wears it a step with the chance for its kind (`thrown`; a thing
+  // not listed, never), `downHole` times as likely down a hole; `hard` of those times, two
+  // steps. A weapon's blows are `damage` times what they are in good condition, by how it is:
+  // good, fair, poor; broken, it does no more than your bare hands. What you wear wears too: a
+  // blow that lands on you wears one thing you have on a step with the chance `struck`, and a
+  // jump down a hole what is on your legs or feet with the chance `landing`. Ruined, clothing
+  // gives nothing: its pockets hold nothing, a holster nothing, sneakers guard no feet.
+  wears: { thrown: { sword: 0.1, dagger: 0.15, spear: 0.25, torch: 0.3 }, downHole: 2, hard: 0.25, damage: [1, 0.8, 0.6], struck: 0.2, landing: 0.25 },
 
   // Jumping down a hole (December 1: "jumping down holes can lead you to sprains or breaking
   // bones (afflictions)"): the chance you break a bone, and otherwise the chance of a sprain.
