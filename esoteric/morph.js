@@ -346,6 +346,6 @@ function show(host) {
 }
 
 if (typeof document !== 'undefined') {
-  const host = document.getElementById('btn-memories');
+  const host = document.getElementById('waves');
   if (host) show(host);
 }

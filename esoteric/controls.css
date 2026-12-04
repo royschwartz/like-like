@@ -68,23 +68,28 @@
   outline: 1px solid currentColor;
 }
 
-/* The stat row (December 3): the stats, which open the psyche, all of them one button ("clicking
-   on any of the stats brings you to psyche or that entire bar"); then his book, which opens
-   the memories; then the word menu, which opens the options. All of them evenly apart, from
-   one side to the other ("keep it all even"): the stats' button takes a column of the row for
-   each stat on it (a subgrid), so a press between two stats is a press on it. Since "remove str,
-   you can keep love (but the stats can come in and out)" those are love and hp. Since December
-   4 the word menu is gone from it ("get rid of menu"): the stats and the memories' sign, three
-   columns. render.js sets --bar-columns: the stats and one. */
+/* The main game's three rows under the room, in three columns (December 4: "when looking at
+   the screenshot of the game I see clearly 3 columns"): the stat row, then two rows of
+   abilities. The third column is as wide as the sign at the end of the stat row (morph.js, and
+   the waves after it, say how wide as --morph-w); the first two share the rest evenly. A word
+   in either of the first two starts at its column's left edge, in every row. */
+#bar,
+#bar ~ #controls {
+  --third: var(--morph-w, calc(var(--text-size) * 2.4));
+  --columns: minmax(0, 1fr) minmax(0, 1fr) var(--third);
+}
+/* The stat row is one button, the way to the psyche, from one side of the screen to the other
+   ("clicking on this entire bar will lead you to psyche"): a press anywhere on it, between the
+   stats and on the sign too, opens the psyche, and pressed, all of it turns. The stats in the
+   first two columns ("remove str, you can keep love (but the stats can come in and out)":
+   love and hp; render.js gives each a column of its own if more come in), the sign in the
+   third. */
 #bar {
   grid-area: 3 / 1;
   align-self: end;
-  display: grid;
-  grid-template-columns: repeat(var(--bar-columns, 4), auto);
-  justify-content: space-between;
+  display: flex;
   height: var(--control-height);
   width: 100%;
-  padding-inline: var(--control-side);
   background: var(--slab);
   font-size: var(--text-size);
 }
@@ -95,23 +100,22 @@
   box-shadow: none;
 }
 #bar > #stats {
-  grid-column: 1 / -2;
+  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: subgrid;
-  gap: normal;
+  grid-template-columns: var(--stat-tracks, minmax(0, 1fr) minmax(0, 1fr)) var(--third);
   align-items: center;
   justify-items: start;
-  position: relative;
-  padding: 0;
+  height: 100%;
+  padding: 0 var(--control-side);
 }
 #bar > #stats > [hidden] { display: none; }
-#btn-memories {
-  padding-inline: calc(var(--u) * .5);
-  margin-right: calc(var(--u) * -.5);
-}
-@supports not (grid-template-columns: subgrid) {
-  #bar { display: flex; gap: calc(var(--text-size) * 1.6); }
-  #bar > #stats { flex: 1 1 auto; display: flex; justify-content: space-between; }
+#bar > #stats > .stat { white-space: nowrap; }
+#waves {
+  grid-column: -2 / -1;
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 /* The studies' pages keep the stat row as the game had it until December 3: one button, the
    way to the psyche, ending in his claw (traced from his drawing in esoteric/icons.js). */
@@ -213,11 +217,11 @@
   mask: var(--icon-book) center / contain no-repeat;
   image-rendering: pixelated;
 }
-/* Since December 4 the game shows a sign there instead, always changing ("instead of memory
-   I want a simple that is randomly morphing and changing"): esoteric/morph.js draws it, one
-   bit, and sizes it in whole screen pixels. The book is still on the studies' pages. */
-#btn-memories[data-morph]::before { content: none; }
-#btn-memories > canvas {
+/* Since December 4 the game shows a sign at the end of the stat row instead, always changing
+   ("instead of memory I want a simple that is randomly morphing and changing"):
+   esoteric/morph.js draws it, one bit, and sizes it in whole screen pixels. The book is still
+   on the studies' pages. */
+#waves > canvas {
   flex: none;
   display: block;
   image-rendering: pixelated;
@@ -264,20 +268,15 @@
   gap: var(--apart);
 }
 #choices .btn { flex: none; }
-/* What you can do where you stand, at the start of wait's line when it fits there (December
-   3; render.js puts it there): from the left, as far from the next as on the line below. */
-#buttons > #btn-sense,
+/* The studies' pages, with what you can do where you stand on wait's line: from the left, as
+   far from the next as on the line below. */
 #buttons > #btn-context,
 #buttons > #btn-secondary {
   flex: none;
   margin-right: calc(var(--apart) - 2 * var(--u));
 }
-#buttons > #btn-sense + #btn-wait,
 #buttons > #btn-context + #btn-wait,
 #buttons > #btn-secondary + #btn-wait { margin-left: auto; }
-/* Sense, always there, first on wait's line (December 3: "I want to have a sense ability"),
-   its word starting where the words on the line below start. */
-#btn-sense { justify-content: flex-start; }
 #choices [hidden] { display: none; }
 #controls[data-menu] #choices { display: none; }
 /* Two actions, wait and the star too long for the row ("inspect", "dig for worms"): their
@@ -293,11 +292,10 @@
   flex: 1 1 auto;
   justify-content: flex-start;
 }
-/* The star, bigger than the words (December 3: "the * should be bigger and lined up and centered
-   vertically"): its box as wide as the memories' sign's above it (the word menu's until
-   December 4), and in line with it, so the star is under the middle of the sign (the face is
-   monospaced, each letter .6 of its size across); render.js sets its ink level with the middle
-   of wait's small letters. */
+/* The studies' pages: the star, bigger than the words (December 3: "the * should be bigger and
+   lined up and centered vertically"), its box as wide as the sign at the end of the stat row,
+   and render.js sets its ink level with the middle of wait's small letters. (The main game's
+   is ". . ." in the words' type since December 4, below.) */
 #btn-act {
   --act-size: 1.7;
   flex: 0 0 var(--star-w);
@@ -339,6 +337,82 @@
 }
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
+
+/* The main game's two rows of abilities, in the stat row's three columns (December 4: "the
+   bottom two rows will house abilities"): sense, wait and ". . ." (the list of them, "replace
+   the star with . . ."); then what you can do where you stand, and the square, the way to the
+   options ("the bottom right will have a square button, which brings you to the option
+   screen"). Nothing moves from one row to the other, and a place with nothing in it stays
+   empty. Each word starts at its column's left edge, as the stats above do (its padding, for
+   the pressed look, out to the left of it); a word too long for its column runs on into the
+   next when that is empty, or is set smaller to fit (render.js). ". . ." and the square are in
+   the middle of the third column, under the middle of the sign. */
+#bar ~ #controls > :is(#buttons, #choices) {
+  display: grid;
+  grid-template-columns: var(--columns);
+  grid-template-rows: minmax(var(--control-height), auto);
+  gap: 0;
+  align-items: stretch;
+  justify-items: start;
+}
+/* a menu over them (a corpse's) takes their place, as before, in the same columns: eat and
+   take items where the abilities start, back in the middle of the third */
+#bar ~ #controls[data-menu] > :is(#buttons, #choices) { display: none; }
+#bar ~ #controls[data-menu="corpse"] > #options {
+  grid-template-columns: var(--columns);
+  gap: 0;
+}
+#bar ~ #controls[data-menu="corpse"] > #options > .opt {
+  width: max-content;
+  justify-self: start;
+  margin-left: calc(var(--u) * -1);
+  padding-inline: var(--u);
+}
+#bar ~ #controls[data-menu="corpse"] > #options > .opt[data-kind="back"] {
+  grid-column: 3;
+  justify-self: center;
+  margin-left: 0;
+}
+#bar ~ #controls > :is(#buttons, #choices) > .btn {
+  grid-row: 1;
+  justify-self: start;
+  align-self: stretch;
+  flex: none;
+  width: max-content;
+  height: auto;
+  margin: 0 0 0 calc(var(--u) * -1);
+  padding: 0 var(--u);
+  justify-content: flex-start;
+  transform: none;
+}
+#bar ~ #controls #btn-sense,
+#bar ~ #controls #btn-context { grid-column: 1; }
+#bar ~ #controls #btn-wait,
+#bar ~ #controls #btn-secondary { grid-column: 2; }
+#bar ~ #controls > :is(#buttons, #choices) > :is(#btn-act, #btn-options, #btn-use) {
+  grid-column: 3;
+  justify-self: center;
+  margin: 0;
+  justify-content: center;
+}
+#bar ~ #controls > #buttons > #btn-act {
+  font-size: var(--text-size);
+  line-height: 1.1;
+}
+/* The square: his square that means more (esoteric/more.js), one version of it for the game,
+   a little taller than a capital, at whole screen pixels (render.js makes the picture and says
+   how big). It is the button's only mark; its name is "options". */
+#bar ~ #controls > #choices > #btn-options { font-size: var(--text-size); }
+#btn-options::before {
+  content: "";
+  flex: none;
+  width: var(--square-size, 1em);
+  height: var(--square-size, 1em);
+  background: currentColor;
+  -webkit-mask: var(--square) center / 100% 100% no-repeat;
+  mask: var(--square) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
 
 /* Each ability in a colour of its own, wherever it is named as a choice: on these lines and
    in the star's list (December 4: "different abilities should have different colors. use
@@ -472,9 +546,41 @@
    the end of its text, and of any list of things under it, and the bottom of the screen.
    The pages have no menu dots (decision 304). Text too long for the screen scrolls above
    them, as before. */
-#screen[data-streaming] :is(#event-links, #event-items, #options, .brightness) { visibility: hidden; }
+#screen[data-streaming] :is(#event-links, #event-items, .part-links, #options, .brightness) { visibility: hidden; }
 #event-lines { flex: 0 1 auto; }
 #btn-event-sys { display: none; }
+/* A part of a page with its own choices under it (the psyche: its stats and more, then
+   memories, the latest of them and more; December 4). Each sits close under its passage, as
+   one more line of it, at the text's margin; the next part is a paragraph's gap below. A row
+   is still tall enough for a thumb: what it has over a line of text overhangs above and
+   below. */
+#event {
+  --part-row: calc(var(--u) * 9);
+  --part-over: max(0px, calc((var(--part-row) - 1.42em) / 2));
+}
+#event .part-links {
+  display: flex;
+  flex-direction: column;
+  margin-top: calc(var(--ev-inner) - var(--part-over));
+}
+#event .part-links + .passage { margin-top: calc(var(--ev-gap) - var(--part-over)); }
+#event .part-links .link {
+  height: var(--part-row);
+  padding: 0;
+  line-height: 1.42;
+}
+#screen #event .part-links .link[data-kind="item"]::before { content: none; }
+#event .part-links .link[data-more]::after {
+  content: "";
+  flex: none;
+  width: .75em;
+  height: .75em;
+  margin-left: .45em;
+  background: currentColor;
+  -webkit-mask: var(--more) center / 100% 100% no-repeat;
+  mask: var(--more) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
 /* Things listed under the text (items, memories) are not choices: no arrow, at the text's
    margin, close under it as one more paragraph (decision 305). */
 #event-items {
@@ -572,7 +678,7 @@
    psyche, the abilities, the memories, an item's page, and the corpse's take items, whose
    "corpse" is in the corpse's red. Events are not submenus and have none. */
 #event:is([data-id="inventory"], [data-id="psyche"], [data-id="abilities"], [data-id="memories"],
-  [data-id="item"], [data-id="loot"], [data-id="imbue"], [data-id="options"], [data-id="locketPlace"]) .passage:first-child {
+  [data-id="item"], [data-id="loot"], [data-id="imbue"], [data-id="options"], [data-id="locketPlace"], [data-id="stats"]) .passage:first-child {
   text-decoration: underline;
   text-decoration-thickness: .09em;
   text-underline-offset: .22em;

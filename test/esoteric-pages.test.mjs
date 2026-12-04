@@ -16,6 +16,13 @@ const armed = (g) => {
 const menu = (g, id) => act(g, { type: 'menu', id });
 const back = (g) => act(g, { type: 'back' });
 const lines = (g) => view(g).event.lines.map((line) => line.text);
+const labels = (g) => view(g).event.options.map((o) => o.label);
+const chooseLabel = (g, label, nth = 0) => act(g, { type: 'choose', index: labels(g).map((l, i) => (l === label ? i : -1)).filter((i) => i >= 0)[nth] });
+// The memories' page, as it is reached now: the psyche, then its second more (December 4).
+const memoriesPage = (g) => {
+  menu(g, 'psy');
+  chooseLabel(g, TEXT.menu.more, 1);
+};
 
 test('the esoteric psyche page shows the same masked or perceived stats as the player sees', () => {
   const g = start();
@@ -26,20 +33,29 @@ test('the esoteric psyche page shows the same masked or perceived stats as the p
     const { turn, stats, log } = view(g);
     assert.deepEqual(menu(g, 'psy'), [{ type: 'event', id: 'psyche' }]);
     const wanted = (stat) => sensed ? g[stat] : TEXT.stat.unknown;
+    // the stats on the stat row, then memories (December 4: "psyche, which has stats but also
+    // a memories at the bottom")
     assert.deepEqual(lines(g), [
       'psyche',
+      `${TEXT.stat.love} ${wanted('love')}`,
+      `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
+      TEXT.button.memories,
+    ]);
+    // "stats and memories have >more option each", and back to the game
+    assert.deepEqual(labels(g), [TEXT.menu.more, TEXT.menu.more, TEXT.menu.back]);
+    assert.equal(view(g).event.out, false);
+    // all of them, on the stats' page
+    chooseLabel(g, TEXT.menu.more);
+    assert.equal(g.event.id, 'stats');
+    assert.deepEqual(lines(g), [
+      TEXT.button.stats,
       `${TEXT.stat.str} ${wanted('str')}`,
       `${TEXT.stat.will} ${wanted('will')}`,
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
     ]);
-    // the stats, and the way to the menu ("menu should be accessible from each of the submenus
-    // inventory psyche and memories", December 4): the inventory, the memories and the options
-    // are the menu's ("yeah take them off all the sub pages", December 3). And return next to
-    // it ("return brings you back to the game"); a press anywhere else is return too
-    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.button.sys, TEXT.menu.return]);
-    assert.equal(view(g).event.away, true);
-    assert.equal(view(g).event.out, false);
+    back(g);
+    assert.equal(g.event.id, 'psyche');
     act(g, { type: 'wait' });
     back(g);
     assert.equal(g.turn, turn);
@@ -47,6 +63,143 @@ test('the esoteric psyche page shows the same masked or perceived stats as the p
     assert.equal(g.menu, null);
     assert.deepEqual(view(g).log, log);
   }
+});
+
+// December 4: "clicking on this entire bar will lead you to psyche, which has stats but also a
+// memories at the bottom", "stats and memories have >more option each"; ">back is used , which
+// brings you to the screen you were previously on or to the main game screen".
+test('the psyche: its stats and more, memories, the latest three and more, then back; each more and its way back', () => {
+  const g = start();
+  const turn = g.turn;
+  const parts = () => view(g).event.options.map((o) => [o.label, o.kind, o.part ?? null]);
+  // with no memories: the heading, and nothing under it but its more
+  menu(g, 'psy');
+  assert.equal(TEXT.button.stats, 'stats');
+  assert.deepEqual(parts(), [[TEXT.menu.more, 'action', 1], [TEXT.menu.more, 'action', 2], [TEXT.menu.back, 'back', null]]);
+  assert.equal(view(g).event.lines[3].heading, true, 'memories is a heading');
+  assert.equal(view(g).event.lines[3].passage, 2, 'the part its choices go under');
+  // what ails you goes under the stats, on both pages
+  g.afflictions = [{ id: 'sprain', part: 'ankle' }];
+  back(g);
+  menu(g, 'psy');
+  assert.ok(lines(g).includes(TEXT.affliction.sprain));
+  chooseLabel(g, TEXT.menu.more);
+  assert.ok(lines(g).includes(TEXT.affliction.sprain));
+  assert.equal(view(g).event.out, true, 'the stats’ page: only back, so none shown; a press takes it');
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(g.event.id, 'psyche');
+  g.afflictions = [];
+  // the memories' page, empty: its title, and back to the psyche
+  chooseLabel(g, TEXT.menu.more, 1);
+  assert.equal(g.event.id, 'memories');
+  assert.deepEqual(lines(g), [TEXT.button.memories]);
+  assert.equal(view(g).event.out, true);
+  back(g);
+  assert.equal(g.event.id, 'psyche');
+  assert.equal(g.event.cursor, 1, 'on the more it left by');
+  back(g);
+  assert.equal(g.event, null);
+  // with four memories: the latest three, in the order the memories' page has them
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  menu(g, 'psy');
+  const ids = view(g).event.options;
+  assert.deepEqual(parts().map(([, kind, part]) => [kind, part]), [['action', 1], ['item', 2], ['item', 2], ['item', 2], ['action', 2], ['back', null]]);
+  assert.ok(ids.slice(1, 4).every((o) => o.more), 'each with the square that means more');
+  // one from the short list: its page, and back to the psyche
+  act(g, { type: 'choose', index: 1 });
+  assert.equal(g.event.id, 'memory');
+  assert.equal(g.event.memory, 'shirt');
+  back(g);
+  assert.equal(g.event.id, 'psyche');
+  // the arrow keys walk them top to bottom
+  g.event.cursor = 0;
+  const walked = [];
+  for (let k = 0; k < 6; k++) {
+    walked.push(g.event.cursor);
+    act(g, { type: 'move', dir: 's' });
+  }
+  assert.deepEqual(walked, [0, 1, 2, 3, 4, 5]);
+  // the memories' page lists all four; one from it goes back to it, and it to the psyche
+  chooseLabel(g, TEXT.menu.more, 1);
+  assert.equal(g.event.id, 'memories');
+  assert.equal(labels(g).length, 5);
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(g.event.memory, 'worms');
+  back(g);
+  assert.equal(g.event.id, 'memories');
+  back(g);
+  assert.equal(g.event.id, 'psyche');
+  back(g);
+  assert.equal(g.event, null);
+  assert.equal(g.turn, turn, 'no turn');
+});
+
+test('the options: from the square, the only options screen; return to the game, and the square again closes it', () => {
+  const g = start();
+  const turn = g.turn;
+  assert.deepEqual(menu(g, 'options'), [{ type: 'event', id: 'options' }]);
+  assert.deepEqual(lines(g), [TEXT.button.options]);
+  assert.deepEqual(labels(g), [TEXT.menu.restart, TEXT.menu.lookDark, TEXT.menu.outlines(g.outlines), TEXT.menu.return]);
+  assert.equal(view(g).event.out, false);
+  // a setting keeps the page open
+  chooseLabel(g, TEXT.menu.lookDark);
+  assert.equal(g.event.id, 'options');
+  chooseLabel(g, TEXT.menu.return);
+  assert.equal(g.event, null, 'return is to the game');
+  menu(g, 'options');
+  back(g); // Escape: return
+  assert.equal(g.event, null);
+  menu(g, 'options');
+  menu(g, 'options');
+  assert.equal(g.event, null, 'the square again closes it');
+  assert.equal(g.turn, turn);
+  // nothing from the map opens the memories by themselves any more
+  assert.deepEqual(menu(g, 'memories'), []);
+  assert.equal(g.event, null);
+  // where the browser has full screen, the options offer it
+  const f = newGame({ seed: 7, edition: 'esoteric', fullscreen: true });
+  menu(f, 'options');
+  assert.ok(labels(f).includes(TEXT.menu.fullScreen));
+  assert.deepEqual(chooseLabel(f, TEXT.menu.fullScreen), [{ type: 'fullscreen', on: true }]);
+});
+
+// "return is ONLY in when options menu is clicked / otherwise >back is used" (December 4), and
+// the menu's page is gone: no choice in the main game says menu.
+test('no choice in the main game says menu, and only the options say return', () => {
+  const g = armed(start());
+  g.memories.push('worms');
+  const seen = [];
+  const look = () => seen.push([g.event.id, labels(g)]);
+  menu(g, 'psy');
+  look();
+  chooseLabel(g, TEXT.menu.more);
+  look();
+  back(g);
+  chooseLabel(g, TEXT.menu.more, 1);
+  look();
+  act(g, { type: 'choose', index: 0 });
+  look();
+  back(g);
+  back(g);
+  back(g);
+  menu(g, 'inv');
+  look();
+  act(g, { type: 'choose', index: 0 });
+  look();
+  back(g);
+  back(g);
+  assert.equal(g.event, null);
+  menu(g, 'options');
+  look();
+  for (const [id, list] of seen) {
+    assert.ok(!list.includes(TEXT.button.sys), `${id}: ${list}`);
+    assert.equal(list.includes(TEXT.menu.return), id === 'options', `${id}: ${list}`);
+  }
+  // the inventory from the map: back is to the game
+  back(g);
+  menu(g, 'inv');
+  chooseLabel(g, TEXT.menu.back);
+  assert.equal(g.event, null);
 });
 
 test('psyche preserves a menu cursor through its own system menu', () => {
@@ -85,15 +238,17 @@ test('restarting from psyche discards its originating inventory', () => {
   assert.equal(g.inv, null);
 });
 
-test('the empty memories list has only menu and return and can be reopened without taking a turn', () => {
+test('the empty memories list has only back, shown as none, and can be reopened without taking a turn', () => {
   const g = start();
   const before = view(g);
   for (let i = 0; i < 2; i++) {
-    menu(g, 'memories');
+    memoriesPage(g);
     assert.equal(g.event.id, 'memories');
     assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
-    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.button.sys, TEXT.menu.return]);
-    assert.equal(view(g).event.away, true, 'a press anywhere else is return');
+    assert.deepEqual(labels(g), [TEXT.menu.back]);
+    assert.equal(view(g).event.out, true, 'a press anywhere is back');
+    back(g);
+    assert.equal(g.event.id, 'psyche', 'back to the psyche');
     back(g);
     assert.deepEqual(view(g), before);
   }
@@ -109,9 +264,9 @@ test('an automatic memory closes to play; reading it from the list returns there
   back(g);
   assert.equal(g.event, null);
   const { turn, log } = view(g);
-  menu(g, 'memories');
+  memoriesPage(g);
   assert.deepEqual(lines(g), ['memories']);
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.worms, TEXT.button.sys, TEXT.menu.return]);
+  assert.deepEqual(labels(g), [TEXT.thing.worms, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.id, 'memory');
   assert.deepEqual(lines(g), page);
@@ -124,6 +279,8 @@ test('an automatic memory closes to play; reading it from the list returns there
   assert.equal(g.event.id, 'memories');
   assert.equal(g.event.cursor, 0);
   back(g);
+  assert.equal(g.event.id, 'psyche');
+  back(g);
   assert.equal(g.event, null);
   assert.equal(g.turn, turn);
   assert.deepEqual(view(g).log, log);
@@ -133,13 +290,13 @@ test('an automatic memory closes to play; reading it from the list returns there
 test('restarting from a library memory clears its return page; the original psy menu is independent', () => {
   const g = start();
   g.memories.push('worms');
-  menu(g, 'memories');
+  memoriesPage(g);
   act(g, { type: 'context' });
   menu(g, 'sys');
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event, null);
   assert.equal(g.menu, null);
-  menu(g, 'memories');
+  memoriesPage(g);
   assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
 
   const original = newGame({ seed: 7 });
@@ -287,8 +444,8 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   assert.equal(view(g).inv, null, 'not in the map any more');
   assert.deepEqual(lines(g), [TEXT.button.inventory]);
   const options = () => view(g).event.options.map((o) => [o.label, o.kind]);
-  // items are things listed, not choices; the way to the menu and return are choices
-  assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.button.sys, 'action'], [TEXT.menu.return, 'back']]);
+  // items are things listed, not choices; back, to the game, is a choice
+  assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
   // the dagger's page: its name, how it is and what it is, at once; throw, drop, back, and
   // no inspect (December 3: "we are going to remove inspect option for items, they
   // automatically get inspected"). With nowhere to put it away, it stays in your hands: no
@@ -320,8 +477,8 @@ test('the inventory is a page: its items listed, each its own page of choices', 
 test('memories in their list are things, not choices', () => {
   const g = start();
   g.memories.push('worms');
-  menu(g, 'memories');
-  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'action', 'back']);
+  memoriesPage(g);
+  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'back']);
 });
 
 test('waiting, a memory on its way back may come sooner; it comes back only once', () => {
@@ -403,84 +560,6 @@ test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands whe
   assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['dagger', spot[0], spot[1]]]);
   assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.thing.dagger} hits the toad`)));
 }));
-
-test('the menu leads to the inventory, the memories and the options, and back to itself', () => {
-  const g = start();
-  const turn = g.turn;
-  menu(g, 'options');
-  const choose = (label) => act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === label) });
-  for (const [label, id, title] of [
-    [TEXT.button.inventory, 'inventory', TEXT.button.inventory],
-    [TEXT.button.memories, 'memories', TEXT.button.memories],
-    [TEXT.button.options, 'options', TEXT.button.options],
-  ]) {
-    choose(label);
-    assert.equal(g.event.id, id);
-    assert.equal(lines(g)[0], title);
-    if (id === 'options') {
-      // the settings menu's choices, as a page; no full screen where the browser has none
-      assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.restart, TEXT.menu.lookDark, TEXT.menu.outlines(g.outlines), TEXT.menu.back]);
-      const look = g.look;
-      assert.deepEqual(choose(TEXT.menu.lookDark), [{ type: 'look', look: 'dark' }]);
-      assert.notEqual(g.look, look);
-      assert.equal(g.event.id, 'options');
-    }
-    back(g);
-    // the options go back to the menu; the inventory and the memories, opened as they are from
-    // the map, go back to it (December 4)
-    if (id === 'options') assert.equal(g.event.id, 'menu');
-    else {
-      assert.equal(g.event, null);
-      menu(g, 'options');
-    }
-  }
-  back(g);
-  assert.equal(g.event, null);
-  assert.equal(g.turn, turn);
-
-  // where the browser has full screen, the options page offers it
-  const f = newGame({ seed: 7, edition: 'esoteric', fullscreen: true });
-  menu(f, 'options');
-  act(f, { type: 'choose', index: 3 });
-  const labels = view(f).event.options.map((o) => o.label);
-  assert.ok(labels.includes(TEXT.menu.fullScreen));
-  assert.deepEqual(act(f, { type: 'choose', index: labels.indexOf(TEXT.menu.fullScreen) }), [{ type: 'fullscreen', on: true }]);
-});
-
-test('menu: inventory, memories, psyche, then options set apart, then return; nothing else, and a press elsewhere closes it', () => {
-  const g = start();
-  const turn = g.turn;
-  menu(g, 'options');
-  const v = view(g);
-  assert.equal(v.event.id, 'menu');
-  // "when you click on menu you should have ability to go to inventory / memory / psyche / as
-  // well as options (this one spaced down to separate it from those)", "nothing else should be shown"
-  assert.deepEqual(v.event.lines, [], 'no title');
-  assert.deepEqual(v.event.options.map((o) => [o.label, !!o.apart]), [
-    [TEXT.button.inventory, false], [TEXT.button.memories, false], [TEXT.button.psyche, false], [TEXT.button.options, true],
-    [TEXT.menu.return, true], // "menu screen should have a return" (December 4)
-  ]);
-  assert.equal(v.event.away, true, 'a press anywhere but on a choice closes it');
-  assert.equal(v.event.out, false);
-  const choose = (label) => act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === label) });
-  for (const [label, id] of [[TEXT.button.inventory, 'inventory'], [TEXT.button.memories, 'memories'], [TEXT.button.psyche, 'psyche'], [TEXT.button.options, 'options']]) {
-    choose(label);
-    assert.equal(g.event.id, id);
-    back(g);
-    if (id === 'options') assert.equal(g.event.id, 'menu', 'back from the options to the menu');
-    else {
-      assert.equal(g.event, null, `back from ${id} to the map`);
-      menu(g, 'options');
-    }
-  }
-  back(g);
-  assert.equal(g.event, null);
-  // menu again closes it too
-  menu(g, 'options');
-  menu(g, 'options');
-  assert.equal(g.event, null);
-  assert.equal(g.turn, turn, 'no turn');
-});
 
 // December 3: "I want to have a sense ability that opens up a subpage when you use it", four
 // paragraphs, "sight / sounds / smell / feel of air"; "yes the slashes change", "4 paragraphs go
@@ -683,7 +762,7 @@ test('a memory’s page has the colour chosen for it, and every memory has one; 
   for (const color of Object.values(CONFIG.memoryColors)) assert.ok(SHADES.includes(color), color);
   const g = start();
   g.memories.push('worms', 'shirt');
-  menu(g, 'memories');
+  memoriesPage(g);
   assert.ok(!view(g).event.color, 'the list of them has none');
   for (const [k, id] of ['worms', 'shirt'].entries()) {
     act(g, { type: 'choose', index: k });
@@ -703,75 +782,6 @@ test('a memory’s page has the colour chosen for it, and every memory has one; 
   const other = awake();
   act(other, { type: 'menu', id: 'sys' });
   assert.ok(!view(other).event?.color);
-});
-
-// December 4: "get rid of menu . rather menu should be accessible from each of the submenus
-// inventory psyche and memories"; then "menu screen should have a return", "all the inventory,
-// memory, etc screens should have return next to menu", "return brings you back to the game",
-// ">return".
-test('the menu is reached from the inventory, the psyche and the memories; return, on each and on the menu, is to the game', () => {
-  const g = start();
-  const turn = g.turn;
-  const labels = () => view(g).event.options.map((o) => o.label);
-  const choose = (label) => act(g, { type: 'choose', index: labels().indexOf(label) });
-  assert.equal(TEXT.menu.return, 'return');
-  for (const [id, page] of [['inv', 'inventory'], ['psy', 'psyche'], ['memories', 'memories']]) {
-    // the way to the menu, and return next to it
-    menu(g, id);
-    assert.equal(g.event.id, page);
-    assert.deepEqual(labels(), [TEXT.button.sys, TEXT.menu.return]);
-    choose(TEXT.menu.return);
-    assert.equal(g.event, null, `return from ${page} to the game`);
-    // the menu: its four, and return, set apart; return is to the game, not to the page before
-    menu(g, id);
-    choose(TEXT.button.sys);
-    assert.equal(g.event.id, 'menu');
-    assert.deepEqual(view(g).event.options.map((o) => [o.label, o.kind, !!o.apart]), [
-      [TEXT.button.inventory, 'action', false], [TEXT.button.memories, 'action', false], [TEXT.button.psyche, 'action', false],
-      [TEXT.button.options, 'action', true], [TEXT.menu.return, 'back', true],
-    ]);
-    choose(TEXT.menu.return);
-    assert.equal(g.event, null, 'return from the menu to the game');
-    // a press anywhere else on either is return too
-    menu(g, id);
-    assert.equal(view(g).event.away, true);
-    choose(TEXT.button.sys);
-    assert.equal(view(g).event.away, true);
-    back(g);
-    assert.equal(g.event, null);
-  }
-  // from one page to another by the menu: the pages never pile up
-  menu(g, 'inv');
-  choose(TEXT.button.sys);
-  choose(TEXT.button.psyche);
-  assert.equal(g.event.id, 'psyche');
-  choose(TEXT.button.sys);
-  choose(TEXT.button.memories);
-  assert.equal(g.event.id, 'memories');
-  choose(TEXT.menu.return);
-  assert.equal(g.event, null, 'one return from it, to the game');
-  // the options, from the menu, go back to the menu
-  menu(g, 'memories');
-  choose(TEXT.button.sys);
-  choose(TEXT.button.options);
-  assert.equal(g.event.id, 'options');
-  assert.equal(labels().at(-1), TEXT.menu.back);
-  back(g);
-  assert.equal(g.event.id, 'menu');
-  back(g);
-  assert.equal(g.event, null);
-  assert.equal(g.turn, turn, 'no turn');
-  // with things on the page: the things, menu, return; a press elsewhere does nothing
-  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
-  menu(g, 'inv');
-  assert.deepEqual(labels(), [TEXT.thing.dagger, TEXT.button.sys, TEXT.menu.return]);
-  assert.equal(view(g).event.away, false);
-  // an item's page, under the inventory, has back to the inventory, and no menu
-  act(g, { type: 'choose', index: 0 });
-  assert.ok(!labels().includes(TEXT.button.sys));
-  assert.equal(labels().at(-1), TEXT.menu.back);
-  back(g);
-  assert.equal(g.event.id, 'inventory');
 });
 
 // December 4: "different abilities should have different colors. use jodos color guide to

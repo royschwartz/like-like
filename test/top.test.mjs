@@ -228,7 +228,11 @@ test('the squares beside listed things are gone; a memory keeps its square', () 
   act(g, { type: 'menu', id: 'inv' });
   assert.ok(view(g).event.options.every((o) => !o.more));
   act(g, { type: 'back' });
-  act(g, { type: 'menu', id: 'memories' });
+  // on the psyche's short list, and on the memories' page (December 4)
+  act(g, { type: 'menu', id: 'psy' });
+  assert.equal(view(g).event.options[1].more, true);
+  act(g, { type: 'choose', index: 2 });
+  assert.equal(view(g).event.id, 'memories');
   assert.equal(view(g).event.options[0].more, true);
 });
 
@@ -1273,13 +1277,13 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   act(g, { type: 'back' });
-  act(g, { type: 'menu', id: 'options' });
-  choose(g, TEXT.button.memories);
-  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.button.sys, TEXT.menu.return]);
+  act(g, { type: 'menu', id: 'psy' });
+  act(g, { type: 'choose', index: 2 }); // its second more
+  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.menu.back]);
   choose(g, TEXT.thing.stainedShirt);
   assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
-  for (let k = 0; k < 2; k++) act(g, { type: 'back' });
-  assert.equal(view(g).event, null, 'the memories, chosen on the menu, go back to the map');
+  for (let k = 0; k < 3; k++) act(g, { type: 'back' });
+  assert.equal(view(g).event, null, 'back, back, back: the memories, the psyche, the map');
   // the rope says its length
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
@@ -1535,21 +1539,22 @@ test('a page whose only choice is back or continue shows none, and a press takes
   const g = risen();
   // "on all screens where this back or continue are the only options they should just be blank
   // on the bottom and you click out of them" (December 3)
-  // (the sense page; since December 4 the memories and the psyche have the way to the menu
-  // and return, "return next to menu", and a press anywhere else is still return)
+  // (the sense page; the stats' page and the empty memories' page, under the psyche, December 4)
   act(g, { type: 'ability', id: 'sense' });
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   assert.equal(view(g).event.out, true);
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
-  for (const id of ['memories', 'psy']) {
-    act(g, { type: 'menu', id });
-    assert.deepEqual(labels(g), [TEXT.button.sys, TEXT.menu.return]);
-    assert.equal(view(g).event.out, false);
-    assert.equal(view(g).event.away, true);
-    act(g, { type: 'choose', index: 1 });
-    assert.equal(view(g).event, null);
+  act(g, { type: 'menu', id: 'psy' });
+  assert.equal(view(g).event.out, false, 'the psyche has its two more');
+  for (const more of [0, 1]) {
+    act(g, { type: 'choose', index: more });
+    assert.deepEqual(labels(g), [TEXT.menu.back]);
+    assert.equal(view(g).event.out, true);
+    act(g, { type: 'choose', index: 0 });
+    assert.equal(view(g).event.id, 'psyche');
   }
+  act(g, { type: 'back' });
   // with more to choose, the choices are shown
   g.items.push({ key: 'dagger', at: 'hand', inHand: true });
   act(g, { type: 'menu', id: 'inv' });

@@ -235,8 +235,8 @@ test('waiting beside a sleeping toad says nothing about it, and nothing blinks',
   assert.deepEqual(g.log.filter((l) => l.id >= from).map((l) => l.text), []);
   g.items.push({ key: 'key', inHand: false });
   act(g, { type: 'menu', id: 'inv' });
-  // you wake with nothing (November 28); the way to the menu is on the page (December 4)
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.key, TEXT.button.sys, TEXT.menu.return]);
+  // you wake with nothing (November 28); back, to the game (December 4)
+  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.key, TEXT.menu.back]);
 });
 
 test('observing yourself shows your numbers for a while', () => {

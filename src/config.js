@@ -371,4 +371,41 @@ export const CONFIG = {
   // takes to become another: 30 since later that day, "the animation moves way too fast" (4
   // before). Claude's numbers, all of them.
   morph: { across: 45, down: 27, tall: 1.5, frames: 2, every: 30 },
+
+  // The waves at the end of the stat row, where that sign was (December 4: "I think waves -
+  // there should just be a single line a waves, black and white", "create this in an
+  // animation", "the waves should get stronger and fiercer if your mood shifts";
+  // esoteric/waves.js). `across` by `down`: its pixels, each about two thirds of one of the
+  // type's on the screen, so a thin stroke is a little lighter than a letter's and a thick one
+  // heavier. `tall`: its height, in the
+  // stat row's type. `frames`: the game's frames from one picture to the next. `rises`, `settles`: about
+  // how many seconds the sea on the screen takes to follow the mood up, and down. Claude's
+  // numbers, all of them.
+  waves: { across: 52, down: 22, tall: 1.66, frames: 2, rises: 0.5, settles: 5 },
+
+  // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
+  // should get stronger and fiercer if your mood shifts, if something scary happens", "going
+  // through very calm (but still moving)"; "the mood" in game.js). Claude's rules and numbers,
+  // provisional.
+  mood: {
+    waking: 0.1, // as you rise from your bed
+    dreamt: 0.5, // as you rise out of the dream
+    // what frightens: added at once
+    hurt: 0.3, // each point of hp a blow takes
+    injured: 0.3, // a sprain or a broken bone
+    turned: 0.3, // something turns on you, or you walk in on it awake and against you
+    memory: 0.2, // a memory comes back
+    // at least this, at once
+    died: 0.75, // waking after you die
+    seized: 1, // the mother seizes you
+    pages: { mother: 0.45, bust: 0.2, statue: 0.15, toad: 0.2, hole: 0.12 }, // walking into them
+    // how things stand: what it goes toward as turns pass, added together
+    threat: 0.5, // something hostile is awake in the room
+    near: 0.22, // the mother is in the room
+    wounded: 0.45, // times the part of your hp that is gone
+    ailing: 0.08, // each thing that ails you
+    // each turn it goes this part of the way there
+    rises: 0.35,
+    settles: 0.06,
+  },
 };

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>LIKE LIKE, waves study</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="../../esoteric/font/crooked-hand.woff2?v=6" as="font" type="font/woff2" crossorigin>
+<!-- The waves study (December 4): the waves at the end of the stat row, by themselves, with a
+     slider for the mood and one for every number of the sea that is a guess. The first view is
+     the stat row at the game's size; the second the same picture, bigger. It draws with the
+     game's own esoteric/waves.js; nothing here is in the game. -->
+<style>
+@font-face {
+  font-family: "Crooked Hand";
+  src: url("../../esoteric/font/crooked-hand.woff2?v=6") format("woff2");
+}
+:root { color-scheme: dark; --f: 70ms; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; color: #fff; }
+body {
+  font-family: "Crooked Hand", Monaco, monospace;
+  /* the game's type on a phone: 4.9 hundredths of the width (esoteric/type.css) */
+  --type: calc(min(100vw, 480px) * .049);
+  font-size: var(--type);
+  line-height: 1.3;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+main { width: min(100vw, 480px); margin: 0 auto; padding: 1.2em calc(min(100vw, 480px) * .04) 4em; }
+h1 { font: inherit; margin: 0 0 1em; text-decoration: underline; text-underline-offset: .22em; }
+p { margin: 0 0 1em; color: #9a9a9a; }
+canvas { display: block; image-rendering: pixelated; }
+/* the stat row, as the game has it: three columns, the waves the third */
+#row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  min-height: 2.6em;
+  margin-bottom: 1.2em;
+}
+#row.pressed { background: #fff; color: #000; }
+#big { font-size: calc(var(--type) * var(--zoom, 4)); margin-bottom: .35em; overflow: hidden; }
+label { display: grid; grid-template-columns: 9.5em 1fr 3.4em; align-items: center; gap: .5em; min-height: 2.1em; }
+label output { text-align: right; }
+input[type="range"] { width: 100%; accent-color: #fff; }
+#mood-row { grid-template-columns: 4em 1fr 3.4em; margin: .6em 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: .4em 1.6em; margin: .4em 0 1.2em; }
+button { all: unset; cursor: pointer; }
+button::before { content: "> "; white-space: pre; }
+button:active { background: #fff; color: #000; }
+details { margin-top: 1em; }
+summary { cursor: pointer; margin-bottom: .6em; }
+.pair { display: grid; grid-template-columns: 6.2em 1fr 2.9em 1fr 2.9em; align-items: center; gap: .35em; min-height: 2em; }
+.pair output { text-align: right; }
+.head { color: #9a9a9a; }
+#readout { white-space: pre-wrap; color: #9a9a9a; margin-top: 1.2em; font-size: .85em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>waves</h1>
+  <div id="row"><span>love ??</span><span>hp 3/3</span><span id="small"></span></div>
+  <div id="big"></div>
+  <label id="mood-row"><span>mood</span><input id="mood" type="range" min="0" max="1" step="0.01" value="0"><output id="mood-out">0</output></label>
+  <div class="buttons">
+    <button type="button" data-mood="0">calm</button>
+    <button type="button" data-mood="0.35">uneasy</button>
+    <button type="button" data-mood="0.7">afraid</button>
+    <button type="button" data-mood="1">fierce</button>
+    <button type="button" id="scare">a scare, then it settles</button>
+    <button type="button" id="press">pressed</button>
+  </div>
+  <p id="now"></p>
+  <details>
+    <summary>the picture</summary>
+    <div id="picture"></div>
+  </details>
+  <details>
+    <summary>the sea, calm and fierce</summary>
+    <div class="pair head"><span></span><span>calm</span><span></span><span>fierce</span><span></span></div>
+    <div id="sea"></div>
+  </details>
+  <div class="buttons"><button type="button" id="reset">as the game has it</button></div>
+  <div id="readout"></div>
+</main>
+<script type="module" src="./play.js?v=1"></script>
+</body>
+</html>

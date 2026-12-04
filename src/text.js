@@ -112,14 +112,20 @@ export const TEXT = {
 
   // HIS, from his drawing of the screen.
   stat: { str: 'str', love: 'love', hp: 'hp', will: 'will', unknown: '??' },
-  // HIS: inv, psy, *, use, and "..." for wait ("change wait to ..."). HIS (December 3): menu,
-  // the word on the button at the end of the stat row, in place of his claw ("remove the
-  // slashes and instead add a button that says menu"); it opens the options.
+  // HIS: inv, psy, use, and "..." for wait ("change wait to ..."). HIS (December 4): act, the
+  // button that opens the list of abilities, in place of the star ("replace the star with
+  // . . ."). HIS (December 3): menu, the word on the button at the end of the stat row, in
+  // place of his claw ("remove the slashes and instead add a button that says menu"); it opens
+  // the options.
   button: {
-    inv: 'inv', psy: 'psy', act: '*', wait: '...', use: 'use', sys: 'menu',
+    inv: 'inv', psy: 'psy', act: '. . .', wait: '...', use: 'use', sys: 'menu',
     inventory: 'inventory', psyche: 'psyche', memories: 'memories', abilities: 'abilities', waitName: 'wait',
-    // HIS: "the options menu" (November 23), the settings' page, from the psyche
+    // HIS: "the options menu" (November 23), the settings' page; since December 4 the only
+    // options screen, from the square at the bottom right
     options: 'options',
+    // HIS (December 4): the page of all the stats, from the psyche's first more: "stats and
+    // memories have >more option each"
+    stats: 'stats',
   },
 
   // HIS. What the wide button says, by where you stand; inspect in the inventory.
@@ -637,8 +643,9 @@ export const TEXT = {
   // PLAIN. Words on the option buttons.
   menu: {
     back: 'back',
-    // HIS (December 4): ">return", on the menu's page and beside menu on the inventory, the
-    // psyche and the memories: "return brings you back to the game"
+    // HIS (December 4): ">return", "return brings you back to the game"; since later that day
+    // on the options alone: "return is ONLY in when options menu is clicked / otherwise >back
+    // is used"
     return: 'return',
     more: 'more',
     rest: 'rest',

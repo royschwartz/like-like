@@ -93,6 +93,9 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, edit
     said: 0, //    how many wrapped lines the action under way has said
     busy: false, // resting or digging: a memory waits until it is done
     going: null, // a fast move under way: where to, { x, y }, or null
+    // esoteric, hidden: how stirred you are, 0 (calm) to 1; the waves in the stat row show it
+    mood: CONFIG.mood.waking,
+    wary: false, // something awake and against you was in the room when you last acted
   };
   // The opening is already behind you: what you arrive in is the status. Each of its lines
   // is an entry of its own. The esoteric edition begins in bed instead ("intro is gone"),
@@ -3129,62 +3132,56 @@ function openMemory(g, id, ev, keepMenu = false) {
   openEvent(g, { id: 'memory', memory: id, color: CONFIG.memoryColors[id] ?? null, passages, over: true }, ev, keepMenu);
 }
 
+// A stat as a line: its name and what you make of it (?? until you can read it).
+const statLine = (g, stat) => prose(stat === 'hp' ? `${TEXT.stat.hp} ${g.hp}/${g.maxHp}` : `${TEXT.stat[stat]} ${perceived(g, stat) ?? TEXT.stat.unknown}`);
+// what ails you, by name, under hp ("sprains or breaking bones (afflictions)")
+const ailments = (g) => (g.afflictions ?? []).map((a) => prose(TEXT.affliction[a.id]));
+
+// The psyche, which the whole stat row opens (December 4: "clicking on this entire bar will
+// lead you to psyche, which has stats but also a memories at the bottom", "stats and memories
+// have >more option each"): the stats on the row and what ails you, then more, which is all
+// of them; under the heading memories the latest few, then more, which is all of them; and
+// back, to the game. Its parts are the passages 1 and 2, each with its own choices under it
+// (`part`, which the screen draws under that passage).
+const PSYCHE_STATS = 1;
+const PSYCHE_MEMORIES = 2;
 function openPsyche(g, ev) {
-  const stats = ['str', 'will', 'love'].map((stat) =>
-    prose(`${TEXT.stat[stat]} ${perceived(g, stat) ?? TEXT.stat.unknown}`)
-  );
-  stats.push(prose(`${TEXT.stat.hp} ${g.hp}/${g.maxHp}`));
-  // what ails you, by name, under hp ("sprains or breaking bones (afflictions)")
-  for (const a of g.afflictions ?? []) stats.push(prose(TEXT.affliction[a.id]));
-  // The stat row is also available in inventory and menus. Keep that
-  // selection separate from the system menu that can open over this page.
+  const stats = [...barStats(g).map((stat) => statLine(g, stat)), ...ailments(g)];
+  const heading = [{ text: TEXT.button.memories, song: false, heading: true }];
+  // Keep what was open under it (the archived original's menus) for back.
   const returnScreen = { inv: g.inv, menu: g.menu };
-  openEvent(g, { id: 'psyche', passages: [[prose(TEXT.button.psyche)], stats], returnScreen }, ev);
+  openEvent(g, { id: 'psyche', passages: [[prose(TEXT.button.psyche)], stats, heading], returnScreen }, ev);
 }
 
+// All the stats, the psyche's first more ("stats and memories have >more option each"): str,
+// will, love, hp and what ails you, as the psyche had them until December 4. Back is to the
+// psyche.
+function openStats(g, ev) {
+  const stats = [...['str', 'will', 'love', 'hp'].map((stat) => statLine(g, stat)), ...ailments(g)];
+  openEvent(g, { id: 'stats', passages: [[prose(TEXT.button.stats)], stats] }, ev);
+}
+
+// All your memories, the psyche's second more. Back is to the psyche.
 function openMemories(g, ev) {
   const passages = [[prose(TEXT.button.memories)]];
   openEvent(g, { id: 'memories', passages }, ev);
 }
 
-// The settings, a page of their own (November 23), reached from the psyche: the two sliders
-// (the screen's) and the settings menu's choices.
+// How many of the latest memories the psyche lists (Claude's, provisional).
+const PSYCHE_RECENT = 3;
+
+// The options, the only options screen (December 4: "the bottom right will have a square
+// button, which brings you to the option screen", "this is the only option screen, eliminate
+// mention of it from everywhere else"): the two sliders (the screen's), the settings, and
+// return, to the game ("return is ONLY in when options menu is clicked"). The square again
+// closes it.
 function openOptions(g, ev) {
   openEvent(g, { id: 'options', passages: [[prose(TEXT.button.options)]] }, ev);
 }
 
-// The psyche, opened by the stat row, is your stats and nothing else: the way to the
-// inventory, the memories and the options is the menu's page, and they are taken off the
-// pages under it ("yeah take them off all the sub pages", December 3). Until then it led to
-// them (November 23: "remove all the option icons at the bottom of the screen").
-
-// The page the word menu opens (December 3: "when you click on menu you should have ability
-// to go to inventory / memory / psyche / as well as options (this one spaced down to separate
-// it from those)", "nothing else should be shown"): those four, options set apart below the
-// other three, and no title; a press anywhere else closes it. Since December 4 it ends in
-// return, set apart ("menu screen should have a return").
-const MENU_CHOICES = [
-  { key: 'inventory', run: 'inventory' },
-  { key: 'memories', run: 'memories' },
-  { key: 'psyche', run: 'psyche' },
-  { key: 'options', run: 'options', apart: true },
-];
-function openMenuPage(g, ev) {
-  openEvent(g, { id: 'menu', passages: [] }, ev);
-}
-
-// Since December 4 the word menu is off the stat row: "get rid of menu . rather menu should
-// be accessible from each of the submenus inventory psyche and memories". Each of those three
-// pages has the way to the menu as a choice, when it was opened from the map (not from inside
-// another page, as the inventory the mother's page opens). And return: "menu screen should
-// have a return", "all the inventory, memory, etc screens should have return next to menu",
-// "return brings you back to the game", ">return". On those pages the way back, which is to
-// the map, says return; the menu's page ends in it, set apart. The menu's page and a page
-// chosen on it are each opened with nothing under them, so return, from any of them, is to
-// the game, and the pages never pile up.
-const MENU_FROM = new Set(['inventory', 'psyche', 'memories']);
-const fromMap = (g, e) => g.edition === 'esoteric' && MENU_FROM.has(e.id) && !e.parentEvent;
-const toMenu = (g, e) => (fromMap(g, e) ? [{ label: TEXT.button.sys, kind: 'action', run: 'menu', menu: true }] : []);
+// Return, on the options alone; everywhere else the way back says back and is one page back,
+// or to the game from a page the map opened (December 4: "otherwise >back is used , which
+// brings you to the screen you were previously on or to the main game screen").
 const RETURN = { label: TEXT.menu.return, kind: 'back', disabled: false, run: 'back' };
 
 // A memory on its way back comes back once its turn is reached, when the action
@@ -3212,24 +3209,24 @@ function pressOut(g) {
   return opts.length === 1 && (opts[0].kind === 'back' || !!opts[0].goesOn);
 }
 
-// On a page whose only choices are the way to the menu and return, a press anywhere but on a
-// choice is return too, as a press anywhere was the way back before the menu was on the page
-// (December 3). The menu's own page is left the same way.
-function pressAway(g) {
-  if (g.edition !== 'esoteric' || !g.event) return false;
-  if (g.event.id === 'menu') return true;
-  const opts = eventOptions(g);
-  return opts.length === 2 && !!opts[0].menu && opts[1].kind === 'back';
-}
+// A memory as a thing listed (decision 305), by what brought it (December 3), or the slot
+// where nothing is noted; it keeps the square that means more (December 1).
+const memoryChoice = (id, extra) => ({ label: MEMORY_FROM[id]?.() ?? TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id, more: true, ...extra });
 
 // The choices of the open event, in order: a plain list, the way back last.
 // DEE's first page has no way back: it ends at its greeting, and you answer.
 function eventOptions(g) {
   const e = g.event;
   if (e.id === 'statue') return statueOptions(g);
-  if (e.id === 'psyche') return [...toMenu(g, e), fromMap(g, e) ? RETURN : BACK];
-  if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
-  if (e.id === 'menu') return [...MENU_CHOICES.map(({ key, run, apart }) => ({ label: TEXT.button[key], kind: 'action', run, ...(apart && { apart }) })), { ...RETURN, apart: true }];
+  if (e.id === 'psyche') {
+    return [
+      { label: TEXT.menu.more, kind: 'action', run: 'stats', part: PSYCHE_STATS },
+      ...g.memories.slice(-PSYCHE_RECENT).map((id) => memoryChoice(id, { part: PSYCHE_MEMORIES })),
+      { label: TEXT.menu.more, kind: 'action', run: 'memories', part: PSYCHE_MEMORIES },
+      BACK,
+    ];
+  }
+  if (e.id === 'options') return [...entries(g, { id: 'sys' }), RETURN];
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
   // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
   // back or accept the finger, which all go on the same ("no matter what the choice is it
@@ -3262,10 +3259,7 @@ function eventOptions(g) {
   const list = [];
   if (e.id === 'memories') {
     // things in a list, as items are: not marked as choices (decision 305)
-    // a memory keeps the square that means more; a thing listed has none (December 1: "get
-    // rid of the squares near given items")
-    // each by what brought it (December 3), or the slot where nothing is noted
-    for (const id of g.memories) list.push({ label: MEMORY_FROM[id]?.() ?? TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id, more: true });
+    for (const id of g.memories) list.push(memoryChoice(id));
   }
   if (e.id === 'abilities') {
     for (const id of abilityIds(g)) list.push({ label: abilityLabel(id), kind: 'action', run: 'ability', arg: id, color: abilityColor(id) });
@@ -3357,8 +3351,6 @@ function eventOptions(g) {
     if (toad && toad.key && g.observed['unit.toad.chain']) list.push({ label: o.key, kind: 'action', run: 'key' });
     list.push({ label: o.attack, kind: 'action', run: 'attack' });
   }
-  // the way to the menu, on the inventory and the memories, and return under it
-  if (fromMap(g, e)) return [...list, ...toMenu(g, e), RETURN];
   const label = { toad: TEXT.toad.options.back, dee: TEXT.dee.back, bust: TEXT.dee.back }[e.id] ?? TEXT.menu.back;
   list.push({ label, kind: 'back', run: 'back' });
   return list;
@@ -3481,28 +3473,14 @@ function eventChoose(g, i, ev) {
     case 'restart':
       restart(g, ev);
       break;
-    // (chosen on the menu's page, each of the three is opened as it is from the map, with
-    // nothing under it; the options keep the menu under them)
+    // a page opened from this one (the mother's item, the psyche's two more): back on it is
+    // to this one
     case 'inventory':
-      e.cursor = i;
-      openInventory(g, ev);
-      if (e.id !== 'menu') g.event.parentEvent = e;
-      break;
+    case 'stats':
     case 'memories':
-    case 'options':
       e.cursor = i;
-      (o.run === 'memories' ? openMemories : openOptions)(g, ev);
-      if (e.id !== 'menu' || o.run === 'options') g.event.parentEvent = e;
-      break;
-    case 'psyche':
-      e.cursor = i;
-      openPsyche(g, ev);
-      if (e.id !== 'menu') g.event.parentEvent = e;
-      break;
-    // the way to the menu, from the inventory, the psyche or the memories: in that page's
-    // place, so return on it is to the game
-    case 'menu':
-      openMenuPage(g, ev);
+      ({ inventory: openInventory, stats: openStats, memories: openMemories })[o.run](g, ev);
+      g.event.parentEvent = e;
       break;
     // the options page: the same as the settings menu's
     case 'look':
@@ -3735,8 +3713,8 @@ function eventAct(g, a, ev) {
     g.event = null;
     return true;
   }
-  // the menu's page: menu again closes it, as its return does
-  if (g.event.id === 'menu' && a.type === 'menu' && a.id === 'options') {
+  // the options: the square again closes it, as its return does
+  if (g.event.id === 'options' && a.type === 'menu' && a.id === 'options') {
     g.event = null;
     return true;
   }
@@ -3958,7 +3936,84 @@ function canTarget(g, a) {
 
 const inRoom = (n, g) => Number.isInteger(n) && n >= 0 && n < terrainGrid(currentRoom(g).t).size;
 
+// ---- mood (esoteric, December 4) ----------------------------------------------------------
+// "the waves should get stronger and fiercer if your mood shifts, if something scary happens,
+// they'll be dynamic throughout the game. going through very calm (but still moving)". The
+// mood is one hidden number, 0 (calm) to 1, and only the waves at the end of the stat row show
+// it (esoteric/waves.js). What frightens raises it at once: a blow, an injury, something
+// turning on you, a memory coming back, walking into the mother, dying. Then, turn by turn, it
+// goes toward how things stand: calm, unless something hostile is awake in the room, you are
+// wounded or ailing, or she is near. It is worked out from what an action changed, after the
+// action, so nothing else in the game needs to know of it, and it uses no dice. The rules and
+// the numbers are Claude's, provisional (CONFIG.mood).
+
+// Is something awake in the room and against you?
+const threatened = (g) => {
+  const t = currentRoom(g).toad;
+  return !!t && !t.asleep && !t.calm;
+};
+
+// What an action might change that you would feel, as it is now.
+function feeling(g) {
+  return {
+    turn: g.turn,
+    hp: g.hp,
+    ails: g.afflictions.length,
+    memories: g.memories.length,
+    page: g.event?.id ?? null,
+    waking: g.event?.id === 'waking' ? g.event.page : null,
+    over: !!g.event?.over,
+  };
+}
+
+// How things stand: what the mood goes toward as turns pass.
+function standing(g) {
+  const M = CONFIG.mood;
+  let to = 0;
+  if (threatened(g)) to += M.threat;
+  if (currentRoom(g).mother) to += M.near;
+  to += M.wounded * (1 - g.hp / g.maxHp);
+  to += M.ailing * g.afflictions.length;
+  return Math.min(1, to);
+}
+
+// The mood after an action, from how things were before it (`was`) and what it did.
+function feel(g, was, ev) {
+  if (ev.some((e) => e.type === 'restart')) return;
+  const M = CONFIG.mood;
+  let mood = g.mood ?? M.waking;
+  // up from your bed: as you woke, or out of the dream
+  if (was.page === 'waking' && !g.event) mood = was.waking === 'awake' ? M.dreamt : M.waking;
+  // what frightens, at once
+  if (ev.some((e) => e.type === 'death')) mood = Math.max(mood, M.died);
+  else if (g.hp < was.hp) mood += M.hurt * (was.hp - g.hp);
+  if (g.afflictions.length > was.ails) mood += M.injured;
+  // (by how it was when you last acted, so it counts however the thing came to be there)
+  const threat = threatened(g);
+  if (threat && !g.wary) mood += M.turned;
+  g.wary = threat;
+  if (g.memories.length > was.memories) mood += M.memory;
+  if (g.event && g.event.id !== was.page && M.pages[g.event.id] != null) mood = Math.max(mood, M.pages[g.event.id]);
+  if (g.event?.id === 'mother' && g.event.over && !was.over) mood = M.seized;
+  mood = Math.max(0, Math.min(1, mood));
+  // and with each turn, toward how things stand: quickly up to it, slowly down to it
+  const turns = g.turn - was.turn;
+  if (turns > 0) {
+    const to = standing(g);
+    mood = to + (mood - to) * (1 - (mood < to ? M.rises : M.settles)) ** turns;
+  }
+  g.mood = Math.max(0, Math.min(1, mood));
+}
+
+// One action. The events it made, for the screen.
 export function act(g, a) {
+  const was = g && g.edition === 'esoteric' && a && typeof a === 'object' ? feeling(g) : null;
+  const ev = takeAction(g, a);
+  if (was) feel(g, was, ev);
+  return ev;
+}
+
+function takeAction(g, a) {
   if (!a || typeof a !== 'object') return [];
   // The browser went into full screen or out of it (Esc, say). Nothing else changes.
   if (a.type === 'fullscreen') {
@@ -4008,18 +4063,13 @@ export function act(g, a) {
         openPsyche(g, ev);
         break;
       }
-      if (g.edition === 'esoteric' && a.id === 'memories') {
-        openMemories(g, ev);
-        break;
-      }
       if (g.edition === 'esoteric' && a.id === 'inv') {
         openInventory(g, ev);
         break;
       }
-      // the button that says menu, at the end of the stat row: its page, the way to the
-      // inventory, the memories, the psyche and the options (December 3)
+      // the square at the bottom right: the options (December 4)
       if (g.edition === 'esoteric' && a.id === 'options') {
-        openMenuPage(g, ev);
+        openOptions(g, ev);
         break;
       }
       if (!SQUARE_MENUS.includes(a.id)) return [];
@@ -4138,10 +4188,10 @@ export function view(g) {
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
-      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }) })),
+      // `part`: a choice drawn under that passage of the page, not under all of it (the psyche's)
+      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }), ...(Number.isInteger(o.part) && { part: o.part + shift }) })),
       cursor: e.cursor,
       out: pressOut(g),
-      away: pressAway(g), // a press anywhere but on a choice is return
     };
   }
   let inv = null;
@@ -4177,6 +4227,8 @@ export function view(g) {
       maxHp: g.maxHp,
       bar: barStats(g),
     },
+    // how stirred you are, 0 to 1: the waves at the end of the stat row (esoteric, December 4)
+    mood: g.edition === 'esoteric' ? g.mood ?? 0 : 0,
     // The wide button never blinks any more (decision 116); `more` stays for the screen code.
     context: { id: ctx, label: ctx ? TEXT.context[ctx] : '', more: false },
     abilities: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event

@@ -46,9 +46,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const btnContext = $('btn-context');
   const btnSecondary = $('btn-secondary');
   const btnSense = $('btn-sense'); // the main game's page only
-  const btnMemories = $('btn-memories');
+  const btnMemories = $('btn-memories'); // the studies' pages: the book, below the room
   const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
+  // The main game's square at the end of the abilities' rows, the way to the options (December
+  // 4): one version of his square that means more, the same all game.
+  const btnOptions = $('btn-options');
+  const square = btnOptions && moreMark ? moreMark() : null;
+  let squareKey = '';
   const statRow = $('stats');
+  const wavesHost = $('waves'); // the main game's page only: where its waves are drawn
   const menuButtons = { inv: $('btn-inv'), psy: $('btn-psy'), act: $('btn-act'), sys: $('btn-sys') };
   const btnWait = $('btn-wait');
   const btnUse = $('btn-use');
@@ -189,6 +195,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     }
     drawEventLinks(view.event, view.menu);
     drawStats(view.stats);
+    // the mood, for the waves at the end of the stat row (esoteric/waves.js reads it there)
+    setAttr(wavesHost, 'data-mood', Number(view.mood ?? 0).toFixed(3));
     drawButtons(view);
     drawOptions(view.event ? null : view.menu);
     // What can blink: on the map, a unit with something new to observe; in the inventory,
@@ -230,8 +238,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   function remeasure() {
     if (measure() && shown) drawMap(shown);
     if (pixels && eventItems) {
-      for (const link of eventItems.children) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
+      for (const link of [...eventItems.children, ...eventLines.querySelectorAll('.part-links .link')]) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
     }
+    drawSquare();
   }
   if (pixels) {
     const Observer = win.ResizeObserver;
@@ -851,6 +860,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       // a paragraph that is all song: close under another (a song's lines run together)
       if (group?.length && group.every((l) => l.song)) box.classList.add('sung');
       box.style.setProperty('--k', Math.max(0, n - from));
+      box.dataset.n = String(n); // which passage: a choice with a `part` goes under it
       let verse = null;
       for (const l of group || []) {
         const el = doc.createElement('div');
@@ -923,11 +933,29 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     const choices = event && (menu?.id === 'sys' ? menu : event);
     // a page whose only choice is back or continue shows none: a press anywhere takes it
     const opts = event?.out && choices === event ? [] : choices?.options || [];
-    const key = JSON.stringify(opts);
+    // A choice with a `part` is drawn under that passage, with the things listed there (the
+    // psyche's stats, then its memories, each with its more); the rest under all the text, as
+    // ever. Those in the text are drawn again whenever the text is.
+    const parted = opts.some((o) => Number.isInteger(o?.part));
+    const key = JSON.stringify(parted ? [opts, eventKey] : opts);
     if (key !== linksKey) {
       linksKey = key;
       eventLinks.replaceChildren();
       eventItems?.replaceChildren();
+      for (const old of eventLines.querySelectorAll('.part-links')) old.remove();
+      const parts = new Map();
+      const partBox = (n) => {
+        if (!parts.has(n)) {
+          const passage = eventLines.querySelector(`.passage[data-n="${n}"]`);
+          const box = passage ? eventLines.ownerDocument.createElement('div') : null;
+          if (box) {
+            box.className = 'part-links';
+            passage.after(box);
+          }
+          parts.set(n, box);
+        }
+        return parts.get(n);
+      };
       opts.forEach((o, i) => {
         if (!o) return;
         const link = eventLinks.ownerDocument.createElement('button');
@@ -937,7 +965,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         link.dataset.kind = o.kind;
         // what you say aloud is set in capitals (controls.css)
         if (o.said) link.dataset.said = '';
-        // set apart from those above it (the menu's options, December 3)
+        // set apart from those above it (the menu's options, December 3; nothing since December 4)
         if (o.apart) link.dataset.apart = '';
         // an ability in the star's list, in its colour
         if (o.color) link.dataset.color = o.color;
@@ -945,7 +973,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         link.disabled = !!o.disabled;
         // Items (and memories) are things in a list, under the text, not choices; the
         // choices, marked with an arrow, come after them (decision 305).
-        (o.kind === 'item' && eventItems ? eventItems : eventLinks).appendChild(link);
+        const part = Number.isInteger(o.part) ? partBox(o.part) : null;
+        (part ?? (o.kind === 'item' && eventItems ? eventItems : eventLinks)).appendChild(link);
         // only a memory keeps the square that means more (December 1: "get rid of the squares
         // near given items")
         if (o.kind === 'item' && o.more && moreMark) {
@@ -956,7 +985,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         }
       });
     }
-    for (const link of [...(eventItems?.children ?? []), ...eventLinks.children]) {
+    for (const link of [...eventLines.querySelectorAll('.part-links .link'), ...(eventItems?.children ?? []), ...eventLinks.children]) {
       link.classList.toggle('cursor', Number(link.dataset.choose) === choices?.cursor);
     }
     nameOnly(eventMenu, TEXT.button.sys);
@@ -973,12 +1002,14 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setStat(stats.hp, hpKnown ? `${s.hp}/${s.maxHp}` : null);
     stats.hp.wrap.classList.toggle('hurt', hpKnown && s.hp < s.maxHp);
     stats.hp.wrap.classList.toggle('low', s.hp != null && s.hp <= 1);
-    // only the stats the game puts on the row ("the stats can come in and out"); the row
-    // spreads what is on it evenly, a column each (controls.css)
+    // only the stats the game puts on the row ("the stats can come in and out"); the main
+    // game's row gives each a column before the waves' (controls.css): two, the columns of the
+    // abilities under them, unless more come in
     const bar = s.bar ?? ['str', 'love', 'hp'];
     for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
-    // (and the memories' sign; the word menu too, where a page still has it)
-    statRow.parentElement?.style.setProperty('--bar-columns', String(bar.length + (btnMenu ? 2 : 1)));
+    if (statRow.parentElement?.id === 'bar') {
+      setStyle(statRow, '--stat-tracks', bar.length > 2 ? Array(bar.length).fill('minmax(0, 1fr)').join(' ') : null);
+    }
     if (statRow.dataset.menu === 'psy') {
       const values = bar.map((key) => stats[key]).map(({ wrap, v }) =>
         wrap.firstChild.textContent + ' ' + v.textContent
@@ -1016,10 +1047,17 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnWait, (esoteric ? TEXT.button.waitName : TEXT.button.wait) ?? '');
     setText(btnUse, TEXT.button.use ?? '');
     // the two labels that are marks, not words: their ink in the middle of the button; the
-    // esoteric star's a little above the middle of wait beside it (December 3: "only the star
-    // a little bit higher so its perfectly vertically centered")
-    centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
+    // studies' star a little above the middle of wait beside it (December 3: "only the star
+    // a little bit higher so its perfectly vertically centered"). The main game's ". . ." is
+    // in the type of the words beside it, on their line (December 4: "replace the star with
+    // . . ."), and its square is drawn (drawSquare).
+    if (!btnOptions) centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
     if (!esoteric) centreInk(btnWait);
+    if (btnOptions) {
+      nameOnly(btnOptions, TEXT.button.options);
+      setAttr(btnOptions, 'title', TEXT.button.options);
+      drawSquare();
+    }
     const shortcuts = view.abilities || [];
     // sense, always offered on the map, first on wait's line (December 3)
     if (btnSense) {
@@ -1047,45 +1085,22 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnContext, ctx.label == null ? '' : ctx.label);
     if (ctx.id) setAttr(btnContext, 'data-context', ctx.id);
     else btnContext.removeAttribute('data-context');
-    // What you can do where you stand goes at the start of wait's line, as many as fit there
-    // in order ("they should at times come up on the same line as wait and * depending on text
-    // length, you could even fit two on that line maybe", December 3), as far apart as they
-    // are on the line below; the rest go on the line below, as before. There, a second is set
-    // smaller to fit, down to ROW_FIT_LEAST of its size, and else left off.
-    // (The older studies' pages have one row for all of them: there they stay.)
-    const below = btnSecondary && $('choices');
-    if (below) {
-      const top = btnWait.parentElement;
-      below.style.removeProperty('--row-fit');
-      const gap = (el) => parseFloat(win.getComputedStyle(el).columnGap) || 0;
-      const apart = gap(below);
-      const width = (b) => (b.hidden ? 0 : b.getBoundingClientRect().width);
-      // sense is on that line already, as far from the next as they are from each other
-      const sense = btnSense && !btnSense.hidden ? width(btnSense) + apart : 0;
-      // (wait stands off from the star by a margin of its own, controls.css)
-      const off = parseFloat(win.getComputedStyle(btnWait).marginRight) || 0;
-      const free = top.clientWidth - btnWait.offsetWidth - off - menuButtons.act.offsetWidth - gap(top) - sense;
-      let up = 0;
-      if (!view.inv && ctx.label && width(btnContext) + apart <= free) {
-        up = !btnSecondary.hidden && width(btnContext) + width(btnSecondary) + 2 * apart <= free ? 2 : 1;
-      }
-      // moved only when its place changes, so a button under a finger stays put
-      const put = (btn, parent, before) => {
-        if (btn.parentElement !== parent || btn.nextElementSibling !== before) parent.insertBefore(btn, before);
-      };
-      if (up === 2) {
-        put(btnSecondary, top, btnWait);
-        put(btnContext, top, btnSecondary);
-      } else {
-        put(btnSecondary, below, null);
-        if (up === 1) put(btnContext, top, btnWait);
-        else put(btnContext, below, btnSecondary);
-      }
+    // The main game: three columns, three rows (December 4: "I see clearly 3 columns", "the
+    // bottom two rows will house abilities"). Sense and wait always on the first of the
+    // abilities' rows, what you can do where you stand always on the second: nothing moves
+    // from one to the other. A word too wide for its column runs on into the next when that is
+    // empty, and is otherwise set smaller to fit, down to ROW_FIT_LEAST of its size; past that
+    // the second is left off its row (it is still in the list under ". . .").
+    if (btnOptions) {
+      fitColumns(btnWait.parentElement, [btnSense, btnWait], menuButtons.act);
+      fitColumns(btnContext.parentElement, [btnContext, btnSecondary], btnOptions, btnSecondary);
+      return;
     }
-    // (up on wait's line, both fit, by the measure above)
-    if (btnSecondary && (!below || btnSecondary.parentElement === below)) {
+    // The studies' pages: what you can do where you stand on one line, a second set smaller to
+    // fit, down to ROW_FIT_LEAST of its size, and else left off.
+    if (btnSecondary) {
       const row = btnSecondary.parentElement;
-      if (row !== below) row.style.removeProperty('--row-fit');
+      row.style.removeProperty('--row-fit');
       if (!btnSecondary.hidden && row.scrollWidth > row.clientWidth + 1) {
         const words = [btnContext, btnSecondary, btnWait].reduce((w, b) => w + (b.parentElement === row && !b.hidden ? b.getBoundingClientRect().width : 0), 0);
         const fit = (words - (row.scrollWidth - row.clientWidth) - 2) / words;
@@ -1096,6 +1111,55 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         }
       }
     }
+  }
+
+  // One of the main game's abilities' rows: its words in the first two columns, `end` in the
+  // third. Each word may run as far as a type's width short of what follows it on the row (the
+  // next word, or `end`'s ink); else the row's words are set smaller, down to ROW_FIT_LEAST,
+  // and past that `drop` is left off.
+  function fitColumns(row, [first, second], end, drop = null) {
+    row.style.removeProperty('--row-fit');
+    const shown = (el) => !!el && !el.hidden && !el.classList.contains('empty') && !!el.textContent;
+    const cs = win.getComputedStyle(row);
+    const left = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0);
+    const column = left + (parseFloat(cs.gridTemplateColumns) || 0); // where the second starts
+    const em = parseFloat(win.getComputedStyle(end).fontSize) || 16;
+    const ink = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = win.getComputedStyle(el);
+      const l = parseFloat(s.paddingLeft) || 0;
+      return { start: r.left + l, width: r.width - l - (parseFloat(s.paddingRight) || 0) };
+    };
+    const fit = () => {
+      let least = 1;
+      for (const el of [first, second]) {
+        if (!shown(el)) continue;
+        const { start, width } = ink(el);
+        const until = (el === first && shown(second) ? column : ink(end).start) - em;
+        if (width > 0) least = Math.min(least, (until - start) / width);
+      }
+      return least;
+    };
+    let f = fit();
+    if (f < ROW_FIT_LEAST && drop && shown(drop)) {
+      drop.hidden = true;
+      f = fit();
+    }
+    if (f < 1) row.style.setProperty('--row-fit', Math.max(ROW_FIT_LEAST, Math.floor(f * 1000) / 1000).toFixed(3));
+  }
+
+  // The square, the way to the options: his square that means more, a little taller than a
+  // capital, at whole screen pixels (a multiple of its nine, so every one of them is the same).
+  function drawSquare() {
+    if (!btnOptions || !square) return;
+    const em = parseFloat(win.getComputedStyle(btnOptions).fontSize) || 16;
+    const r = ratio();
+    const k = Math.max(1, Math.round((em * SQUARE_EMS * r) / 9));
+    const key = `${k}|${r}`;
+    if (key === squareKey) return;
+    squareKey = key;
+    setStyle(btnOptions, '--square', pixels ? pixels(square, 9 * k) : square);
+    setStyle(btnOptions, '--square-size', `${(9 * k) / r}px`);
   }
 
   function drawOptions(menu) {
@@ -1166,7 +1230,10 @@ function buildMap(map, size) {
 
 function buildStats(box) {
   const doc = box.ownerDocument;
-  while (box.firstChild) box.removeChild(box.firstChild);
+  // the stats go before what else the row holds of its own (the main game's waves, in its third
+  // column), which stays
+  const keep = box.querySelector('#waves');
+  for (const child of [...box.childNodes]) if (child !== keep) box.removeChild(child);
   const make = (key) => {
     const wrap = doc.createElement('span');
     wrap.className = key === 'hp' ? 'stat hp' : 'stat';
@@ -1177,7 +1244,7 @@ function buildStats(box) {
     v.className = 'v';
     wrap.appendChild(k);
     wrap.appendChild(v);
-    box.appendChild(wrap);
+    box.insertBefore(wrap, keep);
     return { wrap, v, value: undefined };
   };
   return { str: make('str'), love: make('love'), hp: make('hp') };
@@ -1268,6 +1335,9 @@ function linkGained(el, link) {
 
 // The least the actions row's words are set, as a share of their size, to fit two actions.
 const ROW_FIT_LEAST = 0.8;
+// How tall the field of the main game's square is, in the type's size: the square's ring is
+// seven of the field's nine pixels.
+const SQUARE_EMS = 1;
 // How far above the middle of wait the star's middle is, in the type's size (December 3: "a
 // little bit higher", then "move the star a little bit down").
 const STAR_LIFT = 0.05;
@@ -1322,4 +1392,11 @@ function setColor(el, name) {
 
 function setAttr(el, name, value) {
   if (el && el.getAttribute(name) !== String(value)) el.setAttribute(name, value);
+}
+
+// A css property on an element, or none (null).
+function setStyle(el, name, value) {
+  if (!el) return;
+  if (value == null) el.style.removeProperty(name);
+  else if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 }
