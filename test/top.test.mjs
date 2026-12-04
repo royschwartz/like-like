@@ -1320,7 +1320,7 @@ test('a wall’s corner is a portion of the wall, never stretched: the same pixe
   }
 });
 
-test('the top room’s wall is drawn along the edge of its floor, in to the ring of your sign; the caves’ walls and the grid are as they were', async () => {
+test('the top room’s wall is drawn along the edge of its floor, in to the ring of your sign, its furniture in the middle of its squares; the caves’ walls and the grid are as they were', async () => {
   // "I think the walls should be pushed in so the things near the edge are actually near the
   // edge"; "in general the walls might be pushed in even further, maybe close to where the @
   // symbol is if its near them", "where the border of the @ symbol is at least"; then "go back
@@ -1390,38 +1390,23 @@ test('the top room’s wall is drawn along the edge of its floor, in to the ring
   const before = wallGrid(0, 1, E | W);
   for (let r = -1; r < 19; r++) for (let c = -12; c < 0; c++) assert.equal(topWall[48 + 96 + WALL_IN + r][48 + c], before[39 + r][96 + c], `top wall past the corner at ${c},${r}`);
 
-  // "push the furniture back more towards it right now its centered": the chest and the closet
-  // are drawn back against the wall behind them, the bed up against the wall over it, each a
-  // pixel inside its square's edge; you, and a thing away from the wall, in the middle
+  // "for the chamber move the furniture into the center, nothing else needs to change"
+  // (December 4, in place of December 3's "push the furniture back"): the chest, the closet and
+  // the bed are drawn in the middle of their squares, against a wall or not, as you are
   const g = risen(5);
   const room = currentRoom(g);
   setFurniture(room, { chest: { x: 3, y: 1 }, closet: { x: 5, y: 3 } });
   const v = view(g);
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const drawn = (x, y) => paintEsoteric(v.cells[y * 7 + x], x, y, env);
-  const where = (paint) => {
-    const sp = span(inkGrid(paint.mask));
-    const k = 32 / inkGrid(paint.mask).length;
-    return { left: sp.left * k + (paint.shiftX ?? 0), right: (sp.right + 1) * k + (paint.shiftX ?? 0), top: sp.top * k + (paint.shiftY ?? 0), bottom: (sp.bottom + 1) * k + (paint.shiftY ?? 0) };
-  };
   assert.equal(room.chest.back, 'n');
   assert.equal(room.closet.back, 'e');
-  assert.equal(Math.round(where(drawn(3, 1)).top), 1, 'the chest: its back a pixel under the top of its square');
-  assert.ok(!drawn(3, 1).shiftX);
-  assert.equal(Math.round(where(drawn(5, 3)).right), 31, 'the closet: its back a pixel inside the right of its square');
-  assert.ok(!drawn(5, 3).shiftY);
-  const bed = drawn(TOP_FLOOR.bed.x, TOP_FLOOR.bed.y);
-  assert.equal(Math.round(where(bed).top), 1, 'the bed: up against the wall over it');
-  assert.ok(!bed.shiftX, 'it fills its square across, against the wall beside it');
-  const you = drawn(g.x, g.y);
-  assert.equal(you.shiftX, undefined);
-  assert.equal(you.shiftY, undefined);
-  // pulled a square away from its wall, the chest is in the middle of its square again
-  setFurniture(room, { chest: { x: 3, y: 2 }, closet: { x: 5, y: 3 } });
-  room.chest.back = 'n';
-  const away = view(g);
-  const awayChest = paintEsoteric(away.cells[2 * 7 + 3], 3, 2, { ...env, cells: away.cells });
-  assert.equal(awayChest.shiftY, undefined);
+  for (const [x, y, what] of [[3, 1, 'the chest'], [5, 3, 'the closet'], [TOP_FLOOR.bed.x, TOP_FLOOR.bed.y, 'the bed'], [g.x, g.y, 'you']]) {
+    const paint = drawn(x, y);
+    assert.ok(paint.mask, what);
+    assert.equal(paint.shiftX, undefined, `${what}: in the middle across`);
+    assert.equal(paint.shiftY, undefined, `${what}: in the middle down`);
+  }
   // in the caves nothing is moved: you in a doorway, and the stairs, are in the middle of their squares
   const doorway = plain.map((c) => ({ ...c, state: 'visible' }));
   doorway[3 * 7 + 0] = { t: 'door', state: 'visible', thing: { kind: 'player' } };

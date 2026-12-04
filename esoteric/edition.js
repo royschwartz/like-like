@@ -1,7 +1,6 @@
 import { TEXT } from '../src/text.js';
 import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
 import { terrainMask, grassMasks, WALL_WIDE } from './terrain.js';
-import { inkGrid } from './pixels.js';
 
 const tiles = {
   floor:     ['--chalk', TEXT.observe.dirt],
@@ -45,43 +44,9 @@ const LIGHT_INK = { magenta: '--light-magenta' };
 const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
-// Furniture stands back against its wall (December 3: "push the furniture back more towards it
-// right now its centered"). The chest and the closet, while the square at their back is wall,
-// and the bed, under a wall or over one, are drawn off the middle of their squares, their backs
-// BACK_GAP of the square's 32 pixels from its edge, where the top room's line begins. Pulled
-// away from the wall, a thing is in the middle of its square again. As paint.shiftX and shiftY,
-// in pixels of a square 32 across.
-const BACK_GAP = 1;
-const BACK_STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
-const inkSpans = new Map(); // a mask -> where its ink is, on a square 32 across
-function inkSpan(mask) {
-  if (!inkSpans.has(mask)) {
-    const grid = inkGrid(mask);
-    const k = 32 / grid.length;
-    const rows = grid.map((row) => row.some(Boolean));
-    const cols = grid[0].map((_, c) => grid.some((row) => row[c]));
-    inkSpans.set(mask, rows.includes(true)
-      ? { left: cols.indexOf(true) * k, right: (cols.lastIndexOf(true) + 1) * k, top: rows.indexOf(true) * k, bottom: (rows.lastIndexOf(true) + 1) * k }
-      : null);
-  }
-  return inkSpans.get(mask);
-}
+// The furniture stands in the middle of its square (December 4: "for the chamber move the
+// furniture into the center"), as everything else does.
 export function paintEsoteric(cell, x, y, env) {
-  const paint = drawnEsoteric(cell, x, y, env);
-  const kind = cell?.thing?.kind ?? cell?.t;
-  if (!paint.mask || !['chest', 'closet', 'bed'].includes(kind)) return paint;
-  const walled = ([dx, dy]) => env.cells?.[(y + dy) * env.size + x + dx]?.t === 'wall';
-  // the wall it stands against: at its back, or for the bed the one along its length
-  const back = kind === 'bed' ? ['n', 's'].find((side) => walled(BACK_STEP[side])) : walled(BACK_STEP[cell.back] ?? [0, 0]) ? cell.back : null;
-  const span = back && inkSpan(paint.mask);
-  if (!span) return paint;
-  const [dx, dy] = BACK_STEP[back];
-  const shiftX = dx < 0 ? Math.round(BACK_GAP - span.left) : dx > 0 ? Math.round(32 - BACK_GAP - span.right) : 0;
-  const shiftY = dy < 0 ? Math.round(BACK_GAP - span.top) : dy > 0 ? Math.round(32 - BACK_GAP - span.bottom) : 0;
-  return shiftX || shiftY ? { ...paint, shiftX, shiftY } : paint;
-}
-
-function drawnEsoteric(cell, x, y, env) {
   const bg = 'var(--unknown)';
   if (!cell || cell.state === 'unknown') return { ch: '', bg, fg: bg };
 

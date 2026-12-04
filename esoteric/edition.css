@@ -134,24 +134,13 @@
   inset: -50%;
 }
 .map .c[data-wide],
-.map .c[data-glints-wide],
-.map .c[data-shift] {
+.map .c[data-glints-wide] {
   overflow: visible;
 }
 /* A lantern's drawing is on a square as big as its wall's (December 3). */
 .map .c[data-glints-wide]::after {
   inset: -50%;
 }
-/* A drawing set off the middle of its square: a thing kept clear of the top room's wall, the
-   bed (edition.js). Moved as a box, never transformed, so it stays one bit. */
-.map .c[data-shift]::before,
-.map .c[data-shift]::after {
-  left: var(--shift-x, 0%);
-  right: calc(-1 * var(--shift-x, 0%));
-  top: var(--shift-y, 0%);
-  bottom: calc(-1 * var(--shift-y, 0%));
-}
-
 #event {
   --ev-link: #ffff84;
   --ev-link-quiet: #b9b79e;
