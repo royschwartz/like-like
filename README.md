@@ -32,8 +32,8 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | Stop going | tap anywhere | any key |
 | Under the room, three rows in three columns. Second row: sense and wait. Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), each in its colour | tap | |
 | The three dots: every action you can take here | tap | `*` |
-| The stat row, all of it: the psyche, with the stats and then the memories, each with `> more` | tap | |
-| The waves at the end of the stat row: your mood. Nearly flat and slow when calm, like a placid lake; tall and quick, boiling, when something has frightened you | | |
+| The stat row, all of it: your attributes, and under them your memories, each with `> more` when there is more to see | tap | |
+| The water at the end of the stat row: your mood. Nearly level when calm, like a placid lake; tall and heaving when something has frightened you | | |
 | The rectangle, bottom right: the options (text brightness, text size, restart, full screen) | tap | |
 | The `@`: what you carry | tap | |
 | In an event or a list: take a link | tap it | arrows and Enter; Esc for `back` |
