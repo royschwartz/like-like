@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { newSea, advance, waveGrid, seaFor, SEA } from '../esoteric/waves.js';
+import { newSea, advance, waveGrid, surface, seaFor, SEA } from '../esoteric/waves.js';
 
 // The waves at the end of the stat row (December 4): "there should just be a single line a
 // waves, black and white", cut "with the black in a way that suggests motion", "below the waves
 // may be some subwaves that are briefly captured in the light", "the waves should get stronger
-// and fiercer if your mood shifts", "going through very calm (but still moving)".
+// and fiercer if your mood shifts", "going through very calm (but still moving)". Then: "I want
+// them to individually rise and fall more movement and change", "should undulate", "go from very
+// calm to violent", "ripples in a cup and the water starts moving and boiling but sometimes is
+// clam and gentle like a placid lake".
 
 const { across, down, frames } = CONFIG.waves;
 const STEP = (70 * frames) / 1000; // seconds from one picture to the next
@@ -174,4 +177,59 @@ test('no specks: no pixel of ink with none beside it', () => {
       }
     }
   }
+});
+
+test('each wave rises and falls where it stands, and not to the same height twice', () => {
+  for (const seed of SEEDS) {
+    for (const mood of [0.3, 0.7, 1]) {
+      const s = seaFor(mood, down);
+      let sea = seaAt(seed, mood, 2);
+      const here = []; // the water's height at one place, over four rises and falls
+      const highest = []; // and the highest it stands anywhere in the picture
+      for (let n = 0; n < Math.ceil((4 * s.beat) / STEP); n++) {
+        sea = advance(sea, STEP, mood, down);
+        const rise = surface(sea, mood, across, down);
+        here.push(rise(across / 2));
+        let top = -Infinity;
+        for (let x = 0; x <= across; x++) top = Math.max(top, rise(x));
+        highest.push(top);
+      }
+      // the place goes up and down by most of a wave's height, turning round again and again
+      const range = Math.max(...here) - Math.min(...here);
+      assert.ok(range > s.high * 0.8, `seed ${seed}, mood ${mood}: one place moved ${range.toFixed(2)} of ${s.high.toFixed(2)}`);
+      let turns = 0;
+      for (let i = 2; i < here.length; i++) if ((here[i] - here[i - 1]) * (here[i - 1] - here[i - 2]) < 0) turns++;
+      assert.ok(turns >= 3, `seed ${seed}, mood ${mood}: it turned ${turns} times`);
+      // the highest crest is not one height carried along: it changes
+      const change = Math.max(...highest) - Math.min(...highest);
+      assert.ok(change > s.high * 0.2, `seed ${seed}, mood ${mood}: the highest crest changed by ${change.toFixed(2)}`);
+    }
+  }
+});
+
+test('placid, the water is nearly flat; violent, it takes most of the picture, and quicker', () => {
+  // from the highest the water stands to the lowest, at any one moment, at most over some seconds
+  const reach = (mood) => {
+    let most = 0;
+    for (const seed of SEEDS) {
+      let sea = seaAt(seed, mood, 1);
+      for (let n = 0; n < 80; n++) {
+        sea = advance(sea, STEP, mood, down);
+        const rise = surface(sea, mood, across, down);
+        let top = -Infinity;
+        let low = Infinity;
+        for (let x = 0; x <= across; x++) {
+          top = Math.max(top, rise(x));
+          low = Math.min(low, rise(x));
+        }
+        most = Math.max(most, top - low);
+      }
+    }
+    return most;
+  };
+  const placid = reach(0);
+  const violent = reach(1);
+  assert.ok(placid <= down * 0.2, `placid, it reaches ${placid.toFixed(1)} of ${down} pixels`);
+  assert.ok(violent >= down * 0.55, `violent, it reaches ${violent.toFixed(1)} of ${down} pixels`);
+  assert.ok(seaFor(1).beat < seaFor(0).beat / 4, 'violent, a wave rises and falls at least four times as quickly');
 });

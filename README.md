@@ -30,12 +30,12 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | Observe something: hold it until its box closes in. This takes a turn | hold it | hold the button down on it |
 | See the way somewhere, and let go to go there. Let go on a wall, on yourself or off the map to go nowhere | drag | drag |
 | Stop going | tap anywhere | any key |
-| The actions for where you stand, tinted (inspect in grass, corpse, rest, dig for worms), and wait | tap | |
-| `*` every action you can take here | tap | `*` |
-| The stat row: psyche, with str, will, love and hp | tap | |
-| Three dots: the menu (restart, the look, outlines, text brightness) | tap | |
-| The sign that keeps changing, in the stat row: memories you have recovered | tap | |
-| The pot: what you carry | tap | |
+| Under the room, three rows in three columns. Second row: sense and wait. Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), each in its colour | tap | |
+| `. . .` every action you can take here | tap | `*` |
+| The stat row, all of it: the psyche, with the stats and then the memories, each with `> more` | tap | |
+| The waves at the end of the stat row: your mood. Low and slow when calm, higher and faster when something has frightened you | | |
+| The square, bottom right: the options (text brightness, text size, restart, full screen) | tap | |
+| The `@`: what you carry | tap | |
 | In an event or a list: take a link | tap it | arrows and Enter; Esc for `back` |
 
 ## How it works
@@ -70,6 +70,7 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | `study/text/` | a study of where a page's text and choices go on the screen. [Play it](https://royschwartz.github.io/like-like/study/text/) |
 | `study/song/` | a study of the first screen's song: how it is spaced, and how it comes and goes. [Play it](https://royschwartz.github.io/like-like/study/song/) |
 | `study/intro/` | a study of radically different ways for the first screen to bring its song. [Play it](https://royschwartz.github.io/like-like/study/intro/) |
+| `study/waves/` | a study of the waves in the stat row, with the mood on a slider. [Play it](https://royschwartz.github.io/like-like/study/waves/) |
 | `study/reader/` | a reader of passages on imagery of problems and their overcoming: public-domain texts in full, and places in books that are in copyright. [Read it](https://royschwartz.github.io/like-like/study/reader/) |
 | `test/` | tests for the simulation |
 

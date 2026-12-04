@@ -10,21 +10,25 @@ import { devicePx, onRatioChange } from './pixels.js';
 // "I want you to create this in an animation", "the waves should get stronger and fiercer if
 // your mood shifts, if something scary happens, they'll be dynamic throughout the game. going
 // through very calm (but still moving)". His drawing of it is from-roy/2026-12-04-waves.png;
-// none of his pixels are here. This makes waves of that kind, as he made his:
+// none of his pixels are here. Then, of the first of these, a line of waves that only rolled
+// along: "I want them to individually rise and fall more movement and change, they're kind of
+// cool but should undulate, they should also be able to go from very calm to violent", "we can
+// imagine ripples in a cup and the water starts moving and boiling but sometimes is clam and
+// gentle like a placid lake". So this is water in a cup, seen from the side:
 //
-// 1. A plain line of waves, in white: every wave the same shape, a band of one thickness. It
-//    rolls to the right. Calm, it is a low round swell; fiercer, its crests are higher, closer
-//    together, pointed, and lean the way they go.
-// 2. Cut with black. Each wave is cut the same few ways, by its own amounts: the pencil comes
-//    up under the back of the crest and leaves it a thick stroke that thins to a point behind;
-//    it takes most of the face in front, down to a thin strand, or all of it; it leaves a flat
-//    stroke in some troughs and none in others. Then slashes, laid across the line at a slant,
-//    drift back through it against the way it rolls, and cut whatever is passing: a thick
-//    stroke into two strands, a thin one in two.
+// 1. The water's line, in white. It is waves going one way and waves going the other, laid
+//    over each other, so a wave rises where it stands, falls, and rises again, and drifts only
+//    a little; each rises to its own height, and not to the same height twice. Small quick
+//    waves ride on them. As the water boils, lumps of it heave up anywhere and drop back.
+//    Placid, it is nearly flat, with slow ripples; boiling, it is tall, pointed and quick.
+// 2. Cut with black, as he cut his: where the line climbs to a crest the pencil leaves a thick
+//    stroke that thins to a point behind it; where it falls away in front, a thin strand, or
+//    nothing; in a trough, here and there, a flat stroke. Then slashes, laid across the line at
+//    a slant, drift through it and cut whatever is passing.
 // 3. Under the line, pieces of other waves show for a moment and are gone, as light catches
-//    them: short strokes, pointed at both ends, each cut out of a wave of its own.
+//    them: short strokes, pointed at both ends.
 //
-// How it is for a mood, from 0 (calm) to 1 (fierce), is `seaFor`. It is worked out, one bit,
+// How it is for a mood, from 0 (placid) to 1 (boiling), is `SEA`. It is worked out, one bit,
 // for a seed, a time and a mood, and never touches the game's own dice. No rules of the game
 // are here: the mood is the game's (the stat row's data-mood). The rules of the drawing are
 // Claude's, provisional; how it is shown is CONFIG.waves.
@@ -41,70 +45,89 @@ export function hash(seed, i, k) {
 const TAU = Math.PI * 2;
 const mix = (a, b, v) => a + (b - a) * v;
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
-// an angle as the nearest way round to it, from -pi to pi
-const wrap = (a) => a - TAU * Math.round(a / TAU);
-// 1 at `at`, falling away smoothly to nothing `wide` to either side of it
-const hump = (a, at, wide) => {
-  const d = Math.abs(wrap(a - at)) / wide;
-  return d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d);
+// 0 up to `a`, 1 from `b`, smoothly between
+const step = (a, b, v) => {
+  const t = clamp((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
 };
+// A number from 0 to 1 for a place on a sheet, changing smoothly across it and down it.
+function drifting(seed, kind, x, y) {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const u = x - i;
+  const v = y - j;
+  const su = u * u * (3 - 2 * u);
+  const sv = v * v * (3 - 2 * v);
+  const at = (a, b) => hash(seed, a * 131 + kind, b);
+  return mix(mix(at(i, j), at(i + 1, j), su), mix(at(i, j + 1), at(i + 1, j + 1), su), sv);
+}
 
-// The sea for a mood: each number of it as [calm, fierce, bend], what it is at mood 0, at mood
-// 1, and how it goes between (1: evenly; more than 1: late, most of the change near fierce).
-// Lengths are in the picture's pixels, for a picture 18 tall; times in seconds.
+// The water for a mood: each number of it as [placid, boiling, bend], what it is at mood 0, at
+// mood 1, and how it goes between (1: evenly; more than 1: late, most of the change near
+// boiling; less: early). Lengths are in the picture's pixels, for a picture 26 tall; times in
+// seconds.
 export const SEA = {
-  high: [1.5, 3.9, 1.1], // a crest above the line's own level
-  long: [22, 18.5, 1], // from one crest to the next
-  fast: [2, 10.5, 1.3], // how far a crest rolls in a second
-  sharp: [0.15, 0.85, 0.9], // 0 a round swell, 1 a pointed crest
-  lean: [0.05, 0.38, 1], // how far a crest leans the way it goes
-  chop: [0.05, 0.2, 1], // the smaller waves on the swell, as a part of `high`
-  uneven: [0.12, 0.26, 1], // how much one crest is higher than the next
-  line: [1.0, 1.1, 1], // the plain line's thickness, where the cut leaves it thin
-  back: [2.0, 3.2, 1], // what the cut leaves on the back of a crest
-  lull: [1.5, 2.1, 1], // and in a trough
-  slashEvery: [14, 9, 1], // from one slash to the next
-  slashWide: [0.9, 1.15, 1], // the pencil
-  slashFast: [0.9, 4, 1], // how far a slash drifts back in a second
-  glints: [1.2, 4, 1], // how many pieces of the waves under the line show at a time
-  glintFor: [1.5, 0.55, 1], // how long one shows
-  level: [0.44, 0.36, 1], // the line's own level, from the top, as a part of the picture's height
+  high: [1.4, 6, 1.2], // about how far a wave rises above the line's own level
+  long: [26, 19, 1], // from one wave to the next
+  beat: [5, 0.9, 0.6], // how long a wave takes to rise and fall
+  against: [0.8, 0.95, 1], // the waves going the other way, as a part of the first: by them a wave rises and falls where it stands
+  uneven: [0.5, 0.8, 1], // how much one wave is higher than the next, and than itself a moment on
+  sharp: [0, 0.85, 1], // 0 a round ripple, 1 a pointed crest
+  lean: [0, 0.2, 1], // how far a crest leans the way it drifts
+  chop: [0.1, 0.3, 1.2], // the small quick waves on them, as a part of `high`
+  boil: [0, 0.9, 1.6], // the lumps that heave up and drop back, as a part of `high`
+  line: [1.0, 1.2, 1], // the plain line's thickness, where the cut leaves it thin
+  back: [2.2, 4.6, 1], // what the cut leaves where the line climbs to a crest
+  lull: [1.4, 2.4, 1], // and in a trough
+  gaps: [0.3, 0.38, 1], // how much of the line the pencil takes where it falls away in front
+  slashEvery: [22, 12, 1], // from one slash to the next
+  slashWide: [1, 1.4, 1], // the pencil
+  slashFast: [1, 6, 1], // how far a slash drifts in a second
+  glints: [0.8, 4, 1], // how many pieces of the waves under the line show at a time
+  glintFor: [1.6, 0.5, 1], // how long one shows
+  level: [0.47, 0.5, 1], // the line's own level, from the top, as a part of the picture's height
 };
 // the numbers that are lengths in the picture, and so grow with it
-const LENGTHS = ['high', 'long', 'fast', 'line', 'back', 'lull', 'slashEvery', 'slashWide', 'slashFast'];
-const TALL = 18; // the height they are given for
+const LENGTHS = ['high', 'long', 'line', 'back', 'lull', 'slashEvery', 'slashWide', 'slashFast'];
+const TALL = 26; // the height they are given for
 
-// The sea's numbers for a mood from 0 to 1, for a picture `down` pixels tall.
+// The water's numbers for a mood from 0 to 1, for a picture `down` pixels tall.
 export function seaFor(mood, down = TALL) {
   const m = clamp(mood);
   const s = {};
-  for (const [name, [calm, fierce, bend]] of Object.entries(SEA)) s[name] = mix(calm, fierce, m ** bend);
+  for (const [name, [placid, boiling, bend]] of Object.entries(SEA)) s[name] = mix(placid, boiling, m ** bend);
   for (const name of LENGTHS) s[name] *= down / TALL;
   s.level *= down;
+  s.fast = s.long / s.beat; // how far a wave of one train goes in a second
   return s;
 }
 
-// A sea, for a seed: how far each of its movements has got. `advance` moves it on.
+// Water, for a seed: how far each of its movements has got. `advance` moves it on.
 export function newSea(seed) {
-  return { seed: seed >>> 0, roll: 0, chop: 0, swell: 0, slash: 0, t: 0 };
+  return { seed: seed >>> 0, one: 0, other: 0, chop: 0, chop2: 0, swell: 0, drift: 0, slash: 0, lumps: 0, glints: 0, t: 0 };
 }
 
-// The sea `dt` seconds on, in a mood. Each movement goes on from where it was, so a change of
+// The water `dt` seconds on, in a mood. Each movement goes on from where it was, so a change of
 // mood changes how fast it goes and never where it is.
 export function advance(sea, dt, mood, down = TALL) {
   const s = seaFor(mood, down);
   return {
     seed: sea.seed,
-    roll: sea.roll + (TAU * s.fast * dt) / s.long,
-    chop: sea.chop + (TAU * s.fast * 1.45 * dt) / (s.long * 0.37),
-    swell: sea.swell + (TAU * s.fast * 0.4 * dt) / (s.long * 2.7),
+    one: sea.one + (TAU * dt) / s.beat, // the waves going right
+    other: sea.other + (TAU * dt) / (s.beat * 1.31), // and left
+    chop: sea.chop + (TAU * dt) / (s.beat * 0.43),
+    chop2: sea.chop2 + (TAU * dt) / (s.beat * 0.61),
+    swell: sea.swell + dt / (s.beat * 1.7), // how high each wave rises changes this fast
+    drift: sea.drift + s.fast * 0.12 * dt, // and the whole drifts right, slowly
     slash: sea.slash + s.slashFast * dt,
+    lumps: sea.lumps + dt / s.beat, // the lumps of a boil keep time in beats
+    glints: sea.glints + dt / s.glintFor, // the pieces under the line, in the time one shows
     t: sea.t + dt,
   };
 }
 
 // The shape of one wave: its height from -1 to 1 for an angle, 1 at the crest (angle 0) and
-// -1 in the trough. Round as a swell, or pointed at the crest and round in the trough; and
+// -1 in the trough. Round as a ripple, or pointed at the crest and round in the trough; and
 // leaning, so the face in front (angles just past 0) is steeper than the back.
 function shaped(angle, sharp, lean) {
   const a = angle - lean * Math.cos(angle) + lean;
@@ -123,6 +146,42 @@ function column(rows, i, top, bottom, down, on) {
   for (let j = Math.max(0, from); j <= Math.min(down - 1, to); j++) rows[j][i] = on;
 }
 
+// How high the water stands above its own level at each place across, for a sea in a mood:
+// a function of the place, in pixels (it may be between two, or a little off either side).
+export function surface(sea, mood, across, down) {
+  const { seed } = sea;
+  const s = seaFor(mood, down);
+  const mid = across / 2;
+  const unit = down / TALL;
+  // the lumps of a boil that are up now: each place of six heaves one up, drops it, and waits
+  const lumps = [];
+  if (s.boil > 0.02) {
+    for (let p = 0; p < 6; p++) {
+      const every = mix(1.1, 2.3, hash(seed, p, 40)) / mix(0.5, 1, s.boil); // beats from one to the next
+      const turn = sea.lumps / every + hash(seed, p, 41);
+      const n = Math.floor(turn);
+      const age = ((turn - n) * every) / mix(0.55, 0.95, hash(seed, p * 64 + 42, n)); // 0 to 1 while it is up
+      if (age >= 1) continue;
+      lumps.push({
+        at: hash(seed, p * 64 + 43, n) * across,
+        wide: mix(3.2, 6, hash(seed, p * 64 + 44, n)) * unit,
+        high: s.high * s.boil * mix(0.6, 1.25, hash(seed, p * 64 + 45, n)) * Math.sin(Math.PI * age) ** 1.3,
+      });
+    }
+  }
+  return (x) => {
+    const along = (TAU * (x - mid)) / s.long;
+    // each wave to its own height, which goes on changing
+    const own = 1 + s.uneven * (2 * drifting(seed, 1, (x - sea.drift) / (s.long * 0.8), sea.swell) - 1);
+    const one = shaped(along - sea.one, s.sharp, s.lean);
+    const other = shaped(along / 1.23 + sea.other, s.sharp, -s.lean * 0.5);
+    const chop = 0.6 * Math.sin(along / 0.37 - sea.chop) + 0.4 * Math.sin(along / 0.53 + sea.chop2);
+    let h = s.high * ((own * (one + s.against * other)) / (1 + s.against) + s.chop * chop);
+    for (const l of lumps) h += l.high * Math.exp(-(((x - l.at) / l.wide) ** 2));
+    return h;
+  };
+}
+
 // The picture of a sea in a mood, `across` pixels by `down`, as rows of 1 (ink) and 0.
 export function waveGrid(sea, mood, across, down) {
   const { seed } = sea;
@@ -131,64 +190,62 @@ export function waveGrid(sea, mood, across, down) {
   const mid = across / 2;
   const unit = down / TALL;
 
-  // --- 1. the plain line: its top edge at a place across, measured from the picture's top ---
-  const angleAt = (x) => (TAU * (x - mid)) / s.long - sea.roll;
-  const rise = (x) => {
-    const uneven = 1 + s.uneven * Math.sin((TAU * (x - mid)) / (s.long * 2.7) - sea.swell);
-    const chop = Math.sin((TAU * (x - mid)) / (s.long * 0.37) - sea.chop);
-    return s.high * (uneven * shaped(angleAt(x), s.sharp, s.lean) + s.chop * chop);
-  };
+  // --- 1. the water's line: its top edge at a place across, measured from the picture's top ---
+  const rise = surface(sea, mood, across, down);
   const top = (x) => s.level - rise(x);
+  // how steep a wave of this sea is, about: slopes are measured against it
+  const steep = (s.high * TAU) / s.long;
 
-  // --- 2. what the cut leaves of it, for each wave by its own amounts ---
-  // (a wave is known by a whole number that rolls along with it, so its cut does too)
-  const left = (x) => {
-    const angle = angleAt(x);
-    const wave = Math.round(angle / TAU);
-    const a = wrap(angle);
-    const on = a - s.lean * Math.cos(a) + s.lean; // where on the wave's shape, as `shaped` has it
-    // the back of the crest: thick under the crest, thinning to a point behind it
-    const back = s.back * mix(0.6, 1, hash(seed, wave, 1)) * hump(on, mix(-0.85, -0.5, hash(seed, wave, 2)), mix(1.5, 2.2, hash(seed, wave, 3)));
-    // the trough in front of it: a flat stroke, for most
-    const trough = Math.round((angle - Math.PI) / TAU);
-    const lull = hash(seed, trough, 6) < 0.7 ? s.lull * mix(0.6, 1, hash(seed, trough, 7)) * hump(angle, Math.PI + mix(-0.5, 0.5, hash(seed, trough, 8)), mix(0.7, 1.3, hash(seed, trough, 9))) : 0;
-    let thick = Math.max(s.line, back, lull);
-    // the pencil takes a piece out of the face in front, low down, for most waves; and for
-    // some, one out of the back, behind the thick of it. The line thins to a point at each.
-    const gone = (at, wide) => clamp((Math.abs(on - at) - wide) / 0.4);
-    if (hash(seed, wave, 4) < 0.6) thick *= gone(mix(1.5, 2.5, hash(seed, wave, 5)), mix(0.25, 0.6, hash(seed, wave, 10)));
-    if (hash(seed, wave, 11) < 0.3) thick *= gone(mix(-2.9, -2.2, hash(seed, wave, 12)), mix(0.15, 0.4, hash(seed, wave, 13)));
-    return thick;
-  };
+  // --- 2. what the cut leaves of it ---
   for (let i = 0; i < across; i++) {
-    const thick = left(i + 0.5);
+    const a = rise(i);
+    const b = rise(i + 1);
+    const slope = (b - a) / steep; // climbing to the right, or falling (below 0)
+    const stands = (a + b) / (2 * s.high); // how high it stands here, about -1 to 1
+    // where the line climbs to a crest: thick near the top, thinning to a point lower down;
+    // a little past the crest too, so the crest is a cap and not a hair
+    const climbing = Math.max(slope, (rise(i - 0.6 * unit) - rise(i - 1.6 * unit)) / steep);
+    const each = mix(0.6, 1, drifting(seed, 2, (i - sea.drift) / (7 * unit), sea.swell * 0.7));
+    const back = s.back * each * step(0.03, 0.4, climbing) * mix(0.5, 1, clamp(0.5 + 0.5 * stands));
+    // in a trough, here and there: a flat stroke
+    const flat = 1 - step(0.08, 0.4, Math.abs(slope));
+    const lull = s.lull * flat * step(0.2, 0.75, -stands) * step(0.38, 0.5, drifting(seed, 3, (i - sea.drift) / (9 * unit), sea.swell * 0.5));
+    let thick = Math.max(s.line, back, lull);
+    // where it falls away in front, the pencil takes pieces of it; the line thins to a point at each
+    const falling = step(0.12, 0.45, -slope);
+    const pencil = drifting(seed, 4, (i + sea.slash * 0.6) / (5 * unit), sea.swell * 1.3);
+    thick *= 1 - falling * step(1 - s.gaps - 0.1, 1 - s.gaps + 0.06, pencil);
+    // and, less often, where it starts to climb out of a trough
+    const leaving = step(0.1, 0.4, slope) * step(0.3, 0.8, -stands);
+    thick *= 1 - leaving * step(0.72, 0.84, drifting(seed, 5, (i - sea.drift) / (6 * unit), sea.swell));
     if (thick < 0.5) continue;
-    const a = top(i);
-    const b = top(i + 1);
-    // as thick as that up and down, and never broken where it is steep
-    column(rows, i, Math.min(a, b), Math.max(Math.max(a, b), Math.min(a, b) + thick), down, 1);
+    const ya = s.level - a;
+    const yb = s.level - b;
+    // never broken where it is steep, and a thick stroke thick there too
+    column(rows, i, Math.min(ya, yb), Math.max(Math.max(ya, yb) + thick - 1, Math.min(ya, yb) + thick), down, 1);
   }
 
   // --- 3. the pieces of the waves under the line, each for a moment ---
   const places = Math.ceil(s.glints) + 1;
   for (let p = 0; p < places; p++) {
-    // each place shows a piece for `glintFor` seconds, then nothing for a while, by its own time
-    const every = s.glintFor * mix(0.75, 1.3, hash(seed, p, 20)) * Math.max(1.15, places / Math.max(0.3, s.glints));
-    const turn = sea.t / every + hash(seed, p, 21);
+    // each place shows a piece, then nothing for a while, by its own time
+    const every = mix(0.75, 1.3, hash(seed, p, 20)) * Math.max(1.15, places / Math.max(0.3, s.glints)); // in the time one shows
+    const turn = sea.glints / every + hash(seed, p, 21);
     const n = Math.floor(turn);
-    const age = ((turn - n) * every) / s.glintFor; // 0 to 1 while it shows
+    const age = (turn - n) * every; // 0 to 1 while it shows
     if (age >= 1) continue;
     const deep = (p + (hash(seed, p * 64 + 11, n) < 0.3 ? 1 : 0)) % 2; // close under the line, or further down
-    const long = (deep ? mix(4, 9, hash(seed, p * 64 + 12, n)) : mix(3, 6, hash(seed, p * 64 + 12, n))) * unit * mix(0.85, 1.2, mood);
-    // it rolls a little while it shows, the way the line rolls
+    const long = (deep ? mix(5, 11, hash(seed, p * 64 + 12, n)) : mix(3.5, 8, hash(seed, p * 64 + 12, n))) * unit * mix(0.85, 1.15, mood);
     // (each place has its own part of the picture's width, so two never show on top of each other)
-    const x0 = ((p + 0.85 * hash(seed, p * 64 + 13, n)) / places) * across - long / 2 + s.fast * 0.6 * age * s.glintFor;
-    const lies = s.level + s.high * 0.8 + (deep ? mix(5.6, 7.6, hash(seed, p * 64 + 14, n)) : mix(2.6, 4.2, hash(seed, p * 64 + 14, n))) * unit;
-    const high = (deep ? 0.4 : 0.25) * s.high + 0.3 * unit;
+    const x0 = ((p + 0.85 * hash(seed, p * 64 + 13, n)) / places) * across - long / 2;
+    // under the lowest the line goes near it, so it never touches the line
+    const floor = Math.max(top(x0), top(x0 + long / 2), top(x0 + long)) + s.line;
+    const lies = Math.max(floor, s.level + s.high * 0.7) + (deep ? mix(6, 9, hash(seed, p * 64 + 14, n)) : mix(2.6, 4.6, hash(seed, p * 64 + 14, n))) * unit;
+    const high = (deep ? 0.3 : 0.2) * s.high + 0.5 * unit;
     const length = s.long * (deep ? 0.95 : 0.62);
     const start = hash(seed, p * 64 + 15, n) * TAU;
-    const under = (x) => lies - high * shaped((TAU * (x - mid)) / length - sea.roll * (deep ? 0.8 : 1.3) - start, s.sharp, s.lean);
-    const most = (deep ? 1.9 : 1.3) * mix(0.8, 1.15, mood) * unit;
+    const under = (x) => lies - high * shaped((TAU * (x - mid)) / length - sea.one * (deep ? 0.8 : 1.3) - start, s.sharp, s.lean);
+    const most = (deep ? 2.1 : 1.5) * mix(0.8, 1.15, mood) * unit;
     for (let i = Math.max(0, Math.floor(x0)); i < Math.min(across, Math.ceil(x0 + long)); i++) {
       // pointed at both ends, as a stroke the pencil has cut along both sides
       const along = (i + 0.5 - x0) / long;
@@ -197,21 +254,21 @@ export function waveGrid(sea, mood, across, down) {
       const a = under(i);
       const b = under(i + 1);
       if (Math.max(a, b) + thick > down) continue;
-      column(rows, i, Math.min(a, b), Math.max(Math.max(a, b), Math.min(a, b) + thick), down, 1);
+      column(rows, i, Math.min(a, b), Math.max(a, b) + thick, down, 1);
     }
   }
 
-  // --- 4. the slashes, laid across at a slant, drifting back ---
+  // --- 4. the slashes, laid across at a slant, drifting ---
   const first = Math.floor((-12 + sea.slash) / s.slashEvery) - 1;
   const last = Math.ceil((across + 12 + sea.slash) / s.slashEvery) + 1;
   for (let k = first; k <= last; k++) {
     if (hash(seed, k, 30) < 0.3) continue; // now and then none
     const at = (k + mix(-0.3, 0.3, hash(seed, k, 31))) * s.slashEvery - sea.slash; // where it crosses the line
-    const half = mix(2, 4, hash(seed, k, 32)) * unit; // how far it reaches to either side
-    // falling the way the line rolls, or now and then rising
+    const half = mix(2.4, 4.8, hash(seed, k, 32)) * unit; // how far it reaches to either side
+    // falling to the right, or now and then rising
     const slant = (hash(seed, k, 33) < 0.8 ? 1 : -1) * mix(0.3, 0.75, hash(seed, k, 34));
     // through the line, a little under its top edge
-    const y0 = top(at) + mix(0.4, 1.7, hash(seed, k, 35)) * unit;
+    const y0 = top(at) + mix(0.5, 2.2, hash(seed, k, 35)) * unit;
     for (let i = Math.max(0, Math.floor(at - half)); i < Math.min(across, Math.ceil(at + half)); i++) {
       const a = y0 + slant * (i - at);
       const b = y0 + slant * (i + 1 - at);
@@ -241,11 +298,11 @@ function clean(rows, across, down) {
 // --- the screen ---
 
 // The waves in the stat row: a picture of whole screen pixels, one bit, made again every few
-// frames, in the colour of the row's type (so it turns with the row when pressed). The mood is
+// frames (every frame when the water boils), in the colour of the row's type (so it turns with the row when pressed). The mood is
 // what the game last put on the host (data-mood, 0 to 1); the sea on the screen goes toward
 // it, quickly when it rises and slowly when it falls.
 export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random() * 2 ** 32) } = {}) {
-  const { across, down, tall, frames, rises, settles } = CONFIG.waves;
+  const { across, down, tall, frames, quick = 2, rises, settles } = CONFIG.waves;
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   if (!g) return null;
@@ -311,7 +368,11 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
 
   // a whole number of the game's frames between one picture and the next (style.css, --f)
   const frame = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--f')) || 70;
-  const timer = setInterval(draw, frame * frames);
+  // (boiling, a picture every frame: from the mood `quick` up)
+  let ticks = 0;
+  const timer = setInterval(() => {
+    if (mood >= quick || ++ticks % frames === 0) draw();
+  }, frame);
   addEventListener('resize', fit);
   const unwatch = onRatioChange(fit);
   document.addEventListener('visibilitychange', draw);

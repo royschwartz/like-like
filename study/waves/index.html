@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="preload" href="../../esoteric/font/crooked-hand.woff2?v=6" as="font" type="font/woff2" crossorigin>
 <!-- The waves study (December 4): the waves at the end of the stat row, by themselves, with a
-     slider for the mood and one for every number of the sea that is a guess. The first view is
+     slider for the mood, placid to violent, and two for every number of the water that is a guess. The first view is
      the stat row at the game's size; the second the same picture, bigger. It draws with the
      game's own esoteric/waves.js; nothing here is in the game. -->
 <style>
@@ -42,17 +42,19 @@ canvas { display: block; image-rendering: pixelated; }
 }
 #row.pressed { background: #fff; color: #000; }
 #big { font-size: calc(var(--type) * var(--zoom, 4)); margin-bottom: .35em; overflow: hidden; }
-label { display: grid; grid-template-columns: 9.5em 1fr 3.4em; align-items: center; gap: .5em; min-height: 2.1em; }
+label { display: grid; grid-template-columns: 11.5em 1fr 2.8em; align-items: center; gap: .5em; min-height: 2.1em; }
 label output { text-align: right; }
 input[type="range"] { width: 100%; accent-color: #fff; }
-#mood-row { grid-template-columns: 4em 1fr 3.4em; margin: .6em 0; }
+#mood-row { grid-template-columns: auto 1fr auto 2.6em; margin: .6em 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: .4em 1.6em; margin: .4em 0 1.2em; }
 button { all: unset; cursor: pointer; }
 button::before { content: "> "; white-space: pre; }
 button:active { background: #fff; color: #000; }
 details { margin-top: 1em; }
 summary { cursor: pointer; margin-bottom: .6em; }
-.pair { display: grid; grid-template-columns: 6.2em 1fr 2.9em 1fr 2.9em; align-items: center; gap: .35em; min-height: 2em; }
+.pair { display: grid; grid-template-columns: 1fr 2.6em 1fr 2.6em; align-items: center; gap: .35em; min-height: 2em; margin-bottom: .5em; }
+.pair > span:first-child { grid-column: 1 / -1; margin-bottom: -.5em; }
+.pair.head > span:first-child { display: none; }
 .pair output { text-align: right; }
 .head { color: #9a9a9a; }
 #readout { white-space: pre-wrap; color: #9a9a9a; margin-top: 1.2em; font-size: .85em; }
@@ -63,28 +65,28 @@ summary { cursor: pointer; margin-bottom: .6em; }
   <h1>waves</h1>
   <div id="row"><span>love ??</span><span>hp 3/3</span><span id="small"></span></div>
   <div id="big"></div>
-  <label id="mood-row"><span>mood</span><input id="mood" type="range" min="0" max="1" step="0.01" value="0"><output id="mood-out">0</output></label>
+  <label id="mood-row"><span>placid</span><input id="mood" type="range" min="0" max="1" step="0.01" value="0"><span>violent</span><output id="mood-out">0</output></label>
   <div class="buttons">
-    <button type="button" data-mood="0">calm</button>
-    <button type="button" data-mood="0.35">uneasy</button>
-    <button type="button" data-mood="0.7">afraid</button>
-    <button type="button" data-mood="1">fierce</button>
+    <button type="button" data-mood="0">placid</button>
+    <button type="button" data-mood="0.3">gentle</button>
+    <button type="button" data-mood="0.6">moving</button>
+    <button type="button" data-mood="1">boiling</button>
     <button type="button" id="scare">a scare, then it settles</button>
     <button type="button" id="press">pressed</button>
   </div>
   <p id="now"></p>
-  <details>
+  <details open>
     <summary>the picture</summary>
     <div id="picture"></div>
   </details>
-  <details>
-    <summary>the sea, calm and fierce</summary>
-    <div class="pair head"><span></span><span>calm</span><span></span><span>fierce</span><span></span></div>
+  <details open>
+    <summary>the water, placid and violent</summary>
+    <div class="pair head"><span></span><span>placid</span><span></span><span>violent</span><span></span></div>
     <div id="sea"></div>
   </details>
   <div class="buttons"><button type="button" id="reset">as the game has it</button></div>
   <div id="readout"></div>
 </main>
-<script type="module" src="./play.js?v=1"></script>
+<script type="module" src="./play.js?v=2"></script>
 </body>
 </html>

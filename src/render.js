@@ -27,7 +27,7 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
 // drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
 // drawing on the map is made again whenever the squares change size on the screen.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, square: plainSquare = null, dots: threeDots = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -49,9 +49,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const btnMemories = $('btn-memories'); // the studies' pages: the book, below the room
   const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
   // The main game's square at the end of the abilities' rows, the way to the options (December
-  // 4): one version of his square that means more, the same all game.
+  // 4): a plain outline ("a very simple outline of a rectangle, no irregularities"), and over
+  // it the three dots that open the abilities, drawn in the same pixels ("bigger, raised and
+  // more narrow"). Both are the edition's drawings.
   const btnOptions = $('btn-options');
-  const square = btnOptions && moreMark ? moreMark() : null;
+  const square = btnOptions ? (plainSquare ? plainSquare() : moreMark ? moreMark() : null) : null;
+  const dots = btnOptions && threeDots ? threeDots() : null;
   let squareKey = '';
   const statRow = $('stats');
   const wavesHost = $('waves'); // the main game's page only: where its waves are drawn
@@ -1158,8 +1161,16 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     const key = `${k}|${r}`;
     if (key === squareKey) return;
     squareKey = key;
-    setStyle(btnOptions, '--square', pixels ? pixels(square, 9 * k) : square);
-    setStyle(btnOptions, '--square-size', `${(9 * k) / r}px`);
+    // the rectangle is in the middle of a square field (SQUARE_FIELD of those pixels across);
+    // the screen shows the rows it is in
+    setStyle(btnOptions, '--square', pixels ? pixels(square, SQUARE_FIELD * k) : square);
+    setStyle(btnOptions, '--square-size', `${(SQUARE_FIELD * k) / r}px`);
+    setStyle(btnOptions, '--square-tall', `${(SQUARE_TALL * k) / r}px`);
+    // the dots, on a field DOTS_FIELD of those pixels across
+    if (dots) {
+      setStyle(menuButtons.act, '--dots', pixels ? pixels(dots, DOTS_FIELD * k) : dots);
+      setStyle(menuButtons.act, '--dots-size', `${(DOTS_FIELD * k) / r}px`);
+    }
   }
 
   function drawOptions(menu) {
@@ -1338,6 +1349,11 @@ const ROW_FIT_LEAST = 0.8;
 // How tall the field of the main game's square is, in the type's size: the square's ring is
 // seven of the field's nine pixels.
 const SQUARE_EMS = 1;
+// the options' rectangle (esoteric/more.js): the field it is drawn on, and how tall it is, in
+// pixels of which nine are SQUARE_EMS of the type
+const SQUARE_FIELD = 23;
+const SQUARE_TALL = 9;
+const DOTS_FIELD = 10; // and the field the three dots are drawn on
 // How far above the middle of wait the star's middle is, in the type's size (December 3: "a
 // little bit higher", then "move the star a little bit down").
 const STAR_LIFT = 0.05;

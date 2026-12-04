@@ -391,26 +391,44 @@
 #bar ~ #controls #btn-secondary { grid-column: 2; }
 #bar ~ #controls > :is(#buttons, #choices) > :is(#btn-act, #btn-options, #btn-use) {
   grid-column: 3;
-  justify-self: center;
+  /* the whole of its place is the button, for a thumb; its mark is in the middle of it */
+  justify-self: stretch;
+  width: auto;
   margin: 0;
+  padding: 0;
   justify-content: center;
 }
+/* The three dots are drawn, not set in type (December 4: "the dots should be bigger, raised
+   and more narrow more like * * *"): two of the rectangle's pixels each, two apart ("dots closer together"),
+   in the middle of their row (render.js makes the picture and says how big). */
 #bar ~ #controls > #buttons > #btn-act {
-  font-size: var(--text-size);
-  line-height: 1.1;
+  font-size: 0;
+  line-height: 0;
 }
-/* The square: his square that means more (esoteric/more.js), one version of it for the game,
-   a little taller than a capital, at whole screen pixels (render.js makes the picture and says
-   how big). It is the button's only mark; its name is "options". */
+#bar ~ #controls > #buttons > #btn-act::before {
+  content: "";
+  flex: none;
+  width: var(--dots-size, calc(var(--text-size) * 1.4));
+  height: var(--dots-size, calc(var(--text-size) * 1.4));
+  background: currentColor;
+  -webkit-mask: var(--dots) center / 100% 100% no-repeat;
+  mask: var(--dots) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+/* The options' mark: a plain outline of a rectangle, the same every time (December 4: "a very
+   simple outline of a rectangle, no irregularities, we want to keep things very clean and
+   simple", "should be much wider rectangle, a bit taller too"; esoteric/more.js), about a
+   capital's height and more than twice as wide, at whole screen pixels (render.js makes the
+   picture and says how big). It is the button's only mark; its name is "options". */
 #bar ~ #controls > #choices > #btn-options { font-size: var(--text-size); }
 #btn-options::before {
   content: "";
   flex: none;
-  width: var(--square-size, 1em);
-  height: var(--square-size, 1em);
+  width: var(--square-size, 2.5em);
+  height: var(--square-tall, 1em);
   background: currentColor;
-  -webkit-mask: var(--square) center / 100% 100% no-repeat;
-  mask: var(--square) center / 100% 100% no-repeat;
+  -webkit-mask: var(--square) center / var(--square-size, 2.5em) var(--square-size, 2.5em) no-repeat;
+  mask: var(--square) center / var(--square-size, 2.5em) var(--square-size, 2.5em) no-repeat;
   image-rendering: pixelated;
 }
 

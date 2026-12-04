@@ -378,10 +378,11 @@ export const CONFIG = {
   // esoteric/waves.js). `across` by `down`: its pixels, each about two thirds of one of the
   // type's on the screen, so a thin stroke is a little lighter than a letter's and a thick one
   // heavier. `tall`: its height, in the
-  // stat row's type. `frames`: the game's frames from one picture to the next. `rises`, `settles`: about
+  // stat row's type. `frames`: the game's frames from one picture to the next, while the mood is under `quick`; from
+  // there up, a picture every frame. `rises`, `settles`: about
   // how many seconds the sea on the screen takes to follow the mood up, and down. Claude's
   // numbers, all of them.
-  waves: { across: 52, down: 22, tall: 1.66, frames: 2, rises: 0.5, settles: 5 },
+  waves: { across: 52, down: 26, tall: 1.96, frames: 2, quick: 0.55, rises: 0.5, settles: 5 },
 
   // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
   // should get stronger and fiercer if your mood shifts, if something scary happens", "going
