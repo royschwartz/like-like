@@ -298,4 +298,12 @@ export const CONFIG = {
   // much faster" (takes 3.65, fast 2.4, rest and paragraph 4.8 before). How long a line takes
   // to go (fades) is as it was.
   song: { takes: 1.825, steps: 16, goes: 0, fades: 1.8, fast: 1.2, rest: 2.4, restAfter: 0, paragraph: 2.4, paragraphAfter: 0 },
+
+  // The sign that stands for the memories in the stat row, always changing (December 4:
+  // "instead of memory I want a simple that is randomly morphing and changing", "rectangular
+  // (wider across", "symetterical vertical and horizontal"; esoteric/morph.js). `across` by
+  // `down`: its pixels. `tall`: its height, in the stat row's type (the book was 1.5). `frames`:
+  // the game's frames from one shape to the next. `every`: about how many seconds a part of it
+  // takes to become another. Claude's numbers, all of them.
+  morph: { across: 45, down: 27, tall: 1.5, frames: 2, every: 4 },
 };

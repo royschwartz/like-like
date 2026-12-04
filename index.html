@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="esoteric/edition.css?v=18">
 <link rel="stylesheet" href="esoteric/type.css?v=14">
-<link rel="stylesheet" href="esoteric/controls.css?v=51">
+<link rel="stylesheet" href="esoteric/controls.css?v=52">
 <!-- Every file asked for fresh on each load (sw.js), so a reload always gets the newest
      version, not one the browser kept for ten minutes (December 3). -->
 <script>
@@ -23,7 +23,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 <script type="importmap">
 {
   "imports": {
-    "./src/config.js": "./src/config.js?v=17",
+    "./src/config.js": "./src/config.js?v=18",
     "./src/game.js": "./src/game.js?v=44",
     "./src/gen.js": "./src/gen.js?v=17",
     "./src/fov.js": "./src/fov.js?v=4",
@@ -60,9 +60,10 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       </div>
     </section>
 
-    <!-- the stat row: the stats open the psyche, the book the memories, and menu the options
-         (December 3: "remove the slashes and instead add a button that says menu", "bring
-         back the book which leads to the memories submenu") -->
+    <!-- the stat row: the stats open the psyche, the changing sign the memories, and menu the
+         options (December 3: "remove the slashes and instead add a button that says menu",
+         "bring back the book which leads to the memories submenu"; December 4: "instead of
+         memory I want a simple that is randomly morphing and changing", esoteric/morph.js) -->
     <div id="bar">
       <button id="stats" class="btn" type="button" data-menu="psy"></button>
       <button id="btn-memories" class="btn" type="button" data-menu="memories"></button>
@@ -110,7 +111,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   </label>
 </template>
 <script type="module" src="esoteric/center.js?v=1"></script>
-<script type="module" src="esoteric/icons.js?v=8"></script>
+<script type="module" src="esoteric/icons.js?v=9"></script>
+<script type="module" src="esoteric/morph.js?v=1"></script>
 <script type="module" src="esoteric/brightness.js?v=4"></script>
 <script type="module" src="./src/main.js?v=21"></script>
 </body>

@@ -213,6 +213,16 @@
   mask: var(--icon-book) center / contain no-repeat;
   image-rendering: pixelated;
 }
+/* Since December 4 the game shows a sign there instead, always changing ("instead of memory
+   I want a simple that is randomly morphing and changing"): esoteric/morph.js draws it, one
+   bit, and sizes it in whole screen pixels. The book is still on the studies' pages. */
+#btn-memories[data-morph]::before { content: none; }
+#btn-memories > canvas {
+  flex: none;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
 #bar .btn.down { background: var(--paper); color: var(--slab); }
 #stats.down .stat .v { color: inherit; }
 
