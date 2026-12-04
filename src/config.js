@@ -62,6 +62,26 @@ export const CONFIG = {
   // "all white": purity; deadly cold, fear). The shirt's: red (criminal violence). Every memory
   // in text.js has one here.
   memoryColors: { worms: 'white', shirt: 'red' },
+  // An ability has a colour too, wherever it is named as a choice: on the map's lines and in
+  // the star's list (December 4: "different abilities should have different colors. use jodos
+  // color guide to determine"). By what the ability is, from the faces the book gives each
+  // colour; a push and a pull are each one ability, whatever is moved. Those shown side by
+  // side on the map never share one. Claude's choices, provisional. Black is not used: the
+  // ground is black.
+  abilityColors: {
+    sense: 'deep-yellow', //   receptive intelligence: taking in what the place gives
+    wait: 'light-blue', //     open to the sky; stillness
+    stairs: 'deep-blue', //    open to the earth: the way down
+    climb: 'light-green', //   nature toward the sky: reaching up (never where you inspect)
+    inspect: 'light-green', // the grass: nature toward the sky
+    dig: 'deep-green', //      nourishing nature: what feeds, under the ground
+    light: 'light-yellow', //  active intelligence, awareness: the lantern's
+    push: 'red', //            activity, the animal: effort, away from you
+    pull: 'flesh', //          the human, the living body; materialism: what you take to you
+    throw: 'red', //           activity; violence (only in the star's list)
+    corpse: 'violet', //       sacrifice, death
+    imbue: 'white', //         purity, ecstasy: what is given of love
+  },
 
   // In the archived original, you make out more about the toad this many steps from you, or
   // nearer: its key and its song (steps go eight ways, so a diagonal counts as one).

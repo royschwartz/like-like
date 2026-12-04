@@ -1692,6 +1692,13 @@ function abilityIds(g, shortcutsOnly = false) {
   return ids;
 }
 
+// An ability's colour, by name, one of The Way of Tarot's eleven (December 4: "different
+// abilities should have different colors. use jodos color guide to determine"): by what the
+// ability is, whatever it is done to (CONFIG.abilityColors).
+function abilityColor(id) {
+  return CONFIG.abilityColors[String(id ?? '').split(':')[0]] ?? null;
+}
+
 function abilityLabel(id) {
   if (id === 'throw') return TEXT.item.throw;
   const [verb, what] = String(id ?? '').split(':');
@@ -2995,6 +3002,17 @@ function openMenuPage(g, ev) {
   openEvent(g, { id: 'menu', passages: [] }, ev);
 }
 
+// Since December 4 the word menu is off the stat row: "get rid of menu . rather menu should
+// be accessible from each of the submenus inventory psyche and memories". Each of those three
+// pages has the way to the menu as a choice, when it was opened from the map (not from inside
+// another page, as the inventory the mother's page opens). Closing the menu goes back to the
+// page it was opened from; a page chosen on the menu is opened as it is from the map, with
+// nothing under it, so the pages never pile up.
+const MENU_FROM = new Set(['inventory', 'psyche', 'memories']);
+const toMenu = (g, e) => (g.edition === 'esoteric' && MENU_FROM.has(e.id) && !e.parentEvent
+  ? [{ label: TEXT.button.sys, kind: 'action', run: 'menu', menu: true }]
+  : []);
+
 // A memory on its way back comes back once its turn is reached, when the action
 // under way has room to say so and you are not resting or digging.
 function recallDue(g, ev) {
@@ -3020,12 +3038,22 @@ function pressOut(g) {
   return opts.length === 1 && (opts[0].kind === 'back' || !!opts[0].goesOn);
 }
 
+// A page whose only choices are the way to the menu and the way back shows the first and not
+// the second: a press anywhere but on it takes the way back, as a press anywhere did before
+// the menu was on the page. The menu's own page is left the same way.
+function pressAway(g) {
+  if (g.edition !== 'esoteric' || !g.event) return false;
+  if (g.event.id === 'menu') return true;
+  const opts = eventOptions(g);
+  return opts.length === 2 && !!opts[0].menu && opts[1].kind === 'back';
+}
+
 // The choices of the open event, in order: a plain list, the way back last.
 // DEE's first page has no way back: it ends at its greeting, and you answer.
 function eventOptions(g) {
   const e = g.event;
   if (e.id === 'statue') return statueOptions(g);
-  if (e.id === 'psyche') return [BACK];
+  if (e.id === 'psyche') return [...toMenu(g, e), BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
   if (e.id === 'menu') return MENU_CHOICES.map(({ key, run, apart }) => ({ label: TEXT.button[key], kind: 'action', run, ...(apart && { apart }) }));
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
@@ -3063,7 +3091,7 @@ function eventOptions(g) {
     for (const id of g.memories) list.push({ label: MEMORY_FROM[id]?.() ?? TEXT.menu.memory, kind: 'item', run: 'readMemory', arg: id, more: true });
   }
   if (e.id === 'abilities') {
-    for (const id of abilityIds(g)) list.push({ label: abilityLabel(id), kind: 'action', run: 'ability', arg: id });
+    for (const id of abilityIds(g)) list.push({ label: abilityLabel(id), kind: 'action', run: 'ability', arg: id, color: abilityColor(id) });
   }
   if (e.id === 'locketPlace') {
     // what fits, one row per kind of thing, as the statue's offering lists them
@@ -3146,6 +3174,8 @@ function eventOptions(g) {
     if (toad && toad.key && g.observed['unit.toad.chain']) list.push({ label: o.key, kind: 'action', run: 'key' });
     list.push({ label: o.attack, kind: 'action', run: 'attack' });
   }
+  // the way to the menu, on the inventory and the memories, before the way back
+  list.push(...toMenu(g, e));
   const label = { toad: TEXT.toad.options.back, dee: TEXT.dee.back, bust: TEXT.dee.back }[e.id] ?? TEXT.menu.back;
   list.push({ label, kind: 'back', run: 'back' });
   return list;
@@ -3268,20 +3298,28 @@ function eventChoose(g, i, ev) {
     case 'restart':
       restart(g, ev);
       break;
+    // (chosen on the menu's page, each of the three is opened as it is from the map, with
+    // nothing under it; the options keep the menu under them)
     case 'inventory':
       e.cursor = i;
       openInventory(g, ev);
-      g.event.parentEvent = e;
+      if (e.id !== 'menu') g.event.parentEvent = e;
       break;
     case 'memories':
     case 'options':
       e.cursor = i;
       (o.run === 'memories' ? openMemories : openOptions)(g, ev);
-      g.event.parentEvent = e;
+      if (e.id !== 'menu' || o.run === 'options') g.event.parentEvent = e;
       break;
     case 'psyche':
       e.cursor = i;
       openPsyche(g, ev);
+      if (e.id !== 'menu') g.event.parentEvent = e;
+      break;
+    // the way to the menu, from the inventory, the psyche or the memories
+    case 'menu':
+      e.cursor = i;
+      openMenuPage(g, ev);
       g.event.parentEvent = e;
       break;
     // the options page: the same as the settings menu's
@@ -3507,9 +3545,11 @@ function eventAct(g, a, ev) {
     g.event = null;
     return true;
   }
-  // the menu's page has no way back to choose: back, or menu again, closes it
+  // the menu's page has no way back to choose: back, or menu again, closes it, back to the
+  // page it was opened from
   if (g.event.id === 'menu' && (a.type === 'back' || (a.type === 'menu' && a.id === 'options'))) {
-    g.event = null;
+    g.event = g.event.parentEvent ?? null;
+    if (g.event) ev.push({ type: 'event', id: g.event.id });
     return true;
   }
   const options = eventOptions(g);
@@ -3910,10 +3950,11 @@ export function view(g) {
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
-      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }) })),
+      // (where a press away takes the way back, the way back is not shown: it is the last)
+      options: eventOptions(g).slice(0, e.id !== 'menu' && pressAway(g) ? -1 : undefined).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }) })),
       cursor: e.cursor,
       out: pressOut(g),
-      away: e.id === 'menu', // a press anywhere but on a choice closes it
+      away: pressAway(g), // a press anywhere but on a choice closes it, or takes the way back
     };
   }
   let inv = null;
@@ -3952,10 +3993,12 @@ export function view(g) {
     // The wide button never blinks any more (decision 116); `more` stays for the screen code.
     context: { id: ctx, label: ctx ? TEXT.context[ctx] : '', more: false },
     abilities: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event
-      ? abilityIds(g, true).map((id) => ({ id, label: abilityLabel(id) }))
+      ? abilityIds(g, true).map((id) => ({ id, label: abilityLabel(id), color: abilityColor(id) }))
       : [],
     // sense, always offered on the map, at the start of wait's line (December 3)
-    sense: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event ? { id: 'sense', label: abilityLabel('sense') } : null,
+    sense: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event ? { id: 'sense', label: abilityLabel('sense'), color: abilityColor('sense') } : null,
+    // wait's colour, as an ability's (the esoteric edition's)
+    waitColor: g.edition === 'esoteric' ? abilityColor('wait') : null,
     menu,
     inv,
     event,

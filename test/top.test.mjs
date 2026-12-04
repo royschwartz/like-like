@@ -1253,10 +1253,11 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   act(g, { type: 'back' });
   act(g, { type: 'menu', id: 'options' });
   choose(g, TEXT.button.memories);
-  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.button.sys, TEXT.menu.back]);
   choose(g, TEXT.thing.stainedShirt);
   assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
-  for (let k = 0; k < 3; k++) act(g, { type: 'back' });
+  for (let k = 0; k < 2; k++) act(g, { type: 'back' });
+  assert.equal(view(g).event, null, 'the memories, chosen on the menu, go back to the map');
   // the rope says its length
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
@@ -1512,11 +1513,21 @@ test('a page whose only choice is back or continue shows none, and a press takes
   const g = risen();
   // "on all screens where this back or continue are the only options they should just be blank
   // on the bottom and you click out of them" (December 3)
-  act(g, { type: 'menu', id: 'memories' });
+  // (the sense page; since December 4 the memories and the psyche have the way to the menu,
+  // and still show no way back: a press anywhere else takes it)
+  act(g, { type: 'ability', id: 'sense' });
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   assert.equal(view(g).event.out, true);
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
+  for (const id of ['memories', 'psy']) {
+    act(g, { type: 'menu', id });
+    assert.deepEqual(labels(g), [TEXT.button.sys]);
+    assert.equal(view(g).event.out, false);
+    assert.equal(view(g).event.away, true);
+    act(g, { type: 'back' });
+    assert.equal(view(g).event, null);
+  }
   // with more to choose, the choices are shown
   g.items.push({ key: 'dagger', at: 'hand', inHand: true });
   act(g, { type: 'menu', id: 'inv' });

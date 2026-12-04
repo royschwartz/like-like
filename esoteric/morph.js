@@ -170,6 +170,10 @@ function show(host) {
     canvas.height = down * k;
     canvas.style.width = `${(across * k) / ratio}px`;
     canvas.style.height = `${(down * k) / ratio}px`;
+    // how wide it is, for the star under it, which is set under its middle (controls.css)
+    const width = `${(across * k) / ratio}px`;
+    const screen = document.getElementById('screen');
+    if (screen && screen.style.getPropertyValue('--morph-w') !== width) screen.style.setProperty('--morph-w', width);
     shown = '';
     draw();
   };

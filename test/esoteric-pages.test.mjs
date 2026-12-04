@@ -33,10 +33,13 @@ test('the esoteric psyche page shows the same masked or perceived stats as the p
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
     ]);
-    // the stats and nothing else: the inventory, the memories and the options are the menu's
-    // ("yeah take them off all the sub pages", December 3); a press anywhere takes it
-    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.back]);
-    assert.equal(view(g).event.out, true);
+    // the stats, and the way to the menu ("menu should be accessible from each of the submenus
+    // inventory psyche and memories", December 4): the inventory, the memories and the options
+    // are the menu's ("yeah take them off all the sub pages", December 3). No way back is
+    // shown: a press anywhere else takes it
+    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.button.sys]);
+    assert.equal(view(g).event.away, true);
+    assert.equal(view(g).event.out, false);
     act(g, { type: 'wait' });
     back(g);
     assert.equal(g.turn, turn);
@@ -63,7 +66,7 @@ test('psyche preserves a menu cursor through its own system menu', () => {
     assert.equal(g.menu.cursor, 0, 'the system menu on this page starts fresh');
     back(g);
     assert.equal(g.event.id, 'psyche');
-    act(g, { type: 'choose', index: 0 }); // back, its only choice
+    back(g); // the way back, not shown
     assert.deepEqual(view(g), origin);
   }
 });
@@ -82,15 +85,16 @@ test('restarting from psyche discards its originating inventory', () => {
   assert.equal(g.inv, null);
 });
 
-test('the empty memories list has only back and can be reopened without taking a turn', () => {
+test('the empty memories list has only the way to the menu and can be reopened without taking a turn', () => {
   const g = start();
   const before = view(g);
   for (let i = 0; i < 2; i++) {
     menu(g, 'memories');
     assert.equal(g.event.id, 'memories');
     assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
-    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.back]);
-    act(g, { type: 'context' });
+    assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.button.sys]);
+    assert.equal(view(g).event.away, true, 'a press anywhere else takes the way back');
+    back(g);
     assert.deepEqual(view(g), before);
   }
 });
@@ -107,7 +111,7 @@ test('an automatic memory closes to play; reading it from the list returns there
   const { turn, log } = view(g);
   menu(g, 'memories');
   assert.deepEqual(lines(g), ['memories']);
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.worms, TEXT.menu.back]);
+  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.worms, TEXT.button.sys, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.id, 'memory');
   assert.deepEqual(lines(g), page);
@@ -281,8 +285,8 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   assert.equal(view(g).inv, null, 'not in the map any more');
   assert.deepEqual(lines(g), [TEXT.button.inventory]);
   const options = () => view(g).event.options.map((o) => [o.label, o.kind]);
-  // items are things listed, not choices; back is a choice
-  assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
+  // items are things listed, not choices; the way to the menu and back are choices
+  assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.button.sys, 'action'], [TEXT.menu.back, 'back']]);
   // the dagger's page: its name, how it is and what it is, at once; throw, drop, back, and
   // no inspect (December 3: "we are going to remove inspect option for items, they
   // automatically get inspected"). With nowhere to put it away, it stays in your hands: no
@@ -315,7 +319,7 @@ test('memories in their list are things, not choices', () => {
   const g = start();
   g.memories.push('worms');
   menu(g, 'memories');
-  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'back']);
+  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'action', 'back']);
 });
 
 test('waiting, a memory on its way back may come sooner; it comes back only once', () => {
@@ -420,7 +424,13 @@ test('the menu leads to the inventory, the memories and the options, and back to
       assert.equal(g.event.id, 'options');
     }
     back(g);
-    assert.equal(g.event.id, 'menu');
+    // the options go back to the menu; the inventory and the memories, opened as they are from
+    // the map, go back to it (December 4)
+    if (id === 'options') assert.equal(g.event.id, 'menu');
+    else {
+      assert.equal(g.event, null);
+      menu(g, 'options');
+    }
   }
   back(g);
   assert.equal(g.event, null);
@@ -454,7 +464,11 @@ test('menu: inventory, memories, psyche, then options set apart; nothing else, a
     choose(label);
     assert.equal(g.event.id, id);
     back(g);
-    assert.equal(g.event.id, 'menu', `back from ${id} to the menu`);
+    if (id === 'options') assert.equal(g.event.id, 'menu', 'back from the options to the menu');
+    else {
+      assert.equal(g.event, null, `back from ${id} to the map`);
+      menu(g, 'options');
+    }
   }
   back(g);
   assert.equal(g.event, null);
@@ -487,7 +501,7 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it, ambient;
   const room = currentRoom(g);
   setFurniture(room, { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
   // always offered on the map, in a place of its own, not one of the two beside wait
-  assert.deepEqual(view(g).sense, { id: 'sense', label: TEXT.context.sense });
+  assert.deepEqual(view(g).sense, { id: 'sense', label: TEXT.context.sense, color: CONFIG.abilityColors.sense });
   assert.ok(!view(g).abilities.some((a) => a.id === 'sense'));
   [g.x, g.y] = [3, 3];
   const turn = g.turn;
@@ -686,4 +700,87 @@ test('a memory’s page has the colour chosen for it, and every memory has one; 
   const other = awake();
   act(other, { type: 'menu', id: 'sys' });
   assert.ok(!view(other).event?.color);
+});
+
+// December 4: "get rid of menu . rather menu should be accessible from each of the submenus
+// inventory psyche and memories".
+test('the menu is reached from the inventory, the psyche and the memories, and closes back to them', () => {
+  const g = start();
+  const turn = g.turn;
+  const labels = () => view(g).event.options.map((o) => o.label);
+  const choose = (label) => act(g, { type: 'choose', index: labels().indexOf(label) });
+  for (const [id, page] of [['inv', 'inventory'], ['psy', 'psyche'], ['memories', 'memories']]) {
+    menu(g, id);
+    assert.equal(g.event.id, page);
+    // the way to the menu and nothing else; no way back shown, a press anywhere else takes it
+    assert.deepEqual(labels(), [TEXT.button.sys]);
+    assert.equal(view(g).event.away, true);
+    choose(TEXT.button.sys);
+    assert.equal(g.event.id, 'menu');
+    assert.deepEqual(labels(), [TEXT.button.inventory, TEXT.button.memories, TEXT.button.psyche, TEXT.button.options]);
+    // closing the menu goes back to the page it was opened from, and that page to the map
+    back(g);
+    assert.equal(g.event.id, page);
+    back(g);
+    assert.equal(g.event, null);
+  }
+  // from one page to another by the menu: the pages never pile up
+  menu(g, 'inv');
+  choose(TEXT.button.sys);
+  choose(TEXT.button.psyche);
+  assert.equal(g.event.id, 'psyche');
+  choose(TEXT.button.sys);
+  choose(TEXT.button.memories);
+  assert.equal(g.event.id, 'memories');
+  back(g);
+  assert.equal(g.event, null, 'one way back from it, to the map');
+  // the options, from the menu, go back to the menu, and the menu to its page
+  menu(g, 'memories');
+  choose(TEXT.button.sys);
+  choose(TEXT.button.options);
+  assert.equal(g.event.id, 'options');
+  back(g);
+  assert.equal(g.event.id, 'menu');
+  back(g);
+  assert.equal(g.event.id, 'memories');
+  back(g);
+  assert.equal(g.turn, turn, 'no turn');
+  // with things on the page, the way to the menu is before the way back, and both are shown
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
+  menu(g, 'inv');
+  assert.deepEqual(labels(), [TEXT.thing.dagger, TEXT.button.sys, TEXT.menu.back]);
+  assert.equal(view(g).event.away, false);
+  // an item's page, under the inventory, has no way to the menu
+  act(g, { type: 'choose', index: 0 });
+  assert.ok(!labels().includes(TEXT.button.sys));
+});
+
+// December 4: "different abilities should have different colors. use jodos color guide to
+// determine".
+test('every ability has a colour, one of the eleven; those side by side on the map differ', () => {
+  const eleven = ['violet', 'white', 'light-blue', 'deep-blue', 'light-yellow', 'deep-yellow', 'flesh', 'red', 'light-green', 'deep-green'];
+  const colors = CONFIG.abilityColors;
+  for (const id of ['sense', 'wait', 'stairs', 'corpse', 'inspect', 'climb', 'light', 'push', 'pull', 'dig', 'imbue', 'throw']) {
+    assert.ok(eleven.includes(colors[id]), `${id}: ${colors[id]}`);
+  }
+  // sense and wait are always there, beside whatever else is
+  for (const id of Object.keys(colors)) {
+    if (id !== 'sense') assert.notEqual(colors[id], colors.sense, id);
+    if (id !== 'wait') assert.notEqual(colors[id], colors.wait, id);
+  }
+  assert.notEqual(colors.push, colors.pull);
+  // the view says them: sense, wait, what you can do where you stand, and the star's list
+  const g = awake();
+  const v = view(g);
+  assert.equal(v.sense.color, colors.sense);
+  assert.equal(v.waitColor, colors.wait);
+  const room = currentRoom(g);
+  setFurniture(room, { chest: TOP_FLOOR.chest, closet: { x: 3, y: 3 } });
+  [g.x, g.y] = [3, 4];
+  const beside = view(g).abilities;
+  assert.ok(beside.length > 0, 'beside the closet there is something to do');
+  for (const a of beside) assert.equal(a.color, colors[a.id.split(':')[0]], a.id);
+  assert.equal(new Set(beside.map((a) => a.color)).size, beside.length, 'no two alike');
+  menu(g, 'act');
+  for (const o of view(g).event.options.filter((o) => o.kind === 'action')) assert.ok(eleven.includes(o.color), o.label);
 });

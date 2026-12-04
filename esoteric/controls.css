@@ -73,8 +73,9 @@
    the memories; then the word menu, which opens the options. All of them evenly apart, from
    one side to the other ("keep it all even"): the stats' button takes a column of the row for
    each stat on it (a subgrid), so a press between two stats is a press on it. Since "remove str,
-   you can keep love (but the stats can come in and out)" those are love and hp: four columns.
-   render.js sets --bar-columns: the stats and two. */
+   you can keep love (but the stats can come in and out)" those are love and hp. Since December
+   4 the word menu is gone from it ("get rid of menu"): the stats and the memories' sign, three
+   columns. render.js sets --bar-columns: the stats and one. */
 #bar {
   grid-area: 3 / 1;
   align-self: end;
@@ -94,7 +95,7 @@
   box-shadow: none;
 }
 #bar > #stats {
-  grid-column: 1 / -3;
+  grid-column: 1 / -2;
   display: grid;
   grid-template-columns: subgrid;
   gap: normal;
@@ -104,11 +105,10 @@
   padding: 0;
 }
 #bar > #stats > [hidden] { display: none; }
-#btn-memories,
-#btn-menu {
+#btn-memories {
   padding-inline: calc(var(--u) * .5);
+  margin-right: calc(var(--u) * -.5);
 }
-#btn-menu { margin-right: calc(var(--u) * -.5); }
 @supports not (grid-template-columns: subgrid) {
   #bar { display: flex; gap: calc(var(--text-size) * 1.6); }
   #bar > #stats { flex: 1 1 auto; display: flex; justify-content: space-between; }
@@ -232,6 +232,14 @@
   flex-direction: column;
   gap: var(--control-gap);
   padding: 0 var(--control-side) var(--footer-padding);
+  /* How far apart two abilities are, side by side (December 4: "wait is too close to the star -
+     there should be more spacing between the abilities horizontally"): the same between any
+     two, wait and the star too. It was 2.5 of the type between the others and about 1.5
+     between wait and the star. */
+  --apart: calc(var(--text-size) * 3);
+  /* the star's box: as wide as the memories' sign's above it (morph.js says how wide the sign
+     is), so the star is under the middle of the sign */
+  --star-w: calc(var(--morph-w, calc(var(--text-size) * 2.4)) + var(--u));
 }
 #buttons,
 #choices,
@@ -253,7 +261,7 @@
 #buttons { justify-content: flex-end; }
 #choices {
   justify-content: flex-start;
-  gap: calc(var(--text-size) * 2.5);
+  gap: var(--apart);
 }
 #choices .btn { flex: none; }
 /* What you can do where you stand, at the start of wait's line when it fits there (December
@@ -262,7 +270,7 @@
 #buttons > #btn-context,
 #buttons > #btn-secondary {
   flex: none;
-  margin-right: calc(var(--text-size) * 2.5 - 2 * var(--u));
+  margin-right: calc(var(--apart) - 2 * var(--u));
 }
 #buttons > #btn-sense + #btn-wait,
 #buttons > #btn-context + #btn-wait,
@@ -286,12 +294,13 @@
   justify-content: flex-start;
 }
 /* The star, bigger than the words (December 3: "the * should be bigger and lined up and centered
-   vertically"): its box as wide as the word menu's above it, and in line with it, so the star
-   is under the middle of menu (the face is monospaced, each letter .6 of its size across);
-   render.js sets its ink level with the middle of wait's small letters. */
+   vertically"): its box as wide as the memories' sign's above it (the word menu's until
+   December 4), and in line with it, so the star is under the middle of the sign (the face is
+   monospaced, each letter .6 of its size across); render.js sets its ink level with the middle
+   of wait's small letters. */
 #btn-act {
   --act-size: 1.7;
-  flex: 0 0 calc(var(--text-size) * 2.4 + var(--u));
+  flex: 0 0 var(--star-w);
   margin-right: calc(var(--u) * -.5);
   font-size: calc(var(--text-size) * var(--act-size));
 }
@@ -323,27 +332,38 @@
   width: auto;
   height: auto; /* not the original's square: its line no taller than a line (December 3) */
   padding-inline: calc(var(--u) * 2);
+  /* as far from the star's ink as any two abilities' words are from each other: --apart and
+     their two paddings, less its own padding, the row's gap and the room either side of the
+     star in its box (the star is 1.7 of the type, .6 of that across) */
+  margin-right: calc(var(--apart) - 2 * var(--u) - (var(--star-w) - var(--text-size) * 1.02) / 2);
 }
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
 
-/* The variable actions are tinted by what they are about: the grass, the stair, a
-   corpse, rest and the ground dug. The slab is dark in both looks. */
-#controls {
-  --tint-inspect: #75fb4c;
-  --tint-stairs: #ffff54;
-  --tint-corpse: #ff7467;
-  --tint-rest: #8fd3ff;
-  --tint-dig: #e7a35f;
+/* Each ability in a colour of its own, wherever it is named as a choice: on these lines and
+   in the star's list (December 4: "different abilities should have different colors. use
+   jodos color guide to determine"). Which ability has which is the game's, by name
+   (CONFIG.abilityColors); the names are The Way of Tarot's eleven, as the pages' are
+   (edition.css), here as inks to read on black. The shades are tuning, provisional. Until
+   then a few were tinted by what they were about (the grass green, the stair yellow, a corpse
+   red, the ground dug brown). Pressed, a button turns to the slab's colour as the rest do. */
+#controls .btn[data-color]:not(.down) {
+  color: color-mix(in srgb, var(--tint, var(--paper)) var(--text-brightness, 100%), black);
 }
-#controls .btn[data-ability]:not(.down) {
-  color: color-mix(in srgb, var(--tint) var(--text-brightness, 100%), black);
+#event-links .link[data-color] {
+  --ev-link: color-mix(in srgb, var(--tint, var(--paper)) var(--text-brightness, 100%), black);
 }
-#controls .btn[data-ability="inspect"] { --tint: var(--tint-inspect); }
-#controls .btn[data-ability="stairs"] { --tint: var(--tint-stairs); }
-#controls .btn[data-ability="corpse"] { --tint: var(--tint-corpse); }
-#controls .btn[data-ability="rest"] { --tint: var(--tint-rest); }
-#controls .btn[data-ability="dig"] { --tint: var(--tint-dig); }
+#screen [data-color="violet"] { --tint: #b18cff; }
+#screen [data-color="white"] { --tint: #ffffff; }
+#screen [data-color="light-blue"] { --tint: #8fd8ff; }
+#screen [data-color="deep-blue"] { --tint: #5b78ff; }
+#screen [data-color="light-yellow"] { --tint: #fff7a0; }
+#screen [data-color="deep-yellow"] { --tint: #f0b12c; }
+#screen [data-color="flesh"] { --tint: #f3b49c; }
+#screen [data-color="red"] { --tint: #ff5a48; }
+#screen [data-color="light-green"] { --tint: #9cf06a; }
+#screen [data-color="deep-green"] { --tint: #2fb35c; }
+#screen [data-color="magenta"] { --tint: #ff5fd7; }
 
 #navigation {
   justify-content: space-between;

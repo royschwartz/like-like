@@ -939,6 +939,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         if (o.said) link.dataset.said = '';
         // set apart from those above it (the menu's options, December 3)
         if (o.apart) link.dataset.apart = '';
+        // an ability in the star's list, in its colour
+        if (o.color) link.dataset.color = o.color;
         link.textContent = o.place ? `${words(o.label)} [${words(o.place)}]` : words(o.label);
         link.disabled = !!o.disabled;
         // Items (and memories) are things in a list, under the text, not choices; the
@@ -975,7 +977,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // spreads what is on it evenly, a column each (controls.css)
     const bar = s.bar ?? ['str', 'love', 'hp'];
     for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
-    statRow.parentElement?.style.setProperty('--bar-columns', String(bar.length + 2));
+    // (and the memories' sign; the word menu too, where a page still has it)
+    statRow.parentElement?.style.setProperty('--bar-columns', String(bar.length + (btnMenu ? 2 : 1)));
     if (statRow.dataset.menu === 'psy') {
       const values = bar.map((key) => stats[key]).map(({ wrap, v }) =>
         wrap.firstChild.textContent + ' ' + v.textContent
@@ -1022,11 +1025,17 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (btnSense) {
       btnSense.hidden = !view.sense;
       setText(btnSense, view.sense?.label ?? '');
+      setColor(btnSense, view.sense?.color);
     }
+    // each ability in its own colour, by name (December 4: "different abilities should have
+    // different colors"); which is which is the game's
+    if (esoteric) setColor(btnWait, view.waitColor);
     const ctx = btnSecondary && !view.inv ? shortcuts[0] || {} : shortcuts[0] || view.context || {};
     if (btnSecondary) {
       btnSecondary.hidden = !shortcuts[1];
       setText(btnSecondary, shortcuts[1]?.label);
+      setColor(btnSecondary, shortcuts[1]?.color);
+      setColor(btnContext, shortcuts[0]?.color);
       if (shortcuts[1]) setAttr(btnSecondary, 'data-ability', shortcuts[1].id);
       else btnSecondary.removeAttribute('data-ability');
       if (shortcuts[0]) setAttr(btnContext, 'data-ability', shortcuts[0].id);
@@ -1053,7 +1062,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       const width = (b) => (b.hidden ? 0 : b.getBoundingClientRect().width);
       // sense is on that line already, as far from the next as they are from each other
       const sense = btnSense && !btnSense.hidden ? width(btnSense) + apart : 0;
-      const free = top.clientWidth - btnWait.offsetWidth - menuButtons.act.offsetWidth - gap(top) - sense;
+      // (wait stands off from the star by a margin of its own, controls.css)
+      const off = parseFloat(win.getComputedStyle(btnWait).marginRight) || 0;
+      const free = top.clientWidth - btnWait.offsetWidth - off - menuButtons.act.offsetWidth - gap(top) - sense;
       let up = 0;
       if (!view.inv && ctx.label && width(btnContext) + apart <= free) {
         up = !btnSecondary.hidden && width(btnContext) + width(btnSecondary) + 2 * apart <= free ? 2 : 1;
@@ -1300,6 +1311,13 @@ function centreInk(el, level = null, lift = 0) {
 function nameOnly(el, name) {
   setText(el, '');
   setAttr(el, 'aria-label', name ?? '');
+}
+
+// A colour by name on a button, or none.
+function setColor(el, name) {
+  if (!el) return;
+  if (name) setAttr(el, 'data-color', name);
+  else el.removeAttribute('data-color');
 }
 
 function setAttr(el, name, value) {
