@@ -9,7 +9,8 @@ import { newGame, act, view, currentRoom, playerDamage, nameOf } from '../src/ga
 import { TOP_FLOOR, setFurniture, placeFurniture } from '../src/gen.js';
 import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
-import { holeMask, solidHoleMask, ropeHoleMask, chestMask, closetMask, symbolMask, drawn, HOLE } from '../esoteric/symbols.js';
+import { holeMask, solidHoleMask, ropeHoleMask, chestMask, closetMask, symbolMask, drawn, HOLE, bedGrid } from '../esoteric/symbols.js';
+import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { putToad } from './helpers.mjs';
@@ -43,9 +44,10 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.equal(g.level.stairs, null);
   assert.equal(room.hole.rope, null, 'no rope in the hole yet');
   assert.deepEqual(room.nb, { n: null, e: null, s: null, w: null });
-  // beside it ("you should start next to the bed not on it", December 3), and it shows
+  // beside it ("you should start next to the bed not on it", December 3), below it, not at its
+  // head ("when you rise from your bed it should be here (below it)", December 4), and it shows
   assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.wake.x, TOP_FLOOR.bed.wake.y], 'risen, beside the bed');
-  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.x + 1, TOP_FLOOR.bed.y]);
+  assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.x, TOP_FLOOR.bed.y + 1]);
   assert.equal(view(g).cells[TOP_FLOOR.bed.y * 7 + TOP_FLOOR.bed.x].thing, null);
   // the view says how the room is drawn, and its tiles and walls are not the caves'
   const v = view(g);
@@ -59,10 +61,17 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.notEqual(paintEsoteric(footWall, 1, 6, env).mask, paintEsoteric(footWall, 1, 6, cave).mask);
   // the bed and the chest each have their own sign, one bit
   const bed = paintEsoteric(v.cells[TOP_FLOOR.bed.y * 7 + TOP_FLOOR.bed.x], TOP_FLOOR.bed.x, TOP_FLOOR.bed.y, env);
-  // the closet, tall, hides the chest behind it on the top row (December 3): a step down, it shows
-  assert.equal(v.cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x].state, 'unknown');
-  act(g, { type: 'move', dir: 's' });
-  const chest = paintEsoteric(view(g).cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x], TOP_FLOOR.chest.x, TOP_FLOOR.chest.y, env);
+  // from below the bed, where you rise since December 4, the chest shows past the closet (from
+  // the top row the closet, tall, hid it; light.test.mjs has that rule)
+  assert.equal(v.cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x].state, 'visible');
+  const chest = paintEsoteric(v.cells[TOP_FLOOR.chest.y * 7 + TOP_FLOOR.chest.x], TOP_FLOOR.chest.x, TOP_FLOOR.chest.y, env);
+  // "the head of the bed should be near the wall, so flip the image" (December 4): his bed,
+  // every pixel kept, left to right; its head, the fuller end, is by the left wall
+  const unflipped = coarseDrawing(inkRows(drawn.bed.trim()), 75 / 32);
+  assert.deepEqual(bedGrid, unflipped.map((row) => [...row].reverse()));
+  const half = (from, to) => bedGrid.reduce((n, row) => n + row.slice(from, to).filter(Boolean).length, 0);
+  assert.ok(half(0, 16) > half(16, 32), 'the head at the left');
+  assert.ok(TOP_FLOOR.bed.x === 1, 'beside the left wall');
   assert.ok(bed.mask.startsWith('url(') && chest.mask.startsWith('url('));
   assert.notEqual(bed.mask, chest.mask);
   assert.match(decodeURIComponent(bed.mask), /crispEdges/);
@@ -420,12 +429,12 @@ test('one thing in hand at a time; each does its own damage, bare hands the leas
 test('you cannot sleep in a bed until you are tired; then it makes you whole and it is your bed', () => {
   const g = risen();
   const bed = TOP_FLOOR.bed;
-  const into = () => act(g, { type: 'move', dir: bed.x < g.x ? 'w' : 'e' });
-  // you wake beside it
-  assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y]);
+  const into = () => act(g, { type: 'move', dir: 'n' });
+  // you wake beside it, below it
+  assert.deepEqual([g.x, g.y], [bed.x, bed.y + 1]);
   const turn = g.turn;
   into();
-  assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y], 'not tired: still beside it');
+  assert.deepEqual([g.x, g.y], [bed.x, bed.y + 1], 'not tired: still beside it');
   assert.equal(g.log.at(-1).text, TEXT.log.notTired);
   assert.equal(g.turn, turn, 'no turn');
   // awake long enough: told once
@@ -441,7 +450,7 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
   assert.equal(g.hp, g.maxHp);
   assert.ok(g.turn >= before + CONFIG.sleep.turns);
   assert.deepEqual(g.bed, { depth: 0, room: 0 });
-  assert.deepEqual([g.x, g.y], [bed.x + 1, bed.y], 'you wake beside it, where you lay down');
+  assert.deepEqual([g.x, g.y], [bed.x, bed.y + 1], 'you wake beside it, where you lay down');
   // rested: not tired again until a while has passed
   into();
   assert.equal(g.log.at(-1).text, TEXT.log.notTired);
@@ -548,7 +557,7 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const list = () => { act(g, { type: 'menu', id: 'act' }); const l = labels(g); act(g, { type: 'back' }); return l; };
   // "you can no longer tie the rope to items, when there's chance to use it you'll see"
-  for (const [x, y] of [[bed.x + 1, bed.y], [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y]]) {
+  for (const [x, y] of [[bed.x, bed.y + 1], [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y]]) {
     [g.x, g.y] = [x, y];
     assert.ok(!list().some((l) => l.startsWith('tie')), 'no tying from *');
     assert.ok(!view(g).abilities.some((a) => a.id.startsWith('tie')));
@@ -1253,7 +1262,7 @@ test('the stained shirt: what it is at once; its stains a choice, which wakes it
   act(g, { type: 'back' });
   act(g, { type: 'menu', id: 'options' });
   choose(g, TEXT.button.memories);
-  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.button.sys, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.button.sys, TEXT.menu.return]);
   choose(g, TEXT.thing.stainedShirt);
   assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
   for (let k = 0; k < 2; k++) act(g, { type: 'back' });
@@ -1513,8 +1522,8 @@ test('a page whose only choice is back or continue shows none, and a press takes
   const g = risen();
   // "on all screens where this back or continue are the only options they should just be blank
   // on the bottom and you click out of them" (December 3)
-  // (the sense page; since December 4 the memories and the psyche have the way to the menu,
-  // and still show no way back: a press anywhere else takes it)
+  // (the sense page; since December 4 the memories and the psyche have the way to the menu
+  // and return, "return next to menu", and a press anywhere else is still return)
   act(g, { type: 'ability', id: 'sense' });
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   assert.equal(view(g).event.out, true);
@@ -1522,10 +1531,10 @@ test('a page whose only choice is back or continue shows none, and a press takes
   assert.equal(view(g).event, null);
   for (const id of ['memories', 'psy']) {
     act(g, { type: 'menu', id });
-    assert.deepEqual(labels(g), [TEXT.button.sys]);
+    assert.deepEqual(labels(g), [TEXT.button.sys, TEXT.menu.return]);
     assert.equal(view(g).event.out, false);
     assert.equal(view(g).event.away, true);
-    act(g, { type: 'back' });
+    act(g, { type: 'choose', index: 1 });
     assert.equal(view(g).event, null);
   }
   // with more to choose, the choices are shown

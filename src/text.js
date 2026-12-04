@@ -624,6 +624,9 @@ export const TEXT = {
   // PLAIN. Words on the option buttons.
   menu: {
     back: 'back',
+    // HIS (December 4): ">return", on the menu's page and beside menu on the inventory, the
+    // psyche and the memories: "return brings you back to the game"
+    return: 'return',
     more: 'more',
     rest: 'rest',
     restart: 'restart',

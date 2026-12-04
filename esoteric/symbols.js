@@ -492,7 +492,9 @@ const drawnMasks = Object.fromEntries(Object.entries(drawn).filter(([kind]) => !
 // "redo the whole image with the original sized image"): cut again from his drawing, 75 across,
 // with as many of his pixels to one as fill the square's 32 (75/32, about 2.3, not 3), by
 // coarse.js's rule, one bit, never grey. 32 by 16, from 25 by 13.
-export const bedGrid = coarseDrawing(inkRows(drawn.bed.trim()), inkRows(drawn.bed.trim())[0].length / SHOWN);
+// Flipped left to right since December 4, every pixel kept: "the head of the bed should be near
+// the wall, so flip the image". He drew its head at the right; it stands by the left wall.
+export const bedGrid = coarseDrawing(inkRows(drawn.bed.trim()), inkRows(drawn.bed.trim())[0].length / SHOWN).map((row) => [...row].reverse());
 drawnMasks.bed = inkMask(SHOWN, stamp(Math.floor((SHOWN - bedGrid[0].length) / 2), Math.floor((SHOWN - bedGrid.length) / 2), rowsOf(bedGrid)));
 
 // The closet (December 1: "add a closet to the chamber"). He drew it at the caves' size, 36

@@ -2991,7 +2991,8 @@ function openOptions(g, ev) {
 // The page the word menu opens (December 3: "when you click on menu you should have ability
 // to go to inventory / memory / psyche / as well as options (this one spaced down to separate
 // it from those)", "nothing else should be shown"): those four, options set apart below the
-// other three, no title and no way back to choose; a press anywhere else closes it.
+// other three, and no title; a press anywhere else closes it. Since December 4 it ends in
+// return, set apart ("menu screen should have a return").
 const MENU_CHOICES = [
   { key: 'inventory', run: 'inventory' },
   { key: 'memories', run: 'memories' },
@@ -3005,13 +3006,16 @@ function openMenuPage(g, ev) {
 // Since December 4 the word menu is off the stat row: "get rid of menu . rather menu should
 // be accessible from each of the submenus inventory psyche and memories". Each of those three
 // pages has the way to the menu as a choice, when it was opened from the map (not from inside
-// another page, as the inventory the mother's page opens). Closing the menu goes back to the
-// page it was opened from; a page chosen on the menu is opened as it is from the map, with
-// nothing under it, so the pages never pile up.
+// another page, as the inventory the mother's page opens). And return: "menu screen should
+// have a return", "all the inventory, memory, etc screens should have return next to menu",
+// "return brings you back to the game", ">return". On those pages the way back, which is to
+// the map, says return; the menu's page ends in it, set apart. The menu's page and a page
+// chosen on it are each opened with nothing under them, so return, from any of them, is to
+// the game, and the pages never pile up.
 const MENU_FROM = new Set(['inventory', 'psyche', 'memories']);
-const toMenu = (g, e) => (g.edition === 'esoteric' && MENU_FROM.has(e.id) && !e.parentEvent
-  ? [{ label: TEXT.button.sys, kind: 'action', run: 'menu', menu: true }]
-  : []);
+const fromMap = (g, e) => g.edition === 'esoteric' && MENU_FROM.has(e.id) && !e.parentEvent;
+const toMenu = (g, e) => (fromMap(g, e) ? [{ label: TEXT.button.sys, kind: 'action', run: 'menu', menu: true }] : []);
+const RETURN = { label: TEXT.menu.return, kind: 'back', disabled: false, run: 'back' };
 
 // A memory on its way back comes back once its turn is reached, when the action
 // under way has room to say so and you are not resting or digging.
@@ -3038,9 +3042,9 @@ function pressOut(g) {
   return opts.length === 1 && (opts[0].kind === 'back' || !!opts[0].goesOn);
 }
 
-// A page whose only choices are the way to the menu and the way back shows the first and not
-// the second: a press anywhere but on it takes the way back, as a press anywhere did before
-// the menu was on the page. The menu's own page is left the same way.
+// On a page whose only choices are the way to the menu and return, a press anywhere but on a
+// choice is return too, as a press anywhere was the way back before the menu was on the page
+// (December 3). The menu's own page is left the same way.
 function pressAway(g) {
   if (g.edition !== 'esoteric' || !g.event) return false;
   if (g.event.id === 'menu') return true;
@@ -3053,9 +3057,9 @@ function pressAway(g) {
 function eventOptions(g) {
   const e = g.event;
   if (e.id === 'statue') return statueOptions(g);
-  if (e.id === 'psyche') return [...toMenu(g, e), BACK];
+  if (e.id === 'psyche') return [...toMenu(g, e), fromMap(g, e) ? RETURN : BACK];
   if (e.id === 'options') return [...entries(g, { id: 'sys' }), BACK];
-  if (e.id === 'menu') return MENU_CHOICES.map(({ key, run, apart }) => ({ label: TEXT.button[key], kind: 'action', run, ...(apart && { apart }) }));
+  if (e.id === 'menu') return [...MENU_CHOICES.map(({ key, run, apart }) => ({ label: TEXT.button[key], kind: 'action', run, ...(apart && { apart }) })), { ...RETURN, apart: true }];
   if (e.id === 'imbue') return carriedChoices(g, 'imbueItem');
   // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
   // back or accept the finger, which all go on the same ("no matter what the choice is it
@@ -3174,8 +3178,8 @@ function eventOptions(g) {
     if (toad && toad.key && g.observed['unit.toad.chain']) list.push({ label: o.key, kind: 'action', run: 'key' });
     list.push({ label: o.attack, kind: 'action', run: 'attack' });
   }
-  // the way to the menu, on the inventory and the memories, before the way back
-  list.push(...toMenu(g, e));
+  // the way to the menu, on the inventory and the memories, and return under it
+  if (fromMap(g, e)) return [...list, ...toMenu(g, e), RETURN];
   const label = { toad: TEXT.toad.options.back, dee: TEXT.dee.back, bust: TEXT.dee.back }[e.id] ?? TEXT.menu.back;
   list.push({ label, kind: 'back', run: 'back' });
   return list;
@@ -3316,11 +3320,10 @@ function eventChoose(g, i, ev) {
       openPsyche(g, ev);
       if (e.id !== 'menu') g.event.parentEvent = e;
       break;
-    // the way to the menu, from the inventory, the psyche or the memories
+    // the way to the menu, from the inventory, the psyche or the memories: in that page's
+    // place, so return on it is to the game
     case 'menu':
-      e.cursor = i;
       openMenuPage(g, ev);
-      g.event.parentEvent = e;
       break;
     // the options page: the same as the settings menu's
     case 'look':
@@ -3545,11 +3548,9 @@ function eventAct(g, a, ev) {
     g.event = null;
     return true;
   }
-  // the menu's page has no way back to choose: back, or menu again, closes it, back to the
-  // page it was opened from
-  if (g.event.id === 'menu' && (a.type === 'back' || (a.type === 'menu' && a.id === 'options'))) {
-    g.event = g.event.parentEvent ?? null;
-    if (g.event) ev.push({ type: 'event', id: g.event.id });
+  // the menu's page: menu again closes it, as its return does
+  if (g.event.id === 'menu' && a.type === 'menu' && a.id === 'options') {
+    g.event = null;
     return true;
   }
   const options = eventOptions(g);
@@ -3950,11 +3951,10 @@ export function view(g) {
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
-      // (where a press away takes the way back, the way back is not shown: it is the last)
-      options: eventOptions(g).slice(0, e.id !== 'menu' && pressAway(g) ? -1 : undefined).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }) })),
+      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }) })),
       cursor: e.cursor,
       out: pressOut(g),
-      away: pressAway(g), // a press anywhere but on a choice closes it, or takes the way back
+      away: pressAway(g), // a press anywhere but on a choice is return
     };
   }
   let inv = null;

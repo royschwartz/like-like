@@ -430,7 +430,9 @@ function hangLantern(room, odds) {
 // Nothing in it is random. Where each thing stands is Claude's: the bed in a corner, the
 // chest across from it. You wake beside the bed, at `wake`: "you should start next to the bed
 // not on it" (December 3; from December 1 until then on it, "everytime you wake up you should
-// just start on the bed").
+// just start on the bed"). Since December 4 that is the square below it, not the one at its
+// end: "when you rise from your bed it should be here (below it) weird to get up at the head
+// of the bed"; and its head is turned to the wall (symbols.js).
 // The hole (later on November 28: "create a hole in the room as well"): below the middle,
 // where the first room's hole was, and straight over the same square of the first room,
 // where you land; `out` is where you come up beside it. It is the only way down: "remove
@@ -443,7 +445,7 @@ function hangLantern(room, odds) {
 // ("can contain a shirt / belt + holster (...) / pants (with pockets) / shirt (with pockets) /
 // sneakers"), a few of them in it in each game (fillCloset).
 export const TOP_FLOOR = {
-  bed: { x: 1, y: 1, wake: { x: 2, y: 1 } },
+  bed: { x: 1, y: 1, wake: { x: 1, y: 2 } },
   chest: { x: 5, y: 1, items: [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }] }, // the dagger diminished
   // `always` (December 3: "let's make sure there's a rope and that shirt in the closet"): his
   // stained shirt, touched (it holds a memory), and the rope; then none, one or two of `clothes`
