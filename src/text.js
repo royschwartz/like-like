@@ -390,7 +390,7 @@ export const TEXT = {
     ],
     // "dialogue should have text about it" (decision 187): his line under the second verse,
     // and his line before the third (decision 188).
-    stirs: 'the toad stirs momentarily, then continues',
+    stirs: 'the toad stirs momentarily',
     growls: 'its voice becomes lower, almost like a growl',
     // his, for the last "listen more" (decision 189), in place of "the toad wakes up"
     wakes: ['its eyelids flutter, then it sees you', 'immediately you know it is bloodthirsty'],

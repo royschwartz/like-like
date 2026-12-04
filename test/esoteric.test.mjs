@@ -563,7 +563,7 @@ test('walking into the sleeping toad opens its page; listening brings its song a
   assert.ok(view(g).event.lines.every((l) => !l.song));
   assert.deepEqual(eventLabels(g), ['listen more', 'attack the toad', 'back']);
   chooseLabel(g, 'listen more');
-  assert.deepEqual(eventLines(g), ['"and she didn\'t care', 'so she never knew', 'that my tongue grew back"', 'the toad stirs momentarily, then continues']);
+  assert.deepEqual(eventLines(g), ['"and she didn\'t care', 'so she never knew', 'that my tongue grew back"', 'the toad stirs momentarily']);
   assert.equal(toad.stirred, true);
   chooseLabel(g, 'listen more');
   assert.deepEqual(eventLines(g), ['its voice becomes lower, almost like a growl', '"I changed for a long time', 'now I\'m coming back different"']);

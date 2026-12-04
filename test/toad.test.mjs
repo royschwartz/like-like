@@ -274,7 +274,7 @@ test('the event: listen more three times, the toad stirs, then wakes; each choic
   assert.equal(v.event.now, 0);
   assert.deepEqual(
     v.event.lines.map((l) => [l.text, l.song, l.passage]),
-    [["and she didn't care", true, 0], ['so she never knew', true, 0], ['that my tongue grew back', true, 0], ['the toad stirs momentarily, then continues', false, 1]],
+    [["and she didn't care", true, 0], ['so she never knew', true, 0], ['that my tongue grew back', true, 0], ['the toad stirs momentarily', false, 1]],
   );
   act(g, { type: 'choose', index: 0 });
   v = view(g);
