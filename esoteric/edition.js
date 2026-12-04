@@ -45,14 +45,11 @@ const LIGHT_INK = { magenta: '--light-magenta' };
 const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
-// Where a drawing goes in its square, since the walls came in (December 3: "the walls might be
-// pushed in even further, maybe close to where the @ symbol is", then "expand the grid"). The
-// screen shows a room from the middle of its outside squares, so what stands in one of those (you
-// in a doorway, the stairs) is drawn RING_IN of the square's 32 pixels nearer the room, all of
-// it on the screen. In the top room, whose line lies WALL_KEEP pixels into the squares beside
-// it, a thing too big for what is left of its square (the bed, which fills it) is drawn just
-// clear of the line. As paint.shiftX and shiftY, in pixels of a square 32 across.
-const RING_IN = 9;
+// Where a drawing goes in its square in the top room, since its walls came in (December 3:
+// "the walls might be pushed in even further, maybe close to where the @ symbol is"). The line
+// lies WALL_KEEP of the square's 32 pixels into the squares beside it, so a thing too big for
+// what is left of its square (the bed, which fills it) is drawn just clear of the line. As
+// paint.shiftX and shiftY, in pixels of a square 32 across.
 const WALL_KEEP = 8;
 const inkSpans = new Map(); // a mask -> where its ink is, on a square 32 across
 function inkSpan(mask) {
@@ -69,11 +66,7 @@ function inkSpan(mask) {
 }
 export function paintEsoteric(cell, x, y, env) {
   const paint = drawnEsoteric(cell, x, y, env);
-  if (!paint.mask || paint.wide) return paint; // a wall's drawing is already where it goes
-  const edge = env.size - 1;
-  const ring = [x === 0 ? RING_IN : x === edge ? -RING_IN : 0, y === 0 ? RING_IN : y === edge ? -RING_IN : 0];
-  if (ring[0] || ring[1]) return { ...paint, shiftX: ring[0], shiftY: ring[1] };
-  if (env.style !== 'tiled') return paint;
+  if (!paint.mask || paint.wide || env.style !== 'tiled') return paint; // a wall's drawing is already where it goes
   const span = inkSpan(paint.mask);
   if (!span) return paint;
   const walled = (dx, dy) => env.cells?.[(y + dy) * env.size + x + dx]?.t === 'wall';
@@ -143,16 +136,16 @@ function drawnEsoteric(cell, x, y, env) {
   const mask = terrain ? terrainMask(kind, x, y, env.cells, env.size, env.key, env.style, !!cell.lantern) : symbolMask(kind);
   // A lantern on the wall (December 2): his drawing, smaller, under the wall's line and touching
   // it, in its own colour, gold for now, as the torch is. On a wall at the room's left or right
-  // side, upright (December 3), set in the wall's line. A wall's drawing, and its lantern's, is
-  // on a square WALL_WIDE times its own (wide, glintsWide): the wall lies along the edge of the
-  // open ground it faces (terrain.js).
+  // side, upright (December 3), set in the wall's line. The top room's wall lies along the edge
+  // of the open ground it faces (terrain.js), so its drawing, and its lantern's, is on a square
+  // WALL_WIDE times its own (wide, glintsWide); a cave's wall is on its own square.
+  const wide = env.style === 'tiled' && kind === 'wall' && mask ? WALL_WIDE : undefined;
   if (kind === 'wall' && cell.lantern) {
     const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
     const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : 'n';
-    return { ch: '', fg, bg, mask, wide: WALL_WIDE, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: WALL_WIDE };
+    return { ch: '', fg, bg, mask, wide, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: wide };
   }
-  if (kind === 'wall') return { ch: '', fg, bg, mask, wide: mask ? WALL_WIDE : undefined, label };
-  return { ch: '', fg, bg, mask, label };
+  return { ch: '', fg, bg, mask, wide, label };
 }
 
 // Which way stairs in the wall at (x, y) face: from the open ground beside them toward

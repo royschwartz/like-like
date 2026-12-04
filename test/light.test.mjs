@@ -146,12 +146,14 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
           const paint = paintEsoteric({ ...cells[at(x, y)], state: 'visible', lantern: true }, x, y, { size: 7, key: room.key, style: room.style ?? null, cells });
           const wall = inkGrid(paint.mask);
           const lamp = inkGrid(paint.glints);
-          // both on a square twice the wall's, the wall's own in its middle: the wall lies
-          // along the edge of the open ground (December 3, the walls pushed in)
-          assert.equal(paint.wide, 2);
-          assert.equal(paint.glintsWide, 2);
-          assert.equal(lamp.length, 64);
-          assert.equal(wall.length, 64);
+          // in the top room both on a square twice the wall's, the wall's own in its middle:
+          // its wall lies along the edge of the open ground (December 3, the walls pushed in).
+          // In the caves, on the wall's own square, as ever.
+          const tiled = room.style === 'tiled';
+          assert.equal(paint.wide, tiled ? 2 : undefined);
+          assert.equal(paint.glintsWide, tiled ? 2 : undefined);
+          assert.equal(lamp.length, tiled ? 64 : 32);
+          assert.equal(wall.length, tiled ? 64 : 32);
           let touches = false;
           const cols = [];
           for (let r = 0; r < lamp.length; r++) {
@@ -174,13 +176,11 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
     }
   }
   assert.ok(n > 100);
-  // in the caves a wall with a lantern is a swell, never a hollow, so there is room under it:
-  // the lantern ends no more than a pixel into the open square below (the wall's own square is
-  // rows 16 to 47 of its drawing's 64)
+  // in the caves a wall with a lantern is a swell, never a hollow, so there is room under it
   const cells = bare().map((t) => ({ t }));
   for (let key = 0; key < 64; key++) {
     const wall = inkGrid(terrainMask('wall', 2, 0, cells, 7, key, null, true));
-    assert.ok(lanternTop(wall) + lanternGrid.length <= 48 + 1, `room ${key}: ${lanternTop(wall)}`);
+    assert.ok(lanternTop(wall) + lanternGrid.length <= 32);
   }
 });
 

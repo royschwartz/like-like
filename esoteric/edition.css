@@ -84,15 +84,13 @@
   --grass-purple: #6a2aa8;
 }
 
-/* Seven equal tracks. Since December 3 a wall is drawn along the edge of the open ground it
-   faces, so the outer half of a room's outside squares is empty ("the walls might be pushed in
-   even further"), and the grid is made bigger to take that up ("then expand the grid (stretch
-   scale)", "keep the lower levels scaled this way too"): the screen shows the middle six of the
-   seven squares, on every floor, each square a sixth of the board. The map, its marks and its
-   sliding copies are all in this box, a twelfth of the board over each edge. */
+/* Seven equal tracks run to the edge, on every floor ("grid should be the same size between
+   straight wall and cave"). The caves' drawn walls have their own clearance inside the outer
+   tiles; the top room's lie further in, along the edge of its floor, with black round them
+   ("walls shrunk smaller (leaving larger borders on the side", December 3). */
 #map-field {
   position: absolute;
-  inset: calc(100% / -12);
+  inset: 0;
 }
 /* The outermost wall ink has five brush pixels of clearance. Keep the
    larger incoming hit inside four of those pixels, even after rounding. */
@@ -101,11 +99,11 @@
 }
 
 .map {
-  font-size: calc(var(--u) * 72 / (var(--room-size, 7) - 1));
+  font-size: calc(var(--u) * 72 / var(--room-size, 7));
 }
 /* A square has no ground of its own colour: the map's is under them all, so a drawing that lies
-   over the edge of its square (a wall, a lantern, the bed by its wall) is never covered by the
-   square beside it. */
+   over the edge of its square (the top room's wall, its lantern, the bed by its wall) is never
+   covered by the square beside it. */
 .map .c {
   margin: 0;
   background-color: transparent;
@@ -144,9 +142,8 @@
 .map .c[data-glints-wide]::after {
   inset: -50%;
 }
-/* A drawing set off the middle of its square: what stands in a room's outside squares, nearer
-   the room, and a thing kept clear of the top room's wall (edition.js). Moved as a box, never
-   transformed, so it stays one bit. */
+/* A drawing set off the middle of its square: a thing kept clear of the top room's wall, the
+   bed (edition.js). Moved as a box, never transformed, so it stays one bit. */
 .map .c[data-shift]::before,
 .map .c[data-shift]::after {
   left: var(--shift-x, 0%);

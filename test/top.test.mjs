@@ -1318,11 +1318,13 @@ test('a wall’s corner is a portion of the wall, never stretched: the same pixe
   }
 });
 
-test('a wall is drawn along the edge of the open ground it faces: "the walls might be pushed in even further, maybe close to where the @ symbol is"', async () => {
+test('the top room’s wall is drawn along the edge of its floor, in to the ring of your sign; the caves’ walls and the grid are as they were', async () => {
   // "I think the walls should be pushed in so the things near the edge are actually near the
-  // edge", "they should be pushed in for the lower levels too"; then "in general the walls
-  // might be pushed in even further, maybe close to where the @ symbol is if its near them",
-  // "where the border of the @ symbol is at least" (December 3)
+  // edge"; "in general the walls might be pushed in even further, maybe close to where the @
+  // symbol is if its near them", "where the border of the @ symbol is at least"; then "go back
+  // to original grid size, with walls shrunk smaller (leaving larger borders on the side and the
+  // walls being pushed out to what they were before with the cave", "grid should be the same
+  // size between straight wall and cave" (December 3)
   const { wallGrid, facedWallGrid, wallFaces, terrainMask, WALL_WIDE, WALL_IN } = await import('../esoteric/terrain.js');
   const { inkGrid } = await import('../esoteric/pixels.js');
   const [N, E, S, W] = [1, 2, 4, 8];
@@ -1334,48 +1336,29 @@ test('a wall is drawn along the edge of the open ground it faces: "the walls mig
   const ink = (grid) => grid.flat().filter(Boolean).length;
   assert.equal(WALL_WIDE, 2);
   const plain = Array.from({ length: 49 }, (_, i) => ({ t: i % 7 === 0 || i % 7 === 6 || i < 7 || i >= 42 ? 'wall' : 'floor' }));
-  // which sides of a wall face open ground; a corner of the outside faces none, and draws nothing
+  // which sides of a wall face open ground; a corner of the top room faces none, and draws nothing
   assert.equal(wallFaces(0, 3, plain, 7), E);
   assert.equal(wallFaces(3, 0, plain, 7), S);
   assert.equal(wallFaces(6, 3, plain, 7), W);
   assert.equal(wallFaces(3, 6, plain, 7), N);
   assert.equal(wallFaces(0, 0, plain, 7), 0);
-  assert.equal(terrainMask('wall', 0, 0, plain, 7, 0), null);
   assert.equal(terrainMask('wall', 0, 0, plain, 7, 0, 'tiled'), null);
-  // a doorway, a door and stairs are open ground, so the wall runs along their sides; nothing is not
-  const shaped = plain.map((c) => ({ ...c }));
-  shaped[3 * 7 + 0] = { t: 'door' };
-  shaped[0 * 7 + 4] = { t: 'stairs' };
-  shaped[3 * 7 + 3] = { t: 'wall' };
-  shaped[6 * 7 + 6] = { t: 'void' };
-  assert.equal(wallFaces(0, 2, shaped, 7), E | S, 'the room, and the doorway below it');
-  assert.equal(wallFaces(3, 0, shaped, 7), S | E, 'the room, and the stairs beside it');
-  assert.equal(wallFaces(3, 3, shaped, 7), N | E | S | W, 'a rock by itself: all four');
-  assert.equal(wallFaces(6, 5, shaped, 7), W);
 
-  // the caves: one of his waves, whole, to each face, its middle on the edge of the square. On a
-  // square twice the wall's (its own is 16 to 47): a wave reaches 11 one way and 10 the other.
-  const wave = ink(inkGrid(terrainMask('wall', 3, 0, plain, 7, 0)));
-  assert.ok(wave > 40);
+  // the caves: as they were, each wall through the middle of its own square, a square of 32,
+  // its ink from 5 to 26 across it, with its bend at each corner
   for (let key = 0; key < 400; key += 7) {
     for (let k = 1; k < 6; k++) {
-      const top = span(inkGrid(terrainMask('wall', k, 0, plain, 7, key)));
-      const left = span(inkGrid(terrainMask('wall', 0, k, plain, 7, key)));
-      const foot = span(inkGrid(terrainMask('wall', k, 6, plain, 7, key)));
-      const right = span(inkGrid(terrainMask('wall', 6, k, plain, 7, key)));
-      assert.ok(top.top >= 48 - 11 && top.bottom <= 48 + 10 && top.left >= 16 && top.right <= 47, `top wall ${k}, room ${key}`);
-      assert.ok(left.left >= 48 - 11 && left.right <= 48 + 10 && left.top >= 16 && left.bottom <= 47, `left wall ${k}, room ${key}`);
-      assert.ok(foot.top >= 16 - 11 && foot.bottom <= 16 + 10, `foot wall ${k}, room ${key}`);
-      assert.ok(right.left >= 16 - 11 && right.right <= 16 + 10, `right wall ${k}, room ${key}`);
+      const top = inkGrid(terrainMask('wall', k, 0, plain, 7, key));
+      const left = inkGrid(terrainMask('wall', 0, k, plain, 7, key));
+      assert.equal(top.length, 32);
+      assert.ok(span(top).top >= 5 && span(top).bottom <= 26, `top wall ${k}, room ${key}`);
+      assert.ok(span(left).left >= 5 && span(left).right <= 26, `left wall ${k}, room ${key}`);
     }
   }
-  // two lengths that turn a corner end at the corner of the squares, a pixel or two from it
-  const [across, down] = [inkGrid(terrainMask('wall', 1, 0, plain, 7, 0)), inkGrid(terrainMask('wall', 0, 1, plain, 7, 0))];
-  assert.ok([46, 47, 48, 49].some((r) => across[r][16]), 'the top wall begins at the corner');
-  assert.ok([46, 47, 48, 49].some((c) => down[16][c]), 'the left wall begins at the corner');
-  // a rock by itself shows all four faces, four waves
-  const rock = inkGrid(terrainMask('wall', 3, 3, shaped, 7, 0));
-  assert.ok(ink(rock) > wave * 3);
+  assert.ok(ink(inkGrid(terrainMask('wall', 0, 0, plain, 7, 0))) > 0, 'a cave’s corner is drawn');
+  const cave = { size: 7, key: 0, style: null, cells: plain.map((c) => ({ ...c, state: 'visible' })) };
+  assert.equal(paintEsoteric(cave.cells[3], 3, 0, cave).wide, undefined);
+  assert.equal(paintEsoteric(cave.cells[3], 3, 0, cave).shiftY, undefined);
 
   // the top room: his line along each face, just inside the open square, the same strokes it
   // has there, never stretched. On a square twice the wall's, 192 of his pixels, its own from 48.
@@ -1400,8 +1383,7 @@ test('a wall is drawn along the edge of the open ground it faces: "the walls mig
   for (let r = -1; r < 19; r++) for (let c = 0; c < 96; c++) assert.equal(between[48 + 96 + 3 + r][48 + c], hisTop[39 + r][c], `top wall at ${c},${r}`);
   for (let r = -1; r < 19; r++) for (let c = 12; c < 96; c++) assert.equal(topWall[48 + 96 + 3 + r][48 + c], wallGrid(1, 1, E | W)[39 + r][c], `cut top wall at ${c},${r}`);
 
-  // what stands in a room's outside squares is drawn nearer the room, all of it on the screen;
-  // the bed, which fills its square, just clear of the top room's line
+  // the bed, which fills its square, is drawn just clear of the top room's line
   const g = risen(5);
   const v = view(g);
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
@@ -1410,13 +1392,13 @@ test('a wall is drawn along the edge of the open ground it faces: "the walls mig
   assert.ok(!bed.shiftY);
   const you = paintEsoteric(v.cells[g.y * 7 + g.x], g.x, g.y, env);
   assert.equal(you.shiftX, undefined, 'you fit beside the line where you are');
+  // in the caves nothing is moved: you in a doorway, and the stairs, are in the middle of their squares
   const doorway = plain.map((c) => ({ ...c, state: 'visible' }));
   doorway[3 * 7 + 0] = { t: 'door', state: 'visible', thing: { kind: 'player' } };
   doorway[0 * 7 + 4] = { t: 'stairs', state: 'visible' };
-  const cave = { size: 7, key: 0, style: null, cells: doorway };
-  assert.equal(paintEsoteric(doorway[3 * 7 + 0], 0, 3, cave).shiftX, 9, 'you in a doorway');
-  assert.equal(paintEsoteric(doorway[0 * 7 + 4], 4, 0, cave).shiftY, 9, 'stairs in the wall');
-  assert.equal(paintEsoteric(doorway[1 * 7 + 1], 1, 1, cave).shiftX, undefined);
+  const below = { size: 7, key: 0, style: null, cells: doorway };
+  assert.equal(paintEsoteric(doorway[3 * 7 + 0], 0, 3, below).shiftX, undefined);
+  assert.equal(paintEsoteric(doorway[0 * 7 + 4], 4, 0, below).shiftY, undefined);
 });
 
 test('the top room is shown three of his pixels to one, one bit, a square 32 across as the caves’ are', async () => {
@@ -1439,8 +1421,9 @@ test('the top room is shown three of his pixels to one, one bit, a square 32 acr
   ];
   for (const mask of masks) assert.match(decodeURIComponent(mask), /viewBox="0 0 32 32"/);
   assert.match(decodeURIComponent(terrainMask('floor', 2, 2, cells, 7, 0)), /viewBox="0 0 32 32"/);
-  // a wall's drawing is on a square twice its own, at the same 32 to a square (December 3)
-  for (const mask of [terrainMask('wall', 3, 0, cells, 7, 0, 'tiled'), terrainMask('wall', 0, 3, cells, 7, 0, 'tiled'), terrainMask('wall', 3, 0, cells, 7, 0)]) {
+  assert.match(decodeURIComponent(terrainMask('wall', 3, 0, cells, 7, 0)), /viewBox="0 0 32 32"/);
+  // the top room's wall is on a square twice its own, at the same 32 to a square (December 3)
+  for (const mask of [terrainMask('wall', 3, 0, cells, 7, 0, 'tiled'), terrainMask('wall', 0, 3, cells, 7, 0, 'tiled')]) {
     assert.match(decodeURIComponent(mask), /viewBox="0 0 64 64"/);
   }
 

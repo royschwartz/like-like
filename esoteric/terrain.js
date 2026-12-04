@@ -1,4 +1,4 @@
-import { stamp, inkMask, inkMaskOf } from './ink.js';
+import { stamp, inkMask } from './ink.js';
 import { COARSE, coarsen, rowsOf } from './coarse.js';
 // ---- variance -------------------------------------------------------------------------------
 // The same drawings many ways, all his pixels ("use your own judgement for this algorithm. you
@@ -27,25 +27,27 @@ function chooser(seed) {
   };
 }
 
-// ---- walls along the edge of the open ground (December 3) -----------------------------------
+// ---- the top room's walls, pushed in (December 3) ---------------------------------------------
 // "I think the walls should be pushed in so the things near the edge are actually near the edge",
-// "they should be pushed in for the lower levels too", "closet should be almost against the
-// wall"; then "in general the walls might be pushed in even further, maybe close to where the @
-// symbol is if its near them", "where the border of the @ symbol is at least". A wall was drawn
-// through the middle of its own square, half a square and more from whatever stood beside it.
-// Now a wall is drawn along the edge of the open ground it faces: one length of wall to each
-// side of its square that has open ground beyond, on the line between the two squares, so two
-// lengths that turn a corner meet at the corner of the squares, and a wall with ground on both
-// sides shows both its faces. Open ground is anything that isn't wall or the nothing outside a
-// room; a doorway, a door and stairs count, so the wall runs along their sides too.
+// "closet should be almost against the wall"; then "in general the walls might be pushed in even
+// further, maybe close to where the @ symbol is if its near them", "where the border of the @
+// symbol is at least". The top room's wall was drawn through the middle of its own square, half
+// a square and more from whatever stood beside it. Now it is drawn along the edge of the open
+// ground it faces: his line to each side of the wall's square that has open ground beyond, just
+// inside the open square, so two lines that turn a corner are cut where they meet. Open ground
+// is anything that isn't wall or the nothing outside a room.
 //
-// A length of wall lies over the edge of its square, so a wall's drawing is on a square
-// WALL_WIDE times its own, its own square in the middle (edition.css draws it over the squares
-// beside). With the walls there, the outer half of a room's outside squares is empty, and the
-// screen shows the room from the middle of them (edition.css: "then expand the grid").
+// The line lies over the edge of its square, so the wall's drawing is on a square WALL_WIDE
+// times its own, its own square in the middle (edition.css draws it over the squares beside).
+//
+// For a while that day the caves' walls were drawn the same way and the grid made a sixth
+// bigger; then "go back to original grid size, with walls shrunk smaller (leaving larger
+// borders on the side and the walls being pushed out to what they were before with the cave",
+// "grid should be the same size between straight wall and cave". So the grid is seven squares
+// on every floor, the top room's walls stay in, with the black that leaves round them, and the
+// caves' walls are as they were before November 28, through the middle of their squares.
 export const WALL_WIDE = 2;
 const SQUARE = 32; // a square as it is shown
-const OVER = (SQUARE * (WALL_WIDE - 1)) / 2; // a wall's drawing goes this far over each edge
 const FACE_N = 1, FACE_E = 2, FACE_S = 4, FACE_W = 8;
 const SIDES = [[FACE_N, 0, -1], [FACE_E, 1, 0], [FACE_S, 0, 1], [FACE_W, -1, 0]];
 const kindAt = (cells, size, x, y) => (x < 0 || y < 0 || x >= size || y >= size ? null : cells?.[y * size + x]?.t ?? null);
@@ -913,8 +915,8 @@ const LANTERN_GAP = [LANTERN_SET.top * COARSE, (LANTERN_SET.top + LANTERN_SET.hi
 // style: 'tiled' for the top floor's room (its tiles and its walls), else the caves below.
 // hung: a lantern hangs on this wall (December 2). A wall along the top is then always a swell,
 // never a hollow, so the lantern has room under it to touch it ("touching the walls").
-// A wall's mask is on a square WALL_WIDE times its own (December 3, above); null for a wall
-// with no open ground beside it, which has nothing to draw.
+// The top room's wall is on a square WALL_WIDE times its own (December 3, above), and null
+// where it has no open ground beside it and so nothing to draw; a cave's is on its own square.
 export function terrainMask(tile, x, y, cells, size, roomKey, style = null, hung = false) {
   if (style === 'tiled') {
     if (tile === 'floor') return floorTile(x, y, roomKey);
@@ -925,39 +927,19 @@ export function terrainMask(tile, x, y, cells, size, roomKey, style = null, hung
   const variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
   if (tile === 'floor') return floorMasks[variation];
   if (tile !== 'wall') return null;
-  return caveWall(x, y, cells, size, roomKey, hung);
-}
-// The caves' wall at (x, y): one of his waves, whole, to each side that faces open ground, its
-// middle on the edge of the square (December 3, above). The waves are the lengths of wall of
-// his drawn room, as they were before November 28; its bends, ends and forks are not used now,
-// two lengths meeting at the squares' corner instead.
-const TURNS = [0, 1, 2, 3].map((orientation) => `${orientation >= 2 ? rotate(90) : ''} ${orientation % 2 ? 'translate(0 32) scale(1 -1)' : ''}`);
-const caveWalls = new Map();
-function caveWall(x, y, cells, size, roomKey, hung) {
-  const faces = wallFaces(x, y, cells, size);
-  if (!faces) return null;
-  const lengths = [];
-  for (const [side, dx, dy] of SIDES) {
-    if (!(faces & side)) continue;
-    const upright = side === FACE_E || side === FACE_W;
-    const other = side === FACE_N || side === FACE_W ? 7 : 0; // a wall's two faces keep their own time
-    const seed = Math.imul(x + 1, 179) ^ Math.imul(y + 1, 541) ^ (roomKey | 0) ^ Math.imul(other, 0x2545f491);
-    let variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
-    let beat;
-    if (upright) beat = rhythm[(y + 3 * x + (roomKey >>> 6) + other) & 15];
-    else {
-      // under a lantern always a swell, away from the ground, so it has room to hang
-      beat = hung && side === FACE_S ? 0 : rhythm[(x + 3 * y + (roomKey >>> 2) + other) & 15];
-      // Match the height of one crest beside the central passage on each rim.
-      const rim = (y === 0 && side === FACE_S) || (y === size - 1 && side === FACE_N);
-      if (rim && x === Math.floor(size / 2) - 1) [beat, variation] = [y === 0 ? 0 : 1, 1];
+  const edges = wallEdges(x, y, cells, size);
+  if (edges === (E | W)) {
+    // Match the height of one crest beside the central passage on each rim.
+    // The rest of the wall keeps its irregular rhythm.
+    if (x === Math.floor(size / 2) - 1 && (y === 0 || y === size - 1)) {
+      return waves[y === 0 ? 0 : 1][1];
     }
-    lengths.push([side, (upright ? 2 : 0) + beat, variation, OVER + dx * (SQUARE / 2), OVER + dy * (SQUARE / 2)]);
+    const beat = hung ? 0 : rhythm[(x + 3 * y + (roomKey >>> 2)) & 15];
+    return waves[beat][variation];
   }
-  const key = lengths.map((l) => l.slice(0, 3).join('.')).join('|');
-  if (!caveWalls.has(key)) {
-    caveWalls.set(key, inkMaskOf(SQUARE * WALL_WIDE, lengths.map(([, orientation, variation, left, top]) => (
-      { path: swells[variation], transform: `translate(${left} ${top}) ${TURNS[orientation]}` }))));
+  if (edges === (N | S)) {
+    const beat = rhythm[(y + 3 * x + (roomKey >>> 6)) & 15];
+    return waves[2 + beat][variation];
   }
-  return caveWalls.get(key);
+  return wallMasks[edges];
 }
