@@ -73,7 +73,7 @@ export const TEXT = {
     // with his yes ("ok this is a good change make it so").
     stir: [
       'you stir, caught between two worlds. in one you lie on a cold bed, in the other you\'re at a long table--',
-      "facing you is a figure you can only see in outline, but you're sure they're smiling. the figure speaks",
+      "facing you is a figure seen only in outline, but you're sure they're smiling. the figure speaks",
     ],
     // the title, after the song, where the blank black screen was (December 2: "for the blank
     // black screen it should say in big letters / LIKE LIKE / smaller letters a space below /
@@ -84,11 +84,11 @@ export const TEXT = {
     // December 3 ("post this on the github site as the updated like like version").
     title: ['like like', 'v .2', 'instructions:', 'tap to move, hold to observe'],
     voice: ['"would you dare question what we have created?"'],
-    open: ['you open your eyes, at least for moment'],
+    open: ['you open your eyes, leaving the dream'],
     rise: 'rise from your bed',
     sleep: 'sleep a little longer',
     dream: [
-      'like a dart through the night you are plunged back into the dream',
+      'like a dart through the night you are plunged back into dream',
       'the smiling figure extends a finger across the whole of the table, into your body',
     ],
     escape: 'escape',

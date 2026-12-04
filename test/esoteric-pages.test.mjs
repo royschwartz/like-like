@@ -237,8 +237,10 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         next(g);
         // "--- (next page)": the form entering your wound, then awake, on one screen
         assert.deepEqual(w.awake, ['as the form enters your wound you gasp with the weight', 'you are awake']);
-        screen('awake');
-        next(g);
+        // the last screen has one choice: "after 'you are awake' make the only option >rise
+        // from your bed" (December 4)
+        screen('awake', [w.rise]);
+        act(g, { type: 'choose', index: 0 });
       }
       // beside the bed ("you should start next to the bed not on it", December 3), with no
       // turn gone

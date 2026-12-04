@@ -3234,10 +3234,13 @@ function eventOptions(g) {
   // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
   // back or accept the finger, which all go on the same ("no matter what the choice is it
   // follows this way"), but that trying to escape is told "so you can't escape" (November
-  // 30). Its other screens have none. No way back.
+  // 30). The last, awake, has rise alone (December 4: "after 'you are awake' make the only
+  // option >rise from your bed"). Its other screens have none. No way back.
   if (e.id === 'waking') {
     const w = TEXT.waking;
-    if (e.page === 'open') return [{ label: w.rise, kind: 'action', run: 'rise' }, { label: w.sleep, kind: 'action', run: 'turnPage' }];
+    const rise = { label: w.rise, kind: 'action', run: 'rise' };
+    if (e.page === 'open') return [rise, { label: w.sleep, kind: 'action', run: 'turnPage' }];
+    if (e.page === 'awake') return [rise];
     if (e.page === 'dream') return ['escape', 'fight', 'accept'].map((key) => ({ label: w[key], kind: 'action', run: 'turnPage', arg: key }));
     return [];
   }
