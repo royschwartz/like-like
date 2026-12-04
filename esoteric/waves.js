@@ -355,7 +355,10 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
 
 if (typeof document !== 'undefined') {
   const host = document.getElementById('waves');
-  if (host && !host.dataset.study) {
+  // (a study that draws the waves another way asks for the page with ?waves=off, and puts its
+  // own picture in the host)
+  const off = typeof location !== 'undefined' && /[?&]waves=off(&|$)/.test(location.search);
+  if (host && !host.dataset.study && !off) {
     let view = show(host);
     // For the waves study, which shows this page in a frame and sets its waves from outside:
     // the water's numbers, the picture's, and a way to draw it again from the start.
