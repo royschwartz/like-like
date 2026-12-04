@@ -468,32 +468,24 @@ export const TEXT = {
     'worms are down there you think',
   ],
 
-  // HIS (December 3). Sense: "I want to have a sense ability that opens up a subpage when you
-  // use it", a page of four paragraphs, "sight / sounds / smell / feel of air", as he wrote
-  // them for the top chamber and for the room below it. "this is just the format", "build it
-  // how you can we'll fill in as it goes": each sentence belongs to something (the room, a
-  // thing in it, or what carries in from next door) and is on the page while that is so. A
-  // sentence that is still a slot here is left off the page, never shown, so his two pages
-  // read as he wrote them and the rest waits for him. His slashes change with the room ("yes
-  // the slashes change"): {space} is chamber, room or passage; {where}, corner or center.
+  // HIS (December 3). "I want to have a sense ability that opens up a subpage when you use
+  // it", four paragraphs on one page: "sight / sounds / smell / feel of air". He wrote them for
+  // the top chamber and for the room below it: "this is just the format", "build it how you
+  // can we'll fill in as it goes". Later that day: "we should change things when you sense you
+  // get ambient details not so much descriptions of what is the room", with the chamber's four
+  // lines as they are below, "change as you see fit for everything though use the verbatim
+  // above for the appropriate part". So a room's page is what the place is like, a line or two
+  // to each sense, and never what stands in it: nothing of its bed, closet, chest, hole or
+  // grass, which were on the first form of the page (kept under `was`, not used). Claude wrote
+  // none of it: the other rooms' lines are his own from the first form, with what described
+  // the room's things left off. A line that is still a slot here is left off the page, never
+  // shown. His slash changes with the room ("yes the slashes change"): {space} is room or
+  // passage.
   sense: {
-    // sight, in this order: its light, what it is made of, what stands in it, its ground
-    lit: (space) => `the ${space} is well lit`,
-    dim: '[the light, dim]',
-    dark: '[the light, dark]',
+    // sight: what the place is like to the eye. The top chamber's, and a room's below.
+    plain: 'the chamber is plain',
     rock: (space) => `the ${space} seems blasted out of rock. the walls and floor are uninteresting`,
-    tiled: '[what the top chamber is made of]',
-    contains: (list) => `it contains a ${list}`,
-    // only puts the names together, as his "a bed, closet, and chest"
-    list: (names) => (names.length > 2 ? [names.slice(0, -1).join(', '), names.at(-1)].join(', and ') : names.join(' and ')),
-    hole: 'there is a gaping hole in the floor large enough for you to fit through',
-    holeRope: '[the rope down the hole]',
-    holeAbove: '[the hole above you]',
-    grass: (where) => `a patch of grass grows in the ${where}`,
-    space: { chamber: 'chamber', room: 'room', passage: 'passage' },
-    where: { corner: 'corner', center: 'center' },
-    // [...]: the living, when you see them: each a sentence of its own, his to write
-    seen: { toad: '[the toad, seen]', mother: '[the cloaked woman, seen]' },
+    space: { room: 'room', passage: 'passage' },
     // what carries in from next door: a sound, with its side; smells, with none ("perhaps
     // it's not important which direction the smell is coming from , breeze is going to
     // determine that"); moving air, with its side
@@ -503,13 +495,15 @@ export const TEXT = {
     // HIS: west, east. PLAIN: north, south.
     side: { n: 'north', e: 'east', s: 'south', w: 'west' },
     // each room's own: its silence, said when no sound reaches you; its smell; its air.
-    // HIS: the top chamber's three, and the first room's smell and air ("the air is a fresh"
-    // is as he typed it). [...]: the rest, his to write. `cave` is any other room below.
+    // HIS: the top chamber's three, as he gave them again ("the silence is heavy", "people
+    // leave trails", "warm, thick, uncomfortable"), and the first room's smell and air ("the
+    // air is a fresh" is as he typed it). [...]: the rest, his to write. `cave` is any other
+    // room below.
     room: {
       top: {
-        silence: 'the silence is heavy in this room',
-        smell: 'the smell is one of an inhabited room. people leave trails of themselves',
-        air: 'the air is warm, thick, and uncomfortable',
+        silence: 'the silence is heavy',
+        smell: 'the smell is one of an inhabited room. people leave trails',
+        air: 'the air is warm, thick, uncomfortable',
       },
       first: {
         silence: '[the first room, no sound]',
@@ -519,6 +513,16 @@ export const TEXT = {
       mother: { silence: '[her room, its sounds]', smell: '[her room, its smell]', air: '[her room, its air]' },
       toad: { silence: '[the toad’s room, its sounds]', smell: '[the toad’s room, its smell]', air: '[the toad’s room, its air]' },
       cave: { silence: '[a room below, its sounds]', smell: '[a room below, its smell]', air: '[a room below, its air]' },
+    },
+    // HIS, not used since the page became ambient: the first form's lines of what a room holds
+    // and how it is lit. {space} was chamber, room or passage; {list}, the names of the things
+    // in sight, as "bed, closet, and chest"; {where}, corner or center.
+    was: {
+      lit: (space) => `the ${space} is well lit`,
+      contains: (list) => `it contains a ${list}`,
+      hole: 'there is a gaping hole in the floor large enough for you to fit through',
+      grass: (where) => `a patch of grass grows in the ${where}`,
+      where: { corner: 'corner', center: 'center' },
     },
   },
 

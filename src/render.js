@@ -830,6 +830,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     eventKey = key;
     setAttr(eventEl, 'data-id', event.id);
     setAttr(eventEl, 'data-page', event.page ?? '');
+    setAttr(eventEl, 'data-color', event.color ?? ''); // the colour a sensed room projects (edition.css)
     const groups = [];
     for (const l of lines) {
       const n = Number.isInteger(l.passage) && l.passage >= 0 ? l.passage : 0;

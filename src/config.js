@@ -32,10 +32,13 @@ export const CONFIG = {
   // "you will be able to see adjacent squares, but not beyond if there is no light": `near`.
   light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5, lanternChance: 0.5, statue: 1.5, mother: 3.5 },
 
-  // Sense (December 3): the page that reads the room. A room is "well lit" when the lanterns
-  // on its walls light at least `wellLit` of its open ground; without that, dark when all its
-  // light reaches `dark` of it or less, else dim. Claude's numbers.
-  sense: { wellLit: 0.75, dark: 0.15 },
+  // Sense (December 3): "sensing should also create a screen of different color. rooms project
+  // a color which can clue you into things". The colour each room projects, by its sense id, as
+  // a name the screen has a shade for (edition.css); a room with none has the plain black page.
+  // Claude's, provisional, from what each room already shows: the chamber's warm air, the first
+  // room's living grass, the mother's magenta light, the toad's gold. Which colour means what
+  // is his to say.
+  sense: { colors: { top: 'red', first: 'green', mother: 'magenta', toad: 'yellow' } },
 
   // In the archived original, you make out more about the toad this many steps from you, or
   // nearer: its key and its song (steps go eight ways, so a diagonal counts as one).

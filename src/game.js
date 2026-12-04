@@ -1728,21 +1728,22 @@ function runAbility(g, id, ev) {
 
 // ---- sense (December 3) ----------------------------------------------------------
 // "I want to have a sense ability that opens up a subpage when you use it": a page of four
-// paragraphs, "sight / sounds / smell / feel of air", read from the room as it is now and
-// from where you stand, never kept. Each sentence belongs to something, and is on the page
-// while that is so: the room itself (what it is made of, its silence, its smell, its air),
-// something in it (its light, the things that stand in it, its hole, its grass), or something
-// that carries in from next door (a sound and moving air, with their side; smells, with
-// none). A sentence he has not written yet, a slot in text.js, is left off the page, and so
-// is a paragraph with nothing in it ("build it how you can we'll fill in as it goes").
-
-// The things that stand in a room, in the order of his "a bed, closet, and chest".
-const SENSE_THINGS = ['bed', 'closet', 'chest', 'statue'];
+// paragraphs, "sight / sounds / smell / feel of air". Later that day: "we should change things
+// when you sense you get ambient details not so much descriptions of what is the room": each
+// paragraph is what the place is like to that sense, the room's own line and what carries in
+// from next door (a sound and moving air, with their side; smells, with none), and never what
+// stands in the room. A sentence he has not written yet, a slot in text.js, is left off the
+// page, and so is a paragraph with nothing in it ("build it how you can we'll fill in as it
+// goes").
+//
+// "sensing should also create a screen of different color. rooms project a color which can
+// clue you into things", "you get this when you sense": the page is the colour its room
+// projects (CONFIG.sense.colors, by the room's sense id; the screen has the shades), or the
+// plain black of every other page where a room has none yet.
 
 // His "room/passage": a room whose open ground is one square wide all along, nowhere two
-// squares across both ways, is a passage. The tiled room at the top is the chamber.
+// squares across both ways, is a passage.
 function spaceOf(room) {
-  if (room.style === 'tiled') return 'chamber';
   const { size, idx } = terrainGrid(room.t);
   const open = (x, y) => room.t[idx(x, y)] !== 'wall' && room.t[idx(x, y)] !== 'void';
   for (let y = 1; y + 1 < size - 1; y++) {
@@ -1753,73 +1754,17 @@ function spaceOf(room) {
   return 'passage';
 }
 
-// How lit a room is by its own light, whatever you carry: 'lit' ("well lit") when the
-// lanterns on its walls light most of its open ground; without them, 'dim' by what its
-// grass, its passageways and what glows in it light, or 'dark' when that is hardly any
-// (CONFIG.sense).
-function lightOf(room) {
-  const { size, idx } = terrainGrid(room.t);
-  const lamps = light(room.t, (room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: CONFIG.light.lantern })), size);
-  const any = roomLight(room);
-  let open = 0;
-  let bright = 0;
-  let faint = 0;
-  for (let y = 1; y < size - 1; y++) {
-    for (let x = 1; x < size - 1; x++) {
-      if (room.t[idx(x, y)] === 'wall' || room.t[idx(x, y)] === 'void') continue;
-      open++;
-      if (lamps[idx(x, y)]) bright++;
-      if (any[idx(x, y)]) faint++;
-    }
-  }
-  if (open && bright / open >= CONFIG.sense.wellLit) return 'lit';
-  return open && faint / open > CONFIG.sense.dark ? 'dim' : 'dark';
-}
-
-// His "corner/center": where the grass you see is, by its middle: nearer a corner of the room
-// than the room's middle, the corner.
-function grassWhere(room, cells) {
-  const { size } = terrainGrid(room.t);
-  const mx = cells.reduce((s, i) => s + (i % size), 0) / cells.length;
-  const my = cells.reduce((s, i) => s + Math.floor(i / size), 0) / cells.length;
-  const mid = (size - 1) / 2;
-  const toMiddle = Math.hypot(mx - mid, my - mid);
-  const toCorner = Math.min(...[1, size - 2].flatMap((cx) => [1, size - 2].map((cy) => Math.hypot(mx - cx, my - cy))));
-  return toCorner < toMiddle ? 'corner' : 'center';
-}
-
-// The four paragraphs of the room you are in, as it is now: each a list of sentences, in
-// order, slots and all (sensePage leaves those off).
+// The four paragraphs of the room you are in: each a list of sentences, in order, slots and
+// all (sensePage leaves those off). Which sounds, smells and air carry into a room, and from
+// which side, is set where the floor is made (room.sense), until what makes them is in the
+// game ("at some point in the dungeon there will be a vent and air flows from room to room").
 function senseParts(g) {
   const S = TEXT.sense;
   const room = currentRoom(g);
-  const { idx } = terrainGrid(room.t);
-  const { vis, shown } = sight(g);
-  const sees = (p) => !!p && (shown[idx(p.x, p.y)] || vis[idx(p.x, p.y)]);
-  const space = S.space[spaceOf(room)];
-  const light = lightOf(room);
-  // never more than the map shows from where you stand
-  const names = SENSE_THINGS.filter((what) => sees(room[what])).map((what) => TEXT.readout.title[what] ?? TEXT.readout.who[what]);
-  const grass = room.t.map((c, i) => (c === 'grass' && shown[i] ? i : -1)).filter((i) => i >= 0);
-  const seesSight = [
-    light === 'lit' ? S.lit(space) : S[light],
-    room.style === 'tiled' ? S.tiled : S.rock(space),
-    names.length ? S.contains(S.list(names)) : null,
-    sees(room.hole) ? S.hole : null,
-    sees(room.hole) && room.hole.rope === 'down' ? S.holeRope : null,
-    (room.holesAbove ?? []).some(sees) ? S.holeAbove : null,
-    grass.length ? S.grass(S.where[grassWhere(room, grass)]) : null,
-    room.toad && vis[idx(room.toad.x, room.toad.y)] ? S.seen.toad : null,
-    room.mother && vis[idx(room.mother.x, room.mother.y)] ? S.seen.mother : null,
-  ];
-  // The room's own, and what carries into it. Which sounds, smells and air carry into a room,
-  // and from which side, is set where the floor is made (room.sense), until what makes them
-  // is in the game ("at some point in the dungeon there will be a vent and air flows from
-  // room to room").
   const { id, rumble, faint, breeze } = room.sense ?? {};
   const own = S.room[id] ?? (room.style === 'tiled' ? S.room.top : S.room.cave);
   return {
-    sight: seesSight,
+    sight: [room.style === 'tiled' ? S.plain : S.rock(S.space[spaceOf(room)])],
     sounds: rumble ? [S.rumble(S.side[rumble])] : [own.silence],
     smell: [own.smell, faint ? S.faint : null],
     air: [own.air, breeze ? S.breeze(S.side[breeze]) : null],
@@ -1839,7 +1784,7 @@ function sensePage(g) {
 function senseRoom(g, ev) {
   const r = endTurn(g, ev, null, false);
   if (r.died || g.event) return;
-  openEvent(g, { id: 'sense', passages: paragraphs(sensePage(g)) }, ev);
+  openEvent(g, { id: 'sense', color: CONFIG.sense.colors[currentRoom(g).sense?.id] ?? null, passages: paragraphs(sensePage(g)) }, ev);
 }
 
 // ---- the bust of DEE -----------------------------------------------------------
@@ -3928,6 +3873,7 @@ export function view(g) {
       ],
       now: e.now > 0 ? e.now + shift : e.now,
       page: e.page ?? null, // which of its screens, where it has several (the waking)
+      color: e.color ?? null, // the colour its room projects, by name (sense)
       lowered: !!e.lowered, // its song stands lower on the page, where it stood under its notes
       song: !!e.song, // its song comes a line at a time
       fades: !!e.fades, // it fades in, all at once

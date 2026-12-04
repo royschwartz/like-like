@@ -464,9 +464,11 @@ test('menu: inventory, memories, psyche, then options set apart; nothing else, a
 });
 
 // December 3: "I want to have a sense ability that opens up a subpage when you use it", four
-// paragraphs, "sight / sounds / smell / feel of air", as he wrote them for the top chamber and
-// the room below it; "yes the slashes change", "4 paragraphs go on one page", "build it how
-// you can we'll fill in as it goes".
+// paragraphs, "sight / sounds / smell / feel of air"; "yes the slashes change", "4 paragraphs go
+// on one page", "build it how you can we'll fill in as it goes". Later that day: "we should
+// change things when you sense you get ambient details not so much descriptions of what is the
+// room", with the chamber's four lines, and "sensing should also create a screen of different
+// color. rooms project a color which can clue you into things".
 const sensed = (g) => {
   act(g, { type: 'ability', id: 'sense' });
   return view(g).event.lines.map((l) => l.text);
@@ -478,7 +480,7 @@ const awake = (seed = 7) => {
   return g;
 };
 
-test('sense: a page of four paragraphs, the top chamber as he wrote it; a turn; a press anywhere goes back', () => {
+test('sense: a page of four paragraphs, the top chamber as he wrote it, ambient; a turn; a press anywhere goes back', () => {
   const g = awake();
   const room = currentRoom(g);
   setFurniture(room, { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
@@ -487,12 +489,13 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it; a turn; 
   assert.ok(!view(g).abilities.some((a) => a.id === 'sense'));
   [g.x, g.y] = [3, 3];
   const turn = g.turn;
-  assert.deepEqual(sensed(g), [
-    'the chamber is well lit. it contains a bed, closet, and chest. there is a gaping hole in the floor large enough for you to fit through',
-    'the silence is heavy in this room',
-    'the smell is one of an inhabited room. people leave trails of themselves',
-    'the air is warm, thick, and uncomfortable',
-  ]);
+  const chamber = [
+    'the chamber is plain',
+    'the silence is heavy',
+    'the smell is one of an inhabited room. people leave trails',
+    'the air is warm, thick, uncomfortable',
+  ];
+  assert.deepEqual(sensed(g), chamber);
   assert.equal(g.turn, turn + 1, 'a turn');
   const v = view(g);
   assert.equal(v.event.id, 'sense');
@@ -502,37 +505,33 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it; a turn; 
   assert.equal(v.sense, null, 'not offered on a page');
   act(g, { type: 'back' });
   assert.equal(view(g).event, null);
-  // it is read from where you stand: the closet hides the chest behind it
+  // ambient: nothing of what stands in the room, wherever you stand and whatever you can see
   setFurniture(room, { chest: { x: 5, y: 1 }, closet: { x: 4, y: 2 } });
-  [g.x, g.y] = [3, 3];
-  assert.match(sensed(g)[0], /it contains a bed and closet\. /);
-  act(g, { type: 'back' });
-  // and from the other side of it, the bed
-  [g.x, g.y] = [5, 2];
-  assert.match(sensed(g)[0], /it contains a closet and chest\. /);
-  act(g, { type: 'back' });
-  // every word of it is in text.js
-  const S = TEXT.sense;
-  assert.equal(S.contains(S.list(['bed'])), 'it contains a bed');
-  assert.equal(S.contains(S.list(['bed', 'chest'])), 'it contains a bed and chest');
+  for (const [x, y] of [[3, 3], [5, 2], [1, 5]]) {
+    [g.x, g.y] = [x, y];
+    assert.deepEqual(sensed(g), chamber);
+    act(g, { type: 'back' });
+  }
+  for (const word of ['bed', 'closet', 'chest', 'hole', 'lit']) assert.ok(!chamber.join(' ').includes(word), word);
 });
 
-test('sense: the room below as he wrote it; the slashes change with the room; the unwritten rooms show what is written', () => {
+test('sense: the room below, his lines, ambient; the slash changes with the room; the unwritten rooms show what is written', () => {
   const g = newGame({ seed: 7, edition: 'esoteric' });
-  assert.deepEqual(sensed(g), [
-    'the room seems blasted out of rock. the walls and floor are uninteresting. a patch of grass grows in the corner',
+  const first = [
+    'the room seems blasted out of rock. the walls and floor are uninteresting',
     'to the west you hear an undulating rumble',
     'the smell is sweet and alive. there are other smells too, but they are faint',
     'the air is a fresh. a breeze comes from the east',
-  ]);
+  ];
+  assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
-  // corner or center, by where the grass is; none said with none in sight
+  // nothing of its grass, there or gone
   const room = currentRoom(g);
   for (const i of [8, 9, 15, 16]) room.t[i] = 'floor';
-  assert.equal(sensed(g)[0], 'the room seems blasted out of rock. the walls and floor are uninteresting');
+  assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
   room.t[3 * 7 + 3] = 'grass';
-  assert.match(sensed(g)[0], /a patch of grass grows in the center$/);
+  assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
   // room or passage, by its shape: one square wide all along is a passage
   g.room = 1;
@@ -543,10 +542,43 @@ test('sense: the room below as he wrote it; the slashes change with the room; th
   assert.equal(page[0], 'the passage seems blasted out of rock. the walls and floor are uninteresting');
   assert.ok(mother.t.filter((c) => c === 'floor').length <= 5);
   act(g, { type: 'back' });
-  // the toad's room: its statue is named once you can see it
+  // the toad's room: nothing of its statue
   g.room = 2;
   const toad = currentRoom(g);
   toad.toad = null;
   [g.x, g.y] = [toad.statue.x - 1, toad.statue.y];
-  assert.match(sensed(g)[0], /it contains a statue/);
+  assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
+});
+
+test('sense: the page is the colour its room projects; no other page has one', () => {
+  // "sensing should also create a screen of different color. rooms project a color which can
+  // clue you into things", "you get this when you sense" (December 3)
+  const top = awake();
+  [top.x, top.y] = [3, 3];
+  sensed(top);
+  assert.equal(view(top).event.color, 'red');
+  act(top, { type: 'back' });
+  const g = newGame({ seed: 7, edition: 'esoteric' });
+  const colors = [];
+  for (const k of [0, 1, 2]) {
+    g.room = k;
+    const room = currentRoom(g);
+    room.toad = null;
+    room.mother = null;
+    [g.x, g.y] = k === 2 ? [room.statue.x - 1, room.statue.y] : [3, 3];
+    sensed(g);
+    colors.push(view(g).event.color);
+    act(g, { type: 'back' });
+  }
+  assert.deepEqual(colors, ['green', 'magenta', 'yellow'], 'the first room, the mother’s, the toad’s');
+  assert.deepEqual(CONFIG.sense.colors, { top: 'red', first: 'green', mother: 'magenta', toad: 'yellow' });
+  // a room with no colour of its own yet: the plain page
+  delete currentRoom(g).sense;
+  sensed(g);
+  assert.equal(view(g).event.color, null);
+  act(g, { type: 'back' });
+  // and a page that is not sense has none
+  const closet = awake();
+  act(closet, { type: 'menu', id: 'sys' });
+  assert.ok(!view(closet).event?.color);
 });
