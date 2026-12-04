@@ -1360,38 +1360,66 @@ test('the top room’s wall is drawn along the edge of its floor, in to the ring
   assert.equal(paintEsoteric(cave.cells[3], 3, 0, cave).wide, undefined);
   assert.equal(paintEsoteric(cave.cells[3], 3, 0, cave).shiftY, undefined);
 
-  // the top room: his line along each face, just inside the open square, the same strokes it
-  // has there, never stretched. On a square twice the wall's, 192 of his pixels, its own from 48.
-  assert.equal(WALL_IN, 3);
+  // the top room: his line along each face, just outside the open square ("let's push out the
+  // walls a little bit more for the chamber"), the same strokes it has there, never stretched.
+  // On a square twice the wall's, 192 of his pixels, its own from 48.
+  assert.equal(WALL_IN, -21);
   const left = facedWallGrid(0, 3, plain, 7);
   const his = wallGrid(1, 3, N | S); // the line that lies along the edge between columns 0 and 1
   assert.equal(left.length, 192);
-  for (let r = 0; r < 96; r++) for (let c = -1; c < 19; c++) assert.equal(left[48 + r][48 + 96 + 3 + c], his[r][39 + c], `left wall at ${c},${r}`);
+  for (let r = 0; r < 96; r++) for (let c = -1; c < 19; c++) assert.equal(left[48 + r][48 + 96 + WALL_IN + c], his[r][39 + c], `left wall at ${c},${r}`);
   assert.equal(ink(left), ink(his));
+  // as shown: in the wall's own square (16 to 47 of its drawing's 64), a pixel clear of the floor
   const shownLeft = span(inkGrid(terrainMask('wall', 0, 3, plain, 7, 0, 'tiled')));
-  assert.ok(shownLeft.left >= 48 && shownLeft.right <= 48 + 7, 'in the open square, as far in as the ring of your sign');
+  assert.ok(shownLeft.left >= 48 - 8 && shownLeft.right <= 47, 'by the floor’s edge, outside it');
   const shownRight = span(inkGrid(terrainMask('wall', 6, 3, plain, 7, 0, 'tiled')));
-  assert.ok(shownRight.right <= 15 && shownRight.left >= 16 - 8);
-  // at a corner each line is cut where the two meet, 12 of his pixels from the squares' corner
+  assert.ok(shownRight.left >= 16 && shownRight.right <= 16 + 7);
+  // at a corner each line runs on to where the two meet, 12 of his pixels past the squares' corner
   const [topWall, sideWall] = [facedWallGrid(1, 0, plain, 7), facedWallGrid(0, 1, plain, 7)];
   // (his line has gaps of its own, so it may begin a little after)
-  assert.ok(span(topWall).left >= 48 + 12);
-  assert.ok(span(sideWall).top >= 48 + 12);
-  assert.ok(span(facedWallGrid(5, 0, plain, 7)).right <= 48 + 96 - 12 - 1);
+  assert.ok(span(topWall).left >= 48 - 12);
+  assert.ok(span(sideWall).top >= 48 - 12);
+  assert.ok(span(facedWallGrid(5, 0, plain, 7)).right <= 48 + 96 + 12 - 1);
   const between = facedWallGrid(3, 0, plain, 7);
   const hisTop = wallGrid(3, 1, E | W); // the line along the edge between rows 0 and 1
-  for (let r = -1; r < 19; r++) for (let c = 0; c < 96; c++) assert.equal(between[48 + 96 + 3 + r][48 + c], hisTop[39 + r][c], `top wall at ${c},${r}`);
-  for (let r = -1; r < 19; r++) for (let c = 12; c < 96; c++) assert.equal(topWall[48 + 96 + 3 + r][48 + c], wallGrid(1, 1, E | W)[39 + r][c], `cut top wall at ${c},${r}`);
+  for (let r = -1; r < 19; r++) for (let c = 0; c < 96; c++) assert.equal(between[48 + 96 + WALL_IN + r][48 + c], hisTop[39 + r][c], `top wall at ${c},${r}`);
+  for (let r = -1; r < 19; r++) for (let c = 0; c < 96; c++) assert.equal(topWall[48 + 96 + WALL_IN + r][48 + c], wallGrid(1, 1, E | W)[39 + r][c], `top wall by the corner at ${c},${r}`);
+  // past the corner it is the same line still: the strokes it has before column 1
+  const before = wallGrid(0, 1, E | W);
+  for (let r = -1; r < 19; r++) for (let c = -12; c < 0; c++) assert.equal(topWall[48 + 96 + WALL_IN + r][48 + c], before[39 + r][96 + c], `top wall past the corner at ${c},${r}`);
 
-  // the bed, which fills its square, is drawn just clear of the top room's line
+  // "push the furniture back more towards it right now its centered": the chest and the closet
+  // are drawn back against the wall behind them, the bed up against the wall over it, each a
+  // pixel inside its square's edge; you, and a thing away from the wall, in the middle
   const g = risen(5);
+  const room = currentRoom(g);
+  setFurniture(room, { chest: { x: 3, y: 1 }, closet: { x: 5, y: 3 } });
   const v = view(g);
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
-  const bed = paintEsoteric(v.cells[TOP_FLOOR.bed.y * 7 + TOP_FLOOR.bed.x], TOP_FLOOR.bed.x, TOP_FLOOR.bed.y, env);
-  assert.equal(bed.shiftX, 8);
-  assert.ok(!bed.shiftY);
-  const you = paintEsoteric(v.cells[g.y * 7 + g.x], g.x, g.y, env);
-  assert.equal(you.shiftX, undefined, 'you fit beside the line where you are');
+  const drawn = (x, y) => paintEsoteric(v.cells[y * 7 + x], x, y, env);
+  const where = (paint) => {
+    const sp = span(inkGrid(paint.mask));
+    const k = 32 / inkGrid(paint.mask).length;
+    return { left: sp.left * k + (paint.shiftX ?? 0), right: (sp.right + 1) * k + (paint.shiftX ?? 0), top: sp.top * k + (paint.shiftY ?? 0), bottom: (sp.bottom + 1) * k + (paint.shiftY ?? 0) };
+  };
+  assert.equal(room.chest.back, 'n');
+  assert.equal(room.closet.back, 'e');
+  assert.equal(Math.round(where(drawn(3, 1)).top), 1, 'the chest: its back a pixel under the top of its square');
+  assert.ok(!drawn(3, 1).shiftX);
+  assert.equal(Math.round(where(drawn(5, 3)).right), 31, 'the closet: its back a pixel inside the right of its square');
+  assert.ok(!drawn(5, 3).shiftY);
+  const bed = drawn(TOP_FLOOR.bed.x, TOP_FLOOR.bed.y);
+  assert.equal(Math.round(where(bed).top), 1, 'the bed: up against the wall over it');
+  assert.ok(!bed.shiftX, 'it fills its square across, against the wall beside it');
+  const you = drawn(g.x, g.y);
+  assert.equal(you.shiftX, undefined);
+  assert.equal(you.shiftY, undefined);
+  // pulled a square away from its wall, the chest is in the middle of its square again
+  setFurniture(room, { chest: { x: 3, y: 2 }, closet: { x: 5, y: 3 } });
+  room.chest.back = 'n';
+  const away = view(g);
+  const awayChest = paintEsoteric(away.cells[2 * 7 + 3], 3, 2, { ...env, cells: away.cells });
+  assert.equal(awayChest.shiftY, undefined);
   // in the caves nothing is moved: you in a doorway, and the stairs, are in the middle of their squares
   const doorway = plain.map((c) => ({ ...c, state: 'visible' }));
   doorway[3 * 7 + 0] = { t: 'door', state: 'visible', thing: { kind: 'player' } };

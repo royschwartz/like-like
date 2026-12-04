@@ -33,9 +33,9 @@ function chooser(seed) {
 // further, maybe close to where the @ symbol is if its near them", "where the border of the @
 // symbol is at least". The top room's wall was drawn through the middle of its own square, half
 // a square and more from whatever stood beside it. Now it is drawn along the edge of the open
-// ground it faces: his line to each side of the wall's square that has open ground beyond, just
-// inside the open square, so two lines that turn a corner are cut where they meet. Open ground
-// is anything that isn't wall or the nothing outside a room.
+// ground it faces: his line to each side of the wall's square that has open ground beyond, by
+// the edge of the open square (WALL_IN below says how near), two lines that turn a corner
+// meeting there. Open ground is anything that isn't wall or the nothing outside a room.
 //
 // The line lies over the edge of its square, so the wall's drawing is on a square WALL_WIDE
 // times its own, its own square in the middle (edition.css draws it over the squares beside).
@@ -842,17 +842,23 @@ export function shownWall(x, y, edges) {
   return coarsen(wallGrid(x, y, edges));
 }
 
-// The top room's wall as it is drawn now (December 3, "the walls might be pushed in even
-// further, maybe close to where the @ symbol is", "where the border of the @ symbol is at
-// least"): his long double line along each side of the wall's square that faces open ground,
-// just inside the open square, WALL_IN of his pixels from its edge, so its far side is where
-// the ring of your sign comes to when you stand there. The same strokes, in order along the
-// line they lie on, as ever. Where two lines turn a corner each is cut where they meet (or
-// runs on to meet the other, round a corner that sticks out), never stretched. As rows of
-// booleans, his pixels, on a square WALL_WIDE times the wall's, the wall's in its middle.
+// The top room's wall as it is drawn now (December 3): his long double line along each side of
+// the wall's square that faces open ground, WALL_IN of his pixels in from the open square's
+// edge (under 0: outside it). The same strokes, in order along the line they lie on, as ever.
+// Where two lines turn a corner each runs on, or is cut, to where they meet, never stretched.
+// As rows of booleans, his pixels, on a square WALL_WIDE times the wall's, the wall's in its
+// middle.
+//
+// How far in went back and forth that day. First at the room's side of the wall's own square
+// ("the walls should be pushed in"); then inside the open square, to the ring of your sign
+// ("pushed in even further, maybe close to where the @ symbol is"); then "let's push out the
+// walls a little bit more for the chamber, and push the furniture back more towards it right
+// now its centered": so the line is just outside the open square again, a pixel of the
+// square's 32 clear of it, where the bed, which fills its square, stands against it, and the
+// furniture is drawn back against it (edition.js). Tuning, provisional.
 // gap: rows (or columns) of the wall's square left empty along an upright line, [from, to),
 // where a lantern is set in it.
-export const WALL_IN = 3;
+export const WALL_IN = -21;
 const WALL_MEET = WALL_IN + WALL_ACROSS / 2; // from the squares' corner to where two lines meet
 export function facedWallGrid(x, y, cells, size, gap = null) {
   const faces = wallFaces(x, y, cells, size);
@@ -874,7 +880,7 @@ export function facedWallGrid(x, y, cells, size, gap = null) {
       return isOpen(ground) && isOpen(kindAt(cells, size, x + ax, y + ay)) ? -WALL_MEET : 0;
     };
     const [from, to] = [end(-1), DRAWN - end(1)];
-    // the near side of the line, across: in the open square, WALL_IN from its edge
+    // the near side of the line, across: WALL_IN in from the open square's edge
     const near = dx > 0 || dy > 0 ? DRAWN + WALL_IN : -WALL_IN - WALL_ACROSS;
     const line = upright ? x + (dx > 0 ? 1 : 0) : y + (dy > 0 ? 1 : 0); // the edge it lies along
     for (let k = from; k < to; k++) {

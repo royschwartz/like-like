@@ -1413,7 +1413,6 @@ function step(g, dx, dy, ev) {
     g.room = room.nb[dir];
     [g.x, g.y] = arrivals[OPP[dir]];
     ev.push({ type: 'room', dir });
-    if (currentRoom(g).mother) sayUnbidden(g, 'mother.room', TEXT.mother.room);
     hearSounds(g);
   } else {
     g.x = x;
@@ -1732,7 +1731,7 @@ function runAbility(g, id, ev) {
 // when you sense you get ambient details not so much descriptions of what is the room": each
 // paragraph is what the place is like to that sense, the room's own line and what carries in
 // from next door (a sound and moving air, with their side; smells, with none), and never what
-// stands in the room. A sentence he has not written yet, a slot in text.js, is left off the
+// stands in the room. The pattern of his lines is at TEXT.sense and in design.md, Sense. A sentence he has not written yet, a slot in text.js, is left off the
 // page, and so is a paragraph with nothing in it ("build it how you can we'll fill in as it
 // goes").
 //
@@ -1758,24 +1757,38 @@ function spaceOf(room) {
 // all (sensePage leaves those off). Which sounds, smells and air carry into a room, and from
 // which side, is set where the floor is made (room.sense), until what makes them is in the
 // game ("at some point in the dungeon there will be a vent and air flows from room to room").
+//
+// A thing in the room is on the page only as the source of what you sense. The cloaked woman,
+// while she is in the room, gives its look (the cast of her light) and its sound (her whistle,
+// from her by her name as you know it); the room's smell and feel are its own.
 function senseParts(g) {
   const S = TEXT.sense;
   const room = currentRoom(g);
   const { id, rumble, faint, breeze } = room.sense ?? {};
   const own = S.room[id] ?? (room.style === 'tiled' ? S.room.top : S.room.cave);
+  const space = S.space[spaceOf(room)];
+  const her = room.mother ? S.mother : null;
   return {
-    sight: [room.style === 'tiled' ? S.plain : S.rock(S.space[spaceOf(room)])],
-    sounds: rumble ? [S.rumble(S.side[rumble])] : [own.silence],
+    sight: [her ? her.cast(space) : own.sight ?? S.rock(space)],
+    sounds: her ? [her.whistle(her.who[room.mother.met ? 'known' : 'unknown'])] : rumble ? [S.rumble(S.side[rumble])] : [own.silence],
     smell: [own.smell, faint ? S.faint : null],
-    air: [own.air, breeze ? S.breeze(S.side[breeze]) : null],
+    feel: [own.feel, breeze ? S.breeze(S.side[breeze]) : null],
   };
+}
+
+// The colour the room projects, by name, for its page: the mother's room's is her light's, and
+// goes with her.
+function senseColor(room) {
+  const id = room.sense?.id;
+  if (id === 'mother' && !room.mother) return null;
+  return CONFIG.sense.colors[id] ?? null;
 }
 
 // The page: a paragraph for each sense that has something written, its sentences together
 // with full stops between them and none at the end.
 function sensePage(g) {
   const parts = senseParts(g);
-  return ['sight', 'sounds', 'smell', 'air']
+  return ['sight', 'sounds', 'smell', 'feel']
     .map((k) => parts[k].filter((s) => s && !isSlot(s)).join('. '))
     .filter(Boolean);
 }
@@ -1784,7 +1797,7 @@ function sensePage(g) {
 function senseRoom(g, ev) {
   const r = endTurn(g, ev, null, false);
   if (r.died || g.event) return;
-  openEvent(g, { id: 'sense', color: CONFIG.sense.colors[currentRoom(g).sense?.id] ?? null, passages: paragraphs(sensePage(g)) }, ev);
+  openEvent(g, { id: 'sense', color: senseColor(currentRoom(g)), passages: paragraphs(sensePage(g)) }, ev);
 }
 
 // ---- the bust of DEE -----------------------------------------------------------

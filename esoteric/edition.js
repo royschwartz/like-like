@@ -45,12 +45,14 @@ const LIGHT_INK = { magenta: '--light-magenta' };
 const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
 const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
 
-// Where a drawing goes in its square in the top room, since its walls came in (December 3:
-// "the walls might be pushed in even further, maybe close to where the @ symbol is"). The line
-// lies WALL_KEEP of the square's 32 pixels into the squares beside it, so a thing too big for
-// what is left of its square (the bed, which fills it) is drawn just clear of the line. As
-// paint.shiftX and shiftY, in pixels of a square 32 across.
-const WALL_KEEP = 8;
+// Furniture stands back against its wall (December 3: "push the furniture back more towards it
+// right now its centered"). The chest and the closet, while the square at their back is wall,
+// and the bed, under a wall or over one, are drawn off the middle of their squares, their backs
+// BACK_GAP of the square's 32 pixels from its edge, where the top room's line begins. Pulled
+// away from the wall, a thing is in the middle of its square again. As paint.shiftX and shiftY,
+// in pixels of a square 32 across.
+const BACK_GAP = 1;
+const BACK_STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 const inkSpans = new Map(); // a mask -> where its ink is, on a square 32 across
 function inkSpan(mask) {
   if (!inkSpans.has(mask)) {
@@ -66,13 +68,16 @@ function inkSpan(mask) {
 }
 export function paintEsoteric(cell, x, y, env) {
   const paint = drawnEsoteric(cell, x, y, env);
-  if (!paint.mask || paint.wide || env.style !== 'tiled') return paint; // a wall's drawing is already where it goes
-  const span = inkSpan(paint.mask);
+  const kind = cell?.thing?.kind ?? cell?.t;
+  if (!paint.mask || !['chest', 'closet', 'bed'].includes(kind)) return paint;
+  const walled = ([dx, dy]) => env.cells?.[(y + dy) * env.size + x + dx]?.t === 'wall';
+  // the wall it stands against: at its back, or for the bed the one along its length
+  const back = kind === 'bed' ? ['n', 's'].find((side) => walled(BACK_STEP[side])) : walled(BACK_STEP[cell.back] ?? [0, 0]) ? cell.back : null;
+  const span = back && inkSpan(paint.mask);
   if (!span) return paint;
-  const walled = (dx, dy) => env.cells?.[(y + dy) * env.size + x + dx]?.t === 'wall';
-  // half a pixel of grace: your sign's ring comes to the line and is left where it is
-  const off = (near, far, a, b) => (near && a < WALL_KEEP - 0.5 ? Math.ceil(WALL_KEEP - a) : 0) - (far && b > 32 - WALL_KEEP + 0.5 ? Math.ceil(b - (32 - WALL_KEEP)) : 0);
-  const [shiftX, shiftY] = [off(walled(-1, 0), walled(1, 0), span.left, span.right), off(walled(0, -1), walled(0, 1), span.top, span.bottom)];
+  const [dx, dy] = BACK_STEP[back];
+  const shiftX = dx < 0 ? Math.round(BACK_GAP - span.left) : dx > 0 ? Math.round(32 - BACK_GAP - span.right) : 0;
+  const shiftY = dy < 0 ? Math.round(BACK_GAP - span.top) : dy > 0 ? Math.round(32 - BACK_GAP - span.bottom) : 0;
   return shiftX || shiftY ? { ...paint, shiftX, shiftY } : paint;
 }
 

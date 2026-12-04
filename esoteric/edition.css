@@ -161,14 +161,15 @@
   --ev-song: #b7cf9c;
 }
 /* Sensing: "sensing should also create a screen of different color. rooms project a color which
-   can clue you into things" (December 3). The page's ground is the colour its room projects,
-   deep enough for the words to read on it as they do on black. The shades are tuning,
-   provisional; which room has which is CONFIG.sense.colors. */
-#event[data-id="sense"][data-color="red"] { --ev-bg: #6b1a14; }
-#event[data-id="sense"][data-color="green"] { --ev-bg: #14531f; }
-#event[data-id="sense"][data-color="blue"] { --ev-bg: #152a6b; }
-#event[data-id="sense"][data-color="yellow"] { --ev-bg: #5c4a08; }
-#event[data-id="sense"][data-color="magenta"] { --ev-bg: #6a1558; }
+   can clue you into things" (December 3). The page's ground is the colour its room projects.
+   "the color change should be way more subtlke than what you have, barely noticeable, still
+   very black": each is black with a little of its colour in it, about a tenth of the way to
+   the colour. The shades are tuning, provisional; which room has which is CONFIG.sense.colors. */
+#event[data-id="sense"][data-color="red"] { --ev-bg: #1c0907; }
+#event[data-id="sense"][data-color="green"] { --ev-bg: #07170b; }
+#event[data-id="sense"][data-color="blue"] { --ev-bg: #080c1f; }
+#event[data-id="sense"][data-color="yellow"] { --ev-bg: #171204; }
+#event[data-id="sense"][data-color="magenta"] { --ev-bg: #1b071a; }
 
 /* --- going up and down stairs (decision 346, esoteric/stairs.js) ---
    You go as the first tread folds away, the treads go one a frame, the screen rolls over

@@ -412,6 +412,8 @@ export const TEXT = {
   // principle"). Her answer to "can I help you?" is one paragraph, as in his picture ("we're
   // going back to a more paragraph oriented style", December 2).
   mother: {
+    // HIS, not used since December 3 ("remove the room is cold blah blah"): it came unasked
+    // the first time you entered her room. Kept for him to place.
     room: 'the room is cold and you are suddenly afraid',
     opening: ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"'],
     talk: 'she keeps mumbling about her baby',
@@ -470,22 +472,34 @@ export const TEXT = {
 
   // HIS (December 3). "I want to have a sense ability that opens up a subpage when you use
   // it", four paragraphs on one page: "sight / sounds / smell / feel of air". He wrote them for
-  // the top chamber and for the room below it: "this is just the format", "build it how you
-  // can we'll fill in as it goes". Later that day: "we should change things when you sense you
-  // get ambient details not so much descriptions of what is the room", with the chamber's four
-  // lines as they are below, "change as you see fit for everything though use the verbatim
-  // above for the appropriate part". So a room's page is what the place is like, a line or two
-  // to each sense, and never what stands in it: nothing of its bed, closet, chest, hole or
-  // grass, which were on the first form of the page (kept under `was`, not used). Claude wrote
-  // none of it: the other rooms' lines are his own from the first form, with what described
-  // the room's things left off. A line that is still a slot here is left off the page, never
-  // shown. His slash changes with the room ("yes the slashes change"): {space} is room or
-  // passage.
+  // the top chamber and the room below it, then, the same day, "we should change things when you
+  // sense you get ambient details not so much descriptions of what is the room", gave the
+  // chamber's four again, and the mother's room's four: "we're revising the patterns", "find
+  // the pattern of what I'm doing and revise the text guiding here". The pattern, from his two
+  // revised pages (design.md, Sense, has it in full):
+  //   - four lines, sight, sound, smell, feel, each one short plain sentence, no full stop;
+  //     at most a second short one ("people leave trails")
+  //   - every sense has its line: where there is nothing it says so ("there is no smell"), and
+  //     a silence has a quality ("the silence is heavy")
+  //   - sight is the whole place in one stroke, "the {space} is ...": one quality ("plain"),
+  //     or the colour it is cast in with a word for how that colour feels ("cast abysmal
+  //     magenta"), the colour its page is. Never what is in it.
+  //   - sound is what you hear and where it comes from: a thing in the room, by its name as
+  //     you know it ("the cloaked woman / the mother"), or a side for what is next door
+  //   - smell is what it is like, plainly ("one of an inhabited room")
+  //   - feel is what the place does to your body: its air ("warm, thick, uncomfortable") or
+  //     what you feel ("you are tingling all over"), the one line that may say "you"
+  //   - a thing is never listed or described, only named as the source of what you sense
+  //   - the clue is in the plain words of ease or unease (heavy, abysmal, uncomfortable,
+  //     tingling), set side by side with commas
+  // His slashes are the parts that change: {space} is room or passage, by the room's shape;
+  // {who} is her name as you know it. Claude wrote none of these lines. A line that is still a
+  // slot is left off the page, never shown. `was` is the first form's lines of what a room
+  // holds, his, not used.
   sense: {
-    // sight: what the place is like to the eye. The top chamber's, and a room's below.
-    plain: 'the chamber is plain',
-    rock: (space) => `the ${space} seems blasted out of rock. the walls and floor are uninteresting`,
     space: { room: 'room', passage: 'passage' },
+    // sight, where a room below has none of its own yet: his line for the room under the chamber
+    rock: (space) => `the ${space} seems blasted out of rock. the walls and floor are uninteresting`,
     // what carries in from next door: a sound, with its side; smells, with none ("perhaps
     // it's not important which direction the smell is coming from , breeze is going to
     // determine that"); moving air, with its side
@@ -494,25 +508,36 @@ export const TEXT = {
     breeze: (side) => `a breeze comes from the ${side}`,
     // HIS: west, east. PLAIN: north, south.
     side: { n: 'north', e: 'east', s: 'south', w: 'west' },
-    // each room's own: its silence, said when no sound reaches you; its smell; its air.
-    // HIS: the top chamber's three, as he gave them again ("the silence is heavy", "people
-    // leave trails", "warm, thick, uncomfortable"), and the first room's smell and air ("the
-    // air is a fresh" is as he typed it). [...]: the rest, his to write. `cave` is any other
-    // room below.
+    // what the cloaked woman gives off while she is in a room: the cast of her light, and her
+    // whistle, with her name as you know it ("the cloaked woman / the mother", as he typed it)
+    mother: {
+      cast: (space) => `the ${space} is cast abysmal magenta`,
+      whistle: (who) => `a high pitched whistle emanates from ${who}`,
+      who: { unknown: 'the cloaked woman', known: 'the mother' },
+    },
+    // each room's own: its look, where it has one of its own; its silence, said when no sound
+    // reaches you; its smell; its feel. HIS: the top chamber's four, the first room's smell
+    // and feel ("the air is a fresh" is as he typed it), the mother's room's smell and feel.
+    // [...]: the rest, his to write. `cave` is any other room below.
     room: {
       top: {
+        sight: 'the chamber is plain',
         silence: 'the silence is heavy',
         smell: 'the smell is one of an inhabited room. people leave trails',
-        air: 'the air is warm, thick, uncomfortable',
+        feel: 'the air is warm, thick, uncomfortable',
       },
       first: {
         silence: '[the first room, no sound]',
         smell: 'the smell is sweet and alive',
-        air: 'the air is a fresh',
+        feel: 'the air is a fresh',
       },
-      mother: { silence: '[her room, its sounds]', smell: '[her room, its smell]', air: '[her room, its air]' },
-      toad: { silence: '[the toad’s room, its sounds]', smell: '[the toad’s room, its smell]', air: '[the toad’s room, its air]' },
-      cave: { silence: '[a room below, its sounds]', smell: '[a room below, its smell]', air: '[a room below, its air]' },
+      mother: {
+        silence: '[her room, no sound]',
+        smell: 'there is no smell',
+        feel: 'you are tingling all over',
+      },
+      toad: { silence: '[the toad’s room, its sounds]', smell: '[the toad’s room, its smell]', feel: '[the toad’s room, its feel]' },
+      cave: { silence: '[a room below, its sounds]', smell: '[a room below, its smell]', feel: '[a room below, its feel]' },
     },
     // HIS, not used since the page became ambient: the first form's lines of what a room holds
     // and how it is lit. {space} was chamber, room or passage; {list}, the names of the things

@@ -533,15 +533,39 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   room.t[3 * 7 + 3] = 'grass';
   assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
-  // room or passage, by its shape: one square wide all along is a passage
+  // the mother's room, as he wrote it: "the room/passage is cast abysmal magenta", "a high
+  // pitched whistle emanates from the cloaked woman / the mother", "there is no smell", "you
+  // are tingling all over". Room or passage by its shape (one square wide all along is a
+  // passage); her name as you know it.
   g.room = 1;
   const mother = currentRoom(g);
   [g.x, g.y] = [3, 3];
-  const page = sensed(g);
-  assert.equal(page.length, 1, 'her room: only what is written, its sight');
-  assert.equal(page[0], 'the passage seems blasted out of rock. the walls and floor are uninteresting');
+  assert.ok(mother.mother && !mother.mother.met);
   assert.ok(mother.t.filter((c) => c === 'floor').length <= 5);
+  assert.deepEqual(sensed(g), [
+    'the passage is cast abysmal magenta',
+    'a high pitched whistle emanates from the cloaked woman',
+    'there is no smell',
+    'you are tingling all over',
+  ]);
+  assert.equal(view(g).event.color, 'magenta');
   act(g, { type: 'back' });
+  mother.mother.met = true;
+  assert.equal(sensed(g)[1], 'a high pitched whistle emanates from the mother');
+  act(g, { type: 'back' });
+  // the cast and the whistle are hers: without her the room's own, what is written of it
+  const she = mother.mother;
+  mother.mother = null;
+  assert.deepEqual(sensed(g), [
+    'the passage seems blasted out of rock. the walls and floor are uninteresting',
+    'there is no smell',
+    'you are tingling all over',
+  ]);
+  assert.equal(view(g).event.color, null);
+  act(g, { type: 'back' });
+  mother.mother = she;
+  // a room that is not one square wide all along: "the room is cast abysmal magenta"
+  assert.equal(TEXT.sense.mother.cast(TEXT.sense.space.room), 'the room is cast abysmal magenta');
   // the toad's room: nothing of its statue
   g.room = 2;
   const toad = currentRoom(g);
@@ -564,7 +588,6 @@ test('sense: the page is the colour its room projects; no other page has one', (
     g.room = k;
     const room = currentRoom(g);
     room.toad = null;
-    room.mother = null;
     [g.x, g.y] = k === 2 ? [room.statue.x - 1, room.statue.y] : [3, 3];
     sensed(g);
     colors.push(view(g).event.color);

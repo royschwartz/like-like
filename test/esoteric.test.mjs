@@ -218,20 +218,20 @@ function chooseLabel(g, label) {
   return act(g, { type: 'choose', index });
 }
 
-test('entering the mother’s room brings its cold the first time only, and observing her says cloaked woman, awake, dirt', () => {
+test('entering the mother’s room says nothing by itself now, and observing her says cloaked woman, awake, dirt', () => {
   const g = enterMotherRoom();
+  // "remove the room is cold blah blah" (December 3): what her room is like is on its sense
+  // page now; the line is kept in text.js, not used
   const cold = 'the room is cold and you are suddenly afraid';
-  assert.equal(view(g).log.at(-1).text, cold);
+  assert.equal(TEXT.mother.room, cold);
+  assert.ok(!g.log.some((l) => l.text === cold));
   act(g, { type: 'wait' });
-  // "as a principle you shouldn't get messages like this repeatedly" (decision 375):
-  // leave by the gap behind you and come back, twice, with something said in between
   for (let i = 0; i < 2; i++) {
     act(g, { type: 'move', dir: 'e' });
     act(g, { type: 'observe', x: g.x, y: g.y });
     act(g, { type: 'move', dir: 'w' });
   }
-  assert.equal(g.log.filter((l) => l.text === cold).length, 1);
-  assert.notEqual(view(g).log.at(-1).text, cold);
+  assert.ok(!g.log.some((l) => l.text === cold));
   for (let i = 0; i < 4; i++) act(g, { type: 'move', dir: 'w' });
   const v = view(g);
   assert.deepEqual(v.cells[3 * 7].thing, { kind: 'mother' });
@@ -379,7 +379,6 @@ test('taking the cloak or attacking leads to her accusation, and die wakes you i
     assert.deepEqual([g.depth, g.room, g.hp], [0, 0, g.maxHp]);
     const { bed } = g.level.rooms[0];
     assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y], 'beside the bed');
-    assert.equal(g.observed['mother.room'], true, 'the same game: her room’s cold is not said again');
     assert.equal(g.log.at(-1).text, TEXT.log.youDie);
     // she is still in her gap, below
     assert.ok(g.floors[1].rooms[1].mother);

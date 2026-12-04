@@ -563,8 +563,8 @@ export function lanternTop(wall) {
 const turnLeft = (grid) => grid[0].map((_, c) => grid.map((row) => row[grid[0].length - 1 - c]));
 const turnRight = (grid) => grid[0].map((_, c) => grid.map((row) => row[c]).reverse());
 export const lanternSides = { w: turnLeft(lanternGrid), e: turnRight(lanternGrid) };
-// Where its left side is, across the wall's own square (past SHOWN or under 0: in the open
-// square beside): the line is 6 across, a pixel in from the open square's edge, and it is 8.
+// Where its left side is, across the wall's own square: the line is 6 across and it is 8, its
+// face level with the room's side of the line, wherever the line is (WALL_IN, terrain.js).
 export function lanternLeft(side) {
   const wide = lanternSides[side][0].length;
   const face = WALL_IN / COARSE + WALL_LINE; // the room's side of the line, from the square's edge
