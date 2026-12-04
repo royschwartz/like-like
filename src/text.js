@@ -18,8 +18,9 @@ export const TEXT = {
     jump: 'jump into the hole',
     // HIS (December 3): "you should have the option to tie the rope when you go to the hole,
     // should not be specified what you tied it to"; then, the same day, "with the cave and the
-    // rope it should be 'secure and drop the rope'" (it was "tie the rope").
-    tie: 'secure and drop the rope',
+    // rope it should be 'secure and drop the rope'" (it was "tie the rope"); then, of the
+    // wordings he asked for, "secure the rope and let it down is good".
+    tie: 'secure the rope and let it down',
   },
 
   // HIS (November 28). Abilities by what's beside you: "you will get a tie rope to x option in
@@ -645,8 +646,9 @@ export const TEXT = {
     // taken up again, and pulled tight at its length.
     tied: (name) => `[you tie the rope to the ${name}]`,
     // [...]. Tied from the hole's page, or on the way down it, never saying to what (December
-    // 3: "should not be specified what you tied it to"), his to write.
-    tiedAtHole: '[you tie the rope]',
+    // 3: "should not be specified what you tied it to"), his to write. The stand-in follows the
+    // choice's words, his ("secure the rope and let it down").
+    tiedAtHole: '[you secure the rope and let it down]',
     // [...]. A piece cut off the rope with a blade (December 3: "you can use the dagger or sword
     // to cut off a piece of rope"), his to write.
     cut: '[you cut off a piece of rope]',

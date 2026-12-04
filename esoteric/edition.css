@@ -127,6 +127,16 @@
 .map .c[data-wide]::before {
   inset: -50%;
 }
+/* A lantern beside its wall (December 3) stands over the edge of the wall's square, in the open
+   square before it: its drawing is on a square twice as big too, and is not cut off at the
+   wall's square. It takes no presses, so the square under it is still the one pressed. */
+.map .c[data-glints-wide] {
+  z-index: 1;
+  overflow: visible;
+}
+.map .c[data-glints-wide]::after {
+  inset: -50%;
+}
 
 #event {
   --ev-link: #ffff84;

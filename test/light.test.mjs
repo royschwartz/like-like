@@ -137,12 +137,17 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
           const paint = paintEsoteric({ ...cells[at(x, y)], state: 'visible', lantern: true }, x, y, { size: 7, key: room.key, style: room.style ?? null, cells });
           const wall = inkGrid(paint.mask);
           const lamp = inkGrid(paint.glints);
+          // beside a wall it is on a bigger square, the wall's square in its middle, to stand
+          // over the edge of it (December 3, the walls pushed in)
+          assert.equal(lamp.length, 32 * (paint.glintsWide ?? 1));
+          const over = (lamp.length - 32) / 2;
           let touches = false;
-          for (let r = 0; r < 32; r++) {
-            for (let c = 0; c < 32; c++) {
+          for (let r = 0; r < lamp.length; r++) {
+            for (let c = 0; c < lamp.length; c++) {
               if (!lamp[r][c]) continue;
-              assert.ok(!wall[r][c], `seed ${seed}, floor ${depth}: the lantern crosses the wall at ${c},${r}`);
-              if ((r > 0 && wall[r - 1][c]) || wall[r][c - 1] || wall[r][c + 1]) touches = true;
+              const [wr, wc] = [r - over, c - over];
+              assert.ok(!wall[wr]?.[wc], `seed ${seed}, floor ${depth}: the lantern crosses the wall at ${wc},${wr}`);
+              if (wall[wr - 1]?.[wc] || wall[wr]?.[wc - 1] || wall[wr]?.[wc + 1]) touches = true;
             }
           }
           assert.ok(touches, `seed ${seed}, floor ${depth}: the lantern at ${x},${y} touches its wall`);

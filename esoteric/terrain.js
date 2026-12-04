@@ -1,4 +1,4 @@
-import { stamp, inkMask } from './ink.js';
+import { stamp, inkMask, movedMask } from './ink.js';
 import { COARSE, coarsen, rowsOf } from './coarse.js';
 // ---- variance -------------------------------------------------------------------------------
 // The same drawings many ways, all his pixels ("use your own judgement for this algorithm. you
@@ -25,6 +25,25 @@ function chooser(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
+}
+
+// ---- walls pushed in (December 3) -----------------------------------------------------------
+// "I think the walls should be pushed in so the things near the edge are actually near the edge",
+// "they should be pushed in for the lower levels too", "too much of a gap doesn't look right.
+// closet should be almost against the wall without disrupting the grid too much". A wall on the
+// outside of a room was drawn through the middle of its square, half a square and more from
+// anything standing beside it. Now it is drawn at the room's side of its square: the same
+// pixels, moved toward the room, as far as they go without leaving the square, so the squares
+// are where they were. Walls inside a room stay in the middle of theirs. How far, in pixels of
+// a square 32 across (tuning, provisional): the caves' waves reach from 5 to 26 of the 32 and
+// stop a pixel short of the open ground; the top room's line, 7 across, stops a pixel short too.
+export const PUSH = { caves: 4, tiled: 11 };
+// How far the wall in column or row `v` of a room `size` across is moved: in from either edge.
+const inward = (v, size, by) => (size && v === 0 ? by : size && v === size - 1 ? -by : 0);
+// The move of the wall square at (x, y), [across, down], in pixels of a square 32 across.
+export function wallPush(x, y, size, style = null) {
+  const by = style === 'tiled' ? PUSH.tiled : PUSH.caves;
+  return [inward(x, size, by), inward(y, size, by)];
 }
 
 // ---- the caves (November 19) ---------------------------------------------------------
@@ -783,36 +802,43 @@ function floorTile(x, y, roomKey) {
 // stretching but just taking a portion of the image I gave you") is the half of each line that
 // falls in its square: the same pixels a whole length of wall would have there, cut off at the
 // middle, never squeezed. As rows of booleans, DRAWN square.
-export function wallGrid(x, y, edges) {
+//
+// size: the room's, when the wall is one of its outside walls to be pushed in (December 3,
+// PUSH above): the strip is then at the room's side of its square, not its middle, the same
+// pixels of it along its length, and a corner is where the two pushed lines meet. Without it,
+// the wall through the middle of its square, as it was.
+export function wallGrid(x, y, edges, size = 0) {
   const grid = Array.from({ length: DRAWN }, () => Array(DRAWN).fill(false));
-  const half = DRAWN / 2;
+  const left = WALL_LEFT + inward(x, size, PUSH.tiled * COARSE); // the upright strip, across
+  const top = WALL_LEFT + inward(y, size, PUSH.tiled * COARSE); // the strip on its side, down
+  const [midX, midY] = [left + WALL_ACROSS / 2, top + WALL_ACROSS / 2]; // where the two meet
   const down = (from, to) => {
     for (let r = from; r < to; r++) {
-      for (let c = -WALL_SHIFT; c < WALL_ACROSS + WALL_SHIFT; c++) if (wallInk(x, y * DRAWN + r, c, true)) grid[r][WALL_LEFT + c] = true;
+      for (let c = -WALL_SHIFT; c < WALL_ACROSS + WALL_SHIFT; c++) if (wallInk(x, y * DRAWN + r, c, true)) grid[r][left + c] = true;
     }
   };
   const across = (from, to) => {
     for (let c = from; c < to; c++) {
-      for (let k = -WALL_SHIFT; k < WALL_ACROSS + WALL_SHIFT; k++) if (wallInk(y, x * DRAWN + c, k, false)) grid[WALL_LEFT + k][c] = true;
+      for (let k = -WALL_SHIFT; k < WALL_ACROSS + WALL_SHIFT; k++) if (wallInk(y, x * DRAWN + c, k, false)) grid[top + k][c] = true;
     }
   };
-  if (edges & N) down(0, half);
-  if (edges & S) down(half, DRAWN);
-  if (edges & W) across(0, half);
-  if (edges & E) across(half, DRAWN);
+  if (edges & N) down(0, midY);
+  if (edges & S) down(midY, DRAWN);
+  if (edges & W) across(0, midX);
+  if (edges & E) across(midX, DRAWN);
   if (!edges) down(0, DRAWN); // a wall on its own: one length, upright
   return grid;
 }
 // The wall square as it is shown: put together from his pixels, then three of them to one.
 // The coarse pixels' edges are the squares' edges too, so a wall still runs on from square to
 // square unbroken.
-export function shownWall(x, y, edges) {
-  return coarsen(wallGrid(x, y, edges));
+export function shownWall(x, y, edges, size = 0) {
+  return coarsen(wallGrid(x, y, edges, size));
 }
 const builtWalls = new Map();
-function builtWall(x, y, edges) {
-  const key = `${x},${y},${edges}`;
-  if (!builtWalls.has(key)) builtWalls.set(key, gridMask(shownWall(x, y, edges)));
+function builtWall(x, y, edges, size) {
+  const key = `${x},${y},${edges},${size}`;
+  if (!builtWalls.has(key)) builtWalls.set(key, gridMask(shownWall(x, y, edges, size)));
   return builtWalls.get(key);
 }
 
@@ -826,12 +852,18 @@ export function terrainMask(tile, x, y, cells, size, roomKey, style = null, hung
   if (style === 'tiled') {
     if (tile === 'floor') return floorTile(x, y, roomKey);
     if (tile !== 'wall') return null;
-    return builtWall(x, y, wallEdges(x, y, cells, size));
+    return builtWall(x, y, wallEdges(x, y, cells, size), size);
   }
   const seed = Math.imul(x + 1, 179) ^ Math.imul(y + 1, 541) ^ (roomKey | 0);
   const variation = (seed ^ (seed >>> 3) ^ (seed >>> 7)) & 3;
   if (tile === 'floor') return floorMasks[variation];
   if (tile !== 'wall') return null;
+  // a wall on the room's outside is moved in toward the room (December 3, PUSH above)
+  return movedMask(caveWall(x, y, cells, size, roomKey, variation, hung), ...wallPush(x, y, size));
+}
+// The caves' wall square at (x, y), in the middle of its square, as it was drawn before
+// November 28.
+function caveWall(x, y, cells, size, roomKey, variation, hung) {
   const edges = wallEdges(x, y, cells, size);
   if (edges === (E | W)) {
     // Match the height of one crest beside the central passage on each rim.

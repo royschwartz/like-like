@@ -275,9 +275,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         el.toggleAttribute('data-wide', !!paint.wide);
       }
       if (last?.glints !== paint.glints) {
-        if (paint.glints) el.style.setProperty('--glints', picture(paint.glints));
+        // a second drawing that stands over its square's edge (a lantern beside its wall) is on
+        // a square `glintsWide` times as big, as a wide drawing is
+        if (paint.glints) el.style.setProperty('--glints', picture(paint.glints, cellPx * (paint.glintsWide ?? 1)));
         else el.style.removeProperty('--glints');
         el.toggleAttribute('data-glints', !!paint.glints);
+        el.toggleAttribute('data-glints-wide', !!paint.glintsWide);
       }
       if (last?.glintInk !== paint.glintInk) {
         if (paint.glintInk) el.style.setProperty('--glint-ink', paint.glintInk);
