@@ -72,7 +72,7 @@ export const TEXT = {
     // paragraphs as he laid them out, his "--" at the end of the first. "sit" for "are seated",
     // with his yes ("ok this is a good change make it so").
     stir: [
-      'you stir, caught between two worlds. in one you lie on a cold bed, in the other sit at a long table--',
+      'you stir, caught between two worlds. in one you lie on a cold bed, in the other you\'re at a long table--',
       "facing you is a figure you can only see in outline, but you're sure they're smiling. the figure speaks",
     ],
     // the title, after the song, where the blank black screen was (December 2: "for the blank
@@ -95,14 +95,14 @@ export const TEXT = {
     fight: 'fight back',
     accept: 'accept the finger',
     figure: [
-      "this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air",
+      "this is the kind of dream where things just happen, so you don't try to escape or fight back. the figure pushes their finger into your body, then follows behind, ribbonlike in the air",
       'there is a wound, it is growing, all may enter',
     ],
     // if you chose to escape, the figure's first paragraph reads this way instead (November
     // 30: "switch the intro text to so you can’t escape …. if you try to take that option")
     // (December 1: "fight back should be included it is omitted here"); and if you fought back
     // (December 2: "use can't instead of don't for fight back")
-    escaped: 'this is the kind of dream where things just happen, so you can’t escape or fight back. the figure pushes their finger into you, then follows behind, ribbonlike in the air',
+    escaped: 'this is the kind of dream where things just happen, so you can’t escape or fight back. the figure pushes their finger into your body, then follows behind, ribbonlike in the air',
     awake: [
       'as the form enters your wound you gasp with the weight',
       'you are awake',
@@ -327,7 +327,7 @@ export const TEXT = {
   toadEsoteric: {
     asleep: 'a toad sleeping in the dirt',
     chain: 'around the toad’s neck is necklace holding a golden key',
-    opening: ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds'],
+    opening: ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange vocal-like sounds'],
     closer: 'you get closer. you’re sure of it now, the toad is singing!',
     // its song as it is said on its page: TEXT.toad.verses, each verse in quotation marks,
     // opened on its first line and closed on its last (the archived original keeps its own).

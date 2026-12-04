@@ -407,7 +407,7 @@ function besideEncounter(kind) {
 
 test('holding on the toad or the statue observes it; one tap from across the room walks into its event', () => inTheLight(() => {
   for (const [kind, seed, firstLine] of [
-    ['toad', 3, 'it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds'],
+    ['toad', 3, 'it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange vocal-like sounds'],
     ['statue', 12, 'a wild man with open arms. his granite eyes blaze with passion and discontent'],
   ]) {
     const g = newGame({ edition: 'esoteric', seed });
@@ -545,7 +545,7 @@ test('walking into the sleeping toad opens its page; listening brings its song a
   bump();
   assert.equal(view(g).event.lines[0].text, 'golden toad');
   assert.ok(view(g).event.lines[0].title);
-  assert.deepEqual(eventLines(g), ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange, vocal-like sounds']);
+  assert.deepEqual(eventLines(g), ['it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange vocal-like sounds']);
   // "you cannot talk to it"; no choice here is said aloud; nothing of its locket
   assert.deepEqual(eventLabels(g), ['listen more', 'attack the toad', 'back']);
   assert.ok(view(g).event.options.every((o) => !o.said));
