@@ -84,7 +84,7 @@ export const TEXT = {
     // December 3 ("post this on the github site as the updated like like version").
     title: ['like like', 'v .2', 'instructions:', 'tap to move, hold to observe'],
     voice: ['"would you dare question what we have created?"'],
-    open: ['you open your eyes, momentarily'],
+    open: ['you open your eyes, at least for moment'],
     rise: 'rise from your bed',
     sleep: 'sleep a little longer',
     dream: [
