@@ -705,7 +705,9 @@ test('put items back in the chest or the closet, as well as take them; what you 
   const turn = g.turn;
   choose(g, TEXT.menu.putBack);
   assert.equal(view(g).event.id, 'putBack');
-  assert.deepEqual(view(g).event.lines.map((l) => l.text), ['closet']);
+  // "this should say something like put which back" (December 4), under the name
+  assert.equal(TEXT.menu.putWhich, 'put which back');
+  assert.deepEqual(view(g).event.lines.map((l) => l.text), ['closet', TEXT.menu.putWhich]);
   assert.deepEqual(labels(g), [TEXT.thing.torch, TEXT.thing.sneakers, TEXT.menu.back], 'what you wear too');
   choose(g, TEXT.thing.torch);
   assert.deepEqual(g.items.map((it) => it.key), ['sneakers']);

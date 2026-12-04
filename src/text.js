@@ -654,6 +654,9 @@ export const TEXT = {
     // HIS words (December 3): "you should have the option to put items back in a closet/ chest
     // as well as take them", on the chest's and the closet's pages, and the page it opens
     putBack: 'put items back',
+    // HIS words (December 4): "this should say something like put which back", at the top of
+    // that page, under the chest's or the closet's name, over what you carry
+    putWhich: 'put which back',
     memory: '[memory]', //  a memory you have, under psy: his to name
     enchanted: '[enchanted]', // beside an enchanted item in the inventory: his to write
   },

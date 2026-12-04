@@ -3195,7 +3195,9 @@ function eventChoose(g, i, ev) {
       break;
     case 'putBack':
       e.cursor = i;
-      openEvent(g, { id: 'putBack', box: e.id, title: e.title, passages: [] }, ev);
+      // it says what the page is for, under the name ("this should say something like put which
+      // back", December 4), so it does not read as the closet's own list
+      openEvent(g, { id: 'putBack', box: e.id, title: e.title, passages: paragraphs([TEXT.menu.putWhich]) }, ev);
       g.event.parentEvent = e;
       break;
     case 'intoBox': {
