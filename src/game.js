@@ -3150,15 +3150,19 @@ function openPsyche(g, ev) {
   const heading = [{ text: TEXT.button.memories, song: false, heading: true }];
   // Keep what was open under it (the archived original's menus) for back.
   const returnScreen = { inv: g.inv, menu: g.menu };
-  openEvent(g, { id: 'psyche', passages: [[prose(TEXT.button.psyche)], stats, heading], returnScreen }, ev);
+  // in two halves, the attributes over the memories, each with its share of the page (December
+  // 4: "psyche and memories take up 45% of the page each automatically, with small porion at
+  // the bottom for back"): `halves` is the passage each begins with
+  openEvent(g, { id: 'psyche', passages: [[prose(TEXT.button.psyche)], stats, heading], halves: [0, PSYCHE_MEMORIES], returnScreen }, ev);
 }
 
 // All the stats, the psyche's first more ("stats and memories have >more option each"): str,
-// will, love, hp and what ails you, as the psyche had them until December 4. Back is to the
-// psyche.
+// will, love, hp and what ails you, as the psyche had them until December 4, under the same
+// title, attributes. Its more is there only while you perceive str or will (`moreAttributes`).
+// Back is to the psyche.
 function openStats(g, ev) {
   const stats = [...['str', 'will', 'love', 'hp'].map((stat) => statLine(g, stat)), ...ailments(g)];
-  openEvent(g, { id: 'stats', passages: [[prose(TEXT.button.stats)], stats] }, ev);
+  openEvent(g, { id: 'stats', passages: [[prose(TEXT.button.psyche)], stats] }, ev);
 }
 
 // All your memories, the psyche's second more. Back is to the psyche.
@@ -3169,6 +3173,9 @@ function openMemories(g, ev) {
 
 // How many of the latest memories the psyche lists (Claude's, provisional).
 const PSYCHE_RECENT = 3;
+// Is there an attribute to see that the page does not show? One you perceive now, which is not
+// on the stat row (str and will, while you perceive yourself).
+const moreAttributes = (g) => ['str', 'will', 'love', 'hp'].some((stat) => !barStats(g).includes(stat) && perceived(g, stat) != null);
 
 // The options, the only options screen (December 4: "the bottom right will have a square
 // button, which brings you to the option screen", "this is the only option screen, eliminate
@@ -3205,6 +3212,9 @@ function recall(g, id, ev) {
 // the bottom and you click out of them", December 3).
 function pressOut(g) {
   if (g.edition !== 'esoteric') return false;
+  // (the attributes' page keeps its back, in its own strip at the bottom, with nothing else to
+  // choose on it too: "with small porion at the bottom for back", December 4)
+  if (g.event?.id === 'psyche') return false;
   const opts = eventOptions(g);
   return opts.length === 1 && (opts[0].kind === 'back' || !!opts[0].goesOn);
 }
@@ -3220,9 +3230,12 @@ function eventOptions(g) {
   if (e.id === 'statue') return statueOptions(g);
   if (e.id === 'psyche') {
     return [
-      { label: TEXT.menu.more, kind: 'action', run: 'stats', part: PSYCHE_STATS },
+      // more only where there is more to see (December 4: "we should only have more be there if
+      // there is indeed more to see"): an attribute you perceive that is not on this page; more
+      // memories than the latest few
+      ...(moreAttributes(g) ? [{ label: TEXT.menu.more, kind: 'action', run: 'stats', part: PSYCHE_STATS }] : []),
       ...g.memories.slice(-PSYCHE_RECENT).map((id) => memoryChoice(id, { part: PSYCHE_MEMORIES })),
-      { label: TEXT.menu.more, kind: 'action', run: 'memories', part: PSYCHE_MEMORIES },
+      ...(g.memories.length > PSYCHE_RECENT ? [{ label: TEXT.menu.more, kind: 'action', run: 'memories', part: PSYCHE_MEMORIES }] : []),
       BACK,
     ];
   }
@@ -4192,6 +4205,8 @@ export function view(g) {
       options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }), ...(Number.isInteger(o.part) && { part: o.part + shift }) })),
       cursor: e.cursor,
       out: pressOut(g),
+      // a page in halves: the passage each half begins with (the attributes over the memories)
+      ...(e.halves && { halves: e.halves.map((n) => n + shift) }),
     };
   }
   let inv = null;

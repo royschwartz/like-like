@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { newSea, advance, waveGrid, surface, seaFor, SEA } from '../esoteric/waves.js';
+import { newSea, advance, waveGrid, surface, lights, seaFor } from '../esoteric/waves.js';
 
 // The waves at the end of the stat row (December 4): "there should just be a single line a
-// waves, black and white", cut "with the black in a way that suggests motion", "below the waves
-// may be some subwaves that are briefly captured in the light", "the waves should get stronger
-// and fiercer if your mood shifts", "going through very calm (but still moving)". Then: "I want
-// them to individually rise and fall more movement and change", "should undulate", "go from very
-// calm to violent", "ripples in a cup and the water starts moving and boiling but sometimes is
-// clam and gentle like a placid lake".
+// waves, black and white", cut "with the black in a way that suggests motion", "the waves should
+// get stronger and fiercer if your mood shifts", "going through very calm (but still moving)".
+// Then: "I want them to individually rise and fall more movement and change", "should undulate",
+// "go from very calm to violent", "ripples in a cup and the water starts moving and boiling but
+// sometimes is clam and gentle like a placid lake". Then: "The waves still look unnatural and
+// there shouldn't be a wave underneath", "Maybe the light is in the water is weird shouldn't
+// jump around so much, be thinner".
 
 const { across, down, frames } = CONFIG.waves;
 const STEP = (70 * frames) / 1000; // seconds from one picture to the next
@@ -24,8 +25,11 @@ function seaAt(seed, mood, seconds) {
 const picture = (seed, mood, seconds) => waveGrid(seaAt(seed, mood, seconds), mood, across, down);
 const inked = (grid) => grid.flat().reduce((n, v) => n + v, 0);
 const same = (a, b) => a.every((row, j) => row.every((v, i) => v === b[j][i]));
-// the row of the highest ink, and of the lowest, in the part of the picture the line is in
-const topInk = (grid) => grid.findIndex((row) => row.includes(1));
+// the rows the water's line can be in: down to a little under its lowest
+const lineRows = (mood) => {
+  const s = seaFor(mood, down);
+  return Math.min(down, Math.ceil(s.level + s.high * 1.2 + 2));
+};
 
 test('the waves are one bit, the size asked for, and never nothing or everything', () => {
   for (const seed of SEEDS) {
@@ -38,7 +42,7 @@ test('the waves are one bit, the size asked for, and never nothing or everything
           for (const v of row) assert.ok(v === 0 || v === 1);
         }
         const n = inked(grid);
-        assert.ok(n >= across / 4, `seed ${seed}, mood ${mood}, ${seconds}s: ${n} pixels of ink`);
+        assert.ok(n >= across / 2, `seed ${seed}, mood ${mood}, ${seconds}s: ${n} pixels of ink`);
         assert.ok(n <= (across * down) / 3, `seed ${seed}, mood ${mood}, ${seconds}s: ${n} pixels of ink`);
       }
     }
@@ -50,102 +54,184 @@ test('the same sea, time and mood make the same picture', () => {
   assert.ok(!same(picture(7, 0.4, 12), picture(8, 0.4, 12)));
 });
 
-test('very calm, the waves still move', () => {
+test('very calm, the water still moves', () => {
   for (const seed of SEEDS) {
     let sea = seaAt(seed, 0, 3);
     let changes = 0;
     let last = waveGrid(sea, 0, across, down);
-    for (let n = 0; n < 40; n++) {
+    const pictures = Math.round(10 / STEP); // ten seconds
+    for (let n = 0; n < pictures; n++) {
       sea = advance(sea, STEP, 0, down);
       const now = waveGrid(sea, 0, across, down);
       if (!same(now, last)) changes++;
       last = now;
     }
-    // most pictures differ from the one before, over about five seconds
-    assert.ok(changes >= 20, `seed ${seed}: ${changes} of 40 pictures changed`);
+    // something changes more than once a second
+    assert.ok(changes >= 12, `seed ${seed}: ${changes} of ${pictures} pictures changed`);
   }
 });
 
-test('the fiercer the mood, the higher, faster and thicker the waves', () => {
+test('placid, the water is nearly level; violent, it takes most of the picture, and is quicker', () => {
+  // from the highest the water stands to the lowest, at any one moment, at most over some seconds
+  const reach = (mood) => {
+    let most = 0;
+    for (const seed of SEEDS) {
+      let sea = seaAt(seed, mood, 1);
+      for (let n = 0; n < 160; n++) {
+        sea = advance(sea, STEP, mood, down);
+        const rise = surface(sea, mood, across, down);
+        let top = -Infinity;
+        let low = Infinity;
+        for (let x = 0; x <= across; x++) {
+          top = Math.max(top, rise(x));
+          low = Math.min(low, rise(x));
+        }
+        most = Math.max(most, top - low);
+      }
+    }
+    return most;
+  };
+  const placid = reach(0);
+  const moving = reach(0.5);
+  const violent = reach(1);
+  assert.ok(placid <= down * 0.2, `placid, it reaches ${placid.toFixed(1)} of ${down} pixels`);
+  assert.ok(moving > placid && violent > moving, `${placid.toFixed(1)}, ${moving.toFixed(1)}, ${violent.toFixed(1)}`);
+  assert.ok(violent >= down * 0.5, `violent, it reaches ${violent.toFixed(1)} of ${down} pixels`);
+  assert.ok(seaFor(1).beat < seaFor(0).beat / 1.8, 'violent, it rocks nearly twice as quickly');
+  assert.ok(seaFor(1).kinds > seaFor(0).kinds, 'and has more, shorter, quicker waves in it');
+});
+
+test('each wave rises and falls where it stands, and not to the same height twice', () => {
   for (const seed of SEEDS) {
-    const high = (mood) => {
-      let sum = 0;
-      for (let t = 2; t < 12; t += 0.7) sum += topInk(picture(seed, mood, t));
-      return sum;
-    };
-    const calm = high(0);
-    const uneasy = high(0.5);
-    const fierce = high(1);
-    assert.ok(uneasy < calm && fierce < uneasy, `seed ${seed}: the highest ink at rows ${calm}, ${uneasy}, ${fierce} (summed)`);
-    const ink = (mood) => {
-      let sum = 0;
-      for (let t = 2; t < 12; t += 0.7) sum += inked(picture(seed, mood, t));
-      return sum;
-    };
-    assert.ok(ink(1) > ink(0) * 1.5, `seed ${seed}: no more ink when fierce`);
+    for (const mood of [0.3, 0.7, 1]) {
+      const s = seaFor(mood, down);
+      let sea = seaAt(seed, mood, 2);
+      const here = []; // the water's height at one place, over six rockings
+      const highest = []; // and the highest it stands anywhere in the picture
+      for (let n = 0; n < Math.ceil((6 * s.beat) / STEP); n++) {
+        sea = advance(sea, STEP, mood, down);
+        const rise = surface(sea, mood, across, down);
+        here.push(rise(across * 0.3));
+        let top = -Infinity;
+        for (let x = 0; x <= across; x++) top = Math.max(top, rise(x));
+        highest.push(top);
+      }
+      // the place goes up and down by a good part of the water's height, turning round again and again
+      const range = Math.max(...here) - Math.min(...here);
+      assert.ok(range > s.high * 0.6, `seed ${seed}, mood ${mood}: one place moved ${range.toFixed(2)} of ${s.high.toFixed(2)}`);
+      let turns = 0;
+      for (let i = 2; i < here.length; i++) if ((here[i] - here[i - 1]) * (here[i - 1] - here[i - 2]) < 0) turns++;
+      assert.ok(turns >= 4, `seed ${seed}, mood ${mood}: it turned ${turns} times`);
+      // the highest crest is not one height carried along: it changes
+      const change = Math.max(...highest) - Math.min(...highest);
+      assert.ok(change > s.high * 0.2, `seed ${seed}, mood ${mood}: the highest crest changed by ${change.toFixed(2)}`);
+    }
   }
-  assert.ok(seaFor(1).fast > seaFor(0.5).fast && seaFor(0.5).fast > seaFor(0).fast);
-  assert.ok(seaFor(0).fast > 0, 'calm, it still rolls');
 });
 
-test('the line is cut: gaps in it, thick strokes and thin', () => {
-  for (const mood of [0, 0.5, 1]) {
+test('the water moves smoothly: from one picture to the next it never jumps', () => {
+  for (const seed of SEEDS) {
+    for (const mood of [0, 0.5, 1]) {
+      const s = seaFor(mood, down);
+      let sea = seaAt(seed, mood, 2);
+      let before = surface(sea, mood, across, down);
+      const moved = []; // how far the place that moved most went, picture by picture
+      for (let n = 0; n < 200; n++) {
+        sea = advance(sea, STEP, mood, down);
+        const now = surface(sea, mood, across, down);
+        let most = 0;
+        for (let x = 0; x <= across; x += 2) most = Math.max(most, Math.abs(now(x) - before(x)));
+        moved.push(most);
+        before = now;
+      }
+      moved.sort((a, b) => a - b);
+      // nearly always under six tenths of the water's height in one picture, and never its whole height
+      const usual = moved[Math.floor(moved.length * 0.95)];
+      assert.ok(usual <= Math.max(0.6, s.high * 0.6), `seed ${seed}, mood ${mood}: places move ${usual.toFixed(2)} in a picture`);
+      assert.ok(moved.at(-1) <= Math.max(1, s.high * 0.8), `seed ${seed}, mood ${mood}: a place moved ${moved.at(-1).toFixed(2)} in one picture`);
+    }
+  }
+});
+
+test('the line is whole when placid and cut where it falls steeply; thick where it climbs', () => {
+  const tally = (mood) => {
     let columns = 0;
     let empty = 0;
     let thick = 0;
-    let thin = 0;
     for (const seed of SEEDS) {
       for (let t = 2; t < 20; t += 1.3) {
-        const sea = seaAt(seed, mood, t);
-        const grid = waveGrid(sea, mood, across, down);
-        // the line is in the rows down to a little under its troughs; the rest is the glints'
-        const s = seaFor(mood, down);
-        const under = Math.min(down, Math.ceil(s.level + s.high * 1.3 + 3));
+        const grid = picture(seed, mood, t);
+        const under = lineRows(mood);
         for (let i = 0; i < across; i++) {
           let n = 0;
           for (let j = 0; j < under; j++) n += grid[j][i];
           columns++;
           if (n === 0) empty++;
-          else if (n === 1) thin++;
           else if (n >= 3) thick++;
         }
       }
     }
-    assert.ok(empty / columns > 0.05, `mood ${mood}: gaps in ${((100 * empty) / columns).toFixed(1)}% of it`);
-    assert.ok(empty / columns < 0.45, `mood ${mood}: gaps in ${((100 * empty) / columns).toFixed(1)}% of it`);
-    assert.ok(thin / columns > 0.1, `mood ${mood}: thin in ${((100 * thin) / columns).toFixed(1)}% of it`);
-    if (mood > 0) assert.ok(thick / columns > 0.05, `mood ${mood}: thick in ${((100 * thick) / columns).toFixed(1)}% of it`);
+    return { gaps: empty / columns, thick: thick / columns };
+  };
+  const placid = tally(0);
+  const moving = tally(0.5);
+  const violent = tally(1);
+  assert.ok(placid.gaps < 0.08, `placid: gaps in ${(100 * placid.gaps).toFixed(1)}% of it`);
+  assert.ok(violent.gaps < 0.3, `violent: gaps in ${(100 * violent.gaps).toFixed(1)}% of it`);
+  assert.ok(moving.thick > 0.03 && violent.thick > moving.thick, `thick in ${(100 * moving.thick).toFixed(1)}% moving, ${(100 * violent.thick).toFixed(1)}% violent`);
+  // a thick stroke is where the water climbs toward the right, facing the light
+  for (const seed of SEEDS) {
+    const sea = seaAt(seed, 0.8, 5);
+    const grid = waveGrid(sea, 0.8, across, down);
+    const rise = surface(sea, 0.8, across, down);
+    const under = lineRows(0.8);
+    let climbing = 0;
+    let falling = 0;
+    for (let i = 2; i < across - 2; i++) {
+      let n = 0;
+      for (let j = 0; j < under; j++) n += grid[j][i];
+      if (n < 4) continue;
+      // (a stroke runs on a little over its crest)
+      if (rise(i + 1) - rise(i) > 0 || rise(i) - rise(i - 2) > 0) climbing++;
+      else falling++;
+    }
+    assert.ok(falling <= climbing * 0.15, `seed ${seed}: ${climbing} thick columns climbing, ${falling} falling`);
   }
 });
 
-test('pieces of other waves show under the line, and only for a moment', () => {
+test('the light under the line: thin, level, in its own places, coming and going slowly', () => {
   for (const mood of [0, 0.5, 1]) {
-    const s = seaFor(mood, down);
-    const from = Math.min(down - 1, Math.ceil(s.level + s.high * 1.3 + 3));
-    let shown = 0;
-    let pictures = 0;
-    let longest = 0;
     for (const seed of SEEDS) {
       let sea = seaAt(seed, mood, 2);
-      // how long a pixel under the line stays ink at most
-      const since = Array.from({ length: down }, () => new Array(across).fill(0));
-      for (let n = 0; n < 200; n++) {
+      const places = lights(sea, mood, across, down).map((l) => ({ at: l.at, row: l.row }));
+      let shown = 0;
+      let last = lights(sea, mood, across, down).map((l) => l.long);
+      const pictures = Math.round(20 / STEP);
+      for (let n = 0; n < pictures; n++) {
         sea = advance(sea, STEP, mood, down);
-        const grid = waveGrid(sea, mood, across, down);
-        let any = false;
-        for (let j = from; j < down; j++) {
-          for (let i = 0; i < across; i++) {
-            since[j][i] = grid[j][i] ? since[j][i] + 1 : 0;
-            if (grid[j][i]) any = true;
-            longest = Math.max(longest, since[j][i]);
-          }
-        }
-        pictures++;
-        if (any) shown++;
+        const now = lights(sea, mood, across, down);
+        now.forEach((l, p) => {
+          // it stays in its row, and sways no more than a few pixels about its place
+          assert.equal(l.row, places[p].row);
+          assert.ok(Math.abs(l.at - places[p].at) <= 4, `seed ${seed}, mood ${mood}: a stroke of light moved ${Math.abs(l.at - places[p].at).toFixed(1)}`);
+          // it lengthens and shortens little by little: never there or gone at once
+          assert.ok(Math.abs(l.long - last[p]) <= 1.2, `seed ${seed}, mood ${mood}: a stroke of light changed by ${Math.abs(l.long - last[p]).toFixed(2)} in one picture`);
+          // under the water, in the picture
+          assert.ok(l.row > seaFor(mood, down).level && l.row < down);
+        });
+        last = now.map((l) => l.long);
+        if (now.some((l) => l.long >= 1.5)) shown++;
+      }
+      assert.ok(shown > pictures * 0.3, `seed ${seed}, mood ${mood}: light in ${shown} of ${pictures} pictures`);
+      // in the picture each is one pixel thick: no ink over or under a stroke of light
+      const grid = waveGrid(sea, mood, across, down);
+      for (const l of lights(sea, mood, across, down)) {
+        if (l.long < 1.5) continue;
+        const i = Math.round(l.at);
+        if (i < 0 || i >= across || !grid[l.row][i]) continue;
+        assert.ok(!grid[l.row - 1]?.[i] && !grid[l.row + 1]?.[i], `seed ${seed}, mood ${mood}: light thicker than a pixel`);
       }
     }
-    assert.ok(shown / pictures > 0.25, `mood ${mood}: something under the line in ${((100 * shown) / pictures).toFixed(0)}% of pictures`);
-    assert.ok(longest * STEP <= SEA.glintFor[0] + 0.5, `mood ${mood}: a pixel under the line stayed ${(longest * STEP).toFixed(2)}s`);
   }
 });
 
@@ -177,59 +263,4 @@ test('no specks: no pixel of ink with none beside it', () => {
       }
     }
   }
-});
-
-test('each wave rises and falls where it stands, and not to the same height twice', () => {
-  for (const seed of SEEDS) {
-    for (const mood of [0.3, 0.7, 1]) {
-      const s = seaFor(mood, down);
-      let sea = seaAt(seed, mood, 2);
-      const here = []; // the water's height at one place, over four rises and falls
-      const highest = []; // and the highest it stands anywhere in the picture
-      for (let n = 0; n < Math.ceil((4 * s.beat) / STEP); n++) {
-        sea = advance(sea, STEP, mood, down);
-        const rise = surface(sea, mood, across, down);
-        here.push(rise(across / 2));
-        let top = -Infinity;
-        for (let x = 0; x <= across; x++) top = Math.max(top, rise(x));
-        highest.push(top);
-      }
-      // the place goes up and down by most of a wave's height, turning round again and again
-      const range = Math.max(...here) - Math.min(...here);
-      assert.ok(range > s.high * 0.8, `seed ${seed}, mood ${mood}: one place moved ${range.toFixed(2)} of ${s.high.toFixed(2)}`);
-      let turns = 0;
-      for (let i = 2; i < here.length; i++) if ((here[i] - here[i - 1]) * (here[i - 1] - here[i - 2]) < 0) turns++;
-      assert.ok(turns >= 3, `seed ${seed}, mood ${mood}: it turned ${turns} times`);
-      // the highest crest is not one height carried along: it changes
-      const change = Math.max(...highest) - Math.min(...highest);
-      assert.ok(change > s.high * 0.2, `seed ${seed}, mood ${mood}: the highest crest changed by ${change.toFixed(2)}`);
-    }
-  }
-});
-
-test('placid, the water is nearly flat; violent, it takes most of the picture, and quicker', () => {
-  // from the highest the water stands to the lowest, at any one moment, at most over some seconds
-  const reach = (mood) => {
-    let most = 0;
-    for (const seed of SEEDS) {
-      let sea = seaAt(seed, mood, 1);
-      for (let n = 0; n < 80; n++) {
-        sea = advance(sea, STEP, mood, down);
-        const rise = surface(sea, mood, across, down);
-        let top = -Infinity;
-        let low = Infinity;
-        for (let x = 0; x <= across; x++) {
-          top = Math.max(top, rise(x));
-          low = Math.min(low, rise(x));
-        }
-        most = Math.max(most, top - low);
-      }
-    }
-    return most;
-  };
-  const placid = reach(0);
-  const violent = reach(1);
-  assert.ok(placid <= down * 0.2, `placid, it reaches ${placid.toFixed(1)} of ${down} pixels`);
-  assert.ok(violent >= down * 0.55, `violent, it reaches ${violent.toFixed(1)} of ${down} pixels`);
-  assert.ok(seaFor(1).beat < seaFor(0).beat / 4, 'violent, a wave rises and falls at least four times as quickly');
 });

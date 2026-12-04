@@ -224,14 +224,14 @@ test('the closet: in the middle of the top wall, inside its square, closed until
 test('the squares beside listed things are gone; a memory keeps its square', () => {
   const g = risen();
   g.items.push({ key: 'dagger', inHand: true });
-  g.memories.push('worms');
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
   act(g, { type: 'menu', id: 'inv' });
   assert.ok(view(g).event.options.every((o) => !o.more));
   act(g, { type: 'back' });
-  // on the psyche's short list, and on the memories' page (December 4)
+  // on the attributes' short list, and on the memories' page (December 4); not on a more
   act(g, { type: 'menu', id: 'psy' });
-  assert.equal(view(g).event.options[1].more, true);
-  act(g, { type: 'choose', index: 2 });
+  assert.deepEqual(view(g).event.options.map((o) => !!o.more), [true, true, true, false, false]);
+  act(g, { type: 'choose', index: 3 });
   assert.equal(view(g).event.id, 'memories');
   assert.equal(view(g).event.options[0].more, true);
 });
@@ -1539,21 +1539,28 @@ test('a page whose only choice is back or continue shows none, and a press takes
   const g = risen();
   // "on all screens where this back or continue are the only options they should just be blank
   // on the bottom and you click out of them" (December 3)
-  // (the sense page; the stats' page and the empty memories' page, under the psyche, December 4)
+  // (the sense page, and the page of all the attributes, December 4)
   act(g, { type: 'ability', id: 'sense' });
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   assert.equal(view(g).event.out, true);
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
+  // the attributes are the one page that keeps its back, alone, in its strip at the bottom
+  // ("with small porion at the bottom for back", December 4)
   act(g, { type: 'menu', id: 'psy' });
-  assert.equal(view(g).event.out, false, 'the psyche has its two more');
-  for (const more of [0, 1]) {
-    act(g, { type: 'choose', index: more });
-    assert.deepEqual(labels(g), [TEXT.menu.back]);
-    assert.equal(view(g).event.out, true);
-    act(g, { type: 'choose', index: 0 });
-    assert.equal(view(g).event.id, 'psyche');
-  }
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  assert.equal(view(g).event.out, false, 'the attributes show their back');
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(view(g).event, null);
+  // the page of all of them, under the attributes' more, has only back: none shown
+  act(g, { type: 'observe', x: g.x, y: g.y });
+  act(g, { type: 'menu', id: 'psy' });
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(view(g).event.id, 'stats');
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  assert.equal(view(g).event.out, true);
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(view(g).event.id, 'psyche');
   act(g, { type: 'back' });
   // with more to choose, the choices are shown
   g.items.push({ key: 'dagger', at: 'hand', inHand: true });

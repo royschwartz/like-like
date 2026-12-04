@@ -18,44 +18,54 @@ const back = (g) => act(g, { type: 'back' });
 const lines = (g) => view(g).event.lines.map((line) => line.text);
 const labels = (g) => view(g).event.options.map((o) => o.label);
 const chooseLabel = (g, label, nth = 0) => act(g, { type: 'choose', index: labels(g).map((l, i) => (l === label ? i : -1)).filter((i) => i >= 0)[nth] });
-// The memories' page, as it is reached now: the psyche, then its second more (December 4).
+// The memories' page, as it is reached now: the psyche, then the more under its memories,
+// which is there only when there are more than the three it lists (December 4: "we should only
+// have more be there if there is indeed more to see").
 const memoriesPage = (g) => {
+  assert.ok(g.memories.length > 3, 'the memories’ more needs more than three');
   menu(g, 'psy');
-  chooseLabel(g, TEXT.menu.more, 1);
+  act(g, { type: 'choose', index: view(g).event.options.findLastIndex((o) => o.label === TEXT.menu.more) });
+  assert.equal(g.event.id, 'memories');
 };
+// You perceive yourself, which observing yourself does (and so str and will, which the stat row
+// does not show).
+const selfSeen = (g) => act(g, { type: 'observe', x: g.x, y: g.y });
 
-test('the esoteric psyche page shows the same masked or perceived stats as the player sees', () => {
+test('the esoteric attributes page shows the same masked or perceived stats as the player sees', () => {
   const g = start();
   g.hp = 2;
   for (const sensed of [false, true]) {
     // no sense in this edition: observing yourself shows your numbers
-    if (sensed) act(g, { type: 'observe', x: g.x, y: g.y });
+    if (sensed) selfSeen(g);
     const { turn, stats, log } = view(g);
     assert.deepEqual(menu(g, 'psy'), [{ type: 'event', id: 'psyche' }]);
     const wanted = (stat) => sensed ? g[stat] : TEXT.stat.unknown;
-    // the stats on the stat row, then memories (December 4: "psyche, which has stats but also
-    // a memories at the bottom")
+    // the stats on the stat row, then memories; titled attributes (December 4: "change psyche
+    // to attributes")
+    assert.equal(TEXT.button.psyche, 'attributes');
     assert.deepEqual(lines(g), [
-      'psyche',
+      TEXT.button.psyche,
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
       TEXT.button.memories,
     ]);
-    // "stats and memories have >more option each", and back to the game
-    assert.deepEqual(labels(g), [TEXT.menu.more, TEXT.menu.more, TEXT.menu.back]);
-    assert.equal(view(g).event.out, false);
-    // all of them, on the stats' page
-    chooseLabel(g, TEXT.menu.more);
-    assert.equal(g.event.id, 'stats');
-    assert.deepEqual(lines(g), [
-      TEXT.button.stats,
-      `${TEXT.stat.str} ${wanted('str')}`,
-      `${TEXT.stat.will} ${wanted('will')}`,
-      `${TEXT.stat.love} ${wanted('love')}`,
-      `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
-    ]);
-    back(g);
-    assert.equal(g.event.id, 'psyche');
+    // more only while there is more to see: str and will, once you perceive yourself
+    assert.deepEqual(labels(g), sensed ? [TEXT.menu.more, TEXT.menu.back] : [TEXT.menu.back]);
+    assert.equal(view(g).event.out, false, 'its back is shown, even alone');
+    if (sensed) {
+      // all of them, on the page of all of them, under the same title
+      chooseLabel(g, TEXT.menu.more);
+      assert.equal(g.event.id, 'stats');
+      assert.deepEqual(lines(g), [
+        TEXT.button.psyche,
+        `${TEXT.stat.str} ${wanted('str')}`,
+        `${TEXT.stat.will} ${wanted('will')}`,
+        `${TEXT.stat.love} ${wanted('love')}`,
+        `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
+      ]);
+      back(g);
+      assert.equal(g.event.id, 'psyche');
+    }
     act(g, { type: 'wait' });
     back(g);
     assert.equal(g.turn, turn);
@@ -66,51 +76,76 @@ test('the esoteric psyche page shows the same masked or perceived stats as the p
 });
 
 // December 4: "clicking on this entire bar will lead you to psyche, which has stats but also a
-// memories at the bottom", "stats and memories have >more option each"; ">back is used , which
-// brings you to the screen you were previously on or to the main game screen".
-test('the psyche: its stats and more, memories, the latest three and more, then back; each more and its way back', () => {
+// memories at the bottom", "stats and memories have >more option each", then "we should only
+// have more be there if there is indeed more to see, currently there isn't", "psyche and
+// memories take up 45% of the page each automatically, with small porion at the bottom for
+// back", "change psyche to attributes".
+test('the attributes: its stats, memories, the latest three, a more under each only where there is more, then back', () => {
   const g = start();
-  const turn = g.turn;
   const parts = () => view(g).event.options.map((o) => [o.label, o.kind, o.part ?? null]);
-  // with no memories: the heading, and nothing under it but its more
+  // with nothing more to see: only back, and it is shown
   menu(g, 'psy');
-  assert.equal(TEXT.button.stats, 'stats');
-  assert.deepEqual(parts(), [[TEXT.menu.more, 'action', 1], [TEXT.menu.more, 'action', 2], [TEXT.menu.back, 'back', null]]);
+  assert.deepEqual(parts(), [[TEXT.menu.back, 'back', null]]);
+  assert.equal(view(g).event.out, false);
+  assert.equal(view(g).event.lines[0].text, TEXT.button.psyche);
   assert.equal(view(g).event.lines[3].heading, true, 'memories is a heading');
   assert.equal(view(g).event.lines[3].passage, 2, 'the part its choices go under');
+  // in halves: the attributes from the first passage, the memories from their heading
+  assert.deepEqual(view(g).event.halves, [0, 2]);
   // what ails you goes under the stats, on both pages
   g.afflictions = [{ id: 'sprain', part: 'ankle' }];
   back(g);
   menu(g, 'psy');
   assert.ok(lines(g).includes(TEXT.affliction.sprain));
+  assert.deepEqual(labels(g), [TEXT.menu.back], 'an ailment is on the page already: no more for it');
+  // the attributes' more: only while you perceive one the page does not show
+  back(g);
+  selfSeen(g);
+  const seenAt = g.turn;
+  menu(g, 'psy');
+  assert.deepEqual(parts(), [[TEXT.menu.more, 'action', 1], [TEXT.menu.back, 'back', null]]);
   chooseLabel(g, TEXT.menu.more);
+  assert.equal(g.event.id, 'stats');
+  assert.equal(lines(g)[0], TEXT.button.psyche, 'the same title');
+  assert.ok(lines(g).includes(`${TEXT.stat.str} ${g.str}`));
+  assert.ok(lines(g).includes(`${TEXT.stat.will} ${g.will}`));
   assert.ok(lines(g).includes(TEXT.affliction.sprain));
-  assert.equal(view(g).event.out, true, 'the stats’ page: only back, so none shown; a press takes it');
+  assert.equal(view(g).event.halves, undefined, 'one page, not in halves');
+  assert.equal(view(g).event.out, true, 'the page of all of them: only back, so none shown; a press takes it');
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.id, 'psyche');
+  assert.equal(g.event.cursor, 0, 'on the more it left by');
+  back(g);
   g.afflictions = [];
-  // the memories' page, empty: its title, and back to the psyche
-  chooseLabel(g, TEXT.menu.more, 1);
-  assert.equal(g.event.id, 'memories');
-  assert.deepEqual(lines(g), [TEXT.button.memories]);
-  assert.equal(view(g).event.out, true);
-  back(g);
-  assert.equal(g.event.id, 'psyche');
-  assert.equal(g.event.cursor, 1, 'on the more it left by');
-  back(g);
-  assert.equal(g.event, null);
-  // with four memories: the latest three, in the order the memories' page has them
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  // once you no longer perceive yourself, that more is gone
+  while (g.turn < g.selfUntil) act(g, { type: 'wait' });
+  assert.ok(g.turn > seenAt);
   menu(g, 'psy');
-  const ids = view(g).event.options;
-  assert.deepEqual(parts().map(([, kind, part]) => [kind, part]), [['action', 1], ['item', 2], ['item', 2], ['item', 2], ['action', 2], ['back', null]]);
-  assert.ok(ids.slice(1, 4).every((o) => o.more), 'each with the square that means more');
-  // one from the short list: its page, and back to the psyche
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  back(g);
+  // with one to three memories: listed, the latest last, and no more under them
+  for (const [n, list] of [[1, ['worms']], [2, ['worms', 'shirt']], [3, ['worms', 'shirt', 'worms']]]) {
+    g.memories = [...list];
+    menu(g, 'psy');
+    assert.deepEqual(parts().map(([, kind, part]) => [kind, part]), [...list.map(() => ['item', 2]), ['back', null]], `${n}`);
+    assert.ok(view(g).event.options.slice(0, n).every((o) => o.more), 'each with the square that means more');
+    back(g);
+  }
+  // one from the short list: its page, and back to the attributes
+  menu(g, 'psy');
   act(g, { type: 'choose', index: 1 });
   assert.equal(g.event.id, 'memory');
   assert.equal(g.event.memory, 'shirt');
   back(g);
   assert.equal(g.event.id, 'psyche');
+  back(g);
+  // with four memories and yourself perceived: both more, the latest three between them
+  g.memories.push('shirt');
+  selfSeen(g);
+  const turn = g.turn;
+  menu(g, 'psy');
+  assert.deepEqual(parts().map(([, kind, part]) => [kind, part]), [['action', 1], ['item', 2], ['item', 2], ['item', 2], ['action', 2], ['back', null]]);
+  assert.equal(labels(g)[4], TEXT.menu.more);
   // the arrow keys walk them top to bottom
   g.event.cursor = 0;
   const walked = [];
@@ -119,16 +154,19 @@ test('the psyche: its stats and more, memories, the latest three and more, then 
     act(g, { type: 'move', dir: 's' });
   }
   assert.deepEqual(walked, [0, 1, 2, 3, 4, 5]);
-  // the memories' page lists all four; one from it goes back to it, and it to the psyche
-  chooseLabel(g, TEXT.menu.more, 1);
+  // the memories' more: the whole list; one from it goes back to it, and it to the attributes
+  act(g, { type: 'choose', index: 4 });
   assert.equal(g.event.id, 'memories');
-  assert.equal(labels(g).length, 5);
+  assert.deepEqual(lines(g), [TEXT.button.memories]);
+  assert.equal(labels(g).length, 5, 'all four, then back');
+  assert.equal(labels(g)[0], TEXT.thing.worms);
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.memory, 'worms');
   back(g);
   assert.equal(g.event.id, 'memories');
   back(g);
   assert.equal(g.event.id, 'psyche');
+  assert.equal(g.event.cursor, 4, 'on the more it left by');
   back(g);
   assert.equal(g.event, null);
   assert.equal(g.turn, turn, 'no turn');
@@ -167,7 +205,9 @@ test('the options: from the square, the only options screen; return to the game,
 // the menu's page is gone: no choice in the main game says menu.
 test('no choice in the main game says menu, and only the options say return', () => {
   const g = armed(start());
-  g.memories.push('worms');
+  // more than three memories, and yourself perceived, so both more are there
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  selfSeen(g);
   const seen = [];
   const look = () => seen.push([g.event.id, labels(g)]);
   menu(g, 'psy');
@@ -176,6 +216,7 @@ test('no choice in the main game says menu, and only the options say return', ()
   look();
   back(g);
   chooseLabel(g, TEXT.menu.more, 1);
+  assert.equal(g.event.id, 'memories');
   look();
   act(g, { type: 'choose', index: 0 });
   look();
@@ -238,23 +279,31 @@ test('restarting from psyche discards its originating inventory', () => {
   assert.equal(g.inv, null);
 });
 
-test('the empty memories list has only back, shown as none, and can be reopened without taking a turn', () => {
+test('with no memories the attributes list none and have only back, shown, and can be reopened without taking a turn', () => {
   const g = start();
   const before = view(g);
   for (let i = 0; i < 2; i++) {
-    memoriesPage(g);
-    assert.equal(g.event.id, 'memories');
-    assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
-    assert.deepEqual(labels(g), [TEXT.menu.back]);
-    assert.equal(view(g).event.out, true, 'a press anywhere is back');
-    back(g);
-    assert.equal(g.event.id, 'psyche', 'back to the psyche');
+    menu(g, 'psy');
+    assert.equal(g.event.id, 'psyche');
+    assert.deepEqual(lines(g).slice(-1), [TEXT.button.memories], 'the heading, and nothing under it');
+    assert.deepEqual(labels(g), [TEXT.menu.back], 'no more: there is no more to see');
+    assert.equal(view(g).event.out, false, 'its back is shown');
     back(g);
     assert.deepEqual(view(g), before);
   }
+  // the memories' page, empty, is not reached from here; with more than three it lists them all
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  memoriesPage(g);
+  assert.deepEqual(lines(g), [TEXT.button.memories]);
+  assert.equal(labels(g).length, 5);
+  assert.equal(view(g).event.out, false);
+  back(g);
+  assert.equal(g.event.id, 'psyche', 'back to the attributes');
+  back(g);
+  assert.equal(g.event, null);
 });
 
-test('an automatic memory closes to play; reading it from the list returns there through the system menu', () => {
+test('an automatic memory closes to play; reading it from the attributes returns there through the system menu', () => {
   const g = start();
   g.recall = { id: 'worms', turn: g.turn + 1 };
   act(g, { type: 'wait' });
@@ -264,8 +313,9 @@ test('an automatic memory closes to play; reading it from the list returns there
   back(g);
   assert.equal(g.event, null);
   const { turn, log } = view(g);
-  memoriesPage(g);
-  assert.deepEqual(lines(g), ['memories']);
+  // one memory: on the attributes' own short list, with no more under it
+  menu(g, 'psy');
+  assert.deepEqual(lines(g).slice(-1), [TEXT.button.memories]);
   assert.deepEqual(labels(g), [TEXT.thing.worms, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.id, 'memory');
@@ -276,10 +326,8 @@ test('an automatic memory closes to play; reading it from the list returns there
   assert.equal(g.menu, null);
   assert.equal(g.event.id, 'memory');
   back(g);
-  assert.equal(g.event.id, 'memories');
-  assert.equal(g.event.cursor, 0);
-  back(g);
   assert.equal(g.event.id, 'psyche');
+  assert.equal(g.event.cursor, 0);
   back(g);
   assert.equal(g.event, null);
   assert.equal(g.turn, turn);
@@ -289,15 +337,21 @@ test('an automatic memory closes to play; reading it from the list returns there
 
 test('restarting from a library memory clears its return page; the original psy menu is independent', () => {
   const g = start();
-  g.memories.push('worms');
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
   memoriesPage(g);
   act(g, { type: 'context' });
+  assert.equal(g.event.id, 'memory');
   menu(g, 'sys');
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event, null);
   assert.equal(g.menu, null);
-  memoriesPage(g);
-  assert.deepEqual(lines(g), ['memories'], 'blank, no nothing');
+  assert.deepEqual(g.memories, []);
+  menu(g, 'psy');
+  assert.equal(g.event.id, 'psyche');
+  assert.deepEqual(lines(g).slice(-1), [TEXT.button.memories], 'none listed');
+  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  back(g);
+  assert.equal(g.event, null, 'back is to the game, not to the memory');
 
   const original = newGame({ seed: 7 });
   assert.deepEqual(menu(original, 'memories'), []);
@@ -476,9 +530,12 @@ test('the inventory is a page: its items listed, each its own page of choices', 
 
 test('memories in their list are things, not choices', () => {
   const g = start();
-  g.memories.push('worms');
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  menu(g, 'psy');
+  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'item', 'item', 'action', 'back']);
+  back(g);
   memoriesPage(g);
-  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'back']);
+  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'item', 'item', 'item', 'back']);
 });
 
 test('waiting, a memory on its way back may come sooner; it comes back only once', () => {
@@ -761,7 +818,10 @@ test('a memory’s page has the colour chosen for it, and every memory has one; 
   assert.deepEqual(Object.keys(CONFIG.memoryColors).sort(), Object.keys(TEXT.memories).sort());
   for (const color of Object.values(CONFIG.memoryColors)) assert.ok(SHADES.includes(color), color);
   const g = start();
-  g.memories.push('worms', 'shirt');
+  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  menu(g, 'psy');
+  assert.ok(!view(g).event.color, 'the attributes have none');
+  back(g);
   memoriesPage(g);
   assert.ok(!view(g).event.color, 'the list of them has none');
   for (const [k, id] of ['worms', 'shirt'].entries()) {

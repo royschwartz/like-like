@@ -582,6 +582,31 @@
   margin-top: calc(var(--ev-inner) - var(--part-over));
 }
 #event .part-links + .passage { margin-top: calc(var(--ev-gap) - var(--part-over)); }
+/* A page in halves: the attributes over the memories (December 4: "psyche and memories take up
+   45% of the page each automatically, with small porion at the bottom for back"). Each half is
+   45 parts in 100 of the page's height, whatever is in it, so the memories always begin at the
+   same place; back has what is left, in the middle of it. (render.js boxes each half.) */
+#event:has(> #event-lines > .half) > #event-lines {
+  flex: 0 0 90%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#event-lines > .half {
+  flex: 0 0 50%;
+  min-height: 0;
+  /* (on a screen too short for a half, it scrolls, as the page's text does, rather than lose
+     a choice) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#event-lines > .half::-webkit-scrollbar { display: none; }
+#event-lines > .half > .passage + .passage { margin-top: var(--ev-gap); }
+#event:has(> #event-lines > .half) > #event-links {
+  margin-block: auto;
+  padding-block: 0;
+}
 #event .part-links .link {
   height: var(--part-row);
   padding: 0;

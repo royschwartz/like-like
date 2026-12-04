@@ -119,13 +119,12 @@ export const TEXT = {
   // the options.
   button: {
     inv: 'inv', psy: 'psy', act: '. . .', wait: '...', use: 'use', sys: 'menu',
-    inventory: 'inventory', psyche: 'psyche', memories: 'memories', abilities: 'abilities', waitName: 'wait',
+    // psyche: HIS (December 4), the title of the page the stat row opens, and of the page of
+    // all of them under its more: "change psyche to attributes" (it was "psyche")
+    inventory: 'inventory', psyche: 'attributes', memories: 'memories', abilities: 'abilities', waitName: 'wait',
     // HIS: "the options menu" (November 23), the settings' page; since December 4 the only
     // options screen, from the square at the bottom right
     options: 'options',
-    // HIS (December 4): the page of all the stats, from the psyche's first more: "stats and
-    // memories have >more option each"
-    stats: 'stats',
   },
 
   // HIS. What the wide button says, by where you stand; inspect in the inventory.

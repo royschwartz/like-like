@@ -987,6 +987,25 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
           link.style.setProperty('--more', pixels ? morePicture(link, mark) : mark);
         }
       });
+      // A page in halves (the attributes over the memories, December 4: "take up 45% of the page
+      // each"): each half's passages, and the choices under them, in a box of its own, which the
+      // page gives its share of the height (controls.css). `halves`: the passage each begins with.
+      if (Array.isArray(event?.halves) && choices === event) {
+        // (the choices drawn again over the same text: out of the halves it is already in first)
+        for (const old of eventLines.querySelectorAll(':scope > .half')) old.replaceWith(...old.childNodes);
+        const boxes = event.halves.map(() => {
+          const box = eventLines.ownerDocument.createElement('div');
+          box.className = 'half';
+          return box;
+        });
+        let half = 0;
+        for (const child of [...eventLines.children]) {
+          const n = child.dataset.n == null ? null : Number(child.dataset.n);
+          if (n != null) half = Math.max(0, event.halves.findLastIndex((start) => start <= n));
+          boxes[half].appendChild(child);
+        }
+        eventLines.replaceChildren(...boxes);
+      }
     }
     for (const link of [...eventLines.querySelectorAll('.part-links .link'), ...(eventItems?.children ?? []), ...eventLinks.children]) {
       link.classList.toggle('cursor', Number(link.dataset.choose) === choices?.cursor);
