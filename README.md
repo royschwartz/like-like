@@ -34,7 +34,7 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | `*` every action you can take here | tap | `*` |
 | The stat row: psyche, with str, will, love and hp | tap | |
 | Three dots: the menu (restart, the look, outlines, text brightness) | tap | |
-| The book: memories you have recovered | tap | |
+| The sign that keeps changing, in the stat row: memories you have recovered | tap | |
 | The pot: what you carry | tap | |
 | In an event or a list: take a link | tap it | arrows and Enter; Esc for `back` |
 
