@@ -324,6 +324,7 @@ export const CONFIG = {
   // (wider across", "symetterical vertical and horizontal"; esoteric/morph.js). `across` by
   // `down`: its pixels. `tall`: its height, in the stat row's type (the book was 1.5). `frames`:
   // the game's frames from one shape to the next. `every`: about how many seconds a part of it
-  // takes to become another. Claude's numbers, all of them.
-  morph: { across: 45, down: 27, tall: 1.5, frames: 2, every: 4 },
+  // takes to become another: 30 since later that day, "the animation moves way too fast" (4
+  // before). Claude's numbers, all of them.
+  morph: { across: 45, down: 27, tall: 1.5, frames: 2, every: 30 },
 };
