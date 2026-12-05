@@ -387,19 +387,27 @@ export const CONFIG = {
   // (December 4: "I LIKE THESE SETTINGS PUT THEM INTO THE GAME , 1 pixel for cell so you may
   // have to change the dimensions crop stuff out you know"; esoteric/sea.js shows it, and
   // esoteric/water.js is the water). A real fluid in a tank, each of its cells one pixel of the
-  // picture, each particle a pixel, only the highest showing. `across` by `down`: the picture's
-  // pixels. It is a part of the tank, which is bigger (64 cells by 32: WATER there): `left` and
-  // `top` are the cells cropped off those sides (as many off the right as the left), so the
-  // tank's walls are out of sight; the picture runs two rows past the tank's floor, where
-  // there is nothing, so that still water's line is about the middle of it. `tall`, `frames`,
-  // `rises`, `settles`: as the waves'. `speed`: the water's time against ours. `smooth`, `edge`:
-  // how far a particle is felt, in cells, and how much water must be about a pixel for it to be
-  // water. `deep`, `thin`, `bend`: how deep every particle shows, in cells; over how many more
-  // they thin out to none; and how (1: evenly; more: most of them early). `jolt`: a fright
-  // knocks the tank at once, this hard for a mood that rose by 1. `most`: no more steps of the
-  // water than this for one picture (on a slow phone the water goes slower, never the game).
+  // picture, each particle a pixel, only the highest showing.
+  // - `across` by `down`: the picture's pixels. It is a part of the tank: `left` cells are
+  //   cropped off each side, so the tank's walls are out of sight, and `top` off the top; the
+  //   picture runs two rows past the tank's floor, where there is nothing, so that still
+  //   water's line is about the middle of it. The tank is as long as the picture and what is
+  //   cropped off, so a wider picture is a longer tank ("a width adjustment", "so I can show a
+  //   really longer version").
+  // - `tall`: the picture's height, in the stat row's type, in whole screen pixels to each of
+  //   its own; or `pixel`, that many screen pixels to each, if it is not 0 ("a zoom in ability").
+  // - `every`: thousandths of a second from one picture to the next ("step rate length eg we
+  //   can set it at 20ms per step"); `speed`: the water's time against ours ("and then speed").
+  // - `rises`, `settles`: about how many seconds the water takes to follow the mood up, and down.
+  // - `smooth`, `edge`: how far a particle is felt, in cells, and how much water must be about
+  //   a pixel for it to be water.
+  // - how the particles thin out ("taper everywhere"): `rise`, over how many cells from the top
+  //   of the water they thicken from none to all; `deep`, how deep they all show; `thin`, over
+  //   how many more they thin out to none; `side`, over how many from either side of the
+  //   picture they thicken from none to all; `bend`, how (1: evenly; more: most of them early).
+  // - `jolt`: a fright knocks the tank at once, this hard for a mood that rose by 1.
   // speed, smooth, edge, deep, thin and bend are his, set on the water study; the rest Claude's.
-  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, frames: 1, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, deep: 2.25, thin: 9, bend: 2.3, jolt: 1.2, most: 6 },
+  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, pixel: 0, every: 70, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, rise: 2, deep: 2.25, thin: 9, side: 8, bend: 2.3, jolt: 1.2 },
 
   // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
   // should get stronger and fiercer if your mood shifts, if something scary happens", "going

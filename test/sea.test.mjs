@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONFIG } from '../src/config.js';
 import { WATER, STIR } from '../esoteric/water.js';
-import { newSea, advance, jolt, seaGrid } from '../esoteric/sea.js';
+import { newSea, advance, jolt, seaGrid, tankFor } from '../esoteric/sea.js';
 
 const { across, down, left, top, speed } = CONFIG.water;
 const copy = (sea) => Uint8Array.from(seaGrid(sea));
@@ -26,6 +26,8 @@ const tops = (grid) => {
   }
   return out;
 };
+// the picture with nothing thinned at the top or the sides, where the water's own line is plain
+const PLAIN = { ...CONFIG.water, rise: 0, side: 0 };
 const differ = (a, b) => a.reduce((sum, v, c) => sum + (v !== b[c] ? 1 : 0), 0);
 
 test('his numbers from the water study are the game’s', () => {
@@ -66,24 +68,70 @@ test('the picture is one bit, the size asked for, and never nothing or everythin
       assert.equal(grid.length, across * down);
       assert.ok(grid.every((v) => v === 0 || v === 1));
       const part = inked(grid) / grid.length;
-      assert.ok(part > 0.08 && part < 0.6, `mood ${mood}: ${part} of it is ink`);
+      assert.ok(part > 0.05 && part < 0.6, `mood ${mood}: ${part} of it is ink`);
     }
   }
 });
 
-test('only the highest particles show, and fewer the deeper: dense at the top of the water, none at its foot', () => {
+// "the pixels at the sides should taper like they do at the bottom and also the pixels at the
+// top, taper everywhere"
+test('only the highest particles show, and they taper everywhere: toward the top, the foot and either side', () => {
+  const { rise, side } = CONFIG.water;
+  assert.ok(rise > 0 && side > 0);
+  // many pictures of calm water, laid over each other: how often each pixel is ink
+  const often = new Float64Array(across * down);
   const sea = newSea(9);
   advance(sea, 40, 0.05);
-  const grid = copy(sea);
-  const line = tops(grid);
-  let high = 0;
-  let low = 0;
-  for (let i = 0; i < across; i++) {
-    for (let j = line[i]; j < Math.min(down, line[i] + 3); j++) high += grid[j * across + i];
-    for (let j = WATER.down - top - 3; j < WATER.down - top; j++) low += grid[j * across + i];
+  const shots = 30;
+  for (let k = 0; k < shots; k++) {
+    advance(sea, 3, 0.05);
+    const grid = seaGrid(sea);
+    for (let c = 0; c < grid.length; c++) often[c] += grid[c] / shots;
   }
-  assert.ok(high / (across * 3) > 0.85, `the top three rows of the water are nearly all ink (${high / (across * 3)})`);
-  assert.ok(low / (across * 3) < 0.12, `the last three rows are nearly none (${low / (across * 3)})`);
+  const row = (j, from = Math.ceil(side), to = across - Math.ceil(side)) => {
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += often[j * across + i];
+    return sum / (to - from);
+  };
+  // the row with most ink in it, away from the sides
+  let best = 0;
+  for (let j = 1; j < down; j++) if (row(j) > row(best)) best = j;
+  assert.ok(row(best) > 0.8, `in its middle nearly every pixel is ink (${row(best)})`);
+  let first = 0;
+  while (row(first) < 0.02) first++;
+  assert.ok(first < best && row(first) < row(best) * 0.6, `the top row of it is thinner (${row(first)} at row ${first}, ${row(best)} at row ${best})`);
+  const foot = WATER.down - top - 1;
+  assert.ok(row(foot) < 0.08 && row(foot - 1) < 0.12, `at its foot nearly none (${row(foot)})`);
+  for (let j = best + 2; j <= foot; j++) assert.ok(row(j) <= row(j - 1) + 0.03, `thinner the deeper, row ${j}`);
+  // across the densest row: thin at either edge of the picture, thickening inward
+  const at = (i) => (often[best * across + i] + often[(best + 1) * across + i]) / 2;
+  const mid = row(best);
+  for (const i of [0, across - 1]) assert.ok(at(i) < mid * 0.25, `nearly none at the very edge (${at(i)} at ${i})`);
+  for (const i of [2, across - 3]) assert.ok(at(i) < mid * 0.75, `and thin near it (${at(i)} at ${i})`);
+  // with no tapering asked for, the top and the sides are whole again
+  const plain = { ...CONFIG.water, rise: 0, side: 0 };
+  const grid = seaGrid(sea, plain);
+  let edge = 0;
+  for (let j = 0; j < down; j++) edge += grid[j * across] + grid[j * across + across - 1];
+  assert.ok(edge >= 4, 'no taper, and the sides have their particles');
+});
+
+test('a wider picture is a longer tank of the same water, a cell the same size', () => {
+  const tank = tankFor();
+  assert.equal(tank.across, WATER.across, 'the game’s own tank is the water’s');
+  assert.equal(tank.wide, WATER.wide);
+  const long = { ...CONFIG.water, across: 200 };
+  const far = tankFor(long);
+  assert.equal(far.across, 200 + 2 * left);
+  assert.ok(Math.abs(far.wide / far.across - WATER.wide / WATER.across) < 1e-12, 'a cell is as big');
+  assert.equal(far.down, WATER.down);
+  const sea = newSea(6, long);
+  assert.ok(sea.water.n > newSea(6).water.n * 3, 'and holds as much more water');
+  advance(sea, 20, 0.6);
+  const grid = seaGrid(sea, long);
+  assert.equal(grid.length, 200 * down);
+  const part = inked(grid) / grid.length;
+  assert.ok(part > 0.05 && part < 0.6, `${part} of it is ink`);
 });
 
 test('the same seed makes the same water and the same picture', () => {
@@ -116,7 +164,7 @@ test('placid, the water is nearly level; violent, it rises and falls over much o
     let most = 0;
     for (let k = 0; k < 40; k++) {
       advance(sea, 2, mood);
-      for (const j of tops(seaGrid(sea))) {
+      for (const j of tops(seaGrid(sea, PLAIN))) {
         least = Math.min(least, j);
         most = Math.max(most, j);
       }
@@ -128,7 +176,7 @@ test('placid, the water is nearly level; violent, it rises and falls over much o
   assert.ok(placid <= 4, `placid, its top keeps within ${placid} rows`);
   assert.ok(violent >= down * 0.5, `violent, over ${violent}`);
   // (a level line at rest is about the middle of the picture)
-  const still = tops(copy(newSea(1)));
+  const still = tops(seaGrid(newSea(1), PLAIN));
   assert.ok(still.every((j) => j > down * 0.38 && j < down * 0.56), `still water’s line is at row ${still[0]} of ${down}`);
 });
 
@@ -173,7 +221,7 @@ test('a slosh dies down quickly: after a fright the water rocks over, back, and 
   let late = 0;
   for (let s = 1; s <= 40; s++) {
     advance(sea, 1, 0.05);
-    const now = Math.abs(lean(seaGrid(sea)));
+    const now = Math.abs(lean(seaGrid(sea, PLAIN)));
     if (s <= 5) most = Math.max(most, now);
     if (s > 12) late = Math.max(late, now);
   }

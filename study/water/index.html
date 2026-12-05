@@ -8,14 +8,17 @@
 <link rel="icon" href="data:,">
 <link rel="preload" href="../../esoteric/font/crooked-hand.woff2?v=6" as="font" type="font/woff2" crossorigin>
 <!-- The water study (December 4: "let's try a more programatic style", "Can you build a 2d real
-     simulation of waves using physics", "then we bring it into the game, stylezed if necessary",
-     "let's focus on getting a 2 nice 2d animation going. color doesn't matter we can stylize it
-     after"). Water in a tank, seen from the side: a real fluid (sim.js), not a line drawn by
-     rule. The tank and the slider from placid to violent stay at the top; under them, making
-     the page longer, a slider for every number that is a guess, and a readout of what differs.
+     simulation of waves using physics", "then we bring it into the game, stylezed if necessary").
      The water is in the game since later that day, at the end of the stat row ("I LIKE THESE
-     SETTINGS PUT THEM INTO THE GAME, 1 pixel for cell"): the page opens on the game's numbers
-     and its picture, and what the game crops off of the tank is grey. -->
+     SETTINGS PUT THEM INTO THE GAME, 1 pixel for cell"), and then: "give me controls with the
+     game screen on. I want to be able to adjust thinness and also step rate length eg we can
+     set it at 20ms per step, and then speed . I also want a width adjustment and a zoom in
+     ability so I can show a really longer version if i want too". So at the top, always in
+     sight, is the game itself, the real page in a frame, risen from bed: its lower screen, where
+     the water is (or all of it, if asked). Its own water is drawn there by the game's own code,
+     and this page sets its mood and its numbers from outside. Under it, making the page longer,
+     a slider for every number, the whole tank bigger, and a readout of what differs from the
+     game. Nothing set here changes the game. -->
 <style>
 @font-face {
   font-family: "Crooked Hand";
@@ -29,15 +32,20 @@ body {
   /* the game's type on a phone: 4.9 hundredths of the width (esoteric/type.css) */
   --type: calc(min(100vw, 480px) * .049);
   --side: calc(min(100vw, 480px) * .04);
+  --strip: calc(var(--type) * 2.6);
   font-size: var(--type);
   line-height: 1.3;
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
-main { width: min(100vw, 480px); margin: 0 auto; padding: 0 var(--side) 5em; }
-/* the tank and the mood: always in sight */
-#top { position: sticky; top: 0; z-index: 1; background: #000; padding: var(--side) 0 .2em; }
-#tank { display: flex; justify-content: center; touch-action: none; cursor: crosshair; }
+/* the game and the mood: always in sight. The frame is as tall as the page, so the game is laid
+   out as on the phone; the window shows its foot, as much as --slice (play.js measures it). */
+#top { position: sticky; top: 0; z-index: 1; background: #000; border-bottom: 1px solid #3a3a3a; }
+#window { position: relative; height: var(--slice, 30dvh); overflow: hidden; }
+#top.whole #window { height: calc(100dvh - var(--strip)); }
+#game { position: absolute; left: 0; bottom: 0; display: block; width: 100%; height: calc(100dvh - var(--strip)); border: 0; background: #000; }
+main { width: min(100%, 480px); margin: 0 auto; padding: 0 var(--side) 5em; }
+#tank { display: flex; justify-content: center; touch-action: none; cursor: crosshair; margin-bottom: .6em; }
 canvas { display: block; image-rendering: pixelated; outline: 1px solid #3a3a3a; }
 h2 { font: inherit; margin: 1.6em 0 .7em; text-decoration: underline; text-underline-offset: .22em; }
 p { margin: 0 0 1em; color: #9a9a9a; }
@@ -45,7 +53,7 @@ label { display: grid; grid-template-columns: 1fr 2.8em; align-items: center; ga
 label > span:first-child { grid-column: 1 / -1; margin-bottom: -.3em; }
 label output, .pair output { text-align: right; }
 input[type="range"] { width: 100%; accent-color: #fff; }
-#mood-row { grid-template-columns: auto 1fr auto 2.6em; min-height: 0; height: calc(var(--type) * 2.6); margin: 0; }
+#mood-row { grid-template-columns: auto 1fr auto 2.6em; width: min(100%, 480px); min-height: 0; height: var(--strip); margin: 0 auto; padding: 0 var(--side); }
 #mood-row > span:first-child { grid-column: auto; margin-bottom: 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: .4em 1.6em; margin: .6em 0 1em; }
 button { all: unset; cursor: pointer; }
@@ -60,11 +68,11 @@ button:active, button.on { background: #fff; color: #000; }
 </style>
 </head>
 <body>
+<div id="top">
+  <div id="window"><iframe id="game" src="../../" title="the game"></iframe></div>
+  <label id="mood-row"><span>placid</span><input id="mood" type="range" min="0" max="1" step="0.01" value="0"><span>violent</span><output id="mood-out">0</output></label>
+</div>
 <main>
-  <div id="top">
-    <div id="tank"><canvas id="water"></canvas></div>
-    <label id="mood-row"><span>placid</span><input id="mood" type="range" min="0" max="1" step="0.01" value="0"><span>violent</span><output id="mood-out">0</output></label>
-  </div>
   <div class="buttons">
     <button type="button" data-mood="0">placid</button>
     <button type="button" data-mood="0.3">gentle</button>
@@ -73,20 +81,19 @@ button:active, button.on { background: #fff; color: #000; }
     <button type="button" id="scare">a scare, then it settles</button>
     <button type="button" id="knock">a knock</button>
     <button type="button" id="still">still water</button>
-    <button type="button" id="tilt">tilt the phone</button>
+    <button type="button" id="own">as the game feels</button>
+    <button type="button" id="whole">the whole screen</button>
   </div>
-  <div class="buttons" id="views">
-    <button type="button" data-view="water">water</button>
-    <button type="button" data-view="line">line</button>
-    <button type="button" data-view="solid">one bit</button>
-    <button type="button" data-view="particles">particles</button>
-    <button type="button" data-view="dots">one bit particles</button>
-  </div>
-  <p>real water, worked out by physics: nothing says what a wave is. drag across it to push it. this is the water in the game; the grey is what the game crops off.</p>
   <p id="now"></p>
 
-  <h2>the picture</h2>
-  <div id="set-picture"></div>
+  <h2>how thin</h2>
+  <div id="set-thin"></div>
+
+  <h2>the time</h2>
+  <div id="set-time"></div>
+
+  <h2>width and zoom</h2>
+  <div id="set-size"></div>
 
   <h2>the water</h2>
   <div id="set-water"></div>
@@ -98,9 +105,21 @@ button:active, button.on { background: #fff; color: #000; }
   <h2>the workings</h2>
   <div id="set-works"></div>
 
+  <h2>the whole tank, bigger</h2>
+  <p>the same water as in the game above. the grey is what the game crops off. drag across it to push it.</p>
+  <div id="tank"><canvas id="water"></canvas></div>
+  <div class="buttons" id="views">
+    <button type="button" data-view="dots">one bit particles</button>
+    <button type="button" data-view="particles">particles</button>
+    <button type="button" data-view="water">water</button>
+    <button type="button" data-view="line">line</button>
+    <button type="button" data-view="solid">one bit</button>
+  </div>
+  <div id="set-tank"></div>
+
   <div class="buttons"><button type="button" id="reset">as in the game</button></div>
   <div id="readout"></div>
 </main>
-<script type="module" src="./play.js?v=5"></script>
+<script type="module" src="./play.js?v=6"></script>
 </body>
 </html>

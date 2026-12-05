@@ -2,7 +2,7 @@
 // into pixels, five ways. No screen here, so a still can be made of it without one. The colours are
 // only so that it reads as water ("color doesn't matter we can stylize it after").
 
-import { highest } from '../../esoteric/water.js?v=5';
+import { highest } from '../../esoteric/water.js?v=6';
 
 // air, the water from its top down, quick water, the line (as ABGR, the order a canvas keeps)
 export const INK = {
@@ -25,14 +25,16 @@ export const INK = {
 // towards the bottom"; 0: they stop at once); bend: how they thin (1: evenly; more: most of
 // them gone early, a few lasting far down). Which particles are left is fixed, one by one, so
 // nothing flickers: each has a number of its own, and shows while the chance is above it.
+// rise, side: over how many cells they thicken from none at the top of the water, and from
+// either side of what the game shows ("taper everywhere").
 // For 'particles' `pic` need only say how big the picture is: { across, down }.
 // crop: for 'dots', the part of the tank the game shows, in cells ({ left, top, across, down });
 // the rest is painted grey.
-export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1, px = 2, deep = 1, thin = 0, bend = 1, crop = null } = {}) {
+export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1, px = 2, deep = 1, thin = 0, bend = 1, rise = 0, side = 0, crop = null } = {}) {
   const { across, down, ink, fast } = pic;
   if (view === 'dots') {
     // (the game's own picture of them: esoteric/water.js)
-    const mask = highest(water, pic, { edge, px, deep, thin, bend });
+    const mask = highest(water, pic, { edge, px, deep, thin, bend, rise, side, from: crop ? crop.left * px : 0, to: crop ? (crop.left + crop.across) * px : across });
     for (let c = 0; c < mask.length; c++) pixels[c] = mask[c] ? INK.line : INK.air;
     // what the game crops off is grey here
     if (crop) {

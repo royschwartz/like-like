@@ -575,15 +575,24 @@ function within(n, reach, inset) {
 
 // The one bit picture of the water: each particle a pixel, and only the highest of them ("try
 // to do it with 1 bit particles", "only the highest particles should be visible", "gradually
-// less dense as we go towards the bottom"). `pic` is the water's smooth picture (`picture`),
-// which says where the water is: a particle shows if no more than `deep` cells of water are
-// over it; below that they thin out to none over `thin` cells (0: they stop at once), by `bend`
-// (1: evenly; more: most of them gone early, a few lasting far down). A particle in the air, a
-// drop, shows. Which particles are left is fixed, one by one, so nothing flickers: each has a
-// number of its own, and shows while the chance is above it. `edge`: how much water must be
-// about a pixel for it to be water. Returns a byte for each of the picture's pixels, 1 where a
-// particle shows (kept on `pic`, and used again).
-export function highest(water, pic, { edge = 0.45, px = 1, deep = 1, thin = 0, bend = 1 } = {}) {
+// less dense as we go towards the bottom", and then "the pixels at the sides should taper like
+// they do at the bottom and also the pixels at the top, taper everywhere"). `pic` is the
+// water's smooth picture (`picture`), which says where the water is. Every particle has a
+// chance of showing, which is the least at the edges of what shows and 1 in its middle:
+//   - from the top of the water down: none at the very top, rising to all over `rise` cells
+//     (0: all of them at once);
+//   - below `deep` cells of water, thinning out to none over `thin` cells (0: they stop at
+//     once);
+//   - from each side of the part of the picture that is shown (`from` to `to`, in pixels; the
+//     whole of it if not given): none at the very edge, rising to all over `side` cells (0: no
+//     thinning at the sides). A particle outside that part shows as if there were no sides.
+// `bend` is how each thins (1: evenly; more: most of them gone early, a few lasting far out).
+// A particle in the air, a drop, has the chance of one at the very top. Which particles show
+// is fixed, one by one, so nothing flickers: each has a number of its own, and shows while its
+// chance is above it. `edge`: how much water must be about a pixel for it to be water. Returns
+// a byte for each of the picture's pixels, 1 where a particle shows (kept on `pic`, and used
+// again).
+export function highest(water, pic, { edge = 0.45, px = 1, deep = 1, thin = 0, bend = 1, rise = 0, side = 0, from = 0, to = pic.across } = {}) {
   const { across, down, ink } = pic;
   const size = across * down;
   const mask = pic.mask && pic.mask.length === size ? pic.mask : (pic.mask = new Uint8Array(size));
@@ -592,6 +601,8 @@ export function highest(water, pic, { edge = 0.45, px = 1, deep = 1, thin = 0, b
   const scale = px / h;
   const most = Math.max(1, Math.round(deep * px));
   const gone = thin * px;
+  const up = rise * px;
+  const edgeways = side * px;
   // how many pixels of water are over each pixel (none: air), going by the smooth picture
   const under = pic.under && pic.under.length === size ? pic.under : (pic.under = new Uint16Array(size));
   for (let a = 0; a < across; a++) {
@@ -614,13 +625,26 @@ export function highest(water, pic, { edge = 0.45, px = 1, deep = 1, thin = 0, b
       own[p] = ((k ^ (k >>> 16)) >>> 0) / 4294967296;
     }
   }
+  // the chances that depend only on how deep a pixel is, or only on how far across: worked out once
+  const byDepth = pic.byDepth && pic.byDepth.length === down + 1 ? pic.byDepth : (pic.byDepth = new Float32Array(down + 1));
+  for (let d = 0; d <= down; d++) {
+    const at = Math.max(1, d); // (a drop in the air is as the very top)
+    let chance = up > 0 ? Math.min(1, (at - 0.5) / up) ** bend : 1;
+    const over = at - most; // pixels below where they all show
+    if (over > 0) chance *= over < gone ? (1 - over / gone) ** bend : 0;
+    byDepth[d] = chance;
+  }
+  const byPlace = pic.byPlace && pic.byPlace.length === across ? pic.byPlace : (pic.byPlace = new Float32Array(across));
+  for (let a = 0; a < across; a++) {
+    const inside = Math.min(a + 0.5 - from, to - (a + 0.5));
+    byPlace[a] = edgeways > 0 && inside > 0 ? Math.min(1, inside / edgeways) ** bend : 1;
+  }
   for (let p = 0; p < n; p++) {
     const a = Math.floor((pos[2 * p] - h) * scale);
     const b = Math.floor(down - (pos[2 * p + 1] - h) * scale);
     if (a < 0 || a >= across || b < 0 || b >= down) continue;
     const c = b * across + a;
-    const over = under[c] - most; // pixels below where they all show
-    if (over <= 0 || (over < gone && own[p] < (1 - over / gone) ** bend)) mask[c] = 1;
+    if (own[p] < byDepth[under[c]] * byPlace[a]) mask[c] = 1;
   }
   return mask;
 }
@@ -646,6 +670,10 @@ export function stir(st, mood, water) {
   const s = stirFor(mood);
   const dt = water.o.step;
   const g = water.o.gravity;
+  // The numbers are for a tank a metre long. A longer one holds as many more waves of the same
+  // length: where a metre stands in `n` humps, this tank stands in `span(n)`.
+  const long = water.o.wide;
+  const span = (n) => Math.max(1, Math.round(n * long));
   st.t += dt;
   let ax = 0;
   let ay = 0;
@@ -655,7 +683,7 @@ export function stir(st, mood, water) {
   const kinds = [1, 3];
   for (let k = 0; k < kinds.length; k++) {
     const stray = 2 * wandering(st.seed, 10 + k, st.t * 0.13 + k * 3.7) - 1;
-    st.turn[k] += dt * water.sloshRate(kinds[k]) * s.rockTime * (1 + s.wander * stray);
+    st.turn[k] += dt * water.sloshRate(span(kinds[k])) * s.rockTime * (1 + s.wander * stray);
     const now = 0.35 + 1.3 * wandering(st.seed, 20 + k, st.t * 0.09 + k * 5.1); // it swells and dies down
     ax += g * s.rock * (k === 0 ? 1 : s.second) * now * Math.sin(st.turn[k]);
   }
@@ -668,17 +696,18 @@ export function stir(st, mood, water) {
     const most = Math.min(MOST, Math.ceil(s.waves));
     for (let n = 2; n <= most; n++) {
       const stray = 2 * wandering(st.seed, 30 + n, st.t * 0.11 + n * 2.3) - 1;
-      st.gust[n] += dt * water.sloshRate(n) * (1 + s.wander * stray);
+      const m = span(n);
+      st.gust[n] += dt * water.sloshRate(m) * (1 + s.wander * stray);
       const swell = wandering(st.seed, 50 + n, st.t * 0.17 + n * 6.1);
       // (the shortest comes in little by little as the number of kinds goes up)
       const push = g * s.wind * clamp(s.waves - n + 1) * (swell * swell * 2) * Math.sin(st.gust[n]) / Math.sqrt(n / 2);
-      const k = (n * Math.PI) / water.o.wide;
+      const k = (m * Math.PI) / water.o.wide;
       for (let i = 1; i < nx - 1; i++) blow[i] += push * Math.sin(k * (i - 0.5) * h);
     }
   }
   // shaken up and down, at twice the rate of the two humps, which is what raises them
   if (s.heave > 0) {
-    st.turn[2] += dt * 2 * water.sloshRate(2) * (1 + 0.5 * s.wander * (2 * wandering(st.seed, 12, st.t * 0.1) - 1));
+    st.turn[2] += dt * 2 * water.sloshRate(span(2)) * (1 + 0.5 * s.wander * (2 * wandering(st.seed, 12, st.t * 0.1) - 1));
     ay += g * s.heave * (0.3 + 1.4 * wandering(st.seed, 22, st.t * 0.12)) * Math.sin(st.turn[2]);
   }
   // knocked
@@ -691,7 +720,7 @@ export function stir(st, mood, water) {
   }
   if (st.pulses.length) st.pulses = st.pulses.filter((p) => p.left > 0);
   // lumps from below
-  if (st.roll() < s.lumps * dt) {
+  if (st.roll() < s.lumps * dt * long) {
     const deep = water.level;
     water.push(mix(0.06, 0.94, st.roll()) * water.o.wide, deep * mix(0.15, 0.6, st.roll()), deep * mix(0.35, 0.7, st.roll()), (st.roll() - 0.5) * s.lump * 0.5, s.lump * mix(0.6, 1.4, st.roll()));
   }

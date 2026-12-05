@@ -1,42 +1,58 @@
 // The water study (December 4: "Can you build a 2d real simulation of waves using physics",
-// "let's focus on getting a 2 nice 2d animation going. color doesn't matter we can stylize it
-// after"). This page runs the game's water (esoteric/water.js) and draws it: the tank at the
-// top with the slider from placid to violent, and under them a slider for every number that is
-// a guess. The water is in the game since later that day ("I LIKE THESE SETTINGS PUT THEM INTO
-// THE GAME, 1 pixel for cell"), so the page opens on the game's own numbers and its own picture,
-// one bit particles at one pixel to a cell; what the game crops off of the tank is grey. What
-// is set here is only on this page; the readout at the bottom says what differs from the game,
-// to send back.
+// "then we bring it into the game, stylezed if necessary"; and, once it was in the game, "give
+// me controls with the game screen on. I want to be able to adjust thinness and also step rate
+// length eg we can set it at 20ms per step, and then speed . I also want a width adjustment and
+// a zoom in ability so I can show a really longer version if i want too"). The game itself is
+// in a frame at the top, the real page, risen from bed, and stays in sight: its own water
+// (esoteric/sea.js, esoteric/water.js) is drawn there as ever, and this page sets its mood and
+// its numbers from outside. Under it a slider for every number, and the whole tank bigger,
+// painted here from the game's own water. What is set here is only on this page; the readout
+// at the bottom says what differs from the game, to send back.
 
 import { CONFIG } from '../../src/config.js';
-import { WATER, STIR, Water, newStir, stir, knock } from '../../esoteric/water.js?v=5';
-import { paint } from './paint.js?v=5';
+import { TEXT } from '../../src/text.js';
+import { WATER, STIR } from '../../esoteric/water.js?v=6';
+import { paint } from './paint.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+const copy = (o) => JSON.parse(JSON.stringify(o));
 
-// How the water is drawn here: as the game draws it (CONFIG.water), where the game has a say.
-const GAME = CONFIG.water;
-const PICTURE = {
-  px: 3, // the picture's pixels to one cell of the water
-  smooth: GAME.smooth, // how far a particle is felt, in cells: more is a smoother edge and no drops
-  edge: GAME.edge, // how much water must be about a pixel for it to be water
-  line: 3, // the line along the top of the water, in pixels
-  dots: 1, // for the views of particles: the picture's pixels to one cell (a particle is one pixel)
-  deep: GAME.deep, // one bit particles: how far down from the top of the water they all show, in cells
-  thin: GAME.thin, // and below that, over how many cells they thin out to none (0: they stop at once)
-  bend: GAME.bend, // how they thin: 1 evenly; more, most gone early and a few lasting far down
-};
-const SPEED = { speed: GAME.speed }; // the water's time against ours
-// the part of the tank the game shows, in cells
-const crop = () => (WATER.across === GAME.left * 2 + GAME.across ? { left: GAME.left, top: GAME.top, across: GAME.across, down: GAME.down } : null); // (while the tank is the game's size)
+// The game's own numbers (this page reads the game's files), and what they are set to here.
+const game = { WATER: copy(WATER), STIR: copy(STIR), PICTURE: copy(CONFIG.water) };
+const now = { WATER: copy(WATER), STIR: copy(STIR), PICTURE: copy(CONFIG.water) };
+// how the whole tank is painted under the sliders: only here
+const TANK = { dots: 1, px: 3, line: 3 };
+const tankWas = copy(TANK);
+// the game in the frame: its water's numbers, its picture's and its sea, once it is up
+let inside = null;
 
-// Each number: what the page calls it, and how far its slider goes, [least, most, step].
+// Each number: what the page calls it, and how far its slider goes, [least, most, step]; a
+// fourth is what the slider's number is multiplied by to be the game's (thousandths of a second
+// to seconds).
 const RANGE = {
+  // how thin
+  rise: ['thin toward the top over, cells', 0, 10, 0.25],
+  deep: ['how deep they all show, cells', 0.25, 20, 0.25],
+  thin: ['thin toward the bottom over, cells', 0, 40, 0.5],
+  side: ['thin toward each side over, cells', 0, 60, 1],
+  bend: ['thin evenly, or most of them early', 0.3, 5, 0.1],
+  smooth: ['smoothness of the water’s edge', 0.7, 3.5, 0.05],
+  edge: ['how much water makes a pixel', 0.1, 0.7, 0.01],
+  // the time
+  every: ['a new picture every, ms', 10, 200, 5],
+  speed: ['speed: the water’s time against ours', 0.05, 2, 0.05],
+  step: ['the water’s own step, ms', 2, 20, 0.5, 0.001],
+  rises: ['follows the mood up in, seconds', 0.1, 3, 0.1],
+  settles: ['and down in, seconds', 0.5, 15, 0.5],
+  // width and zoom
+  across: ['width: pixels across', 16, 240, 2],
+  pixel: ['zoom: screen pixels to a pixel (0: to fit the row)', 0, 12, 1],
+  down: ['height: pixels down', 12, 40, 1],
+  top: ['cropped off the top, cells', 0, 20, 1],
+  left: ['cropped off each side, cells', 0, 20, 1],
   // the water
-  across: ['detail: cells across', 32, 128, 8],
   fill: ['how much water', 0.12, 0.8, 0.01],
-  speed: ['speed', 0.2, 2, 0.05],
   splash: ['thick to lively', 0.5, 1, 0.01],
   rub: ['comes to rest: slowly to quickly', 0, 8, 0.1],
   // what stirs it
@@ -51,158 +67,173 @@ const RANGE = {
   knock: ['a knock, how hard', 0, 3, 0.05],
   lumps: ['lumps from below, a second', 0, 20, 0.5],
   lump: ['a lump, how hard', 0, 4, 0.05],
-  // the picture
-  px: ['water and line: pixels to a cell', 1, 4, 1],
-  smooth: ['smoothness of the edge', 0.7, 3.5, 0.05],
-  edge: ['how much water makes a pixel', 0.1, 0.7, 0.01],
-  line: ['line along the top, pixels', 0, 4, 1],
-  dots: ['particles: pixels to a cell', 1, 5, 1],
-  deep: ['one bit particles: how deep they all show, cells', 0.25, 20, 0.25],
-  thin: ['then thin out to none over, cells', 0, 40, 0.5],
-  bend: ['thin evenly, or most of them early', 0.3, 5, 0.1],
   // the workings
   pressure: ['pressure: times over', 4, 60, 1],
   apart: ['pushed apart: times', 0, 3, 1],
   drift: ['a full cell lets out', 0, 1, 0.05],
   gravity: ['gravity', 2, 30, 0.1],
+  jolt: ['a fright knocks it, how hard', 0, 4, 0.1],
+  // the whole tank, bigger
+  dots: ['particles: pixels to a cell', 1, 5, 1],
+  px: ['water and line: pixels to a cell', 1, 4, 1],
+  line: ['line along the top, pixels', 0, 4, 1],
 };
+// Where each slider is, and of which numbers: [group, name].
 const GROUPS = {
-  'set-water': [
-    [WATER, 'across', true],
-    [WATER, 'fill', true],
-    [SPEED, 'speed', false],
-    [WATER, 'splash', false],
-    [WATER, 'rub', false],
-  ],
-  'set-picture': [
-    [PICTURE, 'dots', false],
-    [PICTURE, 'deep', false],
-    [PICTURE, 'thin', false],
-    [PICTURE, 'bend', false],
-    [PICTURE, 'px', false],
-    [PICTURE, 'smooth', false],
-    [PICTURE, 'edge', false],
-    [PICTURE, 'line', false],
-  ],
-  'set-works': [
-    [WATER, 'pressure', false],
-    [WATER, 'apart', false],
-    [WATER, 'drift', false],
-    [WATER, 'gravity', false],
-  ],
+  'set-thin': [['PICTURE', 'rise'], ['PICTURE', 'deep'], ['PICTURE', 'thin'], ['PICTURE', 'side'], ['PICTURE', 'bend'], ['PICTURE', 'smooth'], ['PICTURE', 'edge']],
+  'set-time': [['PICTURE', 'every'], ['PICTURE', 'speed'], ['WATER', 'step'], ['PICTURE', 'rises'], ['PICTURE', 'settles']],
+  'set-size': [['PICTURE', 'across'], ['PICTURE', 'pixel'], ['PICTURE', 'down'], ['PICTURE', 'top'], ['PICTURE', 'left']],
+  'set-water': [['WATER', 'fill'], ['WATER', 'splash'], ['WATER', 'rub']],
+  'set-works': [['WATER', 'pressure'], ['WATER', 'apart'], ['WATER', 'drift'], ['WATER', 'gravity'], ['PICTURE', 'jolt']],
 };
-const was = JSON.parse(JSON.stringify({ WATER, STIR, PICTURE, SPEED }));
-const now = { WATER, STIR, PICTURE, SPEED };
+// what a change asks of the game: its picture made again (the same water going on, unless the
+// tank is another size now), or still water in a new tank; the rest is read as it goes
+const AGAIN = new Set(['across', 'left', 'down', 'pixel', 'tall', 'every', 'rises', 'settles']);
+const FRESH = new Set(['fill']);
 
-let seed = Math.floor(Math.random() * 2 ** 32);
-let water = null;
-let stirring = null;
-let pic = null;
 let mood = 0;
-// "try to do it with 1 bit particles", "only the highest particles should be visible": the
-// view the page opens on, until another is picked (which this browser then remembers)
+let own = false; // the game's water follows the game's own mood, not the slider
 let view = 'dots';
-const grains = () => view === 'particles' || view === 'dots';
-const pxNow = () => (grains() ? PICTURE.dots : PICTURE.px);
-let tilt = null; // the pull on the water from the phone's own tilt, when it is asked for
+let pic = null;
 let image = null;
 let pixels = null;
 const canvas = $('water');
 const g = canvas.getContext('2d');
 
-function build() {
-  WATER.down = Math.round(WATER.across / 2);
-  water = new Water(WATER, seed);
-  stirring = newStir(seed);
+// --- the game in the frame ---
+
+// The mood, to the game in the frame: set over its own, or left to it.
+function tell() {
+  const host = $('game').contentDocument?.getElementById('waves');
+  if (!host) return;
+  if (own) delete host.dataset.moodSet;
+  else host.dataset.moodSet = String(mood);
+}
+
+// Every number here, to the game in the frame.
+function give() {
+  if (!inside) return;
+  for (const [name, value] of Object.entries(now.PICTURE)) inside.picture[name] = value;
+  for (const [name, value] of Object.entries(now.WATER)) inside.WATER[name] = value;
+  for (const [name, value] of Object.entries(now.STIR)) inside.STIR[name] = [...value];
+}
+
+// One number changed: to the game, and whatever else it asks.
+function changed(group, name) {
+  if (!inside) return;
+  give();
+  if (group === 'WATER') {
+    if (FRESH.has(name)) inside.again({ fresh: true });
+    else if (inside.sea) inside.sea.water.o[name] = now.WATER[name];
+  } else if (group === 'PICTURE' && AGAIN.has(name)) inside.again();
+  if (group === 'PICTURE' && AGAIN.has(name)) requestAnimationFrame(slice);
   pic = null;
-  fit();
 }
 
-// The picture in whole screen pixels to each of its own, as wide as the page allows.
-function fit() {
-  const across = WATER.across * pxNow();
-  const down = WATER.down * pxNow();
-  const ratio = window.devicePixelRatio || 1;
-  const room = $('tank').clientWidth - 2;
-  const k = Math.max(1, Math.floor((room * ratio) / across));
-  canvas.width = across;
-  canvas.height = down;
-  canvas.style.width = `${(across * k) / ratio}px`;
-  canvas.style.height = `${(down * k) / ratio}px`;
-  image = g.createImageData(across, down);
-  pixels = new Uint32Array(image.data.buffer);
+// How much of the game's foot the window shows: from a little over its stat row down.
+function slice() {
+  const frame = $('game');
+  const bar = frame.contentDocument?.getElementById('bar');
+  if (!bar) return;
+  const tall = frame.clientHeight - bar.getBoundingClientRect().top + 14;
+  if (tall > 40) $('window').style.setProperty('--slice', `${Math.round(tall)}px`);
 }
 
-function draw() {
+// The game in the frame: once it is up, rise from bed (every press of the waking, with rise
+// chosen where it is offered), and take its water in hand.
+async function enter() {
+  const frame = $('game');
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  let w = null;
+  for (let k = 0; k < 200; k++) {
+    w = frame.contentWindow;
+    if (w?.__likelike && w.__sea) break;
+    await pause(100);
+  }
+  if (!w?.__likelike || !w.__sea) return;
+  const { game: g0, act, view: look, renderer } = w.__likelike;
+  for (let k = 0; k < 40; k++) {
+    const v = look(g0);
+    if (!v.event) break;
+    const options = v.event.options || [];
+    const rise = options.findIndex((o) => o.label === TEXT.waking.rise);
+    const events = act(g0, rise >= 0 ? { type: 'choose', index: rise } : options.length ? { type: 'choose', index: 0 } : { type: 'next' }) || [];
+    renderer.draw(look(g0), events);
+    await pause(30);
+  }
+  inside = w.__sea;
+  // what was set here before the game was up
+  give();
+  inside.again({ fresh: true });
+  tell();
+  slice();
+  say();
+}
+
+// --- the whole tank, bigger ---
+
+const grains = () => view === 'particles' || view === 'dots';
+const pxNow = () => (grains() ? TANK.dots : TANK.px);
+const crop = () => ({ left: now.PICTURE.left, top: now.PICTURE.top, across: now.PICTURE.across, down: now.PICTURE.down });
+
+function drawTank() {
+  const water = inside?.sea?.water;
+  if (!water) return;
   const px = pxNow();
-  const across = WATER.across * px;
-  const down = WATER.down * px;
-  if (canvas.width !== across || canvas.height !== down) fit();
+  const across = water.o.across * px;
+  const down = water.o.down * px;
+  if (canvas.width !== across || canvas.height !== down || !pixels) {
+    const ratio = window.devicePixelRatio || 1;
+    const room = $('tank').clientWidth - 2;
+    const k = Math.max(1, Math.floor((room * ratio) / across));
+    canvas.width = across;
+    canvas.height = down;
+    canvas.style.width = `${(across * k) / ratio}px`;
+    canvas.style.height = `${(down * k) / ratio}px`;
+    image = g.createImageData(across, down);
+    pixels = new Uint32Array(image.data.buffer);
+    pic = null;
+  }
   // (all the particles, coloured, need no smooth picture of the water; the others do)
   if (view === 'particles') pic = pic && pic.across === across && pic.down === down ? pic : { across, down };
-  else pic = water.picture(px, PICTURE.smooth, pic && pic.ink ? pic : null);
-  paint(pixels, water, pic, { view, ...PICTURE, px, crop: view === 'dots' ? crop() : null });
+  else pic = water.picture(px, now.PICTURE.smooth, pic && pic.ink ? pic : null);
+  const { edge, deep, thin, bend, rise, side } = now.PICTURE;
+  paint(pixels, water, pic, { view, edge, deep, thin, bend, rise, side, line: TANK.line, px, crop: view === 'dots' ? crop() : null });
   g.putImageData(image, 0, 0);
-}
-
-// --- time ---
-
-let last = null;
-let owed = 0;
-let cost = 0; // milliseconds a step, about
-let shown = 0;
-function frame(t) {
-  requestAnimationFrame(frame);
-  const dt = last == null ? 0 : Math.min(0.1, (t - last) / 1000);
-  last = t;
-  owed += dt * SPEED.speed;
-  const step = WATER.step;
-  let steps = Math.floor(owed / step);
-  owed -= steps * step;
-  // if it cannot keep up, the water goes slower; it never falls further behind
-  const most = Math.max(1, Math.min(4, Math.floor(12 / Math.max(0.5, cost))));
-  if (steps > most) {
-    steps = most;
-    owed = 0;
-  }
-  const t0 = performance.now();
-  for (let k = 0; k < steps; k++) {
-    const pull = stir(stirring, mood, water);
-    if (tilt) water.step(pull.ax + tilt.x, pull.ay + tilt.y + WATER.gravity);
-    else water.step(pull.ax, pull.ay);
-  }
-  if (steps > 0) cost += ((performance.now() - t0) / steps - cost) * 0.05;
-  draw();
-  if (t - shown > 500) {
-    shown = t;
-    say();
-  }
 }
 
 // --- the page ---
 
 const tidy = (v) => String(Math.round(v * 1000) / 1000);
+const shown = (name, value) => value / (RANGE[name]?.[4] ?? 1); // as its slider says it
 
 function say() {
-  if (!water) return;
-  $('now').textContent = `mood ${mood.toFixed(2)}. ${water.n} particles in ${WATER.across} by ${WATER.down} cells, ${cost.toFixed(1)} ms a step. it sloshes once in ${((2 * Math.PI) / water.sloshRate(1) / SPEED.speed).toFixed(2)} s.`;
-  const changed = [];
-  for (const [group, set] of Object.entries(now)) {
-    for (const [name, value] of Object.entries(set)) {
-      const before = was[group][name];
-      if (name === 'down') continue;
+  const water = inside?.sea?.water;
+  const p = now.PICTURE;
+  const size = water ? ` the picture ${p.across} by ${p.down} pixels, each ${inside.view?.pixel ?? '?'} of the screen’s; the tank ${water.o.across} by ${water.o.down} cells, ${water.n} particles, ${(inside.view?.cost ?? 0).toFixed(1)} ms a step.` : '';
+  const pace = ` a picture every ${tidy(p.every)} ms; the water takes a step of ${tidy(now.WATER.step * 1000)} ms every ${tidy((now.WATER.step * 1000) / p.speed)} ms of ours.`;
+  $('now').textContent = `${own ? 'the game’s own mood.' : `mood ${mood.toFixed(2)}.`}${size}${pace}`;
+  const lines = [];
+  for (const group of ['PICTURE', 'WATER', 'STIR']) {
+    for (const [name, value] of Object.entries(now[group])) {
+      const was = game[group][name];
+      const label = `${RANGE[name]?.[0] ?? name} (${name})`;
       if (Array.isArray(value)) {
-        if (value[0] !== before[0] || value[1] !== before[1]) changed.push(`${RANGE[name]?.[0] ?? name} (${name}): ${tidy(value[0])} placid, ${tidy(value[1])} violent (was ${tidy(before[0])}, ${tidy(before[1])})`);
-      } else if (value !== before) changed.push(`${RANGE[name]?.[0] ?? name} (${name}): ${tidy(value)} (was ${tidy(before)})`);
+        if (value[0] !== was[0] || value[1] !== was[1]) lines.push(`${label}: ${tidy(value[0])} placid, ${tidy(value[1])} violent (the game: ${tidy(was[0])}, ${tidy(was[1])})`);
+      } else if (value !== was) lines.push(`${label}: ${tidy(shown(name, value))} (the game: ${tidy(shown(name, was))})`);
     }
   }
-  $('readout').textContent = changed.length ? `changed from the game:\n${changed.join('\n')}` : 'as in the game';
+  $('readout').textContent = lines.length ? `changed from the game:\n${lines.join('\n')}` : 'as in the game';
 }
 
-function setMood(v) {
+function setMood(v, { byHand = true } = {}) {
   mood = clamp(v);
+  if (byHand) own = false;
+  $('own').classList.toggle('on', own);
   $('mood').value = String(mood);
   $('mood-out').textContent = mood.toFixed(2);
+  tell();
+  say();
 }
 
 function slider([, least, most, by], value, on) {
@@ -220,35 +251,51 @@ function slider([, least, most, by], value, on) {
   return [input, out];
 }
 
+function row(name, value, on) {
+  const box = document.createElement('label');
+  const label = document.createElement('span');
+  label.textContent = RANGE[name][0];
+  box.append(label, ...slider(RANGE[name], value, on));
+  return box;
+}
+
 function sliders() {
   for (const [id, rows] of Object.entries(GROUPS)) {
     const box = $(id);
     box.replaceChildren();
-    for (const [set, name, again] of rows) {
-      const row = document.createElement('label');
-      const label = document.createElement('span');
-      label.textContent = RANGE[name][0];
-      row.append(
-        label,
-        ...slider(RANGE[name], set[name], (v) => {
-          set[name] = v;
-          if (again) build();
-          else if (set === WATER) water.o[name] = v;
-          else if (set === PICTURE) fit();
+    for (const [group, name] of rows) {
+      const scale = RANGE[name][4] ?? 1;
+      box.append(
+        row(name, now[group][name] / scale, (v) => {
+          now[group][name] = v * scale;
+          changed(group, name);
         })
       );
-      box.append(row);
     }
   }
-  const box = $('set-stir');
-  box.replaceChildren();
-  for (const name of Object.keys(STIR)) {
-    const row = document.createElement('div');
-    row.className = 'pair';
+  const stirs = $('set-stir');
+  stirs.replaceChildren();
+  for (const name of Object.keys(now.STIR)) {
+    const box = document.createElement('div');
+    box.className = 'pair';
     const label = document.createElement('span');
     label.textContent = RANGE[name][0];
-    row.append(label, ...slider(RANGE[name], STIR[name][0], (v) => (STIR[name][0] = v)), ...slider(RANGE[name], STIR[name][1], (v) => (STIR[name][1] = v)));
-    box.append(row);
+    const set = (i) => (v) => {
+      now.STIR[name][i] = v;
+      changed('STIR', name);
+    };
+    box.append(label, ...slider(RANGE[name], now.STIR[name][0], set(0)), ...slider(RANGE[name], now.STIR[name][1], set(1)));
+    stirs.append(box);
+  }
+  const tank = $('set-tank');
+  tank.replaceChildren();
+  for (const name of Object.keys(TANK)) {
+    tank.append(
+      row(name, TANK[name], (v) => {
+        TANK[name] = v;
+        pic = null;
+      })
+    );
   }
 }
 
@@ -262,72 +309,61 @@ for (const b of document.querySelectorAll('button[data-mood]')) {
     setMood(Number(b.dataset.mood));
   });
 }
-// something scary: the tank is knocked and the mood jumps, then goes back down by itself
+// something scary: the mood jumps (which knocks the tank, as in the game), then goes back down
+// by itself
 let settling = null;
 $('scare').addEventListener('click', () => {
   clearInterval(settling);
-  knock(stirring, 1.1);
   setMood(0.9);
   settling = setInterval(() => {
     setMood(mood * 0.9 < 0.02 ? 0 : mood * 0.9);
     if (mood === 0) clearInterval(settling);
   }, 700);
 });
-$('knock').addEventListener('click', () => knock(stirring, 1.1));
+$('knock').addEventListener('click', () => inside?.knock(1.1));
 $('still').addEventListener('click', () => {
-  seed = Math.floor(Math.random() * 2 ** 32);
-  build();
+  inside?.again({ fresh: true });
+  pic = null;
+});
+// the game's own mood again: play it in the frame, and watch
+$('own').addEventListener('click', () => {
+  clearInterval(settling);
+  own = !own;
+  $('own').classList.toggle('on', own);
+  tell();
+  say();
+});
+$('whole').addEventListener('click', () => {
+  const on = $('top').classList.toggle('whole');
+  $('whole').classList.toggle('on', on);
 });
 for (const b of document.querySelectorAll('button[data-view]')) {
   b.addEventListener('click', () => {
     view = b.dataset.view;
     for (const o of document.querySelectorAll('button[data-view]')) o.classList.toggle('on', o === b);
-    try {
-      localStorage.setItem('water-view', view);
-    } catch {}
-    fit();
+    pixels = null;
   });
 }
 $('reset').addEventListener('click', () => {
-  for (const [group, set] of Object.entries(was)) {
-    for (const [name, value] of Object.entries(set)) now[group][name] = Array.isArray(value) ? [...value] : value;
-  }
+  for (const group of Object.keys(game)) now[group] = copy(game[group]);
+  Object.assign(TANK, tankWas);
   sliders();
-  build();
+  give();
+  inside?.again({ fresh: true });
+  pixels = null;
+  requestAnimationFrame(slice);
   say();
 });
 
-// The phone's own tilt as the pull on the water: hold it upright and tip it.
-function tilted(e) {
-  if (e.beta == null || e.gamma == null) return;
-  const beta = (e.beta * Math.PI) / 180;
-  const gamma = (e.gamma * Math.PI) / 180;
-  tilt = { x: WATER.gravity * Math.cos(beta) * Math.sin(gamma), y: -WATER.gravity * Math.sin(beta) };
-}
-$('tilt').addEventListener('click', async () => {
-  if (tilt) {
-    removeEventListener('deviceorientation', tilted);
-    tilt = null;
-    $('tilt').classList.remove('on');
-    return;
-  }
-  try {
-    const ask = window.DeviceOrientationEvent?.requestPermission;
-    if (typeof ask === 'function' && (await ask.call(window.DeviceOrientationEvent)) !== 'granted') return;
-  } catch {
-    return;
-  }
-  addEventListener('deviceorientation', tilted);
-  $('tilt').classList.add('on');
-});
-
-// A finger or the mouse across the water pushes it.
+// A finger or the mouse across the tank pushes the water.
 let held = null;
 const place = (e) => {
+  const water = inside?.sea?.water;
+  if (!water) return null;
   const box = canvas.getBoundingClientRect();
   return {
-    x: ((e.clientX - box.left) / box.width) * WATER.wide,
-    y: (1 - (e.clientY - box.top) / box.height) * WATER.wide * (WATER.down / WATER.across),
+    x: ((e.clientX - box.left) / box.width) * water.o.wide,
+    y: (1 - (e.clientY - box.top) / box.height) * water.o.wide * (water.o.down / water.o.across),
     t: e.timeStamp,
   };
 };
@@ -336,12 +372,12 @@ $('tank').addEventListener('pointerdown', (e) => {
   $('tank').setPointerCapture(e.pointerId);
 });
 $('tank').addEventListener('pointermove', (e) => {
-  if (!held) return;
-  const at = place(e);
+  const at = held && place(e);
+  if (!at) return;
   const dt = Math.max(0.008, (at.t - held.t) / 1000);
   const vx = clamp((at.x - held.x) / dt, -4, 4);
   const vy = clamp((at.y - held.y) / dt, -4, 4);
-  water.push(at.x, at.y, WATER.wide * 0.09, vx * 0.5, vy * 0.5);
+  inside.sea.water.push(at.x, at.y, WATER.wide * 0.09, vx * 0.5, vy * 0.5);
   held = at;
 });
 for (const kind of ['pointerup', 'pointercancel']) $('tank').addEventListener(kind, () => (held = null));
@@ -349,35 +385,36 @@ for (const kind of ['pointerup', 'pointercancel']) $('tank').addEventListener(ki
 const ready = document.fonts?.ready ?? Promise.resolve();
 ready.then(() => {
   const ask = new URLSearchParams(location.search);
-  try {
-    view = localStorage.getItem('water-view') || view;
-  } catch {}
-  if (ask.get('view')) view = ask.get('view');
-  if (!document.querySelector(`button[data-view="${view}"]`)) view = 'dots';
+  if (ask.get('view') && document.querySelector(`button[data-view="${ask.get('view')}"]`)) view = ask.get('view');
   for (const o of document.querySelectorAll('button[data-view]')) o.classList.toggle('on', o.dataset.view === view);
+  if (ask.get('whole')) $('whole').click();
   sliders();
-  build();
   setMood(Number(ask.get('mood')) || 0);
-  say();
-  addEventListener('resize', fit);
-  requestAnimationFrame(frame);
+  addEventListener('resize', () => {
+    pixels = null;
+    slice();
+  });
+  // the tank under the sliders, and the line that says how it is going
+  setInterval(drawTank, 70);
+  setInterval(() => {
+    say();
+    slice(); // (the game in the frame may have been laid out again)
+  }, 500);
+  enter();
   // for looking at it from outside
   window.__water = {
-    get water() {
-      return water;
+    get inside() {
+      return inside;
     },
-    STIR,
-    WATER,
-    PICTURE,
+    now,
+    game,
     setMood,
-    knock: (v = 1.1) => knock(stirring, v),
-    // the water `secs` on, all at once, and drawn (where the page is given few frames)
+    changed,
+    // the game's water `secs` of its own time on, all at once, and drawn (where the page is
+    // given few frames)
     run: (secs) => {
-      for (let k = 0; k < Math.round(secs / WATER.step); k++) {
-        const pull = stir(stirring, mood, water);
-        water.step(pull.ax, pull.ay);
-      }
-      draw();
+      inside?.run(secs, mood);
+      drawTank();
       say();
     },
   };

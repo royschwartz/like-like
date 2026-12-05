@@ -12,17 +12,28 @@ import { WATER, STIR, Water, newStir, stir, knock, highest } from './water.js';
 //
 // So this is a real fluid in a tank, seen from the side (water.js), stirred harder as the mood
 // rises, and shown one bit: each cell of the tank is one pixel of the picture, each particle a
-// pixel, and only the highest of them show, thinning out with depth. The picture is a part of
-// the tank: the air at its top and its two walls are cropped off, so the water runs out of
-// sight at either side, and its line when still is about the middle of the picture. The water's own numbers are WATER and STIR in water.js; how it is shown
-// is CONFIG.water. No rules of the game are here: the mood is the game's (the stat row's
-// data-mood), and the water has its own dice.
+// pixel, and only the highest of them show, thinning out toward the top of the water, toward
+// its foot and toward either side of the picture ("the pixels at the sides should taper like
+// they do at the bottom and also the pixels at the top, taper everywhere"). The picture is a
+// part of the tank: the air at its top and its two walls are cropped off, and its line when
+// still is about the middle of the picture. The tank is as long as the picture and what is
+// cropped off its sides, so a wider picture is a longer tank of the same water ("a width
+// adjustment", "so I can show a really longer version if i want too"). The water's own numbers
+// are WATER and STIR in water.js; how it is shown is CONFIG.water. No rules of the game are
+// here: the mood is the game's (the stat row's data-mood), and the water has its own dice.
 
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 
+// The tank for a picture: as many cells across as the picture and what is cropped off its two
+// sides, each cell the size it is in WATER's own tank, and as many up as that tank.
+export function tankFor(set = CONFIG.water) {
+  const across = Math.max(8, Math.round(set.across + 2 * set.left));
+  return { ...WATER, across, wide: (WATER.wide * across) / WATER.across };
+}
+
 // A sea, for a seed: the water, what stirs it, and how much of its time it is owed.
-export function newSea(seed = 1) {
-  return { water: new Water(WATER, seed), stirring: newStir(seed), pic: null, grid: null, owed: 0 };
+export function newSea(seed = 1, set = CONFIG.water) {
+  return { water: new Water(tankFor(set), seed), stirring: newStir(seed), pic: null, grid: null, owed: 0 };
 }
 
 // The sea `dt` of our seconds on, in a mood from 0 to 1. The water's own time goes at `speed`
@@ -54,9 +65,9 @@ export function jolt(sea, rise, hard = CONFIG.water.jolt) {
 // The picture of a sea as it is now: `across` by `down` bytes, row 0 at the top, 1 where a
 // particle shows. (Where the picture runs past the tank there is nothing.)
 export function seaGrid(sea, set = CONFIG.water) {
-  const { across, down, left, top, smooth, edge, deep, thin, bend } = set;
+  const { across, down, left, top, smooth, edge, deep, thin, bend, rise, side } = set;
   sea.pic = sea.water.picture(1, smooth, sea.pic);
-  const mask = highest(sea.water, sea.pic, { edge, px: 1, deep, thin, bend });
+  const mask = highest(sea.water, sea.pic, { edge, px: 1, deep, thin, bend, rise, side, from: left, to: left + across });
   const wide = sea.pic.across;
   const high = sea.pic.down;
   const grid = sea.grid && sea.grid.length === across * down ? sea.grid : (sea.grid = new Uint8Array(across * down));
@@ -72,13 +83,15 @@ export function seaGrid(sea, set = CONFIG.water) {
 
 // --- the screen ---
 
-// The water in the stat row: a picture of whole screen pixels, one bit, made again every frame
-// or few, in the colour of the row's type (so it turns with the row when pressed). The mood is
-// what the game last put on the host (data-mood, 0 to 1); the water is stirred for a mood that
-// goes toward it, quickly when it rises and slowly when it falls, and a mood that jumps up
-// knocks the tank, so a fright shows at once.
-export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random() * 2 ** 32) } = {}) {
-  const { across, down, tall, frames, rises, settles, most } = CONFIG.water;
+// The water in the stat row: a picture of whole screen pixels, one bit, made again every
+// `every` thousandths of a second, in the colour of the row's type (so it turns with the row
+// when pressed). The mood is what the game last put on the host (data-mood, 0 to 1); the water
+// is stirred for a mood that goes toward it, quickly when it rises and slowly when it falls,
+// and a mood that jumps up knocks the tank, so a fright shows at once. `sea`: a sea to go on
+// with, if its tank is still the right size for the picture.
+export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random() * 2 ** 32), sea: kept = null } = {}) {
+  const set = CONFIG.water;
+  const { across, down, tall, pixel, every, rises, settles } = set;
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   if (!g) return null;
@@ -86,12 +99,15 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
   host.dataset.waves = '';
   host.append(canvas);
 
-  const sea = newSea(seed);
+  const tank = tankFor(set);
+  const fits = kept && kept.water.o.across === tank.across && kept.water.o.down === tank.down;
+  const sea = fits ? kept : newSea(seed, set);
   let mood = 0;
   let asked = null; // the mood last asked for
   let last = null;
   let k = 1; // screen pixels to one of the picture's
   let shown = '';
+  let cost = 0.5; // thousandths of a second a step of the water takes here, about
   // (a study may set a mood over the game's: data-mood-set)
   const wanted = () => clamp(moodOf ? moodOf() : parseFloat(host.dataset.moodSet ?? host.dataset.mood) || 0);
 
@@ -111,7 +127,11 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     asked = to;
     mood += (to - mood) * (1 - Math.exp(-dt / (to > mood ? rises : settles)));
     if (Math.abs(to - mood) < 0.002) mood = to;
-    advance(sea, dt, mood, { most });
+    // the water may take about half the time between two pictures: on a slow phone it goes
+    // slower, and the game never waits for it
+    const t0 = performance.now();
+    const steps = advance(sea, dt, mood, { most: Math.max(1, Math.floor((every * 0.5) / cost)) });
+    if (steps > 0) cost += ((performance.now() - t0) / steps - cost) * 0.1;
     const grid = seaGrid(sea);
     const colour = getComputedStyle(host).color;
     let key = colour + k;
@@ -133,12 +153,13 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     }
   };
 
-  // as tall as `tall` of the row's type, in whole screen pixels to each of the picture's
+  // In whole screen pixels to each of the picture's: `pixel` of them if it is given, or as
+  // many as make the picture as tall as `tall` of the row's type.
   const fit = () => {
     if (stopped) return;
     const ratio = window.devicePixelRatio || 1;
     const em = parseFloat(getComputedStyle(host).fontSize) || 16;
-    k = Math.max(1, Math.round(devicePx(em * tall) / down));
+    k = pixel > 0 ? Math.max(1, Math.round(pixel)) : Math.max(1, Math.round(devicePx(em * tall) / down));
     canvas.width = across * k;
     canvas.height = down * k;
     canvas.style.width = `${(across * k) / ratio}px`;
@@ -152,9 +173,7 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
   };
   fit();
 
-  // a whole number of the game's frames between one picture and the next (style.css, --f)
-  const frame = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--f')) || 70;
-  const timer = setInterval(draw, frame * frames);
+  const timer = setInterval(draw, Math.max(8, every));
   addEventListener('resize', fit);
   const unwatch = onRatioChange(fit);
   document.addEventListener('visibilitychange', draw);
@@ -179,7 +198,22 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     for (const w of watching) w.disconnect();
     canvas.remove();
   };
-  return { canvas, sea, stop, fit };
+  return {
+    canvas,
+    sea,
+    stop,
+    fit,
+    draw,
+    get pixel() {
+      return k;
+    },
+    get cost() {
+      return cost;
+    },
+    get mood() {
+      return mood;
+    },
+  };
 }
 
 if (typeof document !== 'undefined') {
@@ -192,8 +226,10 @@ if (typeof document !== 'undefined') {
     if (ask === 'rule') import('./waves.js?v=5');
     else if (ask !== 'off') {
       let view = show(host);
-      // for a study, or for looking at it from outside: the water's numbers, the picture's, the
-      // sea on the screen, and a way to start it again from still water
+      // For the water study, which shows this page in a frame and sets its water from outside:
+      // the water's numbers, the picture's, the sea on the screen, and ways to draw it again
+      // (with the same water where the tank is still the right size, or from still water), to
+      // knock it, and to move it on by hand.
       window.__sea = {
         WATER,
         STIR,
@@ -201,9 +237,19 @@ if (typeof document !== 'undefined') {
         get sea() {
           return view?.sea;
         },
-        again: () => {
+        get view() {
+          return view;
+        },
+        again: ({ fresh = false } = {}) => {
+          const sea = fresh ? null : view?.sea;
           view?.stop();
-          view = show(host);
+          view = show(host, { sea });
+        },
+        knock: (hard = 1.1) => view && knock(view.sea.stirring, hard),
+        run: (secs, mood = view?.mood ?? 0) => {
+          if (!view) return;
+          advance(view.sea, secs, mood, { speed: 1 });
+          view.draw();
         },
       };
     }
