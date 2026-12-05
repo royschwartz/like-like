@@ -69,10 +69,10 @@ export const TEXT = {
       'spell them well',
     ],
     // HIS (December 2: "change opening paragraph text", "you stir (doesn't change)"): his two
-    // paragraphs as he laid them out, his "--" at the end of the first. "sit" for "are seated",
-    // with his yes ("ok this is a good change make it so").
+    // paragraphs as he laid them out, his "--" at the end of the first. December 5: "In the
+    // other you sit at a long table / Modify to this".
     stir: [
-      'you stir, caught between two worlds. in one you lie on a cold bed, in the other you\'re at a long table--',
+      'you stir, caught between two worlds. in one you lie on a cold bed, in the other you sit at a long table--',
       "facing you is a figure seen only in outline, but you're sure they're smiling. the figure speaks",
     ],
     // the title, after the song, where the blank black screen was (December 2: "for the blank
