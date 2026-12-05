@@ -121,6 +121,10 @@
 #controls[data-menu="sys"] #options {
   grid-row: 2 / 5;
 }
+/* The menu, all of it in Alignment's face (December 5: "the menu will be all in this font";
+   --face-menu, edition.css). */
+#event[data-id="options"],
+#event[data-id="options"] * { font-family: var(--face-menu); }
 /* on the options page the two sliders' tracks line up */
 #event[data-id="options"] .brightness { grid-template-columns: 16ch minmax(0, 1fr) 4ch; }
 #event:has(#btn-event-sys.open) .brightness,

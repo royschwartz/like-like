@@ -30,6 +30,11 @@
 
 :root {
   --mono: "Crooked Hand", Monaco, monospace;
+  /* The menu's face, its box and its page (December 5: "a different font (the one used for
+     alignment - a dark room)", "the menu will be all in this font"). Copied on purpose from
+     Alignment (~/alignment/game-opus/web/style.css, its body's font), which took it from A
+     Dark Room. It is the device's own: on Android, which has no Times New Roman, its serif. */
+  --face-menu: "Times New Roman", Times, serif;
   --around: #0c0c0b;
 }
 /* Full screen, from the menu: the whole screen black round the game ("a full screen mode

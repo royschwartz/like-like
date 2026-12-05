@@ -176,7 +176,8 @@ test('the options: from the square, the only options screen; return to the game,
   const g = start();
   const turn = g.turn;
   assert.deepEqual(menu(g, 'options'), [{ type: 'event', id: 'options' }]);
-  assert.deepEqual(lines(g), [TEXT.button.options]);
+  // the menu (December 5: "make the menu box, say menu")
+  assert.deepEqual(lines(g), [TEXT.button.sys]);
   assert.deepEqual(labels(g), [TEXT.menu.restart, TEXT.menu.lookDark, TEXT.menu.outlines(g.outlines), TEXT.menu.return]);
   assert.equal(view(g).event.out, false);
   // a setting keeps the page open
@@ -639,7 +640,8 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it, ambient;
   const g = awake();
   const room = currentRoom(g);
   setFurniture(room, { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
-  // always offered on the map, in a place of its own, not one of the two beside wait
+  // offered on the map until you have sensed the room, in a place of its own, not one of the
+  // two beside wait
   assert.deepEqual(view(g).sense, { id: 'sense', label: TEXT.context.sense, color: CONFIG.abilityColors.sense });
   assert.ok(!view(g).abilities.some((a) => a.id === 'sense'));
   [g.x, g.y] = [3, 3];
@@ -660,13 +662,26 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it, ambient;
   assert.equal(v.sense, null, 'not offered on a page');
   act(g, { type: 'back' });
   assert.equal(view(g).event, null);
-  // ambient: nothing of what stands in the room, wherever you stand and whatever you can see
+  // sensed, the room has nothing new to show, so sense is not offered, on the map or in the
+  // list, and not done (December 5: "hide sense if sense would reveal nothing new")
+  assert.equal(view(g).sense, null);
+  act(g, { type: 'menu', id: 'act' });
+  assert.ok(!view(g).event.options.some((o) => o.label === TEXT.context.sense));
+  act(g, { type: 'back' });
+  const after = g.turn;
+  assert.deepEqual(act(g, { type: 'ability', id: 'sense' }), []);
+  assert.equal(g.turn, after);
+  // ambient: nothing of what stands in the room, wherever you stand and whatever you can see,
+  // so it is not offered again for any of it
   setFurniture(room, { chest: { x: 5, y: 1 }, closet: { x: 4, y: 2 } });
   for (const [x, y] of [[3, 3], [5, 2], [1, 5]]) {
     [g.x, g.y] = [x, y];
-    assert.deepEqual(sensed(g), chamber);
-    act(g, { type: 'back' });
+    assert.equal(view(g).sense, null, `${x},${y}`);
   }
+  // and what it shows is the same
+  delete room.sensedAs;
+  assert.deepEqual(sensed(g), chamber);
+  act(g, { type: 'back' });
   for (const word of ['bed', 'closet', 'chest', 'hole', 'lit']) assert.ok(!chamber.join(' ').includes(word), word);
 });
 

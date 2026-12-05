@@ -112,18 +112,20 @@ export const TEXT = {
 
   // HIS, from his drawing of the screen.
   stat: { str: 'str', love: 'love', hp: 'hp', will: 'will', unknown: '??' },
-  // HIS: inv, psy, use, and "..." for wait ("change wait to ..."). HIS (December 4): act, the
-  // button that opens the list of abilities, in place of the star ("replace the star with
-  // . . ."). HIS (December 3): menu, the word on the button at the end of the stat row, in
-  // place of his claw ("remove the slashes and instead add a button that says menu"); it opens
-  // the options.
+  // HIS: inv, psy, use, and "..." for wait ("change wait to ..."). HIS (December 5): act, the
+  // button that opens the list of abilities ("replace the dots with more"; it was ". . .",
+  // and the star before that). HIS (December 3): menu, the word on the button at the end of
+  // the stat row, in place of his claw ("remove the slashes and instead add a button that
+  // says menu"); since December 5 the word in the box at the bottom right, and the title of
+  // the page it opens ("make the menu box, say menu").
   button: {
-    inv: 'inv', psy: 'psy', act: '. . .', wait: '...', use: 'use', sys: 'menu',
+    inv: 'inv', psy: 'psy', act: 'more', wait: '...', use: 'use', sys: 'menu',
     // psyche: HIS (December 4), the title of the page the stat row opens, and of the page of
     // all of them under its more: "change psyche to attributes" (it was "psyche")
     inventory: 'inventory', psyche: 'attributes', memories: 'memories', abilities: 'abilities', waitName: 'wait',
     // HIS: "the options menu" (November 23), the settings' page; since December 4 the only
-    // options screen, from the square at the bottom right
+    // options screen, from the square at the bottom right. Since December 5 the page and its
+    // box say menu (sys); this is still the box's name for a screen reader
     options: 'options',
   },
 

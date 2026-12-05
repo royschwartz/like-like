@@ -108,22 +108,3 @@ export function moreMark() {
   last = k;
   return MASKS[k];
 }
-
-// The options' mark, at the bottom right of the map's rows (December 4): "the bottom right will
-// have a square button", then "the square should be a very simple outline of a rectangle, no
-// irregularities, we want to keep things very clean and simple", then "should be much wider
-// rectangle, a bit taller too". A plain outline, 21 pixels by 9, its line one pixel, in the
-// middle of a field 23 across (a field is square; the screen shows only the rows it is in).
-export const OPTIONS_MARK = { field: 23, wide: 21, tall: 9 };
-const BOX = ['#'.repeat(21), ...Array(7).fill(`#${'.'.repeat(19)}#`), '#'.repeat(21)].join('\n');
-const OPTIONS = inkMask(23, stamp(1, 7, BOX));
-export const plainSquare = () => OPTIONS;
-
-// The three dots over it, which open the list of abilities ("replace the star with . . .",
-// then "the dots should be bigger, raised and more narrow more like * * *", "dots closer
-// together"): drawn, not set in type. Each is two pixels square and they are two apart, in the
-// middle of a field ten across, in the rectangle's own pixels, so the two marks are of one
-// weight.
-export const DOTS_FIELD = 10;
-const DOTS = inkMask(10, stamp(0, 4, '##..##..##\n##..##..##'));
-export const threeDots = () => DOTS;

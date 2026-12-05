@@ -1792,9 +1792,10 @@ function abilityIds(g, shortcutsOnly = false) {
   if (g.edition === 'esoteric') {
     const ids = variableIds(g);
     if (shortcutsOnly) return ids.slice(0, 2);
-    // sense, always, first in the list; on the map it has a place of its own, at the start
-    // of wait's line (the view's `sense`), so it is not one of the two beside it
-    ids.unshift('sense');
+    // sense first in the list, when it would show something new (December 5); on the map it
+    // has a place of its own, at the start of wait's line (the view's `sense`), so it is not
+    // one of the two beside it
+    if (worthSensing(g)) ids.unshift('sense');
     if (g.knowsImbue) ids.push('imbue');
     if (g.items.length) ids.push('throw');
     ids.push('wait');
@@ -1938,11 +1939,21 @@ function sensePage(g) {
 }
 
 // Sensing: a turn, quietly, then the page, unless the turn killed you or brought a memory.
+// The room keeps what its page was, so sense is offered only when it would show something new.
 function senseRoom(g, ev) {
   const r = endTurn(g, ev, null, false);
   if (r.died || g.event) return;
   openEvent(g, { id: 'sense', color: senseColor(currentRoom(g)), passages: paragraphs(sensePage(g)) }, ev);
+  currentRoom(g).sensedAs = senseNow(g);
 }
+
+// What sensing here would show now: the page's colour and its paragraphs.
+const senseNow = (g) => JSON.stringify([senseColor(currentRoom(g)), sensePage(g)]);
+
+// Would sensing show you anything you haven't had from it here (December 5: "hide sense if
+// sense would reveal nothing new")? Until you have sensed the room, and again when the page
+// would not be the one you had: the room or what carries in from beside it has changed.
+const worthSensing = (g) => currentRoom(g).sensedAs !== senseNow(g);
 
 // ---- the bust of DEE -----------------------------------------------------------
 
@@ -3209,9 +3220,10 @@ const moreAttributes = (g) => ['str', 'will', 'love', 'hp'].some((stat) => !barS
 // button, which brings you to the option screen", "this is the only option screen, eliminate
 // mention of it from everywhere else"): the two sliders (the screen's), the settings, and
 // return, to the game ("return is ONLY in when options menu is clicked"). The square again
-// closes it.
+// closes it. Since December 5 it is the menu, the word on its box ("make the menu box, say
+// menu"), and all of it is in Alignment's face ("the menu will be all in this font").
 function openOptions(g, ev) {
-  openEvent(g, { id: 'options', passages: [[prose(TEXT.button.options)]] }, ev);
+  openEvent(g, { id: 'options', passages: [[prose(TEXT.button.sys)]] }, ev);
 }
 
 // Return, on the options alone; everywhere else the way back says back and is one page back,
@@ -4277,8 +4289,9 @@ export function view(g) {
     abilities: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event
       ? abilityIds(g, true).map((id) => ({ id, label: abilityLabel(id), color: abilityColor(id) }))
       : [],
-    // sense, always offered on the map, at the start of wait's line (December 3)
-    sense: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event ? { id: 'sense', label: abilityLabel('sense'), color: abilityColor('sense') } : null,
+    // sense, on the map at the start of wait's line (December 3), when it would show something
+    // new (December 5: "hide sense if sense would reveal nothing new")
+    sense: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event && worthSensing(g) ? { id: 'sense', label: abilityLabel('sense'), color: abilityColor('sense') } : null,
     // wait's colour, as an ability's (the esoteric edition's)
     waitColor: g.edition === 'esoteric' ? abilityColor('wait') : null,
     menu,

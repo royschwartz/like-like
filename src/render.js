@@ -27,7 +27,7 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
 // drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
 // drawing on the map is made again whenever the squares change size on the screen.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, square: plainSquare = null, dots: threeDots = null, stairs: makeStairs = null, pixels = null } = {}) {
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -48,14 +48,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const btnSense = $('btn-sense'); // the main game's page only
   const btnMemories = $('btn-memories'); // the studies' pages: the book, below the room
   const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
-  // The main game's square at the end of the abilities' rows, the way to the options (December
-  // 4): a plain outline ("a very simple outline of a rectangle, no irregularities"), and over
-  // it the three dots that open the abilities, drawn in the same pixels ("bigger, raised and
-  // more narrow"). Both are the edition's drawings.
+  // The main game's box at the end of the abilities' rows, the way to the menu (December 4: "a
+  // very simple outline of a rectangle, no irregularities"; December 5: "make the menu box,
+  // say menu"): the word in a box, the box drawn by the page at whole screen pixels (drawBox).
   const btnOptions = $('btn-options');
-  const square = btnOptions ? (plainSquare ? plainSquare() : moreMark ? moreMark() : null) : null;
-  const dots = btnOptions && threeDots ? threeDots() : null;
-  let squareKey = '';
+  let boxKey = '';
   const statRow = $('stats');
   const wavesHost = $('waves'); // the main game's page only: where its waves are drawn
   const menuButtons = { inv: $('btn-inv'), psy: $('btn-psy'), act: $('btn-act'), sys: $('btn-sys') };
@@ -243,7 +240,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (pixels && eventItems) {
       for (const link of [...eventItems.children, ...eventLines.querySelectorAll('.part-links .link')]) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
     }
-    drawSquare();
+    drawBox();
   }
   if (pixels) {
     const Observer = win.ResizeObserver;
@@ -1025,12 +1022,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     stats.hp.wrap.classList.toggle('hurt', hpKnown && s.hp < s.maxHp);
     stats.hp.wrap.classList.toggle('low', s.hp != null && s.hp <= 1);
     // only the stats the game puts on the row ("the stats can come in and out"); the main
-    // game's row gives each a column before the waves' (controls.css): three ("4 grids
-    // available, 3 for attributes, 1 for the psyche tide"), unless more come in
+    // game's row gives each a place before the waves' (controls.css): two ("ok there will only
+    // be room for 2 options"), unless more come in, when each has an even share
     const bar = s.bar ?? ['str', 'love', 'hp'];
     for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
     if (statRow.parentElement?.id === 'bar') {
-      setStyle(statRow, '--stat-tracks', bar.length > 3 ? Array(bar.length).fill('minmax(0, 1fr)').join(' ') : null);
+      setStyle(statRow, '--stat-tracks', bar.length > 2 ? Array(bar.length).fill('minmax(0, 1fr)').join(' ') : null);
     }
     if (statRow.dataset.menu === 'psy') {
       const values = bar.map((key) => stats[key]).map(({ wrap, v }) =>
@@ -1070,15 +1067,23 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnUse, TEXT.button.use ?? '');
     // the two labels that are marks, not words: their ink in the middle of the button; the
     // studies' star a little above the middle of wait beside it (December 3: "only the star
-    // a little bit higher so its perfectly vertically centered"). The main game's ". . ." is
-    // in the type of the words beside it, on their line (December 4: "replace the star with
-    // . . ."), and its square is drawn (drawSquare).
+    // a little bit higher so its perfectly vertically centered"). The main game's "more" is a
+    // word on the line of the words beside it (December 5: "replace the dots with more"), and
+    // its menu is a word in a box, the word's ink in the middle of it (drawBox).
     if (!btnOptions) centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
     if (!esoteric) centreInk(btnWait);
     if (btnOptions) {
-      nameOnly(btnOptions, TEXT.button.options);
-      setAttr(btnOptions, 'title', TEXT.button.options);
-      drawSquare();
+      let word = btnOptions.firstElementChild;
+      if (!word) {
+        word = btnOptions.ownerDocument.createElement('span');
+        word.className = 'word';
+        btnOptions.replaceChildren(word);
+      }
+      setText(word, TEXT.button.sys);
+      btnOptions.removeAttribute('aria-label');
+      setAttr(btnOptions, 'title', TEXT.button.sys);
+      centreInk(btnOptions);
+      drawBox();
     }
     const shortcuts = view.abilities || [];
     // sense, always offered on the map, first on wait's line (December 3)
@@ -1188,26 +1193,27 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (f < 1) row.style.setProperty('--row-fit', Math.max(ROW_FIT_LEAST, Math.floor(f * 1000) / 1000).toFixed(3));
   }
 
-  // The square, the way to the options: his square that means more, a little taller than a
-  // capital, at whole screen pixels (a multiple of its nine, so every one of them is the same).
-  function drawSquare() {
-    if (!btnOptions || !square) return;
-    const em = parseFloat(win.getComputedStyle(btnOptions).fontSize) || 16;
+  // The menu's box: a plain outline, about a capital of the words' type tall (BOX_TALL of its
+  // pixels, nine of which are the type's size) and as wide as the word in it and BOX_ROOM of
+  // its pixels each side, never narrower than BOX_LEAST; its line one of its pixels, a whole
+  // number of the screen's. The line under the stats is as thick (controls.css).
+  function drawBox() {
+    if (!btnOptions) return;
+    const word = btnOptions.firstElementChild;
+    const em = parseFloat(win.getComputedStyle(menuButtons.act ?? btnOptions).fontSize) || 16;
     const r = ratio();
-    const k = Math.max(1, Math.round((em * SQUARE_EMS * r) / 9));
-    const key = `${k}|${r}`;
-    if (key === squareKey) return;
-    squareKey = key;
-    // the rectangle is in the middle of a square field (SQUARE_FIELD of those pixels across);
-    // the screen shows the rows it is in
-    setStyle(btnOptions, '--square', pixels ? pixels(square, SQUARE_FIELD * k) : square);
-    setStyle(btnOptions, '--square-size', `${(SQUARE_FIELD * k) / r}px`);
-    setStyle(btnOptions, '--square-tall', `${(SQUARE_TALL * k) / r}px`);
-    // the dots, on a field DOTS_FIELD of those pixels across
-    if (dots) {
-      setStyle(menuButtons.act, '--dots', pixels ? pixels(dots, DOTS_FIELD * k) : dots);
-      setStyle(menuButtons.act, '--dots-size', `${(DOTS_FIELD * k) / r}px`);
-    }
+    const k = Math.max(1, Math.round((em * r) / 9));
+    const range = word ? btnOptions.ownerDocument.createRange() : null;
+    range?.selectNodeContents(word);
+    const w = range ? range.getBoundingClientRect().width : 0;
+    const wide = Math.max(BOX_LEAST, Math.ceil((w * r) / k) + 2 * BOX_ROOM);
+    const key = `${k}|${r}|${wide}`;
+    if (key === boxKey) return;
+    boxKey = key;
+    setStyle(btnOptions, '--box-w', `${(wide * k) / r}px`);
+    setStyle(btnOptions, '--box-h', `${(BOX_TALL * k) / r}px`);
+    // a hair over k screen pixels, so it is never rounded down to fewer
+    setStyle(controls, '--box-line', `${(k + 0.05) / r}px`);
   }
 
   function drawOptions(menu) {
@@ -1383,14 +1389,11 @@ function linkGained(el, link) {
 
 // The least the actions row's words are set, as a share of their size, to fit two actions.
 const ROW_FIT_LEAST = 0.8;
-// How tall the field of the main game's square is, in the type's size: the square's ring is
-// seven of the field's nine pixels.
-const SQUARE_EMS = 1;
-// the options' rectangle (esoteric/more.js): the field it is drawn on, and how tall it is, in
-// pixels of which nine are SQUARE_EMS of the type
-const SQUARE_FIELD = 23;
-const SQUARE_TALL = 9;
-const DOTS_FIELD = 10; // and the field the three dots are drawn on
+// The menu's box (drawBox), in its own pixels, nine of which are the words' type's size: as
+// tall as the rectangle was, as wide as it was at least, and the room each side of its word.
+const BOX_TALL = 9;
+const BOX_LEAST = 21;
+const BOX_ROOM = 4;
 // How far above the middle of wait the star's middle is, in the type's size (December 3: "a
 // little bit higher", then "move the star a little bit down").
 const STAR_LIFT = 0.05;
