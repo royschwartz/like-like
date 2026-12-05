@@ -68,7 +68,7 @@ const more = esoteric ? await import('../esoteric/more.js') : null;
 const stairs = esoteric ? await import('../esoteric/stairs.js') : null;
 // every drawing one bit, at the screen's own pixels ("keep it 1 bit", esoteric/pixels.js)
 const pixels = esoteric ? await import('../esoteric/pixels.js') : null;
-const renderer = createRenderer(document, { cellPainter: edition?.paintEsoteric, moreMark: more?.moreMark, size, stairs: stairs?.createStairs, pixels: pixels?.pixelMask });
+const renderer = createRenderer(document, { cellPainter: edition?.paintEsoteric, moreMark: more?.moreMark, dots: more?.threeDots, size, stairs: stairs?.createStairs, pixels: pixels?.pixelMask });
 renderer.draw(opening);
 const timing = renderer.timing;
 

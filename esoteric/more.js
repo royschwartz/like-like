@@ -108,3 +108,11 @@ export function moreMark() {
   last = k;
   return MASKS[k];
 }
+
+// The three square dots, the way to the menu, under the star (December 5: "Put the 3 square
+// dots below for the menu"; on December 4 they stood for the star's list: "the dots should be
+// bigger, raised and more narrow more like * * *", "dots closer together"): drawn, not set in
+// type. Each is two pixels square and they are two apart, in the middle of a field ten
+// across.
+const DOTS = inkMask(10, stamp(0, 4, '##..##..##\n##..##..##'));
+export const threeDots = () => DOTS;

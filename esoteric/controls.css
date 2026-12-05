@@ -68,26 +68,19 @@
   outline: 1px solid currentColor;
 }
 
-/* The main game's three rows under the room (December 4: "when looking at the screenshot of
-   the game I see clearly 3 columns"): the stat row, then two rows of abilities. The abilities'
-   rows are in three columns ("Sense and wait can be placed how they were before", December 5),
-   the last as wide as the waves at the end of the stat row (they say how wide as --morph-w),
-   the other two sharing the rest evenly. A word starts at its column's left edge, in every
-   row. */
-#bar,
-#bar ~ #controls {
-  --third: var(--morph-w, calc(var(--text-size) * 2.4));
-  --columns: minmax(0, 1fr) minmax(0, 1fr) var(--third);
-}
-/* The stat row is one button, the way to the psyche, from one side of the screen to the other
+/* The main game's three rows under the room, as they were on the afternoon of December 4
+   (December 5, with a picture of them: "Actually lets go back to this"): the stat row, wait's
+   line, and the line of what you can do where you stand, evenly apart. The three columns that
+   came after (December 4 and 5), the line under the stats, the word more and the menu's box
+   are gone.
+
+   The stat row is one button, the way to the psyche, from one side of the screen to the other
    ("clicking on this entire bar will lead you to psyche"): a press anywhere on it, between the
-   stats and on the waves too, opens the psyche, and pressed, all of it turns. The stats before
-   the waves ("remove str, you can keep love (but the stats can come in and out)": love and
-   hp), in two places, the second starting halfway between where it was under four columns and
-   where the abilities' second column starts (December 5: "hp should be moved left a little bit
-   more", then "move hp a little to the right, ok there will only be room for 2 options"): the
-   first place five twelfths of the room before the waves, the second seven (Claude's).
-   render.js gives each stat a column of its own, evenly, if more come in. */
+   stats and on the waves too, opens the psyche, and pressed, all of it turns. The stats on it
+   ("remove str, you can keep love (but the stats can come in and out)": love and hp) and, at
+   its end, the waves, where the memories' sign was in his picture ("Keep the waves instead of
+   gnostic symbol"), all evenly apart, from one side to the other ("keep it all even",
+   December 3). */
 #bar {
   grid-area: 3 / 1;
   align-self: end;
@@ -105,18 +98,17 @@
 }
 #bar > #stats {
   flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: var(--stat-tracks, minmax(0, 5fr) minmax(0, 7fr)) var(--third);
+  display: flex;
   align-items: center;
-  justify-items: start;
+  justify-content: space-between;
+  gap: var(--u);
   height: 100%;
   padding: 0 var(--control-side);
 }
 #bar > #stats > [hidden] { display: none; }
 #bar > #stats > .stat { white-space: nowrap; }
 #waves {
-  grid-column: -2 / -1;
-  justify-self: stretch;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -272,21 +264,25 @@
   gap: var(--apart);
 }
 #choices .btn { flex: none; }
-/* The studies' pages, with what you can do where you stand on wait's line: from the left, as
-   far from the next as on the line below. */
+/* Sense at the start of wait's line (December 3: "I want to have a sense ability"), from the
+   left, its word starting where the words on the line below start; and, on the studies' pages,
+   what you can do where you stand, as far from the next as on the line below. */
+#buttons > #btn-sense,
 #buttons > #btn-context,
 #buttons > #btn-secondary {
   flex: none;
   margin-right: calc(var(--apart) - 2 * var(--u));
 }
+#buttons > #btn-sense + #btn-wait,
 #buttons > #btn-context + #btn-wait,
 #buttons > #btn-secondary + #btn-wait { margin-left: auto; }
+#btn-sense { justify-content: flex-start; }
 #choices [hidden] { display: none; }
 #controls[data-menu] #choices { display: none; }
 /* The studies' pages: two actions, wait and the star too long for the row ("inspect", "dig for
    worms"): their words are set a little smaller to fit (render.js sets --row-fit), before the
-   second is left off the row. The main game keeps every word its size (December 5): a long
-   one takes two columns. */
+   second is left off the row. The main game keeps every word its size (December 5: "we should
+   keep things the same size"): a second with no room is left off the row. */
 #buttons .btn:not(#btn-act),
 #choices .btn {
   font-size: calc(var(--row-fit, 1) * var(--text-size));
@@ -297,10 +293,10 @@
   flex: 1 1 auto;
   justify-content: flex-start;
 }
-/* The studies' pages: the star, bigger than the words (December 3: "the * should be bigger and
-   lined up and centered vertically"), its box as wide as the sign at the end of the stat row,
-   and render.js sets its ink level with the middle of wait's small letters. (The main game's
-   is ". . ." in the words' type since December 4, below.) */
+/* The star, bigger than the words (December 3: "the * should be bigger and lined up and
+   centered vertically"; December 5: "Star instead of more"), its box as wide as the waves at
+   the end of the stat row and in line with them, so the star is under their middle; render.js
+   sets its ink level with the middle of wait's small letters. */
 #btn-act {
   --act-size: 1.7;
   flex: 0 0 var(--star-w);
@@ -343,128 +339,40 @@
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
 
-/* The main game's two rows of abilities, in three columns (December 4: "the bottom two rows
-   will house abilities"): sense, wait and "more" (the list of them: "replace the star with
-   . . .", then "replace the dots with more", December 5); then what you can do where you
-   stand, and the box that says menu, the way to the options ("the bottom right will have a
-   square button, which brings you to the option screen", then "make the menu box, say
-   menu"). Nothing moves from one row to the other, and a place with nothing in it stays
-   empty. Each word starts at its column's left edge, as the stats above do (its padding, for
-   the pressed look, out to the left of it), and keeps its size: a word too long for its column
-   takes two (December 5: "we should keep things the same size", "if its too big for one it
-   should take over 2 slots at the bottom"; render.js says which). "more" and the box are in the
-   middle of the last column, under the middle of the waves.
-
-   Under the stats, a short line in the middle, which sets the abilities apart ("Create a small
-   divider underneath the attributes centered separating out the abilities"), halfway between
-   the stats and sense's line. The bottom row is where it was put on December 5 ("maybe bottom
-   row should be moved close to middle row, moved up", then "you can keep it exactly there"),
-   and sense's line and the line over it are moved up ("just push up the second row and
-   divider"), so the room between the two rows is half what it was before either move. The
-   room left is shared in eighths: one over the line, one under it, two between the rows,
-   four under the bottom row (each a flexible part, the rows at its foot, so the screen's
-   height sets it). The line is as long as four letters and a few screen pixels thick
-   (render.js says how many); both are Claude's, provisional. */
-#bar ~ #controls { gap: 0; }
-#bar ~ #controls::before {
-  content: "";
-  flex: 1 1 0;
-  align-self: center;
-  width: calc(var(--text-size) * 4);
-  border-bottom: var(--divider-line, 2px) solid var(--paper);
-}
-#bar ~ #controls::after {
-  content: "";
-  flex: 4 1 0;
-}
-#bar ~ #controls > #buttons { flex: 1 1 auto; }
-#bar ~ #controls > #choices { flex: 2 1 auto; }
-#bar ~ #controls > :is(#buttons, #choices) { margin: 0; align-content: end; }
-#bar ~ #controls > :is(#buttons, #choices) {
-  display: grid;
-  grid-template-columns: var(--columns);
-  grid-template-rows: minmax(var(--control-height), auto);
-  gap: 0;
-  align-items: stretch;
-  justify-items: start;
-}
-/* a menu over them (a corpse's) takes their place, as before, in the same columns: eat and
-   take items where the abilities start, back in the middle of the last */
-#bar ~ #controls[data-menu] > :is(#buttons, #choices) { display: none; }
-#bar ~ #controls[data-menu="corpse"] > #options {
-  grid-template-columns: var(--columns);
-  gap: 0;
-}
-#bar ~ #controls[data-menu="corpse"] > #options > .opt {
-  width: max-content;
-  justify-self: start;
-  margin-left: calc(var(--u) * -1);
-  padding-inline: var(--u);
-}
-#bar ~ #controls[data-menu="corpse"] > #options > .opt[data-kind="back"] {
-  grid-column: -2 / -1;
-  justify-self: center;
-  margin-left: 0;
-}
-#bar ~ #controls > :is(#buttons, #choices) > .btn {
-  grid-row: 1;
-  justify-self: start;
-  align-self: stretch;
-  flex: none;
-  width: max-content;
-  height: auto;
-  margin: 0 0 0 calc(var(--u) * -1);
-  padding: 0 var(--u);
-  justify-content: flex-start;
-  transform: none;
-}
-#bar ~ #controls #btn-sense,
-#bar ~ #controls #btn-context { grid-column: 1; }
-#bar ~ #controls #btn-wait,
-#bar ~ #controls #btn-secondary { grid-column: 2; }
-#bar ~ #controls > :is(#buttons, #choices) > :is(#btn-act, #btn-options, #btn-use) {
-  grid-column: -2 / -1;
-  /* the whole of its place is the button, for a thumb; its mark is in the middle of it */
-  justify-self: stretch;
-  width: auto;
-  margin: 0;
-  padding: 0;
-  justify-content: center;
-}
-/* "more", in the words' type and white (December 5: "replace the dots with more, in white
-   color"; the dots were drawn). */
-#bar ~ #controls > #buttons > #btn-act { font-size: var(--text-size); }
-#bar ~ #controls > #buttons > #btn-act:not(.down) { color: var(--paper); }
-/* The menu's box: a plain outline of a rectangle (December 4: "a very simple outline of a
-   rectangle, no irregularities, we want to keep things very clean and simple"), with menu in
-   it, in A Dark Room's face (December 5: "make the menu box, say menu with a different font
-   (the one used for alignment - a dark room)", "use in a dark room font"; --face-menu,
-   edition.css). Its line is one pixel, as A Dark Room's buttons are ("make the menu button just
-   a 1 bit, like in a dark room"), and the letters reach its top and bottom ("make the menu the
-   lettering go up to the top and bottom of the menu button"): the box is as tall inside as
-   the word's ink, the word's ink in the middle of it (render.js measures it and sets --ink-y),
-   and as wide as the word and half the type's size each side. The word is the words' size. */
-#bar ~ #controls > #choices > #btn-options {
+/* The main game's line of what you can do where you stand ends in three square dots, under
+   the star: the way to the menu (December 5: "Put the 3 square dots below for the menu"; the
+   dots that stood for the star's list on December 4, drawn, not set in type: two pixels each,
+   two apart). Their box is the star's, as wide and as far in, so they are under its middle;
+   render.js makes the picture, at whole screen pixels, and says how big. */
+#choices:has(> #btn-options) {
   position: relative;
-  font-family: var(--face-menu);
-  font-size: var(--text-size);
-  line-height: 1;
+  /* two words that don't fit before the dots at the usual distance stand closer (render.js
+     says how close, never nearer than the type's size) */
+  gap: var(--row-apart, var(--apart));
 }
-#bar ~ #controls > #choices > #btn-options > .word {
-  transform: translateY(var(--ink-y, 0em));
-}
-#bar ~ #controls > #choices > #btn-options::before {
-  content: "";
+#choices > #btn-options {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  box-sizing: border-box;
-  width: var(--box-w, 2.6em);
-  height: var(--box-h, 1.2em);
-  margin: calc(var(--box-h, 1.2em) / -2) 0 0 calc(var(--box-w, 2.6em) / -2);
-  border: 1px solid currentColor;
-  pointer-events: none;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--u) * -.5);
+  width: var(--star-w);
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
 }
+/* (a word that runs under the dots' box is still the word's to press) */
+#choices:has(> #btn-options) > :is(#btn-context, #btn-secondary) { position: relative; z-index: 1; }
+#choices > #btn-options::before {
+  content: "";
+  flex: none;
+  width: var(--dots-size, calc(var(--text-size) * 1.1));
+  height: var(--dots-size, calc(var(--text-size) * 1.1));
+  background: currentColor;
+  -webkit-mask: var(--dots) center / 100% 100% no-repeat;
+  mask: var(--dots) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+/* a menu over the rows (a corpse's) takes their place, as before */
 
 /* Each ability in a colour of its own, wherever it is named as a choice: on these lines and
    in the star's list (December 4: "different abilities should have different colors. use

@@ -112,14 +112,13 @@ export const TEXT = {
 
   // HIS, from his drawing of the screen.
   stat: { str: 'str', love: 'love', hp: 'hp', will: 'will', unknown: '??' },
-  // HIS: inv, psy, use, and "..." for wait ("change wait to ..."). HIS (December 5): act, the
-  // button that opens the list of abilities ("replace the dots with more"; it was ". . .",
-  // and the star before that). HIS (December 3): menu, the word on the button at the end of
-  // the stat row, in place of his claw ("remove the slashes and instead add a button that
-  // says menu"); since December 5 the word in the box at the bottom right, and the title of
-  // the page it opens ("make the menu box, say menu").
+  // HIS: inv, psy, use, and "..." for wait ("change wait to ..."). HIS: act, the button that
+  // opens the list of abilities, the star (December 5: "Star instead of more"; for a day it
+  // was ". . ." and then "more"). HIS (December 3): menu, once the word on the button at the
+  // end of the stat row; since December 5 the name of the three dots under the star and the
+  // title of the page they open ("Put the 3 square dots below for the menu").
   button: {
-    inv: 'inv', psy: 'psy', act: 'more', wait: '...', use: 'use', sys: 'menu',
+    inv: 'inv', psy: 'psy', act: '*', wait: '...', use: 'use', sys: 'menu',
     // psyche: HIS (December 4), the title of the page the stat row opens, and of the page of
     // all of them under its more: "change psyche to attributes" (it was "psyche")
     inventory: 'inventory', psyche: 'attributes', memories: 'memories', abilities: 'abilities', waitName: 'wait',

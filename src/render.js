@@ -27,7 +27,7 @@ const CELL_FX = ['fx-hit', 'fx-miss', 'fx-kill', 'fx-observe', 'fx-dig', 'fx-unl
 // pixels: the edition's way of showing a drawing one bit (esoteric/pixels.js): given a
 // drawing's svg mask and how many screen pixels it is shown across, the picture to show. A
 // drawing on the map is made again whenever the squares change size on the screen.
-export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, stairs: makeStairs = null, pixels = null } = {}) {
+export function createRenderer(root = document, { marks: withMarks = true, cellPainter = paintCell, size = CONFIG.roomSize, moreMark = null, dots: threeDots = null, stairs: makeStairs = null, pixels = null } = {}) {
   const $ = (id) => root.querySelector('#' + id);
   const screen = $('screen');
   const map = $('map');
@@ -48,11 +48,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const btnSense = $('btn-sense'); // the main game's page only
   const btnMemories = $('btn-memories'); // the studies' pages: the book, below the room
   const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
-  // The main game's box at the end of the abilities' rows, the way to the menu (December 4: "a
-  // very simple outline of a rectangle, no irregularities"; December 5: "make the menu box,
-  // say menu"): the word in a box, the box drawn by the page at whole screen pixels (drawBox).
+  // The main game's three square dots under the star, the way to the menu (December 5: "Put
+  // the 3 square dots below for the menu"): the edition's drawing (esoteric/more.js), shown at
+  // whole screen pixels (drawDots).
   const btnOptions = $('btn-options');
-  let boxKey = '';
+  const dots = btnOptions && threeDots ? threeDots() : null;
+  let dotsKey = '';
   const statRow = $('stats');
   const wavesHost = $('waves'); // the main game's page only: where its waves are drawn
   const menuButtons = { inv: $('btn-inv'), psy: $('btn-psy'), act: $('btn-act'), sys: $('btn-sys') };
@@ -240,7 +241,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (pixels && eventItems) {
       for (const link of [...eventItems.children, ...eventLines.querySelectorAll('.part-links .link')]) if (mores.has(link)) link.style.setProperty('--more', morePicture(link, mores.get(link)));
     }
-    drawBox();
+    drawDots();
   }
   if (pixels) {
     const Observer = win.ResizeObserver;
@@ -1022,13 +1023,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     stats.hp.wrap.classList.toggle('hurt', hpKnown && s.hp < s.maxHp);
     stats.hp.wrap.classList.toggle('low', s.hp != null && s.hp <= 1);
     // only the stats the game puts on the row ("the stats can come in and out"); the main
-    // game's row gives each a place before the waves' (controls.css): two ("ok there will only
-    // be room for 2 options"), unless more come in, when each has an even share
+    // game's row has them and the waves evenly apart (controls.css)
     const bar = s.bar ?? ['str', 'love', 'hp'];
     for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
-    if (statRow.parentElement?.id === 'bar') {
-      setStyle(statRow, '--stat-tracks', bar.length > 2 ? Array(bar.length).fill('minmax(0, 1fr)').join(' ') : null);
-    }
     if (statRow.dataset.menu === 'psy') {
       const values = bar.map((key) => stats[key]).map(({ wrap, v }) =>
         wrap.firstChild.textContent + ' ' + v.textContent
@@ -1066,24 +1063,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnWait, (esoteric ? TEXT.button.waitName : TEXT.button.wait) ?? '');
     setText(btnUse, TEXT.button.use ?? '');
     // the two labels that are marks, not words: their ink in the middle of the button; the
-    // studies' star a little above the middle of wait beside it (December 3: "only the star
-    // a little bit higher so its perfectly vertically centered"). The main game's "more" is a
-    // word on the line of the words beside it (December 5: "replace the dots with more"), and
-    // its menu is a word in a box, the word's ink in the middle of it (drawBox).
-    if (!btnOptions) centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
+    // esoteric star's a little above the middle of wait beside it (December 3: "only the star
+    // a little bit higher so its perfectly vertically centered"; December 5: "Star instead of
+    // more"). The main game's menu is three dots, drawn (drawDots); its name is its word.
+    centreInk(menuButtons.act, esoteric ? btnWait : null, esoteric ? STAR_LIFT : 0);
     if (!esoteric) centreInk(btnWait);
     if (btnOptions) {
-      let word = btnOptions.firstElementChild;
-      if (!word) {
-        word = btnOptions.ownerDocument.createElement('span');
-        word.className = 'word';
-        btnOptions.replaceChildren(word);
-      }
-      setText(word, TEXT.button.sys);
-      btnOptions.removeAttribute('aria-label');
+      nameOnly(btnOptions, TEXT.button.sys);
       setAttr(btnOptions, 'title', TEXT.button.sys);
-      centreInk(btnOptions);
-      drawBox();
+      drawDots();
     }
     const shortcuts = view.abilities || [];
     // sense, always offered on the map, first on wait's line (December 3)
@@ -1112,17 +1100,29 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnContext, ctx.label == null ? '' : ctx.label);
     if (ctx.id) setAttr(btnContext, 'data-context', ctx.id);
     else btnContext.removeAttribute('data-context');
-    // The main game: three rows, the abilities' two in three columns (December 4: "the bottom
-    // two rows will house abilities"; December 5: "Sense and wait can be placed how they were
-    // before"). Sense and wait always on the first of the
-    // abilities' rows, what you can do where you stand always on the second: nothing moves
-    // from one to the other. Every word keeps its size ("we should keep things the same
-    // size"): one too wide for its column takes two ("if its too big for one it should take
-    // over 2 slots at the bottom"), and when the two on a row need more than both, the second
-    // is left off it (it is still in the list under ". . .").
+    // The main game, as it was on the afternoon of December 4 (December 5: "Actually lets go
+    // back to this"): sense, wait and the star on one line; what you can do where you stand on
+    // the line below, from the left, with the menu's dots at its end. Nothing moves from one
+    // line to the other, and every word keeps its size ("we should keep things the same
+    // size"): when the two don't fit before the dots, the second is left off the row (it is
+    // still in the star's list).
+    // The words may run as far as a letter short of the dots; two that don't fit at the
+    // usual distance stand closer, down to the type's size apart, before the second goes.
     if (btnOptions) {
-      fitColumns(btnWait.parentElement, [btnSense, btnWait]);
-      fitColumns(btnContext.parentElement, [btnContext, btnSecondary], btnSecondary);
+      const row = btnContext.parentElement;
+      row.style.removeProperty('--row-fit');
+      row.style.removeProperty('--row-apart');
+      if (btnSecondary.hidden || !btnSecondary.textContent) return;
+      const em = parseFloat(win.getComputedStyle(btnSecondary).fontSize) || 16;
+      const box = btnOptions.getBoundingClientRect();
+      const mark = parseFloat(btnOptions.style.getPropertyValue('--dots-size')) || em;
+      const until = (box.left + box.right) / 2 - mark / 2 - em * 0.6;
+      const last = btnSecondary.getBoundingClientRect();
+      const over = last.right - (parseFloat(win.getComputedStyle(btnSecondary).paddingRight) || 0) - until;
+      if (over <= 0) return;
+      const apart = parseFloat(win.getComputedStyle(row).columnGap) || 0;
+      if (apart - over >= em) row.style.setProperty('--row-apart', `${Math.floor(apart - over)}px`);
+      else btnSecondary.hidden = true;
       return;
     }
     // The studies' pages: what you can do where you stand on one line, a second set smaller to
@@ -1142,94 +1142,20 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     }
   }
 
-  // One of the main game's abilities' rows: its two words in the columns before the last (the
-  // first's place the first column, the second's the second), the mark in the last. A word
-  // takes as many columns as it needs to end a letter short of the next column; the second
-  // starts after the first when the first needs its column. If the second would run into the
-  // last column, `drop` is left off; only what can't fit any other way (one word longer than
-  // all the words' columns, or a second that can't be left off) is set smaller, down to
-  // ROW_FIT_LEAST.
-  function fitColumns(row, [first, second], drop = null) {
-    row.style.removeProperty('--row-fit');
-    for (const el of [first, second]) setStyle(el, 'grid-column', null);
-    const shown = (el) => !!el && !el.hidden && !el.classList.contains('empty') && !!el.textContent;
-    const cs = win.getComputedStyle(row);
-    // where each column starts, and where the last (the mark's) starts
-    const lines = [row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0)];
-    for (const w of cs.gridTemplateColumns.split(' ')) lines.push(lines[lines.length - 1] + (parseFloat(w) || 0));
-    const slots = Math.max(1, lines.length - 2); // the words' columns: all but the last
-    const width = (el) => {
-      const r = el.getBoundingClientRect();
-      const s = win.getComputedStyle(el);
-      return r.width - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
-    };
-    // how many columns a word needs from the column `from` (counted from 1), more than are
-    // left if it runs into the last; and how small it would have to be to end in time
-    const need = (el, from) => {
-      const w = width(el);
-      const letter = w / Math.max(1, el.textContent.length);
-      let n = 1;
-      while (from + n < lines.length && lines[from - 1] + w + letter > lines[from - 1 + n]) n++;
-      return { n, fit: w > 0 ? (lines[slots] - lines[from - 1] - letter) / w : 1 };
-    };
-    const place = (el, from, n, home) => setStyle(el, 'grid-column', from === home && n === 1 ? null : `${from} / span ${n}`);
-    let f = 1;
-    let next = 2;
-    if (shown(first)) {
-      const { n, fit } = need(first, 1);
-      if (n > slots) f = Math.min(f, fit);
-      place(first, 1, Math.min(n, slots), 1);
-      next = Math.max(next, 1 + Math.min(n, slots));
-    }
-    if (shown(second)) {
-      const from = Math.min(next, slots);
-      const { n, fit } = need(second, from);
-      if (next > slots || from - 1 + n > slots) {
-        if (drop === second) second.hidden = true;
-        else f = Math.min(f, fit);
-      }
-      if (!second.hidden) place(second, from, Math.max(1, Math.min(n, slots + 1 - from)), 2);
-    }
-    if (f < 1) row.style.setProperty('--row-fit', Math.max(ROW_FIT_LEAST, Math.floor(f * 1000) / 1000).toFixed(3));
-  }
-
-  // The menu's box: a plain outline one pixel thick, as A Dark Room's buttons are, as tall
-  // inside as the ink of the word in it ("make the menu the lettering go up to the top and
-  // bottom of the menu button") and as wide as the word and BOX_ROOM of the type's size each
-  // side, at whole screen pixels. Its word's ink is in the middle of the button (centreInk), as
-  // the box is. The line under the stats is as thick as the old box's was: a ninth of the
-  // words' type, in whole screen pixels (controls.css).
-  function drawBox() {
-    if (!btnOptions) return;
-    const word = btnOptions.firstElementChild;
-    const cs = win.getComputedStyle(btnOptions);
-    const em = parseFloat(cs.fontSize) || 16;
+  // The menu's three dots, at whole screen pixels: each of the drawing's pixels a ninth of the
+  // words' type, to the nearest whole number of the screen's, on a field DOTS_FIELD of them
+  // across.
+  function drawDots() {
+    if (!btnOptions || !dots) return;
+    const em = parseFloat(win.getComputedStyle(btnWait ?? btnOptions).fontSize) || 16;
     const r = ratio();
     const k = Math.max(1, Math.round((em * r) / 9));
-    const range = word ? btnOptions.ownerDocument.createRange() : null;
-    range?.selectNodeContents(word);
-    const w = range ? range.getBoundingClientRect().width : 0;
-    const ink = inkHeight(cs, word?.textContent ?? '');
-    // a 1px line is as many screen pixels as the screen draws for it: whole ones, at least one
-    const line = Math.max(1, Math.floor(r + 0.01));
-    const wide = Math.round((w + 2 * BOX_ROOM * em) * r) + 2 * line;
-    const tall = Math.round(ink * em * r) + 2 * line;
-    const key = `${k}|${r}|${wide}|${tall}`;
-    if (key === boxKey) return;
-    boxKey = key;
-    setStyle(btnOptions, '--box-w', `${wide / r}px`);
-    setStyle(btnOptions, '--box-h', `${tall / r}px`);
-    // a hair over k screen pixels, so it is never rounded down to fewer
-    setStyle(controls, '--divider-line', `${(k + 0.05) / r}px`);
+    const key = `${k}|${r}`;
+    if (key === dotsKey) return;
+    dotsKey = key;
+    setStyle(btnOptions, '--dots', pixels ? pixels(dots, DOTS_FIELD * k) : dots);
+    setStyle(btnOptions, '--dots-size', `${(DOTS_FIELD * k) / r}px`);
   }
-  // when a face comes in late (the menu's, on a phone without Times New Roman), measure again
-  win.document?.fonts?.addEventListener?.('loadingdone', () => {
-    if (!btnOptions) return;
-    delete btnOptions.dataset.ink;
-    boxKey = '';
-    centreInk(btnOptions);
-    drawBox();
-  });
 
   function drawOptions(menu) {
     if (menu && menu.id != null) setAttr(controls, 'data-menu', menu.id);
@@ -1404,9 +1330,8 @@ function linkGained(el, link) {
 
 // The least the actions row's words are set, as a share of their size, to fit two actions.
 const ROW_FIT_LEAST = 0.8;
-// The room each side of the menu's word in its box, in the type's size (drawBox; A Dark Room's
-// buttons have about 0.6 of theirs).
-const BOX_ROOM = 0.5;
+// The field the menu's three dots are drawn on, in the drawing's pixels (esoteric/more.js).
+const DOTS_FIELD = 10;
 // How far above the middle of wait the star's middle is, in the type's size (December 3: "a
 // little bit higher", then "move the star a little bit down").
 const STAR_LIFT = 0.05;
@@ -1446,18 +1371,7 @@ function centreInk(el, level = null, lift = 0) {
   el.style.setProperty('--ink-y', `${(target - mark).toFixed(3)}em`);
 }
 
-// How tall the ink of `text` is in `style`'s face, in em, as the device draws it (the menu's
-// box is as tall inside); about an x-height for a word with no tall or deep letters.
-function inkHeight(style, text) {
-  inkCanvas = inkCanvas || (typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null);
-  if (!inkCanvas || !text) return 0.5;
-  inkCanvas.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
-  const m = inkCanvas.measureText(text);
-  const h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 100;
-  return Number.isFinite(h) && h > 0 ? h : 0.5;
-}
-
-// A button drawn as a picture (the menu's square): its word is its name, not its text.
+// A button drawn as a picture (the menu's dots): its word is its name, not its text.
 function nameOnly(el, name) {
   setText(el, '');
   setAttr(el, 'aria-label', name ?? '');
