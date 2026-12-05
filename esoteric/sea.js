@@ -83,9 +83,10 @@ export function seaGrid(sea, set = CONFIG.water) {
 
 // --- the screen ---
 
-// The water in the stat row: a picture of whole screen pixels, one bit, made again every
-// `every` thousandths of a second, in the colour of the row's type (so it turns with the row
-// when pressed). The mood is what the game last put on the host (data-mood, 0 to 1); the water
+// The water in the stat row: a picture of whole screen pixels, one bit, in the colour of the
+// row's type (so it turns with the row when pressed). Every `every` thousandths of a second the
+// water is given its time, and a picture is made only if it took a step ("we don't need to
+// calculate it at that much if it is at 80ms right"). The mood is what the game last put on the host (data-mood, 0 to 1); the water
 // is stirred for a mood that goes toward it, quickly when it rises and slowly when it falls,
 // and a mood that jumps up knocks the tank, so a fright shows at once. `sea`: a sea to go on
 // with, if its tank is still the right size for the picture.
@@ -107,6 +108,7 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
   let last = null;
   let k = 1; // screen pixels to one of the picture's
   let shown = '';
+  let stale = true; // the picture must be made again though the water has not moved
   let cost = 0.5; // thousandths of a second a step of the water takes here, about
   // (a study may set a mood over the game's: data-mood-set)
   const wanted = () => clamp(moodOf ? moodOf() : parseFloat(host.dataset.moodSet ?? host.dataset.mood) || 0);
@@ -132,6 +134,8 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     const t0 = performance.now();
     const steps = advance(sea, dt, mood, { most: Math.max(1, Math.floor((every * 0.5) / cost)) });
     if (steps > 0) cost += ((performance.now() - t0) / steps - cost) * 0.1;
+    else if (!stale) return; // the water has not moved: the picture is as it was
+    stale = false;
     const grid = seaGrid(sea);
     const colour = getComputedStyle(host).color;
     let key = colour + k;
@@ -169,6 +173,7 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     const screen = document.getElementById('screen');
     if (screen && screen.style.getPropertyValue('--morph-w') !== width) screen.style.setProperty('--morph-w', width);
     shown = '';
+    stale = true;
     draw();
   };
   fit();
@@ -176,11 +181,15 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
   const timer = setInterval(draw, Math.max(8, every));
   addEventListener('resize', fit);
   const unwatch = onRatioChange(fit);
-  document.addEventListener('visibilitychange', draw);
+  const redraw = () => {
+    stale = true;
+    draw();
+  };
+  document.addEventListener('visibilitychange', redraw);
   const watching = [];
   if (typeof MutationObserver === 'function') {
     // pressed, the row turns to its other colour at once
-    watching.push(new MutationObserver(draw));
+    watching.push(new MutationObserver(redraw));
     watching[0].observe(host.closest('button') || host, { attributes: true, attributeFilter: ['class'] });
     // the text size setting changes the stat row's type (brightness.js sets it on the screen)
     const screen = document.getElementById('screen');
@@ -193,7 +202,7 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     stopped = true;
     clearInterval(timer);
     removeEventListener('resize', fit);
-    document.removeEventListener('visibilitychange', draw);
+    document.removeEventListener('visibilitychange', redraw);
     if (typeof unwatch === 'function') unwatch();
     for (const w of watching) w.disconnect();
     canvas.remove();
@@ -203,7 +212,7 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
     sea,
     stop,
     fit,
-    draw,
+    draw: redraw,
     get pixel() {
       return k;
     },

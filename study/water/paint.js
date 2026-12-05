@@ -2,7 +2,7 @@
 // into pixels, five ways. No screen here, so a still can be made of it without one. The colours are
 // only so that it reads as water ("color doesn't matter we can stylize it after").
 
-import { highest } from '../../esoteric/water.js?v=6';
+import { highest } from '../../esoteric/water.js?v=7';
 
 // air, the water from its top down, quick water, the line (as ABGR, the order a canvas keeps)
 export const INK = {

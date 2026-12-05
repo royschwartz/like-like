@@ -406,8 +406,15 @@ export const CONFIG = {
   //   how many more they thin out to none; `side`, over how many from either side of the
   //   picture they thicken from none to all; `bend`, how (1: evenly; more: most of them early).
   // - `jolt`: a fright knocks the tank at once, this hard for a mood that rose by 1.
-  // speed, smooth, edge, deep, thin and bend are his, set on the water study; the rest Claude's.
-  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, pixel: 0, every: 70, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, rise: 2, deep: 2.25, thin: 9, side: 8, bend: 2.3, jolt: 1.2 },
+  // every, speed, smooth, edge, rise, deep, thin, side and bend are his, set on the water study
+  // ("I actually like this, it's very soft": every 20, rise 3, deep 0.25, thin 5, side 31, where
+  // 70, 2, 2.25, 9 and 8 were; a side of 31 is more than half the picture, so the water is
+  // thinned all the way across, least in its middle); the rest Claude's. His zoom of 3 there was
+  // the size `tall` already gives on the screen he set it on, so `pixel` stays 0 and the
+  // picture is as big on every screen. A picture is made only when the water has taken a step
+  // ("we don't need to calculate it at that much if it is at 80ms right"), which at his numbers
+  // is every 80 thousandths of a second.
+  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, pixel: 0, every: 20, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, rise: 3, deep: 0.25, thin: 5, side: 31, bend: 2.3, jolt: 1.2 },
 
   // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
   // should get stronger and fiercer if your mood shifts, if something scary happens", "going

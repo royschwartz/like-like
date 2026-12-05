@@ -38,9 +38,14 @@ test('his numbers from the water study are the game’s', () => {
   assert.deepEqual(STIR.rockTime.slice(0, 2), [0.47, 0.59]);
   assert.equal(CONFIG.water.smooth, 0.7);
   assert.equal(CONFIG.water.edge, 0.7);
-  assert.equal(CONFIG.water.deep, 2.25);
-  assert.equal(CONFIG.water.thin, 9);
+  // "I actually like this, it's very soft"
+  assert.equal(CONFIG.water.rise, 3);
+  assert.equal(CONFIG.water.deep, 0.25);
+  assert.equal(CONFIG.water.thin, 5);
+  assert.equal(CONFIG.water.side, 31);
   assert.equal(CONFIG.water.bend, 2.3);
+  assert.equal(CONFIG.water.every, 20);
+  assert.equal(WATER.step, 0.016);
   assert.equal(speed, 0.2);
 });
 
@@ -68,7 +73,7 @@ test('the picture is one bit, the size asked for, and never nothing or everythin
       assert.equal(grid.length, across * down);
       assert.ok(grid.every((v) => v === 0 || v === 1));
       const part = inked(grid) / grid.length;
-      assert.ok(part > 0.05 && part < 0.6, `mood ${mood}: ${part} of it is ink`);
+      assert.ok(part > 0.004 && part < 0.6, `mood ${mood}: ${part} of it is ink`);
     }
   }
 });
@@ -76,8 +81,11 @@ test('the picture is one bit, the size asked for, and never nothing or everythin
 // "the pixels at the sides should taper like they do at the bottom and also the pixels at the
 // top, taper everywhere"
 test('only the highest particles show, and they taper everywhere: toward the top, the foot and either side', () => {
-  const { rise, side } = CONFIG.water;
-  assert.ok(rise > 0 && side > 0);
+  assert.ok(CONFIG.water.rise > 0 && CONFIG.water.side > 0 && CONFIG.water.thin > 0, 'the game’s water tapers every way');
+  // (how it tapers is looked at on numbers of its own, with a solid middle to compare with: the
+  // game's own are his, and so soft that nowhere is every particle shown)
+  const BOLD = { ...CONFIG.water, rise: 2, deep: 2.25, thin: 9, side: 8, bend: 2.3 };
+  const { side } = BOLD;
   // many pictures of calm water, laid over each other: how often each pixel is ink
   const often = new Float64Array(across * down);
   const sea = newSea(9);
@@ -85,7 +93,7 @@ test('only the highest particles show, and they taper everywhere: toward the top
   const shots = 30;
   for (let k = 0; k < shots; k++) {
     advance(sea, 3, 0.05);
-    const grid = seaGrid(sea);
+    const grid = seaGrid(sea, BOLD);
     for (let c = 0; c < grid.length; c++) often[c] += grid[c] / shots;
   }
   const row = (j, from = Math.ceil(side), to = across - Math.ceil(side)) => {
@@ -109,7 +117,7 @@ test('only the highest particles show, and they taper everywhere: toward the top
   for (const i of [0, across - 1]) assert.ok(at(i) < mid * 0.25, `nearly none at the very edge (${at(i)} at ${i})`);
   for (const i of [2, across - 3]) assert.ok(at(i) < mid * 0.75, `and thin near it (${at(i)} at ${i})`);
   // with no tapering asked for, the top and the sides are whole again
-  const plain = { ...CONFIG.water, rise: 0, side: 0 };
+  const plain = { ...BOLD, rise: 0, side: 0 };
   const grid = seaGrid(sea, plain);
   let edge = 0;
   for (let j = 0; j < down; j++) edge += grid[j * across] + grid[j * across + across - 1];
@@ -131,7 +139,7 @@ test('a wider picture is a longer tank of the same water, a cell the same size',
   const grid = seaGrid(sea, long);
   assert.equal(grid.length, 200 * down);
   const part = inked(grid) / grid.length;
-  assert.ok(part > 0.05 && part < 0.6, `${part} of it is ink`);
+  assert.ok(part > 0.004 && part < 0.6, `${part} of it is ink`);
 });
 
 test('the same seed makes the same water and the same picture', () => {
@@ -153,7 +161,7 @@ test('very calm, the water still moves', () => {
     changed += differ(before, now);
     before = now;
   }
-  assert.ok(changed / 10 > 15, `${changed / 10} pixels change in a second`);
+  assert.ok(changed / 10 > 4, `${changed / 10} pixels change in a second`);
 });
 
 test('placid, the water is nearly level; violent, it rises and falls over much of the picture', () => {
@@ -182,11 +190,11 @@ test('placid, the water is nearly level; violent, it rises and falls over much o
 
 test('the water’s time is a part of ours, in whole steps, and never more than asked at once', () => {
   const sea = newSea(2);
-  const each = Math.round(speed / WATER.step);
+  const each = Math.floor(speed / WATER.step + 1e-9);
   assert.equal(advance(sea, 1, 0), each, 'a second of ours');
   let steps = 0;
   for (let k = 0; k < 100; k++) steps += advance(sea, 0.07, 0);
-  assert.ok(Math.abs(steps - 7 * each) <= 1, 'a picture at a time, it comes to the same');
+  assert.ok(Math.abs(steps - (7 * speed) / WATER.step) <= 1, 'a picture at a time, it comes to the same');
   assert.equal(advance(sea, 10, 0, { most: 6 }), 6, 'a slow phone: the water goes slower');
   assert.equal(advance(sea, 0, 0, { most: 6 }), 0, 'and does not make it up after');
 });

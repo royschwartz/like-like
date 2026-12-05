@@ -45,7 +45,7 @@ export const WATER = {
   wide: 1, // metres across; with gravity it sets how fast the water sloshes
   gravity: 9.8,
   splash: 0.6, // 1: lively, thin, splashes (all FLIP); 0: thick, slow to move (all PIC) (his: 0.93 before)
-  step: 1 / 120, // seconds a step
+  step: 0.016, // seconds a step (his: 1 / 120 before)
   pressure: 16, // times over the grid, making it incompressible
   over: 1.85, // each time a little too far, so it gets there sooner
   apart: 1, // times particles are pushed apart, a step

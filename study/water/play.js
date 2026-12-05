@@ -11,8 +11,8 @@
 
 import { CONFIG } from '../../src/config.js';
 import { TEXT } from '../../src/text.js';
-import { WATER, STIR } from '../../esoteric/water.js?v=6';
-import { paint } from './paint.js?v=6';
+import { WATER, STIR } from '../../esoteric/water.js?v=7';
+import { paint } from './paint.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
