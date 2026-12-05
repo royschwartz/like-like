@@ -28,13 +28,23 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Like Menu Serif";
+  src: url("font/menu-serif.woff2?v=1") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --mono: "Crooked Hand", Monaco, monospace;
   /* The menu's face, its box and its page (December 5: "a different font (the one used for
-     alignment - a dark room)", "the menu will be all in this font"). Copied on purpose from
-     Alignment (~/alignment/game-opus/web/style.css, its body's font), which took it from A
-     Dark Room. It is the device's own: on Android, which has no Times New Roman, its serif. */
-  --face-menu: "Times New Roman", Times, serif;
+     alignment - a dark room)", "the menu will be all in this font", "use in a dark room
+     font"): A Dark Room's Times New Roman, as Alignment has it (~/alignment/game-opus/web/
+     style.css, copied on purpose). Where the device has none (Android) Liberation Serif,
+     which is made to stand in for it, cut down to the menu's letters (font/menu-serif.woff2,
+     its licence beside it). */
+  --face-menu: "Times New Roman", Times, "Like Menu Serif", serif;
   --around: #0c0c0b;
 }
 /* Full screen, from the menu: the whole screen black round the game ("a full screen mode

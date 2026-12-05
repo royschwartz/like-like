@@ -1193,28 +1193,43 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (f < 1) row.style.setProperty('--row-fit', Math.max(ROW_FIT_LEAST, Math.floor(f * 1000) / 1000).toFixed(3));
   }
 
-  // The menu's box: a plain outline, about a capital of the words' type tall (BOX_TALL of its
-  // pixels, nine of which are the type's size) and as wide as the word in it and BOX_ROOM of
-  // its pixels each side, never narrower than BOX_LEAST; its line one of its pixels, a whole
-  // number of the screen's. The line under the stats is as thick (controls.css).
+  // The menu's box: a plain outline one pixel thick, as A Dark Room's buttons are, as tall
+  // inside as the ink of the word in it ("make the menu the lettering go up to the top and
+  // bottom of the menu button") and as wide as the word and BOX_ROOM of the type's size each
+  // side, at whole screen pixels. Its word's ink is in the middle of the button (centreInk), as
+  // the box is. The line under the stats is as thick as the old box's was: a ninth of the
+  // words' type, in whole screen pixels (controls.css).
   function drawBox() {
     if (!btnOptions) return;
     const word = btnOptions.firstElementChild;
-    const em = parseFloat(win.getComputedStyle(menuButtons.act ?? btnOptions).fontSize) || 16;
+    const cs = win.getComputedStyle(btnOptions);
+    const em = parseFloat(cs.fontSize) || 16;
     const r = ratio();
     const k = Math.max(1, Math.round((em * r) / 9));
     const range = word ? btnOptions.ownerDocument.createRange() : null;
     range?.selectNodeContents(word);
     const w = range ? range.getBoundingClientRect().width : 0;
-    const wide = Math.max(BOX_LEAST, Math.ceil((w * r) / k) + 2 * BOX_ROOM);
-    const key = `${k}|${r}|${wide}`;
+    const ink = inkHeight(cs, word?.textContent ?? '');
+    // a 1px line is as many screen pixels as the screen draws for it: whole ones, at least one
+    const line = Math.max(1, Math.floor(r + 0.01));
+    const wide = Math.round((w + 2 * BOX_ROOM * em) * r) + 2 * line;
+    const tall = Math.round(ink * em * r) + 2 * line;
+    const key = `${k}|${r}|${wide}|${tall}`;
     if (key === boxKey) return;
     boxKey = key;
-    setStyle(btnOptions, '--box-w', `${(wide * k) / r}px`);
-    setStyle(btnOptions, '--box-h', `${(BOX_TALL * k) / r}px`);
+    setStyle(btnOptions, '--box-w', `${wide / r}px`);
+    setStyle(btnOptions, '--box-h', `${tall / r}px`);
     // a hair over k screen pixels, so it is never rounded down to fewer
-    setStyle(controls, '--box-line', `${(k + 0.05) / r}px`);
+    setStyle(controls, '--divider-line', `${(k + 0.05) / r}px`);
   }
+  // when a face comes in late (the menu's, on a phone without Times New Roman), measure again
+  win.document?.fonts?.addEventListener?.('loadingdone', () => {
+    if (!btnOptions) return;
+    delete btnOptions.dataset.ink;
+    boxKey = '';
+    centreInk(btnOptions);
+    drawBox();
+  });
 
   function drawOptions(menu) {
     if (menu && menu.id != null) setAttr(controls, 'data-menu', menu.id);
@@ -1389,11 +1404,9 @@ function linkGained(el, link) {
 
 // The least the actions row's words are set, as a share of their size, to fit two actions.
 const ROW_FIT_LEAST = 0.8;
-// The menu's box (drawBox), in its own pixels, nine of which are the words' type's size: as
-// tall as the rectangle was, as wide as it was at least, and the room each side of its word.
-const BOX_TALL = 9;
-const BOX_LEAST = 21;
-const BOX_ROOM = 4;
+// The room each side of the menu's word in its box, in the type's size (drawBox; A Dark Room's
+// buttons have about 0.6 of theirs).
+const BOX_ROOM = 0.5;
 // How far above the middle of wait the star's middle is, in the type's size (December 3: "a
 // little bit higher", then "move the star a little bit down").
 const STAR_LIFT = 0.05;
@@ -1431,6 +1444,17 @@ function centreInk(el, level = null, lift = 0) {
   const xs = ls ? below(ls, level.textContent || 'x') - lift : null;
   const target = xs == null ? 0 : (xs * parseFloat(ls.fontSize)) / parseFloat(cs.fontSize);
   el.style.setProperty('--ink-y', `${(target - mark).toFixed(3)}em`);
+}
+
+// How tall the ink of `text` is in `style`'s face, in em, as the device draws it (the menu's
+// box is as tall inside); about an x-height for a word with no tall or deep letters.
+function inkHeight(style, text) {
+  inkCanvas = inkCanvas || (typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null);
+  if (!inkCanvas || !text) return 0.5;
+  inkCanvas.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
+  const m = inkCanvas.measureText(text);
+  const h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 100;
+  return Number.isFinite(h) && h > 0 ? h : 0.5;
 }
 
 // A button drawn as a picture (the menu's square): its word is its name, not its text.

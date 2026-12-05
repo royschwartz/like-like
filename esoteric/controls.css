@@ -357,29 +357,29 @@
 
    Under the stats, a short line in the middle, which sets the abilities apart ("Create a small
    divider underneath the attributes centered separating out the abilities"), halfway between
-   the stats and sense's line; and the two rows of abilities together, the bottom one moved up
-   under the other ("maybe bottom row should be moved close to middle row, moved up"). Sense's
-   line stays where it was: the room there was over it is now half over the line and half
-   under, and the room there was between the two rows is under the bottom one. The line is as
-   long as four letters and as thick as the box's (render.js says how thick, in whole screen
-   pixels); both are Claude's, provisional. */
+   the stats and sense's line. The bottom row is where it was put on December 5 ("maybe bottom
+   row should be moved close to middle row, moved up", then "you can keep it exactly there"),
+   and sense's line and the line over it are moved up ("just push up the second row and
+   divider"), so the room between the two rows is half what it was before either move. The
+   room left is shared in eighths: one over the line, one under it, two between the rows,
+   four under the bottom row (each a flexible part, the rows at its foot, so the screen's
+   height sets it). The line is as long as four letters and a few screen pixels thick
+   (render.js says how many); both are Claude's, provisional. */
+#bar ~ #controls { gap: 0; }
 #bar ~ #controls::before {
   content: "";
-  flex: none;
+  flex: 1 1 0;
   align-self: center;
   width: calc(var(--text-size) * 4);
-  margin: auto 0;
-  border-top: var(--box-line, 1px) solid var(--paper);
-  /* in the middle of the two words' middles: the gap after it is the flex gap's more */
-  position: relative;
-  top: calc(var(--control-gap) / 2);
+  border-bottom: var(--divider-line, 2px) solid var(--paper);
 }
 #bar ~ #controls::after {
   content: "";
-  flex: none;
-  margin: auto 0;
+  flex: 4 1 0;
 }
-#bar ~ #controls > :is(#buttons, #choices) { margin-top: 0; }
+#bar ~ #controls > #buttons { flex: 1 1 auto; }
+#bar ~ #controls > #choices { flex: 2 1 auto; }
+#bar ~ #controls > :is(#buttons, #choices) { margin: 0; align-content: end; }
 #bar ~ #controls > :is(#buttons, #choices) {
   display: grid;
   grid-template-columns: var(--columns);
@@ -436,18 +436,18 @@
 #bar ~ #controls > #buttons > #btn-act { font-size: var(--text-size); }
 #bar ~ #controls > #buttons > #btn-act:not(.down) { color: var(--paper); }
 /* The menu's box: a plain outline of a rectangle (December 4: "a very simple outline of a
-   rectangle, no irregularities, we want to keep things very clean and simple", "should be
-   much wider rectangle, a bit taller too"), with menu in it, in Alignment's face (December 5:
-   "make the menu box, say menu with a different font (the one used for alignment - a dark
-   room)"; --face-menu, edition.css). The box is about a capital of the words' type tall and as
-   wide as the word and a little more, never less than it was, its line one of its pixels, all
-   at whole screen pixels (render.js says how big); the word in the middle of it by its ink
-   (render.js sets --ink-y), a little smaller than the words' type, since it is in a box
-   (Claude's). */
+   rectangle, no irregularities, we want to keep things very clean and simple"), with menu in
+   it, in A Dark Room's face (December 5: "make the menu box, say menu with a different font
+   (the one used for alignment - a dark room)", "use in a dark room font"; --face-menu,
+   edition.css). Its line is one pixel, as A Dark Room's buttons are ("make the menu button just
+   a 1 bit, like in a dark room"), and the letters reach its top and bottom ("make the menu the
+   lettering go up to the top and bottom of the menu button"): the box is as tall inside as
+   the word's ink, the word's ink in the middle of it (render.js measures it and sets --ink-y),
+   and as wide as the word and half the type's size each side. The word is the words' size. */
 #bar ~ #controls > #choices > #btn-options {
   position: relative;
   font-family: var(--face-menu);
-  font-size: calc(var(--text-size) * .85);
+  font-size: var(--text-size);
   line-height: 1;
 }
 #bar ~ #controls > #choices > #btn-options > .word {
@@ -462,7 +462,7 @@
   width: var(--box-w, 2.6em);
   height: var(--box-h, 1.2em);
   margin: calc(var(--box-h, 1.2em) / -2) 0 0 calc(var(--box-w, 2.6em) / -2);
-  border: var(--box-line, 1px) solid currentColor;
+  border: 1px solid currentColor;
   pointer-events: none;
 }
 
