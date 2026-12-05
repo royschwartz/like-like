@@ -30,7 +30,7 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | Observe something: hold it until its box closes in. This takes a turn | hold it | hold the button down on it |
 | See the way somewhere, and let go to go there. Let go on a wall, on yourself or off the map to go nowhere | drag | drag |
 | Stop going | tap anywhere | any key |
-| Under the room, three rows: the stat row in four columns, the two below in three, the last column for the waves, the dots and the rectangle. Second row: sense and wait. Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), only while it would do something new, each in its colour and its full size, a long one over two columns | tap | |
+| Under the room, the stat row (love, hp, the waves), a small line, then two rows of abilities together in three columns, the last for "more" and the box that says menu (the menu is in Times New Roman). Second row: sense (when its page would be new) and wait. Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), only while it would do something new, each in its colour and its full size, a long one over two columns | tap | |
 | The three dots: every action you can take here | tap | `*` |
 | The stat row, all of it: your attributes, and under them your memories, each with `> more` when there is more to see | tap | |
 | The water at the end of the stat row: your mood. Nearly level when calm, like a placid lake; tall and heaving when something has frightened you | | |
