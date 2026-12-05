@@ -254,9 +254,12 @@ function waited(action) {
 // (render.js). False on any other screen.
 // A page whose only choice is back or continue shows none, and a press anywhere takes it
 // (December 3), but for a press on an underlined word in its text, which opens that word's page.
+// A page open over a corpse's menu (its things to take) is the page on the screen: the menu
+// under it doesn't hold the press back (December 5: "I got stuck on corpse page", the list
+// emptied and nothing to press). Only the settings' menu, which opens over a page, does.
 function turn(repeated, target = null) {
   const { event, menu } = view(game);
-  if (!event || menu) return false;
+  if (!event || menu?.id === 'sys') return false;
   if (event.out) {
     if (target?.closest?.('[data-memory], [data-item]')) return false;
     if (!repeated && !renderer.busy()) run({ type: 'choose', index: 0 });

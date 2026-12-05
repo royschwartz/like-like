@@ -419,7 +419,28 @@
   mask: var(--dots) center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
-/* a menu over the rows (a corpse's) takes their place, as before */
+/* A menu over the rows (a corpse's) takes their place, on their grid: eat and take items where
+   the things to do start, and back's arrow in the middle of the last place, under where the
+   star was, all of that place its to press. (For a day, December 5, the two rows stayed up
+   under the menu and back was a sliver in the corner: "I got stuck on corpse page".) */
+#bar ~ #controls[data-menu] > :is(#buttons, #choices) { display: none; }
+#bar ~ #controls[data-menu="corpse"] > #options {
+  grid-template-columns: var(--columns);
+  gap: 0;
+}
+#bar ~ #controls[data-menu="corpse"] > #options > .opt {
+  width: max-content;
+  justify-self: start;
+  margin-left: calc(var(--u) * -1);
+  padding-inline: var(--u);
+}
+#bar ~ #controls[data-menu="corpse"] > #options > .opt[data-kind="back"] {
+  grid-column: -2 / -1;
+  justify-self: stretch;
+  width: auto;
+  margin-left: 0;
+  justify-content: center;
+}
 
 /* Each ability in a colour of its own, wherever it is named as a choice: on these lines and
    in the star's list (December 4: "different abilities should have different colors. use
