@@ -70,8 +70,8 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | `study/text/` | a study of where a page's text and choices go on the screen. [Play it](https://royschwartz.github.io/like-like/study/text/) |
 | `study/song/` | a study of the first screen's song: how it is spaced, and how it comes and goes. [Play it](https://royschwartz.github.io/like-like/study/song/) |
 | `study/intro/` | a study of radically different ways for the first screen to bring its song. [Play it](https://royschwartz.github.io/like-like/study/intro/) |
-| `study/waves/` | a study of the waves in the stat row, with the mood on a slider. [Play it](https://royschwartz.github.io/like-like/study/waves/) |
-| `study/water/` | a study of water worked out by physics: a real fluid in a tank, seen from the side, from placid to violent. Not in the game yet. [Play it](https://royschwartz.github.io/like-like/study/water/) |
+| `study/waves/` | a study of the waves that were in the stat row before the water, drawn by rule, with the mood on a slider. [Play it](https://royschwartz.github.io/like-like/study/waves/) |
+| `study/water/` | a study of the water in the stat row: a real fluid in a tank, worked out by physics, seen from the side, from placid to violent, with a slider for every number. It opens on the game's own numbers and picture. [Play it](https://royschwartz.github.io/like-like/study/water/) |
 | `study/reader/` | a reader of passages on imagery of problems and their overcoming: public-domain texts in full, and places in books that are in copyright. [Read it](https://royschwartz.github.io/like-like/study/reader/) |
 | `test/` | tests for the simulation |
 

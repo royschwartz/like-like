@@ -383,6 +383,24 @@ export const CONFIG = {
   // numbers, all of them.
   waves: { across: 52, down: 26, tall: 1.96, frames: 1, rises: 0.5, settles: 5 },
 
+  // The water at the end of the stat row, in place of those waves, which are kept and not shown
+  // (December 4: "I LIKE THESE SETTINGS PUT THEM INTO THE GAME , 1 pixel for cell so you may
+  // have to change the dimensions crop stuff out you know"; esoteric/sea.js shows it, and
+  // esoteric/water.js is the water). A real fluid in a tank, each of its cells one pixel of the
+  // picture, each particle a pixel, only the highest showing. `across` by `down`: the picture's
+  // pixels. It is a part of the tank, which is bigger (64 cells by 32: WATER there): `left` and
+  // `top` are the cells cropped off those sides (as many off the right as the left), so the
+  // tank's walls are out of sight; the picture runs two rows past the tank's floor, where
+  // there is nothing, so that still water's line is about the middle of it. `tall`, `frames`,
+  // `rises`, `settles`: as the waves'. `speed`: the water's time against ours. `smooth`, `edge`:
+  // how far a particle is felt, in cells, and how much water must be about a pixel for it to be
+  // water. `deep`, `thin`, `bend`: how deep every particle shows, in cells; over how many more
+  // they thin out to none; and how (1: evenly; more: most of them early). `jolt`: a fright
+  // knocks the tank at once, this hard for a mood that rose by 1. `most`: no more steps of the
+  // water than this for one picture (on a slow phone the water goes slower, never the game).
+  // speed, smooth, edge, deep, thin and bend are his, set on the water study; the rest Claude's.
+  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, frames: 1, rises: 0.5, settles: 5, speed: 0.2, smooth: 0.7, edge: 0.7, deep: 2.25, thin: 9, bend: 2.3, jolt: 1.2, most: 6 },
+
   // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
   // should get stronger and fiercer if your mood shifts, if something scary happens", "going
   // through very calm (but still moving)"; "the mood" in game.js). Claude's rules and numbers,

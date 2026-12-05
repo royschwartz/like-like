@@ -1,7 +1,9 @@
 // Water in a tank, seen from the side, moved by physics (December 4: "let's try a more
 // programatic style", "Can you build a 2d real simulation of waves using physics", "then we
 // bring it into the game, stylezed if necessary", "let's focus on getting a 2 nice 2d animation
-// going. color doesn't matter we can stylize it after").
+// going. color doesn't matter we can stylize it after"). It is in the game since later that
+// day, at the end of the stat row (sea.js shows it there): "I LIKE THESE SETTINGS PUT THEM INTO
+// THE GAME". The numbers below that he set on the water study are marked his.
 //
 // This is a real fluid, in two dimensions (across and up), not a line drawn by rule. The water
 // is some thousands of particles that carry its mass and its speed. Each step:
@@ -26,7 +28,7 @@
 // in a boil. How much of each for a mood, from 0 (placid) to 1 (violent), is `STIR`.
 //
 // No screen here, and none of the game's dice: it has its own, from a seed. Lengths are metres,
-// times seconds. The numbers are Claude's, provisional.
+// times seconds. The numbers are Claude's, provisional, but for his.
 
 const AIR = 0;
 const WATER_CELL = 1;
@@ -37,12 +39,12 @@ const mix = (a, b, v) => a + (b - a) * v;
 
 // The tank and its water.
 export const WATER = {
-  across: 80, // cells across the inside of the tank
-  down: 40, // and up
-  fill: 0.38, // how much of the tank's height is water, at rest
+  across: 64, // cells across the inside of the tank (his: 80 before)
+  down: 32, // and up
+  fill: 0.36, // how much of the tank's height is water, at rest (his: 0.38 before)
   wide: 1, // metres across; with gravity it sets how fast the water sloshes
   gravity: 9.8,
-  splash: 0.93, // 1: lively, thin, splashes (all FLIP); 0: thick, slow to move (all PIC)
+  splash: 0.6, // 1: lively, thin, splashes (all FLIP); 0: thick, slow to move (all PIC) (his: 0.93 before)
   step: 1 / 120, // seconds a step
   pressure: 16, // times over the grid, making it incompressible
   over: 1.85, // each time a little too far, so it gets there sooner
@@ -55,7 +57,7 @@ export const WATER = {
 // at mood 1, and how it goes between (1: evenly; more: late, most of the change near violent).
 export const STIR = {
   rock: [0.0055, 0.04, 2], // the tank rocked from side to side: the pull sideways, as a part of gravity
-  rockTime: [1, 1, 1], // in what time: 1 is the water's own, so it builds; off 1 it fights itself
+  rockTime: [0.47, 0.59, 1], // in what time: 1 is the water's own, so it builds; off 1 it fights itself (his: 1, 1 before)
   wander: [0.12, 0.3, 1], // how far the rocking strays from that time, slowly, either way
   second: [0.3, 0.9, 1], // a quicker rocking with it, in the time of the water's three humps
   wind: [0.017, 0.22, 1.6], // wind on the water, in gusts that raise waves: its push, as a part of gravity
@@ -561,6 +563,58 @@ function within(n, reach, inset) {
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) out[i] = Math.max(0.3, part((i + 0.5 - inset) / reach) * part((n - inset - (i + 0.5)) / reach));
   return out;
+}
+
+// The one bit picture of the water: each particle a pixel, and only the highest of them ("try
+// to do it with 1 bit particles", "only the highest particles should be visible", "gradually
+// less dense as we go towards the bottom"). `pic` is the water's smooth picture (`picture`),
+// which says where the water is: a particle shows if no more than `deep` cells of water are
+// over it; below that they thin out to none over `thin` cells (0: they stop at once), by `bend`
+// (1: evenly; more: most of them gone early, a few lasting far down). A particle in the air, a
+// drop, shows. Which particles are left is fixed, one by one, so nothing flickers: each has a
+// number of its own, and shows while the chance is above it. `edge`: how much water must be
+// about a pixel for it to be water. Returns a byte for each of the picture's pixels, 1 where a
+// particle shows (kept on `pic`, and used again).
+export function highest(water, pic, { edge = 0.45, px = 1, deep = 1, thin = 0, bend = 1 } = {}) {
+  const { across, down, ink } = pic;
+  const size = across * down;
+  const mask = pic.mask && pic.mask.length === size ? pic.mask : (pic.mask = new Uint8Array(size));
+  mask.fill(0);
+  const { pos, n, h } = water;
+  const scale = px / h;
+  const most = Math.max(1, Math.round(deep * px));
+  const gone = thin * px;
+  // how many pixels of water are over each pixel (none: air), going by the smooth picture
+  const under = pic.under && pic.under.length === size ? pic.under : (pic.under = new Uint16Array(size));
+  for (let a = 0; a < across; a++) {
+    let count = 0;
+    for (let b = 0; b < down; b++) {
+      const c = b * across + a;
+      if (ink[c] <= edge) count = 0;
+      else count++;
+      under[c] = count;
+    }
+  }
+  // each particle's own number, from 0 to 1, always the same
+  let own = pic.own && pic.own.length === n ? pic.own : null;
+  if (!own) {
+    own = pic.own = new Float32Array(n);
+    for (let p = 0; p < n; p++) {
+      let k = Math.imul(p + 1, 0x9e3779b1) >>> 0;
+      k = Math.imul(k ^ (k >>> 16), 0x7feb352d);
+      k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
+      own[p] = ((k ^ (k >>> 16)) >>> 0) / 4294967296;
+    }
+  }
+  for (let p = 0; p < n; p++) {
+    const a = Math.floor((pos[2 * p] - h) * scale);
+    const b = Math.floor(down - (pos[2 * p + 1] - h) * scale);
+    if (a < 0 || a >= across || b < 0 || b >= down) continue;
+    const c = b * across + a;
+    const over = under[c] - most; // pixels below where they all show
+    if (over <= 0 || (over < gone && own[p] < (1 - over / gone) ** bend)) mask[c] = 1;
+  }
+  return mask;
 }
 
 // --- what moves the tank ---

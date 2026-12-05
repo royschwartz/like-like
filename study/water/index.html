@@ -13,7 +13,9 @@
      after"). Water in a tank, seen from the side: a real fluid (sim.js), not a line drawn by
      rule. The tank and the slider from placid to violent stay at the top; under them, making
      the page longer, a slider for every number that is a guess, and a readout of what differs.
-     Nothing here is in the game yet. -->
+     The water is in the game since later that day, at the end of the stat row ("I LIKE THESE
+     SETTINGS PUT THEM INTO THE GAME, 1 pixel for cell"): the page opens on the game's numbers
+     and its picture, and what the game crops off of the tank is grey. -->
 <style>
 @font-face {
   font-family: "Crooked Hand";
@@ -80,7 +82,7 @@ button:active, button.on { background: #fff; color: #000; }
     <button type="button" data-view="particles">particles</button>
     <button type="button" data-view="dots">one bit particles</button>
   </div>
-  <p>real water, worked out by physics: nothing says what a wave is. drag across it to push it.</p>
+  <p>real water, worked out by physics: nothing says what a wave is. drag across it to push it. this is the water in the game; the grey is what the game crops off.</p>
   <p id="now"></p>
 
   <h2>the picture</h2>
@@ -96,9 +98,9 @@ button:active, button.on { background: #fff; color: #000; }
   <h2>the workings</h2>
   <div id="set-works"></div>
 
-  <div class="buttons"><button type="button" id="reset">as it was</button></div>
+  <div class="buttons"><button type="button" id="reset">as in the game</button></div>
   <div id="readout"></div>
 </main>
-<script type="module" src="./play.js?v=3"></script>
+<script type="module" src="./play.js?v=4"></script>
 </body>
 </html>

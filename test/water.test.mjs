@@ -1,10 +1,10 @@
-// The water study's water (study/water/sim.js): a real fluid in a tank, seen from the side
-// (December 4: "Can you build a 2d real simulation of waves using physics"). It is not in the
-// game yet; these hold what any use of it will lean on.
+// The water (esoteric/water.js): a real fluid in a tank, seen from the side
+// (December 4: "Can you build a 2d real simulation of waves using physics"). It is in the
+// game since later that day (sea.js); these hold what that leans on.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Water, STIR, stirFor, newStir, stir, knock } from '../study/water/sim.js';
+import { Water, STIR, stirFor, newStir, stir, knock } from '../esoteric/water.js';
 
 // a small tank, so the tests are quick
 const SMALL = { across: 40, down: 20 };

@@ -355,13 +355,15 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
 
 if (typeof document !== 'undefined') {
   const host = document.getElementById('waves');
-  // (a study that draws the waves another way asks for the page with ?waves=off, and puts its
-  // own picture in the host)
-  const off = typeof location !== 'undefined' && /[?&]waves=off(&|$)/.test(location.search);
-  if (host && !host.dataset.study && !off) {
+  // Since later on December 4 the game shows real water there (sea.js: "I LIKE THESE SETTINGS
+  // PUT THEM INTO THE GAME"), and these waves are kept and not shown. The waves study, which
+  // shows the game's page in a frame, asks for it with ?waves=rule: sea.js then loads this
+  // file, and the waves are drawn here as they were.
+  const rule = typeof location !== 'undefined' && /[?&]waves=rule(&|$)/.test(location.search);
+  if (host && !host.dataset.study && rule) {
     let view = show(host);
-    // For the waves study, which shows this page in a frame and sets its waves from outside:
-    // the water's numbers, the picture's, and a way to draw it again from the start.
+    // For the waves study, which sets these waves from outside: the water's numbers, the
+    // picture's, and a way to draw it again from the start.
     window.__waves = {
       SEA,
       picture: CONFIG.waves,

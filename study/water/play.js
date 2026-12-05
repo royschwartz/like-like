@@ -1,28 +1,35 @@
 // The water study (December 4: "Can you build a 2d real simulation of waves using physics",
 // "let's focus on getting a 2 nice 2d animation going. color doesn't matter we can stylize it
-// after"). This page runs the water of sim.js and draws it: the tank at the top with the slider
-// from placid to violent, and under them a slider for every number that is a guess. The colours
-// are only so that it reads as water; how it is drawn in the game comes after. What is set here
-// is only on this page; the readout at the bottom says it, to send back.
+// after"). This page runs the game's water (esoteric/water.js) and draws it: the tank at the
+// top with the slider from placid to violent, and under them a slider for every number that is
+// a guess. The water is in the game since later that day ("I LIKE THESE SETTINGS PUT THEM INTO
+// THE GAME, 1 pixel for cell"), so the page opens on the game's own numbers and its own picture,
+// one bit particles at one pixel to a cell; what the game crops off of the tank is grey. What
+// is set here is only on this page; the readout at the bottom says what differs from the game,
+// to send back.
 
-import { WATER, STIR, Water, newStir, stir, knock } from './sim.js?v=3';
-import { paint } from './paint.js?v=3';
+import { CONFIG } from '../../src/config.js';
+import { WATER, STIR, Water, newStir, stir, knock } from '../../esoteric/water.js?v=4';
+import { paint } from './paint.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 
-// How the water is drawn here.
+// How the water is drawn here: as the game draws it (CONFIG.water), where the game has a say.
+const GAME = CONFIG.water;
 const PICTURE = {
-  px: 2, // the picture's pixels to one cell of the water
-  smooth: 2.2, // how far a particle is felt, in cells: more is a smoother edge and no drops
-  edge: 0.45, // how much water must be about a pixel for it to be water
-  line: 1, // the line along the top of the water, in pixels
-  dots: 3, // for the views of particles: the picture's pixels to one cell (a particle is one pixel)
-  deep: 1, // one bit particles: how far down from the top of the water they all show, in cells
-  thin: 8, // and below that, over how many cells they thin out to none (0: they stop at once)
-  bend: 1.5, // how they thin: 1 evenly; more, most gone early and a few lasting far down
+  px: 3, // the picture's pixels to one cell of the water
+  smooth: GAME.smooth, // how far a particle is felt, in cells: more is a smoother edge and no drops
+  edge: GAME.edge, // how much water must be about a pixel for it to be water
+  line: 3, // the line along the top of the water, in pixels
+  dots: 1, // for the views of particles: the picture's pixels to one cell (a particle is one pixel)
+  deep: GAME.deep, // one bit particles: how far down from the top of the water they all show, in cells
+  thin: GAME.thin, // and below that, over how many cells they thin out to none (0: they stop at once)
+  bend: GAME.bend, // how they thin: 1 evenly; more, most gone early and a few lasting far down
 };
-const SPEED = { speed: 1 }; // the water's time against ours
+const SPEED = { speed: GAME.speed }; // the water's time against ours
+// the part of the tank the game shows, in cells
+const crop = () => (WATER.across === GAME.left * 2 + GAME.across ? { left: GAME.left, top: GAME.top, across: GAME.across, down: GAME.down } : null); // (while the tank is the game's size)
 
 // Each number: what the page calls it, and how far its slider goes, [least, most, step].
 const RANGE = {
@@ -132,7 +139,7 @@ function draw() {
   // (all the particles, coloured, need no smooth picture of the water; the others do)
   if (view === 'particles') pic = pic && pic.across === across && pic.down === down ? pic : { across, down };
   else pic = water.picture(px, PICTURE.smooth, pic && pic.ink ? pic : null);
-  paint(pixels, water, pic, { view, ...PICTURE, px });
+  paint(pixels, water, pic, { view, ...PICTURE, px, crop: view === 'dots' ? crop() : null });
   g.putImageData(image, 0, 0);
 }
 
@@ -187,7 +194,7 @@ function say() {
       } else if (value !== before) changed.push(`${RANGE[name]?.[0] ?? name} (${name}): ${tidy(value)} (was ${tidy(before)})`);
     }
   }
-  $('readout').textContent = changed.length ? `changed:\n${changed.join('\n')}` : 'as it was';
+  $('readout').textContent = changed.length ? `changed from the game:\n${changed.join('\n')}` : 'as in the game';
 }
 
 function setMood(v) {
