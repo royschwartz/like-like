@@ -1104,25 +1104,34 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // back to this"): sense, wait and the star on one line; what you can do where you stand on
     // the line below, from the left, with the menu's dots at its end. Nothing moves from one
     // line to the other, and every word keeps its size ("we should keep things the same
-    // size"): when the two don't fit before the dots, the second is left off the row (it is
-    // still in the star's list).
-    // The words may run as far as a letter short of the dots; two that don't fit at the
-    // usual distance stand closer, down to the type's size apart, before the second goes.
+    // size").
+    // The two lines are on a grid of three places (December 5: "The star takes up 20% and
+    // other two 40 each"). A first word too long for its place runs on over the second, and
+    // then a second is left off the row; a second may run as far as a letter short of the
+    // dots, and past that is left off.
     if (btnOptions) {
       const row = btnContext.parentElement;
       row.style.removeProperty('--row-fit');
-      row.style.removeProperty('--row-apart');
-      if (btnSecondary.hidden || !btnSecondary.textContent) return;
-      const em = parseFloat(win.getComputedStyle(btnSecondary).fontSize) || 16;
+      setStyle(btnContext, 'grid-column', null);
+      if (!ctx.label) return;
+      const em = parseFloat(win.getComputedStyle(btnContext).fontSize) || 16;
+      const letter = em * 0.6;
+      const ink = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = win.getComputedStyle(el);
+        return { left: r.left + (parseFloat(cs.paddingLeft) || 0), right: r.right - (parseFloat(cs.paddingRight) || 0) };
+      };
+      const cs = win.getComputedStyle(row);
+      const second = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.gridTemplateColumns) || 0);
       const box = btnOptions.getBoundingClientRect();
       const mark = parseFloat(btnOptions.style.getPropertyValue('--dots-size')) || em;
-      const until = (box.left + box.right) / 2 - mark / 2 - em * 0.6;
-      const last = btnSecondary.getBoundingClientRect();
-      const over = last.right - (parseFloat(win.getComputedStyle(btnSecondary).paddingRight) || 0) - until;
-      if (over <= 0) return;
-      const apart = parseFloat(win.getComputedStyle(row).columnGap) || 0;
-      if (apart - over >= em) row.style.setProperty('--row-apart', `${Math.floor(apart - over)}px`);
-      else btnSecondary.hidden = true;
+      const dotsAt = (box.left + box.right) / 2 - mark / 2;
+      if (ink(btnContext).right + letter > second) {
+        setStyle(btnContext, 'grid-column', '1 / span 2');
+        btnSecondary.hidden = true;
+      } else if (!btnSecondary.hidden && btnSecondary.textContent && ink(btnSecondary).right + letter > dotsAt) {
+        btnSecondary.hidden = true;
+      }
       return;
     }
     // The studies' pages: what you can do where you stand on one line, a second set smaller to

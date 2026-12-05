@@ -96,22 +96,41 @@
   font-size: var(--text-size);
   box-shadow: none;
 }
+/* The three rows share one uneven grid (December 5: "The star takes up 20% and other two 40
+   each, as opposed to 33 each", "the space of the star should be smaller with the space for
+   the grid shared by 2 abilities in that row larger so it will be a bit uneven"): two places
+   of two parts in five each, and a last of one part, for the waves, the star and the dots. A
+   word starts at its place's left edge; the waves, the star and the dots are in the middle of
+   theirs. (He said it of the star's row; the stats and the line below are on the same grid so
+   hp is over wait and the dots under the star: Claude's.) */
+#bar,
+#bar ~ #controls {
+  --columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
+}
 #bar > #stats {
   flex: 1 1 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--u);
+  justify-items: start;
   height: 100%;
   padding: 0 var(--control-side);
 }
 #bar > #stats > [hidden] { display: none; }
 #bar > #stats > .stat { white-space: nowrap; }
 #waves {
-  flex: none;
+  grid-column: -2 / -1;
+  justify-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* more than two stats on the row ("the stats can come in and out"): evenly apart, as before */
+#bar > #stats:has(> .stat:not([hidden]) ~ .stat:not([hidden]) ~ .stat:not([hidden])) {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--u);
 }
 /* The studies' pages keep the stat row as the game had it until December 3: one button, the
    way to the psyche, ending in his claw (traced from his drawing in esoteric/icons.js). */
@@ -344,24 +363,48 @@
    dots that stood for the star's list on December 4, drawn, not set in type: two pixels each,
    two apart). Their box is the star's, as wide and as far in, so they are under its middle;
    render.js makes the picture, at whole screen pixels, and says how big. */
-#choices:has(> #btn-options) {
-  position: relative;
-  /* two words that don't fit before the dots at the usual distance stand closer (render.js
-     says how close, never nearer than the type's size) */
-  gap: var(--row-apart, var(--apart));
-}
 #choices > #btn-options {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: calc(var(--u) * -.5);
-  width: var(--star-w);
   padding: 0;
   font-size: 0;
   line-height: 0;
 }
-/* (a word that runs under the dots' box is still the word's to press) */
-#choices:has(> #btn-options) > :is(#btn-context, #btn-secondary) { position: relative; z-index: 1; }
+/* The two lines on the grid: each word at the left edge of its place (its padding, for the
+   pressed look, out to the left of it), sense and what you can do first, wait and a second
+   thing to do next; the star and the dots, each as it was, in the middle of the last place,
+   all of which is theirs to press. A word too long for its place runs on (render.js says how
+   far); a word that runs under the last place is still the word's to press. */
+#bar ~ #controls > :is(#buttons, #choices) {
+  display: grid;
+  grid-template-columns: var(--columns);
+  grid-template-rows: minmax(var(--control-height), auto);
+  gap: 0;
+  align-items: stretch;
+  justify-items: start;
+}
+#bar ~ #controls > :is(#buttons, #choices) > :is(#btn-sense, #btn-wait, #btn-context, #btn-secondary) {
+  grid-row: 1;
+  justify-self: start;
+  flex: none;
+  width: max-content;
+  height: auto;
+  margin: 0 0 0 calc(var(--u) * -1);
+  padding: 0 var(--u);
+  justify-content: flex-start;
+  position: relative;
+  z-index: 1;
+}
+#bar ~ #controls #btn-sense,
+#bar ~ #controls #btn-context { grid-column: 1; }
+#bar ~ #controls #btn-wait,
+#bar ~ #controls #btn-secondary { grid-column: 2; }
+#bar ~ #controls > :is(#buttons, #choices) > :is(#btn-act, #btn-options, #btn-use) {
+  grid-row: 1;
+  grid-column: -2 / -1;
+  justify-self: stretch;
+  width: auto;
+  margin: 0;
+  justify-content: center;
+}
 #choices > #btn-options::before {
   content: "";
   flex: none;
