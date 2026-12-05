@@ -432,15 +432,22 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       next(g);
       screen('open', [w.rise, w.sleep]);
       assert.deepEqual(w.open, ['you open your eyes, the dream receding momentarily']);
-      if (way === 'rise') {
-        // rising is a screen of its own: "your body feels exceedingly heavy >rise!" ("you
-        // resist rising from your bed and get rise! instead", December 5)
+      // rising is a screen of its own: "your body feels exceedingly heavy >rise!" ("you resist
+      // rising from your bed and get rise! instead", December 5), and the dream, being
+      // interrupted, can still be had from it ("you should still get the sleep a little longer
+      // option with rise! if the dream is been interrupted")
+      const heavy = () => {
         act(g, { type: 'choose', index: 0 });
         assert.deepEqual(w.heavy, ['your body feels exceedingly heavy']);
         assert.equal(w.riseUp, 'rise!');
-        screen('heavy', [w.riseUp]);
+        screen('heavy', [w.riseUp, w.sleep]);
+      };
+      if (way === 'rise') {
+        heavy();
         act(g, { type: 'choose', index: 0 });
       } else {
+        // to the dream at once, or (fighting back) by the heavy body first
+        if (way === 'fight') heavy();
         act(g, { type: 'choose', index: 1 });
         screen('dream', [w.escape, w.fight, w.accept]);
         // whichever you choose, it goes on the same; but if you tried to escape, "so you can't

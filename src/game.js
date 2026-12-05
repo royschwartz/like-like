@@ -3287,15 +3287,19 @@ function eventOptions(g) {
   // Waking at the top: rise, or sleep a little longer and dream; in the dream, escape, fight
   // back or accept the finger, which all go on the same ("no matter what the choice is it
   // follows this way"), but that trying to escape is told "so you can't escape" (November
-  // 30). Rising from your bed is a screen of its own, the body heavy, with "> rise!" alone
-  // ("you resist rising from your bed and get rise! instead", December 5); and the last,
-  // awake, has "> rise!" alone too ("when the dream is over you also get -- rise!"; December 4
-  // it was "> rise from your bed"). Its other screens have none. No way back.
+  // 30). Rising from your bed is a screen of its own, the body heavy, with "> rise!" ("you
+  // resist rising from your bed and get rise! instead", December 5), and still "> sleep a
+  // little longer", the dream being interrupted ("you should still get the sleep a little
+  // longer option with rise! if the dream is been interrupted"); the last, awake, has
+  // "> rise!" alone ("when the dream is over you also get -- rise!"; December 4 it was
+  // "> rise from your bed"). Its other screens have none. No way back.
   if (e.id === 'waking') {
     const w = TEXT.waking;
     const up = { label: w.riseUp, kind: 'action', run: 'rise' };
-    if (e.page === 'open') return [{ label: w.rise, kind: 'action', run: 'heavy' }, { label: w.sleep, kind: 'action', run: 'turnPage' }];
-    if (e.page === 'heavy' || e.page === 'awake') return [up];
+    const sleep = { label: w.sleep, kind: 'action', run: 'sleepLonger' };
+    if (e.page === 'open') return [{ label: w.rise, kind: 'action', run: 'heavy' }, sleep];
+    if (e.page === 'heavy') return [up, sleep];
+    if (e.page === 'awake') return [up];
     if (e.page === 'dream') return ['escape', 'fight', 'accept'].map((key) => ({ label: w[key], kind: 'action', run: 'turnPage', arg: key }));
     return [];
   }
@@ -3466,6 +3470,10 @@ function eventChoose(g, i, ev) {
     case 'heavy':
       // rising from your bed: the body heavy, a screen of its own (December 5)
       g.event = wakingPage('heavy');
+      break;
+    case 'sleepLonger':
+      // back into the dream, from your eyes opening or from the heavy body
+      g.event = wakingPage('dream');
       break;
     case 'rise':
       // up, beside the bed; no turn passes
