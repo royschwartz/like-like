@@ -3476,8 +3476,10 @@ function eventChoose(g, i, ev) {
       g.event = wakingPage('dream');
       break;
     case 'rise':
-      // up, beside the bed; no turn passes
+      // up, beside the bed; no turn passes. The log's first line: "the initial event when you
+      // come out should be / you stumble out of bed" (December 5)
       g.event = null;
+      say(g, TEXT.waking.stumble, 'story');
       break;
     case 'turnPage':
       turnPage(g, o.arg);

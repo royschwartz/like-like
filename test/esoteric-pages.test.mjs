@@ -473,6 +473,10 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // turn gone
       assert.equal(view(g).event, null);
       assert.equal(g.turn, turn);
+      // and the first line in the log: "the initial event when you come out should be / you
+      // stumble out of bed" (December 5)
+      assert.equal(w.stumble, 'you stumble out of bed');
+      assert.deepEqual(view(g).log.map((l) => l.text), [w.stumble]);
       const { bed } = currentRoom(g);
       assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y], 'beside the bed');
       assert.deepEqual(at, [bed.wake.x, bed.wake.y], 'and there all through the waking');
