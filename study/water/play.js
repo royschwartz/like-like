@@ -5,8 +5,8 @@
 // are only so that it reads as water; how it is drawn in the game comes after. What is set here
 // is only on this page; the readout at the bottom says it, to send back.
 
-import { WATER, STIR, Water, newStir, stir, knock } from './sim.js?v=1';
-import { paint } from './paint.js?v=1';
+import { WATER, STIR, Water, newStir, stir, knock } from './sim.js?v=2';
+import { paint } from './paint.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -17,6 +17,8 @@ const PICTURE = {
   smooth: 2.2, // how far a particle is felt, in cells: more is a smoother edge and no drops
   edge: 0.45, // how much water must be about a pixel for it to be water
   line: 1, // the line along the top of the water, in pixels
+  dots: 3, // for the views of particles: the picture's pixels to one cell (a particle is one pixel)
+  deep: 1, // one bit particles: how far down from the top of the water they show, in cells
 };
 const SPEED = { speed: 1 }; // the water's time against ours
 
@@ -44,6 +46,8 @@ const RANGE = {
   smooth: ['smoothness of the edge', 0.7, 3.5, 0.05],
   edge: ['how much water makes a pixel', 0.1, 0.7, 0.01],
   line: ['line along the top, pixels', 0, 4, 1],
+  dots: ['particles: pixels to a cell', 1, 5, 1],
+  deep: ['one bit particles: how deep they show, cells', 0.25, 20, 0.25],
   // the workings
   pressure: ['pressure: times over', 4, 60, 1],
   apart: ['pushed apart: times', 0, 3, 1],
@@ -62,6 +66,8 @@ const GROUPS = {
     [PICTURE, 'smooth', false],
     [PICTURE, 'edge', false],
     [PICTURE, 'line', false],
+    [PICTURE, 'dots', false],
+    [PICTURE, 'deep', false],
   ],
   'set-works': [
     [WATER, 'pressure', false],
@@ -78,7 +84,11 @@ let water = null;
 let stirring = null;
 let pic = null;
 let mood = 0;
-let view = 'water';
+// "try to do it with 1 bit particles", "only the highest particles should be visible": the
+// view the page opens on, until another is picked (which this browser then remembers)
+let view = 'dots';
+const grains = () => view === 'particles' || view === 'dots';
+const pxNow = () => (grains() ? PICTURE.dots : PICTURE.px);
 let tilt = null; // the pull on the water from the phone's own tilt, when it is asked for
 let image = null;
 let pixels = null;
@@ -95,8 +105,8 @@ function build() {
 
 // The picture in whole screen pixels to each of its own, as wide as the page allows.
 function fit() {
-  const across = WATER.across * PICTURE.px;
-  const down = WATER.down * PICTURE.px;
+  const across = WATER.across * pxNow();
+  const down = WATER.down * pxNow();
   const ratio = window.devicePixelRatio || 1;
   const room = $('tank').clientWidth - 2;
   const k = Math.max(1, Math.floor((room * ratio) / across));
@@ -109,9 +119,14 @@ function fit() {
 }
 
 function draw() {
-  pic = water.picture(PICTURE.px, PICTURE.smooth, pic);
-  if (canvas.width !== pic.across || canvas.height !== pic.down) fit();
-  paint(pixels, water, pic, { view, ...PICTURE });
+  const px = pxNow();
+  const across = WATER.across * px;
+  const down = WATER.down * px;
+  if (canvas.width !== across || canvas.height !== down) fit();
+  // (all the particles, coloured, need no smooth picture of the water; the others do)
+  if (view === 'particles') pic = pic && pic.across === across && pic.down === down ? pic : { across, down };
+  else pic = water.picture(px, PICTURE.smooth, pic && pic.ink ? pic : null);
+  paint(pixels, water, pic, { view, ...PICTURE, px });
   g.putImageData(image, 0, 0);
 }
 
@@ -252,6 +267,10 @@ for (const b of document.querySelectorAll('button[data-view]')) {
   b.addEventListener('click', () => {
     view = b.dataset.view;
     for (const o of document.querySelectorAll('button[data-view]')) o.classList.toggle('on', o === b);
+    try {
+      localStorage.setItem('water-view', view);
+    } catch {}
+    fit();
   });
 }
 $('reset').addEventListener('click', () => {
@@ -315,7 +334,11 @@ for (const kind of ['pointerup', 'pointercancel']) $('tank').addEventListener(ki
 const ready = document.fonts?.ready ?? Promise.resolve();
 ready.then(() => {
   const ask = new URLSearchParams(location.search);
+  try {
+    view = localStorage.getItem('water-view') || view;
+  } catch {}
   if (ask.get('view')) view = ask.get('view');
+  if (!document.querySelector(`button[data-view="${view}"]`)) view = 'dots';
   for (const o of document.querySelectorAll('button[data-view]')) o.classList.toggle('on', o.dataset.view === view);
   sliders();
   build();

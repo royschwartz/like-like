@@ -126,3 +126,37 @@ test('the picture of still water is water below its level and air above, up to t
     for (let b = top; b < pic.down; b++) assert.ok(pic.ink[b * pic.across + a] > 0.45, `a hole at ${a}, ${b}`);
   }
 });
+
+test('it sloshes in real water’s time', () => {
+  // real water in a tank rocks from wall to wall at a rate known from its depth and the
+  // tank's width (w² = g k tanh(k d), k = π / width); pushed and left alone, this does too
+  const w = new Water({ across: 60, down: 30 }, 7);
+  const dt = w.o.step;
+  for (let k = 0; k < 6; k++) w.step(0.25 / (6 * dt), 0);
+  const xs = [];
+  const steps = Math.round(10 / dt);
+  for (let k = 0; k < steps; k++) {
+    w.step(0, 0);
+    let sum = 0;
+    for (let p = 0; p < w.n; p++) sum += w.pos[2 * p];
+    xs.push(sum / w.n);
+  }
+  const mean = xs.reduce((a, b) => a + b, 0) / steps;
+  let best = 0;
+  let found = 0;
+  for (let T = 0.8; T <= 3; T += 0.01) {
+    let re = 0;
+    let im = 0;
+    for (let k = 0; k < steps; k++) {
+      const turn = (2 * Math.PI * k * dt) / T;
+      re += (xs[k] - mean) * Math.cos(turn);
+      im += (xs[k] - mean) * Math.sin(turn);
+    }
+    if (re * re + im * im > best) {
+      best = re * re + im * im;
+      found = T;
+    }
+  }
+  const real = (2 * Math.PI) / w.sloshRate(1);
+  assert.ok(Math.abs(found / real - 1) < 0.08, `it sloshes once in ${found} s; real water would in ${real} s`);
+});

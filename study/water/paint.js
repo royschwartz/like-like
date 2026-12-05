@@ -11,19 +11,44 @@ export const INK = {
 };
 
 // Paint `pic` into `pixels` (one 32-bit number each, row 0 at the top).
-// view: 'water' (shaded, with a line along its top), 'line' (that line alone), 'solid' (the
-// water one colour: one bit), 'particles' (each particle a pixel).
-// edge: how much water must be about a pixel for it to be water; line: the line's pixels.
-export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1, px = 2 } = {}) {
+// view: 'water' (shaded, with a line along its edge), 'line' (that line alone), 'solid' (the
+// water one colour: one bit), 'particles' (each particle a pixel, coloured by its speed), 'dots'
+// (one bit: each particle a white pixel, and only the highest of them: "try to do it with 1 bit
+// particles", "only the highest particles should be visible").
+// edge: how much water must be about a pixel for it to be water; line: the line's pixels;
+// deep: for 'dots', how far down from the top of the water particles show, in cells.
+// For 'particles' `pic` need only say how big the picture is: { across, down }.
+export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1, px = 2, deep = 1 } = {}) {
   const { across, down, ink, fast } = pic;
-  if (view === 'particles') {
+  if (view === 'particles' || view === 'dots') {
     pixels.fill(INK.air);
     const scale = px / water.h;
-    for (let p = 0; p < water.n; p++) {
-      const a = Math.floor((water.pos[2 * p] - water.h) * scale);
-      const b = Math.floor(down - (water.pos[2 * p + 1] - water.h) * scale);
+    const { pos, vel, n, h } = water;
+    // which pixels are at the top of the water: air (a drop in the air shows), or with no more
+    // than `deep` pixels of water over them, going by the smooth picture of the water
+    let top = null;
+    if (view === 'dots') {
+      top = pic.top && pic.top.length === across * down ? pic.top : (pic.top = new Uint8Array(across * down));
+      const most = Math.max(1, Math.round(deep * px));
+      for (let a = 0; a < across; a++) {
+        let under = 0;
+        for (let b = 0; b < down; b++) {
+          const c = b * across + a;
+          if (ink[c] <= edge) under = 0;
+          else under++;
+          top[c] = under <= most ? 1 : 0;
+        }
+      }
+    }
+    for (let p = 0; p < n; p++) {
+      const a = Math.floor((pos[2 * p] - h) * scale);
+      const b = Math.floor(down - (pos[2 * p + 1] - h) * scale);
       if (a < 0 || a >= across || b < 0 || b >= down) continue;
-      const speed = Math.hypot(water.vel[2 * p], water.vel[2 * p + 1]);
+      if (top) {
+        if (top[b * across + a]) pixels[b * across + a] = INK.line;
+        continue;
+      }
+      const speed = Math.hypot(vel[2 * p], vel[2 * p + 1]);
       pixels[b * across + a] = speed > 1.1 ? INK.line : speed > 0.45 ? INK.quick : INK.body[0];
     }
     return;

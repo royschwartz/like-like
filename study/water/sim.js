@@ -54,11 +54,11 @@ export const WATER = {
 // What moves the tank, for a mood: each number as [placid, violent, bend], what it is at mood 0,
 // at mood 1, and how it goes between (1: evenly; more: late, most of the change near violent).
 export const STIR = {
-  rock: [0.004, 0.04, 2], // the tank rocked from side to side: the pull sideways, as a part of gravity
+  rock: [0.0055, 0.04, 2], // the tank rocked from side to side: the pull sideways, as a part of gravity
   rockTime: [1, 1, 1], // in what time: 1 is the water's own, so it builds; off 1 it fights itself
   wander: [0.12, 0.3, 1], // how far the rocking strays from that time, slowly, either way
   second: [0.3, 0.9, 1], // a quicker rocking with it, in the time of the water's three humps
-  wind: [0.012, 0.22, 1.6], // wind on the water, in gusts that raise waves: its push, as a part of gravity
+  wind: [0.017, 0.22, 1.6], // wind on the water, in gusts that raise waves: its push, as a part of gravity
   waves: [3, 6, 1], // the shortest waves the wind raises: how many humps from wall to wall
   heave: [0, 0.2, 2], // the tank shaken up and down, as a part of gravity
   knocks: [0, 0.35, 2], // knocks against the tank, a second
@@ -122,7 +122,9 @@ export class Water {
     this.blow = new Float32Array(nx); // a pull sideways that differs across the tank (the wind), by column of cells
     this.press = new Float32Array(cells); // the pressure found last step, to begin the next from
     for (let i = 0; i < nx; i++) {
-      for (let j = 0; j < ny; j++) this.open[i * ny + j] = i === 0 || i === nx - 1 || j === 0 || j === ny - 1 ? 0 : 1;
+      // (the roof is no wall to the pressure: water thrown against a wall it cannot leave would
+      // hang there, as it never does; it is stopped at the roof and falls back)
+      for (let j = 0; j < ny; j++) this.open[i * ny + j] = i === 0 || i === nx - 1 || j === 0 ? 0 : 1;
     }
 
     // the water at rest: particles packed like oranges, from the floor up to the fill
