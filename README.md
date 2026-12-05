@@ -61,7 +61,7 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | `src/config.js` | every number: hp, damage, chances, how many turns things take |
 | `src/game.js`, `src/gen.js`, `src/fov.js`, `src/path.js`, `src/rng.js` | the simulation: rules, level making, line of sight, ways, seeded chance. No screen code. |
 | `src/render.js`, `src/input.js`, `src/main.js` | drawing, keys and touches, start-up. No rules. |
-| `esoteric/` | the look: its signs, walls, icons, type and layout, and the Crooked Hand font |
+| `esoteric/` | the look: its signs, walls, icons, type and layout, the Crooked Hand font, and the menu's serif (Liberation Serif, cut down and renamed, OFL, for devices without Times New Roman) |
 | `style.css`, `src/palette.js` | the base layout and colours, shared with the archived original |
 | `original/` | the archived first game |
 | `study/marks/` | an old study for the original's marks. [Play it](https://royschwartz.github.io/like-like/study/marks/) |
