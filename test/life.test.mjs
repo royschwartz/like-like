@@ -464,20 +464,32 @@ test('digging takes a helping from the ground; dug out, it gives none until they
     assert.equal(worms(), k);
   }
   assert.equal(room.worms.now, 0);
+  const offered = () => view(g).abilities.map(({ id }) => id);
+  assert.ok(offered().includes('dig'), 'you do not know yet that it is empty');
   assert.deepEqual(dig(), [TEXT.log.dig, TEXT.log.digNothing], 'none left');
   assert.equal(worms(), CONFIG.worms.usual);
-
-  const from = g.nextLogId;
-  act(g, { type: 'ability', id: 'inspect' });
-  assert.deepEqual(said(g, from), [TEXT.inspect.purple.still], 'the ground with no worms in it');
+  // told it is empty, you are not offered to dig it again while it is (December 5: "make sure
+  // extraneous abilities aren't shown"), nor to inspect it, which you have
+  assert.deepEqual(offered(), []);
+  assert.deepEqual(dig(), [], 'not done');
 
   wait(g, CONFIG.worms.regrow);
   assert.equal(room.worms.now, 1);
+  assert.deepEqual(offered(), ['dig'], 'they are back');
   assert.deepEqual(dig(), [TEXT.log.digFound, TEXT.log.handsFull]);
-  const again = g.nextLogId;
-  wait(g, CONFIG.worms.regrow);
-  act(g, { type: 'ability', id: 'inspect' });
-  assert.ok(said(g, again).includes(TEXT.inspect.purple.struggles));
+
+  // inspected for the first time with none in it, the ground is still, and you can dig
+  const h = game(8);
+  h.room = HOME;
+  [h.x, h.y] = grassOf(h, home(h))[0];
+  toadOf(h).hungryAt = Infinity;
+  home(h).worms.now = 0;
+  const from = h.nextLogId;
+  act(h, { type: 'ability', id: 'inspect' });
+  assert.deepEqual(said(h, from), [TEXT.inspect.purple.still, TEXT.inspect.purple.gained], 'the ground with no worms in it');
+  assert.deepEqual(h.log.at(-1).text, TEXT.inspect.purple.gained);
+  // and knowing it is empty, no dig until they come back
+  assert.deepEqual(view(h).abilities.map(({ id }) => id), []);
 });
 
 // December 3: "with the worms sometimes you may not have pockets to put them in. so you wouldn't

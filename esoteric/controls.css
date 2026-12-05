@@ -68,16 +68,16 @@
   outline: 1px solid currentColor;
 }
 
-/* The main game's three rows under the room, in four columns (December 4: "when looking at
-   the screenshot of the game I see clearly 3 columns"; December 5: "there should be 4 grids
-   available, 3 for attributes, 1 for the psyche tide"): the stat row, then two rows of
-   abilities. The last column is as wide as the waves at the end of the stat row (they say how
-   wide as --morph-w); the first three share the rest evenly. A word starts at its column's
-   left edge, in every row. */
+/* The main game's three rows under the room (December 4: "when looking at the screenshot of
+   the game I see clearly 3 columns"): the stat row, then two rows of abilities. The stat row
+   is in four columns, "3 for attributes, 1 for the psyche tide" (December 5), the abilities'
+   rows in three, as they were ("Sense and wait can be placed how they were before"). The last
+   column is as wide as the waves at the end of the stat row (they say how wide as --morph-w);
+   the others share the rest evenly. A word starts at its column's left edge, in every row. */
 #bar,
 #bar ~ #controls {
   --third: var(--morph-w, calc(var(--text-size) * 2.4));
-  --columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--third);
+  --columns: minmax(0, 1fr) minmax(0, 1fr) var(--third);
 }
 /* The stat row is one button, the way to the psyche, from one side of the screen to the other
    ("clicking on this entire bar will lead you to psyche"): a press anywhere on it, between the
@@ -340,8 +340,8 @@
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
 
-/* The main game's two rows of abilities, in the stat row's four columns (December 4: "the
-   bottom two rows will house abilities"): sense, wait and ". . ." (the list of them, "replace
+/* The main game's two rows of abilities, in three columns (December 4: "the bottom two rows
+   will house abilities"): sense, wait and ". . ." (the list of them, "replace
    the star with . . ."); then what you can do where you stand, and the rectangle, the way to
    the options ("the bottom right will have a square button, which brings you to the option
    screen"). Nothing moves from one row to the other, and a place with nothing in it stays

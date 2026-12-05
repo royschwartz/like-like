@@ -1025,9 +1025,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     stats.hp.wrap.classList.toggle('hurt', hpKnown && s.hp < s.maxHp);
     stats.hp.wrap.classList.toggle('low', s.hp != null && s.hp <= 1);
     // only the stats the game puts on the row ("the stats can come in and out"); the main
-    // game's row gives each a column before the waves' (controls.css): three, the columns of
-    // the abilities under them ("4 grids available, 3 for attributes, 1 for the psyche tide"),
-    // unless more come in
+    // game's row gives each a column before the waves' (controls.css): three ("4 grids
+    // available, 3 for attributes, 1 for the psyche tide"), unless more come in
     const bar = s.bar ?? ['str', 'love', 'hp'];
     for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
     if (statRow.parentElement?.id === 'bar') {
@@ -1108,12 +1107,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnContext, ctx.label == null ? '' : ctx.label);
     if (ctx.id) setAttr(btnContext, 'data-context', ctx.id);
     else btnContext.removeAttribute('data-context');
-    // The main game: four columns, three rows (December 4: "the bottom two rows will house
-    // abilities"; December 5: "4 grids available"). Sense and wait always on the first of the
+    // The main game: three rows, the abilities' two in three columns (December 4: "the bottom
+    // two rows will house abilities"; December 5: "Sense and wait can be placed how they were
+    // before"). Sense and wait always on the first of the
     // abilities' rows, what you can do where you stand always on the second: nothing moves
     // from one to the other. Every word keeps its size ("we should keep things the same
     // size"): one too wide for its column takes two ("if its too big for one it should take
-    // over 2 slots at the bottom"), and when the two on a row need more than three, the second
+    // over 2 slots at the bottom"), and when the two on a row need more than both, the second
     // is left off it (it is still in the list under ". . .").
     if (btnOptions) {
       fitColumns(btnWait.parentElement, [btnSense, btnWait]);
@@ -1137,12 +1137,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     }
   }
 
-  // One of the main game's abilities' rows: its two words in the first three columns (the
+  // One of the main game's abilities' rows: its two words in the columns before the last (the
   // first's place the first column, the second's the second), the mark in the last. A word
   // takes as many columns as it needs to end a letter short of the next column; the second
   // starts after the first when the first needs its column. If the second would run into the
   // last column, `drop` is left off; only what can't fit any other way (one word longer than
-  // all three, or a second that can't be left off) is set smaller, down to ROW_FIT_LEAST.
+  // all the words' columns, or a second that can't be left off) is set smaller, down to
+  // ROW_FIT_LEAST.
   function fitColumns(row, [first, second], drop = null) {
     row.style.removeProperty('--row-fit');
     for (const el of [first, second]) setStyle(el, 'grid-column', null);

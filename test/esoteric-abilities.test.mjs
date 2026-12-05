@@ -61,11 +61,12 @@ test('sense is first in the list; the first place is what is here, and wait is a
   // the first room's grass glows, and has no worms: no digging there
   assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'back' });
-  // in the toad's purple-green grass, knowing of worms, dig as well
+  // in the toad's purple-green grass, knowing of worms, dig, and no inspect: the ground has
+  // nothing more to tell (December 5: "you don't need to inspect the purple grass twice")
   [g.x, g.y] = grassIn(toadRoom(g));
-  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.inspect, TEXT.menu.dig, TEXT.button.waitName, TEXT.menu.back]);
+  assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.menu.dig, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'back' });
-  assert.deepEqual(shortcuts(g), ['inspect', 'dig']);
+  assert.deepEqual(shortcuts(g), ['dig']);
   const before = g.turn;
   assert.ok(act(g, { type: 'ability', id: 'dig' }).some((e) => e.type === 'dig'));
   assert.equal(g.turn, before + CONFIG.digTurns);
@@ -153,17 +154,30 @@ test('an awake toad blocks quiet actions and shortcuts cannot act through anothe
   assert.equal(g.turn, turn);
 });
 
-test('inspecting the first room\'s grass: it glows; nothing under it, and no digging there', () => {
+test('inspecting the first room\'s grass: it glows; nothing under it, and no digging there; then it is not offered', () => {
   const g = start();
   [g.x, g.y] = [1, 1];
-  for (let k = 0; k < 3; k++) {
-    const turn = g.turn;
-    act(g, { type: 'ability', id: 'inspect' });
-    assert.equal(g.turn, turn + 1);
-    assert.equal(texts(g).at(-1), TEXT.inspect.glowing);
-  }
+  assert.deepEqual(shortcuts(g), ['inspect']);
+  const turn = g.turn;
+  act(g, { type: 'ability', id: 'inspect' });
+  assert.equal(g.turn, turn + 1);
+  assert.equal(texts(g).at(-1), TEXT.inspect.glowing);
   assert.equal(g.knowsWorms, false);
   assert.ok(!shortcuts(g).includes('dig'));
+  // its one line had, it has nothing new: not on the row, not in the list, and not done
+  // (December 5: "make sure extraneous abilities aren't shown")
+  assert.deepEqual(shortcuts(g), []);
+  assert.equal(view(g).context.id, null);
+  assert.ok(!openList(g).includes(TEXT.context.inspect));
+  act(g, { type: 'back' });
+  for (const a of [{ type: 'ability', id: 'inspect' }, { type: 'context' }]) {
+    assert.deepEqual(act(g, a), []);
+    assert.equal(g.turn, turn + 1);
+  }
+  // nor on any other glowing grass
+  [g.x, g.y] = [2, 2];
+  assert.equal(currentRoom(g).t[2 * 7 + 2], 'grass');
+  assert.deepEqual(shortcuts(g), []);
 });
 
 test('holding on grass uses its local name without learning to dig', () => inTheLight(() => {
@@ -199,11 +213,12 @@ test('inspecting the toad\'s purple-green grass: the ground struggles, and you c
     const { struggles, gained } = TEXT.inspect.purple;
     assert.deepEqual(g.log.filter((l) => l.id >= from).map((l) => [l.text, l.kind]), [[struggles, 'observe'], [gained, 'good']]);
     assert.equal(g.knowsWorms, true);
-    assert.deepEqual(shortcuts(g), ['inspect', 'dig']);
-    // again: the ground, and no more
+    // once is enough: digging, and no inspect (December 5: "you don't need to inspect the
+    // purple grass twice")
+    assert.deepEqual(shortcuts(g), ['dig']);
     const again = g.nextLogId;
-    act(g, { type: 'ability', id: 'inspect' });
-    assert.deepEqual(g.log.filter((l) => l.id >= again).map((l) => l.text), [struggles]);
+    assert.deepEqual(act(g, { type: 'ability', id: 'inspect' }), []);
+    assert.equal(g.nextLogId, again);
     // digging elsewhere: none, not even on the dirt beside it
     const { size } = terrainGrid(room.t);
     const dirt = room.t.findIndex((c) => c === 'floor');

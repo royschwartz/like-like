@@ -1751,13 +1751,18 @@ function contextId(g) {
   if (room.t[idx(g.x, g.y)] === 'stairs') return 'stairs';
   if (corpseAt(room, g.x, g.y)) return 'corpse';
   // The esoteric edition has no sense: the ground is inspected where there is
-  // something to it, in the grass, and otherwise the first place has nothing.
-  if (g.edition === 'esoteric') return room.t[idx(g.x, g.y)] === 'grass' ? 'inspect' : null;
+  // something to it, in the grass, while it has something new to tell (December 5), and
+  // otherwise the first place has nothing.
+  if (g.edition === 'esoteric') return room.t[idx(g.x, g.y)] === 'grass' && worthInspecting(g) ? 'inspect' : null;
   return 'sense';
 }
 
 // The esoteric edition's variable actions, by where you stand and what is about:
 // the ground's first, then resting and digging. Waiting is always offered beside them.
+// Only what would do something you have not had from it (December 5: "make sure extraneous
+// abilities aren't shown. Like you don't need to inspect the purple grass twice"): the grass
+// while it has something new to tell, and digging unless the ground has told you it is empty
+// and still is.
 function variableIds(g) {
   const ids = [];
   const room = currentRoom(g);
@@ -1765,7 +1770,7 @@ function variableIds(g) {
   const ground = room.t[idx(g.x, g.y)];
   if (ground === 'stairs') ids.push('stairs');
   if (corpseAt(room, g.x, g.y)) ids.push('corpse');
-  if (ground === 'grass') ids.push('inspect');
+  if (ground === 'grass' && worthInspecting(g)) ids.push('inspect');
   // on the rope down from a hole: up it ("so you can get back up")
   if (ground === 'rope' && room.ropeUp) ids.push('climb');
   // the torch in your hands, at a lantern beside you
@@ -1777,7 +1782,7 @@ function variableIds(g) {
     for (const mode of ['push', 'pull']) if (shovePlan(g, mode, thing.what)) ids.push(`${mode}:${thing.what}`);
   }
   // no rest (December 3: "there's no more rest ability")
-  if (!awakeInSight(g) && g.knowsWorms && canDig(g)) ids.push('dig');
+  if (!awakeInSight(g) && g.knowsWorms && canDig(g) && !(room.toldWorms === 'still' && wormsNow(room) === 'still')) ids.push('dig');
   return ids;
 }
 
@@ -2183,26 +2188,46 @@ function wait(g, ev) {
 // line, going round as observing does.
 function inspectGround(g, ev) {
   ev.push({ type: 'inspect', x: g.x, y: g.y });
-  const kind = grassOf(currentRoom(g));
+  const room = currentRoom(g);
+  const kind = grassOf(room);
   endTurn(g, ev, () => {
-    const lines = TEXT.inspect[kind];
     if (kind === 'purple') {
       // with no worms left in it, the ground is still (December 2): his to write
-      const ground = currentRoom(g).worms;
-      const line = ground && ground.now <= 0 ? lines.still : lines.struggles;
+      const lines = TEXT.inspect.purple;
+      const told = wormsNow(room);
+      const line = lines[told];
       if (!canSay(g, line)) return;
       say(g, line, 'observe');
+      room.toldWorms = told;
       // An ability gained is said with what gained it, though the two run past two lines:
       // his two lines, one after the other (provisional).
       if (!g.knowsWorms) say(g, lines.gained, 'good');
       g.knowsWorms = true;
       return;
     }
-    const name = kind ? `inspect.${kind}` : 'grass';
-    const list = kind ? [].concat(lines).map((text, k) => ({ id: `${name}.${k}`, text })) : sayings('grass');
+    const { name, list } = grassLines(kind);
     const last = list.findIndex((it) => it.id === g.lastObserved[name]);
     sayObserved(g, name, list.find((it) => !g.observed[it.id]) ?? list[(last + 1) % list.length]);
   }, false);
+}
+
+// The lines a grass that isn't the toad's has to tell, by its kind; plain grass, its
+// observation's.
+function grassLines(kind) {
+  const name = kind ? `inspect.${kind}` : 'grass';
+  return { name, list: kind ? [].concat(TEXT.inspect[kind]).map((text, k) => ({ id: `${name}.${k}`, text })) : sayings('grass') };
+}
+
+// What the toad's ground would tell you now: worms under it, or none ("struggles", "still").
+const wormsNow = (room) => (room.worms && room.worms.now <= 0 ? 'still' : 'struggles');
+
+// Has the grass you stand in anything new to tell you (December 5: "you don't need to inspect
+// the purple grass twice")? The toad's: until it has shown you that you can dig; after that,
+// digging tells you whether there are worms. Other grass: while it has a line you have not had.
+function worthInspecting(g) {
+  const kind = grassOf(currentRoom(g));
+  if (kind === 'purple') return !g.knowsWorms;
+  return grassLines(kind).list.some((it) => !g.observed[it.id]);
 }
 
 // One sensing, one new thing ("1 thing per sense", decision 150): the first it can find now
@@ -2300,6 +2325,9 @@ function dig(g, ev) {
   const cantTake = !canCarry(g, 'worms') && !(ground && ground.now <= 0);
   if (!cantTake) say(g, TEXT.log.dig, 'plain');
   if (quietTurns(g, CONFIG.digTurns, TEXT.log.digStopped, ev)) {
+    // what you learn of the ground, so you aren't offered to dig it again while it is empty
+    // (December 5)
+    currentRoom(g).toldWorms = wormsNow(currentRoom(g));
     if (ground && ground.now <= 0) say(g, TEXT.log.digNothing, 'plain');
     else {
       if (ground) ground.now--;
