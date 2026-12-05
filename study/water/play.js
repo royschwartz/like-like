@@ -5,8 +5,8 @@
 // are only so that it reads as water; how it is drawn in the game comes after. What is set here
 // is only on this page; the readout at the bottom says it, to send back.
 
-import { WATER, STIR, Water, newStir, stir, knock } from './sim.js?v=2';
-import { paint } from './paint.js?v=2';
+import { WATER, STIR, Water, newStir, stir, knock } from './sim.js?v=3';
+import { paint } from './paint.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -18,7 +18,9 @@ const PICTURE = {
   edge: 0.45, // how much water must be about a pixel for it to be water
   line: 1, // the line along the top of the water, in pixels
   dots: 3, // for the views of particles: the picture's pixels to one cell (a particle is one pixel)
-  deep: 1, // one bit particles: how far down from the top of the water they show, in cells
+  deep: 1, // one bit particles: how far down from the top of the water they all show, in cells
+  thin: 8, // and below that, over how many cells they thin out to none (0: they stop at once)
+  bend: 1.5, // how they thin: 1 evenly; more, most gone early and a few lasting far down
 };
 const SPEED = { speed: 1 }; // the water's time against ours
 
@@ -42,12 +44,14 @@ const RANGE = {
   lumps: ['lumps from below, a second', 0, 20, 0.5],
   lump: ['a lump, how hard', 0, 4, 0.05],
   // the picture
-  px: ['pixels to a cell', 1, 4, 1],
+  px: ['water and line: pixels to a cell', 1, 4, 1],
   smooth: ['smoothness of the edge', 0.7, 3.5, 0.05],
   edge: ['how much water makes a pixel', 0.1, 0.7, 0.01],
   line: ['line along the top, pixels', 0, 4, 1],
   dots: ['particles: pixels to a cell', 1, 5, 1],
-  deep: ['one bit particles: how deep they show, cells', 0.25, 20, 0.25],
+  deep: ['one bit particles: how deep they all show, cells', 0.25, 20, 0.25],
+  thin: ['then thin out to none over, cells', 0, 40, 0.5],
+  bend: ['thin evenly, or most of them early', 0.3, 5, 0.1],
   // the workings
   pressure: ['pressure: times over', 4, 60, 1],
   apart: ['pushed apart: times', 0, 3, 1],
@@ -62,12 +66,14 @@ const GROUPS = {
     [WATER, 'splash', false],
   ],
   'set-picture': [
+    [PICTURE, 'dots', false],
+    [PICTURE, 'deep', false],
+    [PICTURE, 'thin', false],
+    [PICTURE, 'bend', false],
     [PICTURE, 'px', false],
     [PICTURE, 'smooth', false],
     [PICTURE, 'edge', false],
     [PICTURE, 'line', false],
-    [PICTURE, 'dots', false],
-    [PICTURE, 'deep', false],
   ],
   'set-works': [
     [WATER, 'pressure', false],

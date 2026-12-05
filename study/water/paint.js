@@ -16,27 +16,46 @@ export const INK = {
 // (one bit: each particle a white pixel, and only the highest of them: "try to do it with 1 bit
 // particles", "only the highest particles should be visible").
 // edge: how much water must be about a pixel for it to be water; line: the line's pixels;
-// deep: for 'dots', how far down from the top of the water particles show, in cells.
+// deep: for 'dots', how far down from the top of the water every particle shows, in cells;
+// thin: below that, over how many cells they thin out to none ("gradually less dense as we go
+// towards the bottom"; 0: they stop at once); bend: how they thin (1: evenly; more: most of
+// them gone early, a few lasting far down). Which particles are left is fixed, one by one, so
+// nothing flickers: each has a number of its own, and shows while the chance is above it.
 // For 'particles' `pic` need only say how big the picture is: { across, down }.
-export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1, px = 2, deep = 1 } = {}) {
+export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1, px = 2, deep = 1, thin = 0, bend = 1 } = {}) {
   const { across, down, ink, fast } = pic;
   if (view === 'particles' || view === 'dots') {
     pixels.fill(INK.air);
     const scale = px / water.h;
     const { pos, vel, n, h } = water;
-    // which pixels are at the top of the water: air (a drop in the air shows), or with no more
-    // than `deep` pixels of water over them, going by the smooth picture of the water
-    let top = null;
+    // how many pixels of water are over each pixel (none: air, where a drop shows), going by
+    // the smooth picture of the water
+    let under = null;
+    let own = null;
+    const most = Math.max(1, Math.round(deep * px));
+    const gone = thin * px;
     if (view === 'dots') {
-      top = pic.top && pic.top.length === across * down ? pic.top : (pic.top = new Uint8Array(across * down));
-      const most = Math.max(1, Math.round(deep * px));
+      under = pic.under && pic.under.length === across * down ? pic.under : (pic.under = new Uint16Array(across * down));
       for (let a = 0; a < across; a++) {
-        let under = 0;
+        let count = 0;
         for (let b = 0; b < down; b++) {
           const c = b * across + a;
-          if (ink[c] <= edge) under = 0;
-          else under++;
-          top[c] = under <= most ? 1 : 0;
+          if (ink[c] <= edge) count = 0;
+          else count++;
+          under[c] = count;
+        }
+      }
+      // each particle's own number, from 0 to 1, always the same
+      if (gone > 0) {
+        own = pic.own && pic.own.length === n ? pic.own : null;
+        if (!own) {
+          own = pic.own = new Float32Array(n);
+          for (let p = 0; p < n; p++) {
+            let k = Math.imul(p + 1, 0x9e3779b1) >>> 0;
+            k = Math.imul(k ^ (k >>> 16), 0x7feb352d);
+            k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
+            own[p] = ((k ^ (k >>> 16)) >>> 0) / 4294967296;
+          }
         }
       }
     }
@@ -44,8 +63,10 @@ export function paint(pixels, water, pic, { view = 'water', edge = 0.4, line = 1
       const a = Math.floor((pos[2 * p] - h) * scale);
       const b = Math.floor(down - (pos[2 * p + 1] - h) * scale);
       if (a < 0 || a >= across || b < 0 || b >= down) continue;
-      if (top) {
-        if (top[b * across + a]) pixels[b * across + a] = INK.line;
+      if (under) {
+        const over = under[b * across + a] - most; // pixels below where they all show
+        if (over <= 0) pixels[b * across + a] = INK.line;
+        else if (over < gone && own[p] < (1 - over / gone) ** bend) pixels[b * across + a] = INK.line;
         continue;
       }
       const speed = Math.hypot(vel[2 * p], vel[2 * p + 1]);
