@@ -130,7 +130,8 @@ test('the picture of still water is water below its level and air above, up to t
 test('it sloshes in real water’s time', () => {
   // real water in a tank rocks from wall to wall at a rate known from its depth and the
   // tank's width (w² = g k tanh(k d), k = π / width); pushed and left alone, this does too
-  const w = new Water({ across: 60, down: 30 }, 7);
+  // (free of the tank's rub, which the theory leaves out)
+  const w = new Water({ across: 60, down: 30, rub: 0 }, 7);
   const dt = w.o.step;
   for (let k = 0; k < 6; k++) w.step(0.25 / (6 * dt), 0);
   const xs = [];

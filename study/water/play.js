@@ -9,8 +9,8 @@
 // to send back.
 
 import { CONFIG } from '../../src/config.js';
-import { WATER, STIR, Water, newStir, stir, knock } from '../../esoteric/water.js?v=4';
-import { paint } from './paint.js?v=4';
+import { WATER, STIR, Water, newStir, stir, knock } from '../../esoteric/water.js?v=5';
+import { paint } from './paint.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -38,6 +38,7 @@ const RANGE = {
   fill: ['how much water', 0.12, 0.8, 0.01],
   speed: ['speed', 0.2, 2, 0.05],
   splash: ['thick to lively', 0.5, 1, 0.01],
+  rub: ['comes to rest: slowly to quickly', 0, 8, 0.1],
   // what stirs it
   rock: ['rocked side to side', 0, 0.3, 0.001],
   rockTime: ['in what time (1: the water’s own)', 0.3, 2.5, 0.01],
@@ -71,6 +72,7 @@ const GROUPS = {
     [WATER, 'fill', true],
     [SPEED, 'speed', false],
     [WATER, 'splash', false],
+    [WATER, 'rub', false],
   ],
   'set-picture': [
     [PICTURE, 'dots', false],

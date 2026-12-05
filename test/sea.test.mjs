@@ -156,6 +156,32 @@ test('a fright knocks the tank at once', () => {
   assert.equal(none.water.stirred(), calm.water.stirred());
 });
 
+// "the waves I feel like rock too much, they should settle down faster"
+test('a slosh dies down quickly: after a fright the water rocks over, back, and is level in seconds', () => {
+  // how far the line leans: its top on the right third less the left, in pixels
+  const lean = (grid) => {
+    const line = tops(grid);
+    const third = Math.floor(across / 3);
+    let sum = 0;
+    for (let i = 0; i < third; i++) sum += line[i] - line[across - 1 - i];
+    return sum / third;
+  };
+  const sea = newSea(11);
+  advance(sea, 40, 0.05);
+  jolt(sea, 0.3);
+  let most = 0;
+  let late = 0;
+  for (let s = 1; s <= 40; s++) {
+    advance(sea, 1, 0.05);
+    const now = Math.abs(lean(seaGrid(sea)));
+    if (s <= 5) most = Math.max(most, now);
+    if (s > 12) late = Math.max(late, now);
+  }
+  assert.ok(most > 2, `the fright shows: it leans ${most} pixels`);
+  assert.ok(late < 1.2, `and twelve seconds on it never leans a pixel or so again (${late})`);
+  assert.ok(WATER.rub > 0);
+});
+
 test('the game’s page shows the water, and the rule-made waves only when a study asks', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(page, /<script type="module" src="esoteric\/sea\.js/);

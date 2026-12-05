@@ -51,6 +51,11 @@ export const WATER = {
   apart: 1, // times particles are pushed apart, a step
   loose: 1.05, // how loosely the particles are packed at rest (1: as close as they can be)
   drift: 0.2, // how hard a cell too full of particles pushes them out again
+  // how fast the water comes to rest: the part of its speed it loses a second, as against the
+  // tank ("the waves I feel like rock too much, they should settle down faster": with none, a
+  // slosh rocked on for about a minute of the game's time; with this it swings over once, back
+  // once, and is level in about seven seconds)
+  rub: 2,
 };
 
 // What moves the tank, for a mood: each number as [placid, violent, bend], what it is at mood 0,
@@ -60,7 +65,7 @@ export const STIR = {
   rockTime: [0.47, 0.59, 1], // in what time: 1 is the water's own, so it builds; off 1 it fights itself (his: 1, 1 before)
   wander: [0.12, 0.3, 1], // how far the rocking strays from that time, slowly, either way
   second: [0.3, 0.9, 1], // a quicker rocking with it, in the time of the water's three humps
-  wind: [0.017, 0.22, 1.6], // wind on the water, in gusts that raise waves: its push, as a part of gravity
+  wind: [0.022, 0.3, 1.3], // wind on the water, in gusts that raise waves: its push, as a part of gravity (0.017, 0.22, 1.6 before the water rubbed: it raises humps, not the rocking)
   waves: [3, 6, 1], // the shortest waves the wind raises: how many humps from wall to wall
   heave: [0, 0.2, 2], // the tank shaken up and down, as a part of gravity
   knocks: [0, 0.35, 2], // knocks against the tank, a second
@@ -192,14 +197,17 @@ export class Water {
     for (let p = 0; p < 2 * n; p++) pos[p] += vel[p] * dt;
   }
 
+  // Gravity and whatever moves the tank pull on every particle; and the water rubs against the
+  // tank, which takes a part of its speed (`rub`), so a slosh dies down.
   pull(dt, ax, ay) {
     const { vel, pos, n, blow, nx } = this;
     const invH = 1 / this.h;
+    const keeps = Math.exp(-this.o.rub * dt);
     for (let p = 0; p < n; p++) {
       let i = Math.floor(pos[2 * p] * invH);
       i = i < 0 ? 0 : i >= nx ? nx - 1 : i;
-      vel[2 * p] += (ax + blow[i]) * dt;
-      vel[2 * p + 1] += ay * dt;
+      vel[2 * p] = vel[2 * p] * keeps + (ax + blow[i]) * dt;
+      vel[2 * p + 1] = vel[2 * p + 1] * keeps + ay * dt;
     }
   }
 

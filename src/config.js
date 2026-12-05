@@ -399,7 +399,7 @@ export const CONFIG = {
   // knocks the tank at once, this hard for a mood that rose by 1. `most`: no more steps of the
   // water than this for one picture (on a slow phone the water goes slower, never the game).
   // speed, smooth, edge, deep, thin and bend are his, set on the water study; the rest Claude's.
-  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, frames: 1, rises: 0.5, settles: 5, speed: 0.2, smooth: 0.7, edge: 0.7, deep: 2.25, thin: 9, bend: 2.3, jolt: 1.2, most: 6 },
+  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, frames: 1, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, deep: 2.25, thin: 9, bend: 2.3, jolt: 1.2, most: 6 },
 
   // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
   // should get stronger and fiercer if your mood shifts, if something scary happens", "going
