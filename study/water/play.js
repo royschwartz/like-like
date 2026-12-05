@@ -11,8 +11,8 @@
 
 import { CONFIG } from '../../src/config.js';
 import { TEXT } from '../../src/text.js';
-import { WATER, STIR } from '../../esoteric/water.js?v=7';
-import { paint } from './paint.js?v=7';
+import { WATER, STIR } from '../../esoteric/water.js?v=8';
+import { paint } from './paint.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -40,7 +40,7 @@ const RANGE = {
   smooth: ['smoothness of the water’s edge', 0.7, 3.5, 0.05],
   edge: ['how much water makes a pixel', 0.1, 0.7, 0.01],
   // the time
-  every: ['a new picture every, ms', 10, 200, 5],
+  every: ['a new picture every, ms', 10, 400, 5],
   speed: ['speed: the water’s time against ours', 0.05, 2, 0.05],
   step: ['the water’s own step, ms', 2, 20, 0.5, 0.001],
   rises: ['follows the mood up in, seconds', 0.1, 3, 0.1],
@@ -211,7 +211,13 @@ function say() {
   const water = inside?.sea?.water;
   const p = now.PICTURE;
   const size = water ? ` the picture ${p.across} by ${p.down} pixels, each ${inside.view?.pixel ?? '?'} of the screen’s; the tank ${water.o.across} by ${water.o.down} cells, ${water.n} particles, ${(inside.view?.cost ?? 0).toFixed(1)} ms a step.` : '';
-  const pace = ` a picture every ${tidy(p.every)} ms; the water takes a step of ${tidy(now.WATER.step * 1000)} ms every ${tidy((now.WATER.step * 1000) / p.speed)} ms of ours.`;
+  // how the time goes: a picture is made when the water has stepped, and no oftener than `every`
+  const stepMs = now.WATER.step * 1000;
+  const stepEvery = stepMs / p.speed; // of ours
+  const pace =
+    p.every >= stepEvery
+      ? ` a picture every ${tidy(p.every)} ms, in which the water goes on ${tidy(p.every * p.speed)} ms of its own, in steps of ${tidy(stepMs)}.`
+      : ` the water takes a step of ${tidy(stepMs)} ms every ${tidy(stepEvery)} ms of ours, and a picture is made then (the game looks every ${tidy(p.every)} ms).`;
   $('now').textContent = `${own ? 'the game’s own mood.' : `mood ${mood.toFixed(2)}.`}${size}${pace}`;
   const lines = [];
   for (const group of ['PICTURE', 'WATER', 'STIR']) {

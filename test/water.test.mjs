@@ -80,8 +80,9 @@ test('the more violent the mood, the more the water moves; placid, it still move
     run(w, 6, mood, st);
     return run(w, 20, mood, st).mean;
   });
-  assert.ok(moved[0] > 0.004, `placid water is dead still: ${moved[0]}`);
-  assert.ok(moved[0] < 0.12, `placid water is not placid: ${moved[0]}`);
+  // ("it should be much more placid": it barely moves, and it does move)
+  assert.ok(moved[0] > 0.001, `placid water is dead still: ${moved[0]}`);
+  assert.ok(moved[0] < 0.02, `placid water is not placid: ${moved[0]}`);
   assert.ok(moved[1] > moved[0] * 2 && moved[2] > moved[1] * 1.2, `not rising with the mood: ${moved}`);
 });
 
@@ -131,7 +132,7 @@ test('it sloshes in real water’s time', () => {
   // real water in a tank rocks from wall to wall at a rate known from its depth and the
   // tank's width (w² = g k tanh(k d), k = π / width); pushed and left alone, this does too
   // (free of the tank's rub, which the theory leaves out, and in fine steps: at the game's own
-  // step of 16 thousandths of a second, which is his, it sloshes about a twelfth slower)
+  // coarser step it sloshes a little slower)
   const w = new Water({ across: 60, down: 30, rub: 0, step: 1 / 120 }, 7);
   const dt = w.o.step;
   for (let k = 0; k < 6; k++) w.step(0.25 / (6 * dt), 0);

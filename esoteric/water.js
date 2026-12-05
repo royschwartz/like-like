@@ -45,7 +45,10 @@ export const WATER = {
   wide: 1, // metres across; with gravity it sets how fast the water sloshes
   gravity: 9.8,
   splash: 0.6, // 1: lively, thin, splashes (all FLIP); 0: thick, slow to move (all PIC) (his: 0.93 before)
-  step: 0.016, // seconds a step (his: 1 / 120 before)
+  // seconds a step. The game makes a picture every 200 thousandths of a second ("let's set it to
+  // 200 ms actually"), which at its speed is 40 of the water's: two steps of this (his own was
+  // 16, for a picture every 80; 1 / 120 before that)
+  step: 0.02,
   pressure: 16, // times over the grid, making it incompressible
   over: 1.85, // each time a little too far, so it gets there sooner
   apart: 1, // times particles are pushed apart, a step
@@ -61,11 +64,14 @@ export const WATER = {
 // What moves the tank, for a mood: each number as [placid, violent, bend], what it is at mood 0,
 // at mood 1, and how it goes between (1: evenly; more: late, most of the change near violent).
 export const STIR = {
-  rock: [0.0055, 0.04, 2], // the tank rocked from side to side: the pull sideways, as a part of gravity
+  // ("playing on my phone it should be much more placid": at the placid end the tank is hardly
+  // rocked and hardly blown on now, a twelfth of what it was, and the wind comes in late as the
+  // mood rises, so calm water shifts a particle about once a second and a fright still shows)
+  rock: [0.0005, 0.04, 2.5], // the tank rocked from side to side: the pull sideways, as a part of gravity (0.0055, bend 2 before)
   rockTime: [0.47, 0.59, 1], // in what time: 1 is the water's own, so it builds; off 1 it fights itself (his: 1, 1 before)
   wander: [0.12, 0.3, 1], // how far the rocking strays from that time, slowly, either way
-  second: [0.3, 0.9, 1], // a quicker rocking with it, in the time of the water's three humps
-  wind: [0.022, 0.3, 1.3], // wind on the water, in gusts that raise waves: its push, as a part of gravity (0.017, 0.22, 1.6 before the water rubbed: it raises humps, not the rocking)
+  second: [0.1, 0.9, 1], // a quicker rocking with it, in the time of the water's three humps (0.3 placid before)
+  wind: [0.0015, 0.3, 2.5], // wind on the water, in gusts that raise waves: its push, as a part of gravity (0.022, bend 1.3 before)
   waves: [3, 6, 1], // the shortest waves the wind raises: how many humps from wall to wall
   heave: [0, 0.2, 2], // the tank shaken up and down, as a part of gravity
   knocks: [0, 0.35, 2], // knocks against the tank, a second

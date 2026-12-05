@@ -44,8 +44,10 @@ test('his numbers from the water study are the game’s', () => {
   assert.equal(CONFIG.water.thin, 5);
   assert.equal(CONFIG.water.side, 31);
   assert.equal(CONFIG.water.bend, 2.3);
-  assert.equal(CONFIG.water.every, 20);
-  assert.equal(WATER.step, 0.016);
+  // "let's set it to 200 ms actually": a picture every 200, which is two steps of the water
+  assert.equal(CONFIG.water.every, 200);
+  assert.equal(WATER.step, 0.02);
+  assert.equal(Math.round(((CONFIG.water.every / 1000) * speed) / WATER.step), 2);
   assert.equal(speed, 0.2);
 });
 
@@ -161,7 +163,9 @@ test('very calm, the water still moves', () => {
     changed += differ(before, now);
     before = now;
   }
-  assert.ok(changed / 10 > 4, `${changed / 10} pixels change in a second`);
+  // ("it should be much more placid": a particle or so shifts in a second, no more)
+  assert.ok(changed / 10 >= 0.4, `${changed / 10} pixels change in a second`);
+  assert.ok(changed / 10 < 8, `and no more than a few (${changed / 10})`);
 });
 
 test('placid, the water is nearly level; violent, it rises and falls over much of the picture', () => {

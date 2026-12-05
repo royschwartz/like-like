@@ -103,6 +103,9 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
   const tank = tankFor(set);
   const fits = kept && kept.water.o.across === tank.across && kept.water.o.down === tank.down;
   const sea = fits ? kept : newSea(seed, set);
+  // (half a step in hand, so that a picture a few thousandths of a second early or late still
+  // takes as many steps as the one before)
+  if (!fits) sea.owed = sea.water.o.step / 2;
   let mood = 0;
   let asked = null; // the mood last asked for
   let last = null;
