@@ -193,10 +193,11 @@ export function createMarks(wrap, { size, frameMs, num, dragCorners = true }) {
   }
 
   // The observing mark round (x, y), a step a frame for `frames` frames. It stays on its
-  // last step until endLook.
+  // last step until endLook. The place may be part of a square off its middle (a wall drawn
+  // in from its square).
   function startLook(x, y, frames) {
     endLook();
-    if (!ok(x, y)) return;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     look = { x, y, frames: Math.max(1, Math.round(frames) || 1), start: now(), step: -1 };
     tickLook();
   }

@@ -506,8 +506,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (!inRoom(x, y)) return;
     lookEl = cells[y * size + x];
     fx.play(lookEl, 'fx-observe', CELL_FX);
-    // the box closing in round it, as long as the blink
-    if (marks) marks.look(x, y, num('--look-on', 4));
+    // the box closing in round it, as long as the blink: round where the square's drawing
+    // is, when that is not its middle (the top room's walls, drawn in from their squares,
+    // December 5: "observation target should be centered on the wall")
+    const [ax, ay] = lastPaint[y * size + x]?.at ?? [0, 0];
+    if (marks) marks.look(x + ax, y + ay, num('--look-on', 4));
   }
 
   // Let go early, or dragged away: the blink stops at once.
@@ -1114,29 +1117,30 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // size").
     // The two lines are on one grid of three places, two fifths, two fifths and one
     // (December 5: "The star takes up 20% and other two 40 each", "keep row 2 orientation for
-    // row 3"). A second thing to do starts at
-    // its place, or the type's size after a first that runs past it; it may run as far as a
-    // letter short of the dots, and past that is left off the row.
+    // row 3", "row 3 is dif then row 2 , should be the same"), so a thing to do starts only
+    // where sense or wait does. One too long for its place has both ("Give dig for worms 2
+    // spaces"; "if its too big for one it should take over 2 slots at the bottom"), and then a
+    // second is left off the row. A second may run as far as a letter short of the dots, and
+    // past that is left off.
     if (btnOptions) {
       const row = btnContext.parentElement;
       row.style.removeProperty('--row-fit');
-      setStyle(btnSecondary, 'margin-left', null);
-      if (!ctx.label || btnSecondary.hidden || !btnSecondary.textContent) return;
-      const em = parseFloat(win.getComputedStyle(btnSecondary).fontSize) || 16;
-      const ink = (el) => {
-        const r = el.getBoundingClientRect();
-        const cs = win.getComputedStyle(el);
-        return { left: r.left + (parseFloat(cs.paddingLeft) || 0), right: r.right - (parseFloat(cs.paddingRight) || 0), pad: parseFloat(cs.paddingLeft) || 0 };
-      };
-      const first = ink(btnContext);
-      const past = first.right + em - ink(btnSecondary).left;
-      if (past > 0) setStyle(btnSecondary, 'margin-left', `${(past - first.pad).toFixed(2)}px`);
+      setStyle(btnContext, 'grid-column', null);
+      if (!ctx.label) return;
+      const em = parseFloat(win.getComputedStyle(btnContext).fontSize) || 16;
+      const letter = em * 0.6;
+      const inkEnd = (el) => el.getBoundingClientRect().right - (parseFloat(win.getComputedStyle(el).paddingRight) || 0);
+      const cs = win.getComputedStyle(row);
+      const second = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.gridTemplateColumns) || 0);
+      if (inkEnd(btnContext) + letter > second) {
+        setStyle(btnContext, 'grid-column', '1 / span 2');
+        btnSecondary.hidden = true;
+        return;
+      }
+      if (btnSecondary.hidden || !btnSecondary.textContent) return;
       const box = btnOptions.getBoundingClientRect();
       const mark = parseFloat(btnOptions.style.getPropertyValue('--dots-size')) || em;
-      if (ink(btnSecondary).right + em * 0.6 > (box.left + box.right) / 2 - mark / 2) {
-        setStyle(btnSecondary, 'margin-left', null);
-        btnSecondary.hidden = true;
-      }
+      if (inkEnd(btnSecondary) + letter > (box.left + box.right) / 2 - mark / 2) btnSecondary.hidden = true;
       return;
     }
     // The studies' pages: what you can do where you stand on one line, a second set smaller to

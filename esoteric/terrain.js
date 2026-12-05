@@ -894,6 +894,19 @@ export function facedWallGrid(x, y, cells, size, gap = null) {
   }
   return grid;
 }
+// Where the top room's wall is drawn, from the middle of its own square, in squares: the
+// middle of its line, toward each side it faces (December 5: "the walls in chamber which have
+// been moved in", "observation target should be centered on the wall which is closer in than
+// the grid"). What marks a wall's square on the screen is centred there.
+export function facedWallCentre(x, y, cells, size) {
+  const faces = wallFaces(x, y, cells, size);
+  const off = (DRAWN / 2 + WALL_IN + WALL_ACROSS / 2) / DRAWN;
+  let [ax, ay] = [0, 0];
+  for (const [side, dx, dy] of SIDES) {
+    if (faces & side) [ax, ay] = [ax + dx * off, ay + dy * off];
+  }
+  return [ax, ay];
+}
 const builtWalls = new Map();
 function builtWall(x, y, cells, size, gap) {
   const faces = wallFaces(x, y, cells, size);

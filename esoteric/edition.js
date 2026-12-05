@@ -1,6 +1,6 @@
 import { TEXT } from '../src/text.js';
 import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
-import { terrainMask, grassMasks, WALL_WIDE } from './terrain.js';
+import { terrainMask, grassMasks, WALL_WIDE, facedWallCentre } from './terrain.js';
 
 const tiles = {
   floor:     ['--chalk', TEXT.observe.dirt],
@@ -120,12 +120,15 @@ export function paintEsoteric(cell, x, y, env) {
   // of the open ground it faces (terrain.js), so its drawing, and its lantern's, is on a square
   // WALL_WIDE times its own (wide, glintsWide); a cave's wall is on its own square.
   const wide = env.style === 'tiled' && kind === 'wall' && mask ? WALL_WIDE : undefined;
+  // and where in that square its line is, for what marks it (the box that closes in on a
+  // square held to observe): `at`, from the square's middle, in squares
+  const at = wide ? facedWallCentre(x, y, env.cells, env.size) : undefined;
   if (kind === 'wall' && cell.lantern) {
     const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
     const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : 'n';
-    return { ch: '', fg, bg, mask, wide, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: wide };
+    return { ch: '', fg, bg, mask, wide, at, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: wide };
   }
-  return { ch: '', fg, bg, mask, wide, label };
+  return { ch: '', fg, bg, mask, wide, at, label };
 }
 
 // Which way stairs in the wall at (x, y) face: from the open ground beside them toward
