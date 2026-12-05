@@ -84,9 +84,16 @@ export const TEXT = {
     // December 3 ("post this on the github site as the updated like like version").
     title: ['like like', 'v .2', 'instructions:', 'tap to move, hold to observe'],
     voice: ['"would you dare question what we have created?"'],
-    open: ['you open your eyes, leaving the dream'],
+    // December 5: "you open your eyes, the dream receding momentarily", "correct spelling"
+    // (he typed "momentarilyy")
+    open: ['you open your eyes, the dream receding momentarily'],
     rise: 'rise from your bed',
     sleep: 'sleep a little longer',
+    // HIS (December 5): rising from your bed is a screen of its own, "your body feels
+    // exceedingly heavy >rise!" ("you resist rising from your bed and get rise! instead");
+    // and "when the dream is over you also get -- rise!"
+    heavy: ['your body feels exceedingly heavy'],
+    riseUp: 'rise!',
     dream: [
       'like a dart through the night you are plunged back into dream',
       'the smiling figure extends a finger across the whole of the table, into your body',

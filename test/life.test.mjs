@@ -705,7 +705,8 @@ test('when you die, a toad that came for you in another room is back where it sl
 test('coming down onto the square it stands on, it moves aside', () => {
   const g = newGame({ seed: 7, edition: 'esoteric', opening: true });
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
-  act(g, { type: 'choose', index: 0 });
+  act(g, { type: 'choose', index: 0 }); // rise from your bed
+  act(g, { type: 'choose', index: 0 }); // rise!
   const below = g.floors[1];
   const toad = below.rooms[HOME].toad;
   below.rooms[HOME].toad = null;

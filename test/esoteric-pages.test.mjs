@@ -431,8 +431,16 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       screen('voice');
       next(g);
       screen('open', [w.rise, w.sleep]);
-      if (way === 'rise') act(g, { type: 'choose', index: 0 });
-      else {
+      assert.deepEqual(w.open, ['you open your eyes, the dream receding momentarily']);
+      if (way === 'rise') {
+        // rising is a screen of its own: "your body feels exceedingly heavy >rise!" ("you
+        // resist rising from your bed and get rise! instead", December 5)
+        act(g, { type: 'choose', index: 0 });
+        assert.deepEqual(w.heavy, ['your body feels exceedingly heavy']);
+        assert.equal(w.riseUp, 'rise!');
+        screen('heavy', [w.riseUp]);
+        act(g, { type: 'choose', index: 0 });
+      } else {
         act(g, { type: 'choose', index: 1 });
         screen('dream', [w.escape, w.fight, w.accept]);
         // whichever you choose, it goes on the same; but if you tried to escape, "so you can't
@@ -449,9 +457,9 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
         next(g);
         // "--- (next page)": the form entering your wound, then awake, on one screen
         assert.deepEqual(w.awake, ['as the form enters your wound you gasp with the weight', 'you are awake']);
-        // the last screen has one choice: "after 'you are awake' make the only option >rise
-        // from your bed" (December 4)
-        screen('awake', [w.rise]);
+        // the last screen has one choice: "when the dream is over you also get -- rise!"
+        // (December 5; December 4 it was "> rise from your bed")
+        screen('awake', [w.riseUp]);
         act(g, { type: 'choose', index: 0 });
       }
       // beside the bed ("you should start next to the bed not on it", December 3), with no
@@ -474,6 +482,7 @@ test('the opening comes back on a restart, and never without being asked for', (
   const g = newGame({ seed: 7, edition: 'esoteric', opening: true });
   wakeUp(g);
   act(g, { type: 'context' }); // the keys' choice: rise from your bed
+  act(g, { type: 'context' }); // and rise!
   assert.equal(view(g).event, null);
   menu(g, 'sys');
   const restart = view(g).menu.options.findIndex((o) => o && o.label === TEXT.menu.restart);
@@ -632,7 +641,8 @@ const sensed = (g) => {
 const awake = (seed = 7) => {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
-  act(g, { type: 'choose', index: 0 });
+  act(g, { type: 'choose', index: 0 }); // rise from your bed
+  act(g, { type: 'choose', index: 0 }); // rise!
   return g;
 };
 

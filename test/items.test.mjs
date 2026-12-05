@@ -18,7 +18,8 @@ function risen(seed = 7) {
   setFurniture(g.level.rooms[0], { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
   g.level.rooms[0].seen.fill(false);
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
-  act(g, { type: 'choose', index: 0 });
+  act(g, { type: 'choose', index: 0 }); // rise from your bed
+  act(g, { type: 'choose', index: 0 }); // rise!
   assert.equal(view(g).event, null);
   return g;
 }

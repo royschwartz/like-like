@@ -15,7 +15,10 @@ const M = CONFIG.mood;
 function risen(seed = 7, dream = false) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
   for (let k = 0; k < 4; k++) act(g, { type: 'next' }); // to where you open your eyes
-  if (!dream) act(g, { type: 'choose', index: 0 });
+  if (!dream) {
+    act(g, { type: 'choose', index: 0 }); // rise from your bed
+    act(g, { type: 'choose', index: 0 }); // rise!
+  }
   else {
     act(g, { type: 'choose', index: 1 }); // sleep a little longer
     for (let k = 0; k < 12 && view(g).event; k++) {

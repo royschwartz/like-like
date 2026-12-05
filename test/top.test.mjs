@@ -24,7 +24,8 @@ function risen(seed = 7, asMade = false) {
     g.level.rooms[0].seen.fill(false);
   }
   for (let k = 0; k < 4; k++) act(g, { type: 'next' }); // to where you open your eyes
-  act(g, { type: 'choose', index: 0 });
+  act(g, { type: 'choose', index: 0 }); // rise from your bed
+  act(g, { type: 'choose', index: 0 }); // rise!
   assert.equal(view(g).event, null);
   return g;
 }
