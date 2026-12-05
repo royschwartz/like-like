@@ -30,13 +30,13 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | Observe something: hold it until its box closes in. This takes a turn | hold it | hold the button down on it |
 | See the way somewhere, and let go to go there. Let go on a wall, on yourself or off the map to go nowhere | drag | drag |
 | Stop going | tap anywhere | any key |
-| Under the room, three rows on a grid of two fifths, two fifths and one fifth: the stat row (love, hp, the waves). Second row: sense (when its page would be new), wait, and the star (the list of abilities). Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), only while it would do something new, each in its colour and its full size; at its end, under the star, three square dots, the way to the menu (its page is in Times New Roman) | tap | |
+| Under the room, three rows: the stat row (love, hp, the waves) and the next on a grid of two fifths, two fifths and one fifth, the last in thirds. Second row: sense (when its page would be new), wait, and the star (the list of abilities). Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), only while it would do something new, each in its colour and its full size; at its end, under the star, three square dots, the way to the menu (its page is in Times New Roman) | tap | |
 | The star: every action you can take here | tap | `*` |
 | The stat row, all of it: your attributes, and under them your memories, each with `> more` when there is more to see | tap | |
 | The water at the end of the stat row: your mood. Nearly level when calm, like a placid lake; tall and heaving when something has frightened you | | |
 | The three square dots, bottom right: the menu (text brightness, text size, restart, full screen) | tap | |
 | The `@`: what you carry | tap | |
-| In an event or a list: take a link | tap it | arrows and Enter; Esc for `back` |
+| In an event or a list: take a link (a `>` with no word after it goes back) | tap it | arrows and Enter; Esc to go back |
 
 ## How it works
 
