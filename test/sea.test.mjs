@@ -31,7 +31,9 @@ const PLAIN = { ...CONFIG.water, rise: 0, side: 0 };
 const differ = (a, b) => a.reduce((sum, v, c) => sum + (v !== b[c] ? 1 : 0), 0);
 
 test('his numbers from the water study are the game’s', () => {
-  assert.equal(WATER.across, 64);
+  // his tank was 64 across, a metre; since December 5 it is longer, 95, its cells as big
+  assert.equal(WATER.across, 95);
+  assert.equal(WATER.wide / WATER.across, 1 / 64);
   assert.equal(WATER.down, 32);
   assert.equal(WATER.fill, 0.36);
   assert.equal(WATER.splash, 0.6);
@@ -42,7 +44,7 @@ test('his numbers from the water study are the game’s', () => {
   assert.equal(CONFIG.water.rise, 3);
   assert.equal(CONFIG.water.deep, 0.25);
   assert.equal(CONFIG.water.thin, 5);
-  assert.equal(CONFIG.water.side, 31);
+  assert.equal(CONFIG.water.side, 49); // his 31 of 52, for a picture 83 across
   assert.equal(CONFIG.water.bend, 2.3);
   // "let's set it to 200 ms actually": a picture every 200, which is two steps of the water
   assert.equal(CONFIG.water.every, 200);
@@ -136,7 +138,7 @@ test('a wider picture is a longer tank of the same water, a cell the same size',
   assert.ok(Math.abs(far.wide / far.across - WATER.wide / WATER.across) < 1e-12, 'a cell is as big');
   assert.equal(far.down, WATER.down);
   const sea = newSea(6, long);
-  assert.ok(sea.water.n > newSea(6).water.n * 3, 'and holds as much more water');
+  assert.ok(sea.water.n > newSea(6).water.n * (far.across / tank.across) * 0.9, 'and holds as much more water');
   advance(sea, 20, 0.6);
   const grid = seaGrid(sea, long);
   assert.equal(grid.length, 200 * down);

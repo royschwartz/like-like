@@ -394,8 +394,10 @@ export const CONFIG = {
   //   water's line is about the middle of it. The tank is as long as the picture and what is
   //   cropped off, so a wider picture is a longer tank ("a width adjustment", "so I can show a
   //   really longer version").
-  // - `tall`: the picture's height, in the stat row's type, in whole screen pixels to each of
-  //   its own; or `pixel`, that many screen pixels to each, if it is not 0 ("a zoom in ability").
+  // - `wide`: how much of the screen's width the picture takes, in hundredths, in whole screen
+  //   pixels to each of its own (so its height follows from `down`); or `pixel`, that many
+  //   screen pixels to each, if it is not 0 ("a zoom in ability"). Its own size, not the type's
+  //   (December 5: "water should be sized independently"; 1.96 of the row's type tall before).
   // - `every`: thousandths of a second from one picture to the next ("step rate length eg we
   //   can set it at 20ms per step"); `speed`: the water's time against ours ("and then speed").
   // - `rises`, `settles`: about how many seconds the water takes to follow the mood up, and down.
@@ -408,14 +410,17 @@ export const CONFIG = {
   // - `jolt`: a fright knocks the tank at once, this hard for a mood that rose by 1.
   // every, speed, smooth, edge, rise, deep, thin, side and bend are his, set on the water study
   // ("I actually like this, it's very soft": rise 3, deep 0.25, thin 5, side 31, where
-  // 70, 2, 2.25, 9 and 8 were; a side of 31 is more than half the picture, so the water is
+  // 70, 2, 2.25, 9 and 8 were; a side of 31 was more than half the picture, so the water is
   // thinned all the way across, least in its middle); the rest Claude's. His zoom of 3 there was
-  // the size `tall` already gives on the screen he set it on, so `pixel` stays 0 and the
-  // picture is as big on every screen. A picture is made only when the water has taken a step
+  // the size the picture already had on the screen he set it on, so `pixel` stays 0 and the
+  // picture is as big on every screen. Since December 5 it is longer to the left ("make the
+  // psyche wave bigger so it takes up more space going left"): the last third of the stat row,
+  // its pixels as big as they were (83 across where it was 52, a longer tank of the same
+  // water), and `side` as much of it as his 31 was of 52, so it thins as it did. A picture is made only when the water has taken a step
   // ("we don't need to calculate it at that much if it is at 80ms right"). Since he played it on
   // his phone a picture is made every 200 thousandths of a second ("we can cut the frame rate to
   // 120ms", then "let's set it to 200 ms actually"; 20 before, the water stepping every 80).
-  water: { across: 52, down: 26, left: 6, top: 8, tall: 1.96, pixel: 0, every: 200, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, rise: 3, deep: 0.25, thin: 5, side: 31, bend: 2.3, jolt: 1.2 },
+  water: { across: 83, down: 26, left: 6, top: 8, wide: 30.67, pixel: 0, every: 200, rises: 0.5, settles: 3, speed: 0.2, smooth: 0.7, edge: 0.7, rise: 3, deep: 0.25, thin: 5, side: 49, bend: 2.3, jolt: 1.2 },
 
   // The mood, which those waves show: one hidden number, 0 (calm) to 1 (December 4: "the waves
   // should get stronger and fiercer if your mood shifts, if something scary happens", "going

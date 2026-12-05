@@ -47,7 +47,8 @@ const RANGE = {
   settles: ['and down in, seconds', 0.5, 15, 0.5],
   // width and zoom
   across: ['width: pixels across', 16, 240, 2],
-  pixel: ['zoom: screen pixels to a pixel (0: to fit the row)', 0, 12, 1],
+  wide: ['how much of the screen’s width, hundredths', 10, 60, 0.5],
+  pixel: ['zoom: screen pixels to a pixel (0: to fit that width)', 0, 12, 1],
   down: ['height: pixels down', 12, 40, 1],
   top: ['cropped off the top, cells', 0, 20, 1],
   left: ['cropped off each side, cells', 0, 20, 1],
@@ -82,13 +83,13 @@ const RANGE = {
 const GROUPS = {
   'set-thin': [['PICTURE', 'rise'], ['PICTURE', 'deep'], ['PICTURE', 'thin'], ['PICTURE', 'side'], ['PICTURE', 'bend'], ['PICTURE', 'smooth'], ['PICTURE', 'edge']],
   'set-time': [['PICTURE', 'every'], ['PICTURE', 'speed'], ['WATER', 'step'], ['PICTURE', 'rises'], ['PICTURE', 'settles']],
-  'set-size': [['PICTURE', 'across'], ['PICTURE', 'pixel'], ['PICTURE', 'down'], ['PICTURE', 'top'], ['PICTURE', 'left']],
+  'set-size': [['PICTURE', 'across'], ['PICTURE', 'wide'], ['PICTURE', 'pixel'], ['PICTURE', 'down'], ['PICTURE', 'top'], ['PICTURE', 'left']],
   'set-water': [['WATER', 'fill'], ['WATER', 'splash'], ['WATER', 'rub']],
   'set-works': [['WATER', 'pressure'], ['WATER', 'apart'], ['WATER', 'drift'], ['WATER', 'gravity'], ['PICTURE', 'jolt']],
 };
 // what a change asks of the game: its picture made again (the same water going on, unless the
 // tank is another size now), or still water in a new tank; the rest is read as it goes
-const AGAIN = new Set(['across', 'left', 'down', 'pixel', 'tall', 'every', 'rises', 'settles']);
+const AGAIN = new Set(['across', 'left', 'down', 'pixel', 'wide', 'every', 'rises', 'settles']);
 const FRESH = new Set(['fill']);
 
 let mood = 0;

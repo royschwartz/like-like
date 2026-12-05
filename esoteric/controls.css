@@ -1,15 +1,25 @@
 /* The log and the thumb controls share the same cut of Crooked Hand. */
 #screen {
-  /* The game is a phone, upright, 9.5 wide and 20 tall, whatever it is played on ("lock the
-     app to the phone dimensions", November 23): as tall as the window and no wider than a
-     phone that tall. On a phone itself it is as wide as the phone, and only its height gives
-     (the end of this file). */
+  /* The game is a phone, upright, whatever it is played on ("lock the app to the phone
+     dimensions", November 23): as tall as the window and no wider than a phone that tall. It
+     is his phone's whole screen, 9 wide and 20 tall (December 5: "lock the non mobile web
+     screen at this aspect ratio so it is precise representation", with a picture of his
+     phone's screen; 9.5 wide before). The room is in the middle of it as it is in the middle
+     of his phone's screen (center.js), so the room and the rows under it are where his phone
+     has them; above it the log has the room his browser's bars take. The type goes by its
+     width (--w). On a phone itself it is as wide as the phone, and only its height gives (the
+     end of this file). */
   --app-h: 100dvh;
-  --app-w: min(100vw, calc(var(--app-h) * 9.5 / 20));
+  --app-w: min(100vw, calc(var(--app-h) * 9 / 20));
+  --w: var(--app-w);
   --side-units: 4;
   --control-side: calc(var(--side-units) * var(--u));
   --control-gap: clamp(2px, calc(.75 * var(--u)), 4px);
-  --footer-padding: max(clamp(4px, calc(2 * var(--u)), 8px), env(safe-area-inset-bottom, 0px));
+  /* Under the last row, what his phone keeps clear for its gesture bar (24 of its 411 across,
+     measured from his picture of December 5), so the rows are where his phone has them; a
+     phone itself keeps its own (the end of this file). */
+  --phone-bottom: calc(5.8 * var(--u));
+  --footer-padding: max(clamp(4px, calc(2 * var(--u)), 8px), env(safe-area-inset-bottom, 0px), var(--phone-bottom));
   --footer-space: calc(2 * var(--control-gap) + var(--footer-padding));
   /* short phones compact the buttons to keep a full-width room; taller ones keep thumb room */
   --min-control-height: min(32px, calc(var(--app-h) * .065));
@@ -766,9 +776,13 @@
    page so short that it would crowd it (under 10 tall for 6 wide), by the height. */
 @media (orientation: portrait) and (max-width: 600px) {
   #screen {
+    --phone-bottom: 0px;
     --app-w: 100vw;
     --w: min(100vw, calc(var(--app-h) * 6 / 10));
   }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  #screen { --phone-bottom: 0px; }
 }
 /* And what is round the game on a phone, either way up, is black like the game. */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 550px) {

@@ -92,7 +92,7 @@ export function seaGrid(sea, set = CONFIG.water) {
 // with, if its tank is still the right size for the picture.
 export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random() * 2 ** 32), sea: kept = null } = {}) {
   const set = CONFIG.water;
-  const { across, down, tall, pixel, every, rises, settles } = set;
+  const { across, down, wide, pixel, every, rises, settles } = set;
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   if (!g) return null;
@@ -161,20 +161,21 @@ export function show(host, { mood: moodOf = null, seed = Math.floor(Math.random(
   };
 
   // In whole screen pixels to each of the picture's: `pixel` of them if it is given, or as
-  // many as make the picture as tall as `tall` of the row's type.
+  // many as make the picture `wide` hundredths of the screen's width. Its size is its own
+  // (December 5: "water should be sized independently"): not the type's, and nothing else on
+  // the screen is sized or placed by it.
   const fit = () => {
     if (stopped) return;
     const ratio = window.devicePixelRatio || 1;
-    const em = parseFloat(getComputedStyle(host).fontSize) || 16;
-    k = pixel > 0 ? Math.max(1, Math.round(pixel)) : Math.max(1, Math.round(devicePx(em * tall) / down));
-    canvas.width = across * k;
-    canvas.height = down * k;
+    const screen = document.getElementById('screen');
+    const width = screen?.getBoundingClientRect().width || window.innerWidth;
+    k = pixel > 0 ? Math.max(1, Math.round(pixel)) : Math.max(1, Math.round(devicePx((width * wide) / 100) / across));
+    if (canvas.width !== across * k || canvas.height !== down * k) {
+      canvas.width = across * k;
+      canvas.height = down * k;
+    }
     canvas.style.width = `${(across * k) / ratio}px`;
     canvas.style.height = `${(down * k) / ratio}px`;
-    // how wide it is, for the column under it (controls.css)
-    const width = `${(across * k) / ratio}px`;
-    const screen = document.getElementById('screen');
-    if (screen && screen.style.getPropertyValue('--morph-w') !== width) screen.style.setProperty('--morph-w', width);
     shown = '';
     stale = true;
     draw();

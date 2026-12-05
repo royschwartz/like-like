@@ -39,10 +39,10 @@ const mix = (a, b, v) => a + (b - a) * v;
 
 // The tank and its water.
 export const WATER = {
-  across: 64, // cells across the inside of the tank (his: 80 before)
+  across: 95, // cells across the inside of the tank (his: 80, then 64; 95 since December 5, the picture longer to the left)
   down: 32, // and up
   fill: 0.36, // how much of the tank's height is water, at rest (his: 0.38 before)
-  wide: 1, // metres across; with gravity it sets how fast the water sloshes
+  wide: 95 / 64, // metres across; with gravity it sets how fast the water sloshes (a cell is a 64th of a metre, as in his tank)
   gravity: 9.8,
   splash: 0.6, // 1: lively, thin, splashes (all FLIP); 0: thick, slow to move (all PIC) (his: 0.93 before)
   // seconds a step. The game makes a picture every 200 thousandths of a second ("let's set it to

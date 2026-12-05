@@ -133,7 +133,7 @@ test('it sloshes in real water’s time', () => {
   // tank's width (w² = g k tanh(k d), k = π / width); pushed and left alone, this does too
   // (free of the tank's rub, which the theory leaves out, and in fine steps: at the game's own
   // coarser step it sloshes a little slower)
-  const w = new Water({ across: 60, down: 30, rub: 0, step: 1 / 120 }, 7);
+  const w = new Water({ across: 60, down: 30, wide: 1, rub: 0, step: 1 / 120 }, 7);
   const dt = w.o.step;
   for (let k = 0; k < 6; k++) w.step(0.25 / (6 * dt), 0);
   const xs = [];
