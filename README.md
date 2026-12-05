@@ -31,10 +31,10 @@ Then go to `http://localhost:5173`. Add `?seed=7` to the address to play the sam
 | See the way somewhere, and let go to go there. Let go on a wall, on yourself or off the map to go nowhere | drag | drag |
 | Stop going | tap anywhere | any key |
 | Under the room, the stat row (love, hp, the waves, evenly apart). Second row: sense (when its page would be new) at the left, wait and the star (the list of abilities) at the right. Third row: what you can do where you stand (inspect, corpse, dig for worms, pull chest), only while it would do something new, each in its colour and its full size; at its end, under the star, three square dots, the way to the menu (its page is in Times New Roman) | tap | |
-| The three dots: every action you can take here | tap | `*` |
+| The star: every action you can take here | tap | `*` |
 | The stat row, all of it: your attributes, and under them your memories, each with `> more` when there is more to see | tap | |
 | The water at the end of the stat row: your mood. Nearly level when calm, like a placid lake; tall and heaving when something has frightened you | | |
-| The rectangle, bottom right: the options (text brightness, text size, restart, full screen) | tap | |
+| The three square dots, bottom right: the menu (text brightness, text size, restart, full screen) | tap | |
 | The `@`: what you carry | tap | |
 | In an event or a list: take a link | tap it | arrows and Enter; Esc for `back` |
 
