@@ -1112,9 +1112,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // the line below, from the left, with the menu's dots at its end. Nothing moves from one
     // line to the other, and every word keeps its size ("we should keep things the same
     // size").
-    // The two lines are grids of three places: wait's two fifths, two fifths and one
-    // (December 5: "The star takes up 20% and other two 40 each"), the line below in thirds
-    // ("The three dots should get more space though 33%"). A second thing to do starts at
+    // The two lines are on one grid of three places, two fifths, two fifths and one
+    // (December 5: "The star takes up 20% and other two 40 each", "keep row 2 orientation for
+    // row 3"). A second thing to do starts at
     // its place, or the type's size after a first that runs past it; it may run as far as a
     // letter short of the dots, and past that is left off the row.
     if (btnOptions) {

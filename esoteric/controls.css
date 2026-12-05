@@ -96,21 +96,23 @@
   font-size: var(--text-size);
   box-shadow: none;
 }
-/* The three rows share one uneven grid (December 5: "The star takes up 20% and other two 40
-   each, as opposed to 33 each", "the space of the star should be smaller with the space for
-   the grid shared by 2 abilities in that row larger so it will be a bit uneven"): two places
-   of two parts in five each, and a last of one part, for the waves, the star and the dots. A
-   word starts at its place's left edge; the waves, the star and the dots are in the middle of
-   theirs. (He said it of the star's row; the stats are on the same grid, so hp is over wait:
-   Claude's. The line below has a grid of its own, in thirds.) */
-#bar,
+/* The rows are on two grids, so the first is turned differently from the two under it
+   (December 5: "the orientation should be different between 1st and 2nd row"). The stats are
+   in thirds: love, hp at the second third, and the waves at the end of the last. Wait's line
+   and the line below are uneven ("The star takes up 20% and other two 40 each, as opposed to
+   33 each", "the space of the star should be smaller with the space for the grid shared by 2
+   abilities in that row larger"): two places of two parts in five each and a last of one, so
+   wait is a little right of hp ("The star is smaller giving more room for the entries - eg
+   wait should be moved a little to the right"), and the star and the dots under it are in the
+   middle of the last ("Center the dots under the star and keep row 2 orientation for row 3").
+   A word starts at its place's left edge. */
 #bar ~ #controls {
   --columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
 }
 #bar > #stats {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: var(--columns);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
   align-items: center;
   justify-items: start;
@@ -121,7 +123,8 @@
 #bar > #stats > .stat { white-space: nowrap; }
 #waves {
   grid-column: -2 / -1;
-  justify-self: center;
+  /* at the row's end, as they were: the star is under their middle */
+  justify-self: end;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -358,11 +361,12 @@
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
 
-/* The main game's line of what you can do where you stand ends in three square dots, below
-   the star: the way to the menu (December 5: "Put the 3 square dots below for the menu"; the
-   dots that stood for the star's list on December 4, drawn, not set in type: two pixels each,
-   two apart). They are in the middle of the last third of their line; render.js makes the
-   picture, at whole screen pixels, and says how big. */
+/* The main game's line of what you can do where you stand ends in three square dots, under
+   the star: the way to the menu (December 5: "Put the 3 square dots below for the menu",
+   "Center the dots under the star"; the dots that stood for the star's list on December 4,
+   drawn, not set in type: two pixels each, two apart). They are in the middle of the last
+   place of their line, as the star is of its; render.js makes the picture, at whole screen
+   pixels, and says how big. */
 #choices > #btn-options {
   padding: 0;
   font-size: 0;
@@ -393,10 +397,6 @@
   position: relative;
   z-index: 1;
 }
-/* The line of what you can do where you stand is in thirds, so its dots have a third of it
-   and stand left of the star (December 5: "The three dots should get more space though 33% so
-   that row is oriented differently"). */
-#bar ~ #controls > #choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #bar ~ #controls #btn-sense,
 #bar ~ #controls #btn-context { grid-column: 1; }
 #bar ~ #controls #btn-wait,
