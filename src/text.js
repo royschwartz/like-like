@@ -9,13 +9,14 @@
 export const TEXT = {
   // HIS. The first line in the log. He asked for the two lines joined with a period.
   opening: ['you have been asked to retrieve the amulet of yendor. it is at the bottom of this dungeon, probably'],
-  // HIS (November 28). The hole's page: "jump into the hole" is his, from the opening it had
-  // before. The rope is listed on the page to take ("or you can take the rope with you").
+  // HIS (November 28). The hole's page: "jump into the hole" was his, from the opening it had
+  // before; December 5: "for the hole change the initial text to jump down". The rope is
+  // listed on the page to take ("or you can take the rope with you").
   hole: {
     // HIS (December 3): with the rope, in place of the jump ("replace jump down the hole with
     // climb down"): it is tied to something secure and you go down it.
     climb: 'climb down',
-    jump: 'jump into the hole',
+    jump: 'jump down',
     // HIS (December 3): "you should have the option to tie the rope when you go to the hole,
     // should not be specified what you tied it to"; then, the same day, "with the cave and the
     // rope it should be 'secure and drop the rope'" (it was "tie the rope"); then, of the

@@ -480,6 +480,7 @@ test('down the hole to the first room, where you land on its floor under the hol
   act(g, { type: 'move', dir: 'e' });
   assert.equal(view(g).event.id, 'hole');
   assert.deepEqual(labels(g), [TEXT.hole.jump, TEXT.menu.back]);
+  assert.equal(TEXT.hole.jump, 'jump down', '"for the hole change the initial text to jump down" (December 5)');
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.depth, 1);
   assert.equal(g.room, 0);
