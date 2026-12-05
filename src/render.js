@@ -1025,12 +1025,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     stats.hp.wrap.classList.toggle('hurt', hpKnown && s.hp < s.maxHp);
     stats.hp.wrap.classList.toggle('low', s.hp != null && s.hp <= 1);
     // only the stats the game puts on the row ("the stats can come in and out"); the main
-    // game's row gives each a column before the waves' (controls.css): two, the columns of the
-    // abilities under them, unless more come in
+    // game's row gives each a column before the waves' (controls.css): three, the columns of
+    // the abilities under them ("4 grids available, 3 for attributes, 1 for the psyche tide"),
+    // unless more come in
     const bar = s.bar ?? ['str', 'love', 'hp'];
     for (const key of ['str', 'love', 'hp']) stats[key].wrap.hidden = !bar.includes(key);
     if (statRow.parentElement?.id === 'bar') {
-      setStyle(statRow, '--stat-tracks', bar.length > 2 ? Array(bar.length).fill('minmax(0, 1fr)').join(' ') : null);
+      setStyle(statRow, '--stat-tracks', bar.length > 3 ? Array(bar.length).fill('minmax(0, 1fr)').join(' ') : null);
     }
     if (statRow.dataset.menu === 'psy') {
       const values = bar.map((key) => stats[key]).map(({ wrap, v }) =>
@@ -1107,15 +1108,16 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     setText(btnContext, ctx.label == null ? '' : ctx.label);
     if (ctx.id) setAttr(btnContext, 'data-context', ctx.id);
     else btnContext.removeAttribute('data-context');
-    // The main game: three columns, three rows (December 4: "I see clearly 3 columns", "the
-    // bottom two rows will house abilities"). Sense and wait always on the first of the
+    // The main game: four columns, three rows (December 4: "the bottom two rows will house
+    // abilities"; December 5: "4 grids available"). Sense and wait always on the first of the
     // abilities' rows, what you can do where you stand always on the second: nothing moves
-    // from one to the other. A word too wide for its column runs on into the next when that is
-    // empty, and is otherwise set smaller to fit, down to ROW_FIT_LEAST of its size; past that
-    // the second is left off its row (it is still in the list under ". . .").
+    // from one to the other. Every word keeps its size ("we should keep things the same
+    // size"): one too wide for its column takes two ("if its too big for one it should take
+    // over 2 slots at the bottom"), and when the two on a row need more than three, the second
+    // is left off it (it is still in the list under ". . .").
     if (btnOptions) {
-      fitColumns(btnWait.parentElement, [btnSense, btnWait], menuButtons.act);
-      fitColumns(btnContext.parentElement, [btnContext, btnSecondary], btnOptions, btnSecondary);
+      fitColumns(btnWait.parentElement, [btnSense, btnWait]);
+      fitColumns(btnContext.parentElement, [btnContext, btnSecondary], btnSecondary);
       return;
     }
     // The studies' pages: what you can do where you stand on one line, a second set smaller to
@@ -1135,37 +1137,52 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     }
   }
 
-  // One of the main game's abilities' rows: its words in the first two columns, `end` in the
-  // third. Each word may run as far as a type's width short of what follows it on the row (the
-  // next word, or `end`'s ink); else the row's words are set smaller, down to ROW_FIT_LEAST,
-  // and past that `drop` is left off.
-  function fitColumns(row, [first, second], end, drop = null) {
+  // One of the main game's abilities' rows: its two words in the first three columns (the
+  // first's place the first column, the second's the second), the mark in the last. A word
+  // takes as many columns as it needs to end a letter short of the next column; the second
+  // starts after the first when the first needs its column. If the second would run into the
+  // last column, `drop` is left off; only what can't fit any other way (one word longer than
+  // all three, or a second that can't be left off) is set smaller, down to ROW_FIT_LEAST.
+  function fitColumns(row, [first, second], drop = null) {
     row.style.removeProperty('--row-fit');
+    for (const el of [first, second]) setStyle(el, 'grid-column', null);
     const shown = (el) => !!el && !el.hidden && !el.classList.contains('empty') && !!el.textContent;
     const cs = win.getComputedStyle(row);
-    const left = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0);
-    const column = left + (parseFloat(cs.gridTemplateColumns) || 0); // where the second starts
-    const em = parseFloat(win.getComputedStyle(end).fontSize) || 16;
-    const ink = (el) => {
+    // where each column starts, and where the last (the mark's) starts
+    const lines = [row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0)];
+    for (const w of cs.gridTemplateColumns.split(' ')) lines.push(lines[lines.length - 1] + (parseFloat(w) || 0));
+    const slots = Math.max(1, lines.length - 2); // the words' columns: all but the last
+    const width = (el) => {
       const r = el.getBoundingClientRect();
       const s = win.getComputedStyle(el);
-      const l = parseFloat(s.paddingLeft) || 0;
-      return { start: r.left + l, width: r.width - l - (parseFloat(s.paddingRight) || 0) };
+      return r.width - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
     };
-    const fit = () => {
-      let least = 1;
-      for (const el of [first, second]) {
-        if (!shown(el)) continue;
-        const { start, width } = ink(el);
-        const until = (el === first && shown(second) ? column : ink(end).start) - em;
-        if (width > 0) least = Math.min(least, (until - start) / width);
+    // how many columns a word needs from the column `from` (counted from 1), more than are
+    // left if it runs into the last; and how small it would have to be to end in time
+    const need = (el, from) => {
+      const w = width(el);
+      const letter = w / Math.max(1, el.textContent.length);
+      let n = 1;
+      while (from + n < lines.length && lines[from - 1] + w + letter > lines[from - 1 + n]) n++;
+      return { n, fit: w > 0 ? (lines[slots] - lines[from - 1] - letter) / w : 1 };
+    };
+    const place = (el, from, n, home) => setStyle(el, 'grid-column', from === home && n === 1 ? null : `${from} / span ${n}`);
+    let f = 1;
+    let next = 2;
+    if (shown(first)) {
+      const { n, fit } = need(first, 1);
+      if (n > slots) f = Math.min(f, fit);
+      place(first, 1, Math.min(n, slots), 1);
+      next = Math.max(next, 1 + Math.min(n, slots));
+    }
+    if (shown(second)) {
+      const from = Math.min(next, slots);
+      const { n, fit } = need(second, from);
+      if (next > slots || from - 1 + n > slots) {
+        if (drop === second) second.hidden = true;
+        else f = Math.min(f, fit);
       }
-      return least;
-    };
-    let f = fit();
-    if (f < ROW_FIT_LEAST && drop && shown(drop)) {
-      drop.hidden = true;
-      f = fit();
+      if (!second.hidden) place(second, from, Math.max(1, Math.min(n, slots + 1 - from)), 2);
     }
     if (f < 1) row.style.setProperty('--row-fit', Math.max(ROW_FIT_LEAST, Math.floor(f * 1000) / 1000).toFixed(3));
   }

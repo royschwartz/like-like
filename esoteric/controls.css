@@ -68,22 +68,23 @@
   outline: 1px solid currentColor;
 }
 
-/* The main game's three rows under the room, in three columns (December 4: "when looking at
-   the screenshot of the game I see clearly 3 columns"): the stat row, then two rows of
-   abilities. The third column is as wide as the sign at the end of the stat row (morph.js, and
-   the waves after it, say how wide as --morph-w); the first two share the rest evenly. A word
-   in either of the first two starts at its column's left edge, in every row. */
+/* The main game's three rows under the room, in four columns (December 4: "when looking at
+   the screenshot of the game I see clearly 3 columns"; December 5: "there should be 4 grids
+   available, 3 for attributes, 1 for the psyche tide"): the stat row, then two rows of
+   abilities. The last column is as wide as the waves at the end of the stat row (they say how
+   wide as --morph-w); the first three share the rest evenly. A word starts at its column's
+   left edge, in every row. */
 #bar,
 #bar ~ #controls {
   --third: var(--morph-w, calc(var(--text-size) * 2.4));
-  --columns: minmax(0, 1fr) minmax(0, 1fr) var(--third);
+  --columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--third);
 }
 /* The stat row is one button, the way to the psyche, from one side of the screen to the other
    ("clicking on this entire bar will lead you to psyche"): a press anywhere on it, between the
-   stats and on the sign too, opens the psyche, and pressed, all of it turns. The stats in the
-   first two columns ("remove str, you can keep love (but the stats can come in and out)":
-   love and hp; render.js gives each a column of its own if more come in), the sign in the
-   third. */
+   stats and on the waves too, opens the psyche, and pressed, all of it turns. The stats in the
+   first three columns ("remove str, you can keep love (but the stats can come in and out)":
+   love and hp, and a place for a third; render.js gives each a column of its own if more come
+   in), the waves in the last. */
 #bar {
   grid-area: 3 / 1;
   align-self: end;
@@ -102,7 +103,7 @@
 #bar > #stats {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: var(--stat-tracks, minmax(0, 1fr) minmax(0, 1fr)) var(--third);
+  grid-template-columns: var(--stat-tracks, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)) var(--third);
   align-items: center;
   justify-items: start;
   height: 100%;
@@ -279,9 +280,10 @@
 #buttons > #btn-secondary + #btn-wait { margin-left: auto; }
 #choices [hidden] { display: none; }
 #controls[data-menu] #choices { display: none; }
-/* Two actions, wait and the star too long for the row ("inspect", "dig for worms"): their
-   words are set a little smaller to fit (render.js sets --row-fit), before the second is left
-   off the row. */
+/* The studies' pages: two actions, wait and the star too long for the row ("inspect", "dig for
+   worms"): their words are set a little smaller to fit (render.js sets --row-fit), before the
+   second is left off the row. The main game keeps every word its size (December 5): a long
+   one takes two columns. */
 #buttons .btn:not(#btn-act),
 #choices .btn {
   font-size: calc(var(--row-fit, 1) * var(--text-size));
@@ -338,15 +340,16 @@
 #btn-context.empty { visibility: hidden; }
 #screen[data-screen="inv"] #btn-wait { display: none; }
 
-/* The main game's two rows of abilities, in the stat row's three columns (December 4: "the
+/* The main game's two rows of abilities, in the stat row's four columns (December 4: "the
    bottom two rows will house abilities"): sense, wait and ". . ." (the list of them, "replace
-   the star with . . ."); then what you can do where you stand, and the square, the way to the
-   options ("the bottom right will have a square button, which brings you to the option
+   the star with . . ."); then what you can do where you stand, and the rectangle, the way to
+   the options ("the bottom right will have a square button, which brings you to the option
    screen"). Nothing moves from one row to the other, and a place with nothing in it stays
    empty. Each word starts at its column's left edge, as the stats above do (its padding, for
-   the pressed look, out to the left of it); a word too long for its column runs on into the
-   next when that is empty, or is set smaller to fit (render.js). ". . ." and the square are in
-   the middle of the third column, under the middle of the sign. */
+   the pressed look, out to the left of it), and keeps its size: a word too long for its column
+   takes two (December 5: "we should keep things the same size", "if its too big for one it
+   should take over 2 slots at the bottom"; render.js says which). ". . ." and the rectangle
+   are in the middle of the last column, under the middle of the waves. */
 #bar ~ #controls > :is(#buttons, #choices) {
   display: grid;
   grid-template-columns: var(--columns);
@@ -356,7 +359,7 @@
   justify-items: start;
 }
 /* a menu over them (a corpse's) takes their place, as before, in the same columns: eat and
-   take items where the abilities start, back in the middle of the third */
+   take items where the abilities start, back in the middle of the last */
 #bar ~ #controls[data-menu] > :is(#buttons, #choices) { display: none; }
 #bar ~ #controls[data-menu="corpse"] > #options {
   grid-template-columns: var(--columns);
@@ -369,7 +372,7 @@
   padding-inline: var(--u);
 }
 #bar ~ #controls[data-menu="corpse"] > #options > .opt[data-kind="back"] {
-  grid-column: 3;
+  grid-column: -2 / -1;
   justify-self: center;
   margin-left: 0;
 }
@@ -390,7 +393,7 @@
 #bar ~ #controls #btn-wait,
 #bar ~ #controls #btn-secondary { grid-column: 2; }
 #bar ~ #controls > :is(#buttons, #choices) > :is(#btn-act, #btn-options, #btn-use) {
-  grid-column: 3;
+  grid-column: -2 / -1;
   /* the whole of its place is the button, for a thumb; its mark is in the middle of it */
   justify-self: stretch;
   width: auto;
