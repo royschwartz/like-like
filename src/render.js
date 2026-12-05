@@ -971,6 +971,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         // an ability in the star's list, in its colour
         if (o.color) link.dataset.color = o.color;
         link.textContent = o.place ? `${words(o.label)} [${words(o.place)}]` : words(o.label);
+        // back is assumed: its arrow alone, its word its name (December 5: "remove back in all
+        // places but you can keep the arrow symbol")
+        if (o.assumed) {
+          link.textContent = '';
+          link.dataset.assumed = '';
+          link.setAttribute('aria-label', words(o.label));
+        }
         link.disabled = !!o.disabled;
         // Items (and memories) are things in a list, under the text, not choices; the
         // choices, marked with an arrow, come after them (decision 305).
@@ -1105,31 +1112,29 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // the line below, from the left, with the menu's dots at its end. Nothing moves from one
     // line to the other, and every word keeps its size ("we should keep things the same
     // size").
-    // The two lines are on a grid of three places (December 5: "The star takes up 20% and
-    // other two 40 each"). A first word too long for its place runs on over the second, and
-    // then a second is left off the row; a second may run as far as a letter short of the
-    // dots, and past that is left off.
+    // The two lines are grids of three places: wait's two fifths, two fifths and one
+    // (December 5: "The star takes up 20% and other two 40 each"), the line below in thirds
+    // ("The three dots should get more space though 33%"). A second thing to do starts at
+    // its place, or the type's size after a first that runs past it; it may run as far as a
+    // letter short of the dots, and past that is left off the row.
     if (btnOptions) {
       const row = btnContext.parentElement;
       row.style.removeProperty('--row-fit');
-      setStyle(btnContext, 'grid-column', null);
-      if (!ctx.label) return;
-      const em = parseFloat(win.getComputedStyle(btnContext).fontSize) || 16;
-      const letter = em * 0.6;
+      setStyle(btnSecondary, 'margin-left', null);
+      if (!ctx.label || btnSecondary.hidden || !btnSecondary.textContent) return;
+      const em = parseFloat(win.getComputedStyle(btnSecondary).fontSize) || 16;
       const ink = (el) => {
         const r = el.getBoundingClientRect();
         const cs = win.getComputedStyle(el);
-        return { left: r.left + (parseFloat(cs.paddingLeft) || 0), right: r.right - (parseFloat(cs.paddingRight) || 0) };
+        return { left: r.left + (parseFloat(cs.paddingLeft) || 0), right: r.right - (parseFloat(cs.paddingRight) || 0), pad: parseFloat(cs.paddingLeft) || 0 };
       };
-      const cs = win.getComputedStyle(row);
-      const second = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.gridTemplateColumns) || 0);
+      const first = ink(btnContext);
+      const past = first.right + em - ink(btnSecondary).left;
+      if (past > 0) setStyle(btnSecondary, 'margin-left', `${(past - first.pad).toFixed(2)}px`);
       const box = btnOptions.getBoundingClientRect();
       const mark = parseFloat(btnOptions.style.getPropertyValue('--dots-size')) || em;
-      const dotsAt = (box.left + box.right) / 2 - mark / 2;
-      if (ink(btnContext).right + letter > second) {
-        setStyle(btnContext, 'grid-column', '1 / span 2');
-        btnSecondary.hidden = true;
-      } else if (!btnSecondary.hidden && btnSecondary.textContent && ink(btnSecondary).right + letter > dotsAt) {
+      if (ink(btnSecondary).right + em * 0.6 > (box.left + box.right) / 2 - mark / 2) {
+        setStyle(btnSecondary, 'margin-left', null);
         btnSecondary.hidden = true;
       }
       return;
@@ -1174,7 +1179,15 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     optButtons.forEach((btn, i) => {
       if (!btn) return;
       const o = opts[i] || null;
-      setText(btn, o ? String(o.label ?? '') : '');
+      setText(btn, o && !o.assumed ? String(o.label ?? '') : '');
+      // back is assumed: its arrow alone (controls.css), its word its name
+      if (o?.assumed) {
+        setAttr(btn, 'data-assumed', '');
+        setAttr(btn, 'aria-label', String(o.label ?? ''));
+      } else {
+        btn.removeAttribute('data-assumed');
+        btn.removeAttribute('aria-label');
+      }
       if (o && o.kind) setAttr(btn, 'data-kind', o.kind);
       else btn.removeAttribute('data-kind');
       btn.disabled = !!(o && o.disabled);

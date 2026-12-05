@@ -2365,7 +2365,10 @@ function restart(g, ev) {
 
 // ---- menus -------------------------------------------------------------
 
-const BACK = { label: TEXT.menu.back, kind: 'back', disabled: false, run: 'back' };
+// Back's word is its name, not shown (December 5: "remove back in all places but you can keep
+// the arrow symbol. It's just assumed no need to spell it out"): `assumed`, and the screen
+// shows its arrow alone. Return, on the options alone, is still spelled out.
+const BACK = { label: TEXT.menu.back, kind: 'back', disabled: false, run: 'back', assumed: true };
 const MORE = { label: TEXT.menu.more, kind: 'more', disabled: false, run: 'more' };
 
 // The stats on the stat row, in order. In the main game love and hp: "remove str, you can keep
@@ -3405,7 +3408,7 @@ function eventOptions(g) {
     list.push({ label: o.attack, kind: 'action', run: 'attack' });
   }
   const label = { toad: TEXT.toad.options.back, dee: TEXT.dee.back, bust: TEXT.dee.back }[e.id] ?? TEXT.menu.back;
-  list.push({ label, kind: 'back', run: 'back' });
+  list.push({ label, kind: 'back', run: 'back', assumed: true });
   return list;
 }
 
@@ -4216,7 +4219,7 @@ export function view(g) {
     menu = {
       id: g.menu.id,
       title: menuTitle(g, g.menu),
-      options: slots(g, g.menu).map((s) => (s ? { label: s.label, kind: s.kind, disabled: s.disabled } : null)),
+      options: slots(g, g.menu).map((s) => (s ? { label: s.label, kind: s.kind, disabled: s.disabled, ...(s.assumed && g.edition === 'esoteric' && { assumed: true }) } : null)),
       cursor: g.menu.cursor,
     };
   }
@@ -4242,7 +4245,7 @@ export function view(g) {
       fades: !!e.fades, // it fades in, all at once
       fast: e.fast ?? null, // its first words, which fade in fast
       // `part`: a choice drawn under that passage of the page, not under all of it (the psyche's)
-      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }), ...(Number.isInteger(o.part) && { part: o.part + shift }) })),
+      options: eventOptions(g).map((o) => ({ label: o.label, kind: o.kind, slot: isSlot(o.label), ...(o.said && { said: true }), ...(o.more && { more: true }), ...(o.place && { place: o.place }), ...(o.apart && { apart: true }), ...(o.color && { color: o.color }), ...(o.assumed && g.edition === 'esoteric' && { assumed: true }), ...(Number.isInteger(o.part) && { part: o.part + shift }) })),
       cursor: e.cursor,
       out: pressOut(g),
       // a page in halves: the passage each half begins with (the attributes over the memories)
