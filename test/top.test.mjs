@@ -811,7 +811,9 @@ test('chests and closets turn their backs to the wall, and turn again when pushe
 // the hole. when you push you move into the space the object was in". Then, the same day: "you
 // should only be able to push pull things in the direction you are": a push goes straight away
 // from you and a pull straight back toward you, never to a side, so no page asks which way.
-test('push and pull the chest and the closet, only the way you stand to them; you step in after a push; never into a wall or the hole', () => {
+// December 6: "I should be able to push large objects over holes, they will cover the hole. not
+// fall in".
+test('push and pull the chest and the closet, only the way you stand to them; you step in after a push; never into a wall; over the hole they cover it', () => {
   const g = risen();
   const room = currentRoom(g);
   const h = holeAt();
@@ -833,7 +835,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   assert.equal(at(5, 2), 'chest');
   assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.chest));
   // and pushed back: straight away from you, and you step into the square it was in
-  assert.deepEqual(ids(), ['push:chest', 'pull:chest']);
+  assert.deepEqual(ids(), ['pull:chest', 'push:chest']);
   act(g, { type: 'ability', id: 'push:chest' });
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 1, 5, 2]);
   assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
@@ -842,13 +844,46 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   setFurniture(room, { chest: { x: 4, y: 3 } });
   [g.x, g.y] = [5, 3];
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 4, 3], 'straight on, over the hole');
-  // above the hole: never down it ("too large")
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 4, 3], 'straight on, above the hole');
+  // above the hole: over it, which it covers, and never down it ("too large"; December 6:
+  // "they will cover the hole. not fall in")
   [g.x, g.y] = [3, 2];
-  assert.ok(!ids().includes('push:chest'));
-  assert.deepEqual(act(g, { type: 'ability', id: 'push:chest' }), []);
-  assert.deepEqual([room.chest.x, room.chest.y], [3, 3]);
+  assert.ok(ids().includes('push:chest'));
+  act(g, { type: 'ability', id: 'push:chest' });
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [h.x, h.y, 3, 3], 'and you step in after it');
+  assert.equal(at(h.x, h.y), 'chest');
+  assert.equal(room.chest.under, 'hole');
+  assert.ok(!room.t.includes('hole'), 'covered');
+  assert.equal(view(g).cells[h.y * 7 + h.x].t, 'chest', 'the chest is what you see there');
+  // walking into it there opens the chest, never the hole's page
+  act(g, { type: 'move', dir: 's' });
+  assert.equal(view(g).event.id, 'chest');
+  act(g, { type: 'back' });
+  // pushed on from over the hole: it goes, and you stay, the hole open before you
+  g.energy = CONFIG.energy.max;
+  assert.ok(ids().includes('push:chest'));
+  act(g, { type: 'ability', id: 'push:chest' });
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [h.x, h.y + 1, 3, 3], 'you never step onto the hole');
   assert.equal(at(h.x, h.y), 'hole');
+  assert.equal(room.chest.under, 'floor');
+  assert.ok(!ids().some((id) => id.endsWith(':chest')), 'the hole between you');
+  // and pulled off it: it comes after you, and the hole is the hole again
+  g.energy = CONFIG.energy.max;
+  setFurniture(room, { chest: { x: h.x, y: h.y } });
+  assert.equal(room.chest.under, 'hole');
+  assert.deepEqual(ids(), ['pull:chest', 'push:chest']);
+  act(g, { type: 'ability', id: 'pull:chest' });
+  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 3, 2]);
+  assert.equal(at(h.x, h.y), 'hole');
+  // a rope down the hole stays where it is under a thing, and is there again after
+  setFurniture(room, { chest: TOP_FLOOR.chest });
+  room.hole.rope = 'down';
+  setFurniture(room, { closet: { x: h.x, y: h.y } });
+  assert.equal(room.hole.rope, 'down');
+  setFurniture(room, { closet: TOP_FLOOR.closet });
+  assert.equal(at(h.x, h.y), 'hole');
+  assert.equal(view(g).cells[h.y * 7 + h.x].rope, true);
+  room.hole.rope = null;
   // the closet moves too, and still opens where it stands
   g.energy = CONFIG.energy.max;
   setFurniture(room, { chest: TOP_FLOOR.chest });
@@ -862,13 +897,15 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).event.id, 'closet');
   act(g, { type: 'back' });
-  // however they are pushed and pulled, neither ends up in a wall, in the hole, or on the
-  // other, and neither ever goes to a side of where you stand
+  // however they are pushed and pulled, neither ends up in a wall or on the other, the hole
+  // is there or under one of them, you never stand on it, and neither ever goes to a side of
+  // where you stand
   const walls = room.t.filter((c) => c === 'wall').length;
   let seed = 11;
   // (its high bits: the low ones of such a generator go round in fours)
   const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
   let moved = 0;
+  let covered = 0;
   for (let k = 0; k < 400; k++) {
     const what = ['chest', 'closet'][rand(2)];
     const box = room[what];
@@ -887,13 +924,74 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
       assert.deepEqual([box.x - was.x, box.y - was.y], step, `${mode}: straight`);
     }
     assert.equal(room.t.filter((c) => c === 'wall').length, walls, 'the walls are whole');
-    assert.equal(at(h.x, h.y), 'hole');
+    const over = [room.chest, room.closet].filter((b) => b.x === h.x && b.y === h.y);
+    assert.equal(at(h.x, h.y), over[0] ? (over[0] === room.chest ? 'chest' : 'closet') : 'hole');
+    assert.deepEqual([room.chest, room.closet].filter((b) => b.under === 'hole'), over, 'the hole is under what covers it, and nothing else');
+    assert.equal(room.t.filter((c) => c === 'hole').length, over.length ? 0 : 1);
+    if (over.length) covered++;
     assert.equal(at(room.chest.x, room.chest.y), 'chest');
     assert.equal(at(room.closet.x, room.closet.y), 'closet');
     assert.equal(room.t.filter((c) => c === 'chest' || c === 'closet').length, 2);
     assert.notEqual(at(g.x, g.y), 'wall');
+    assert.notEqual(at(g.x, g.y), 'hole');
   }
   assert.ok(moved > 30, `and they do move (${moved})`);
+  assert.ok(covered > 0, `and the hole is covered at times (${covered})`);
+});
+
+// December 6: "when I pull an object or whatever and then the push becomes available, it should
+// not switch places with the pull". What is on the row keeps its place while it is offered; a
+// pull is in the first place and a push in the second, whichever comes first.
+test('what you can do keeps its place on the row: a push that comes takes the second place, and stays there when the pull is gone', () => {
+  const g = risen();
+  const room = currentRoom(g);
+  const row = () => {
+    const places = [null, null];
+    for (const a of view(g).abilities) places[a.place] = a.id;
+    return places;
+  };
+  const listed = () => {
+    act(g, { type: 'menu', id: 'act' });
+    const labels = view(g).event.options.map(({ label }) => label);
+    act(g, { type: 'back' });
+    return labels;
+  };
+  // under the chest, the wall over it: only a pull, in the first place
+  setFurniture(room, { chest: { x: 5, y: 1 }, closet: { x: 1, y: 5 } });
+  [g.x, g.y] = [5, 2];
+  assert.deepEqual(row(), ['pull:chest', null]);
+  // pulled: the push comes, into the second place, and the pull stays where it was
+  act(g, { type: 'ability', id: 'pull:chest' });
+  assert.deepEqual(row(), ['pull:chest', 'push:chest']);
+  act(g, { type: 'ability', id: 'pull:chest' });
+  assert.deepEqual(row(), ['pull:chest', 'push:chest']);
+  // pulled until your back is to the wall: the pull is gone, and the push stays in its place
+  g.energy = CONFIG.energy.max;
+  act(g, { type: 'ability', id: 'pull:chest' });
+  assert.deepEqual([room.chest.y, g.y], [4, 5]);
+  assert.deepEqual(row(), [null, 'push:chest'], 'the first place is empty');
+  // a page opened and closed changes nothing
+  act(g, { type: 'menu', id: 'psy' });
+  assert.deepEqual(view(g).abilities, []);
+  act(g, { type: 'back' });
+  assert.deepEqual(row(), [null, 'push:chest']);
+  // pushed: the pull is back, in its own place
+  act(g, { type: 'ability', id: 'push:chest' });
+  assert.deepEqual(row(), ['pull:chest', 'push:chest']);
+  // come to afresh with only a push to be had, it is still in the second place
+  g.energy = CONFIG.energy.max;
+  act(g, { type: 'move', dir: 'w' });
+  assert.deepEqual(row(), [null, null]);
+  act(g, { type: 'wait' });
+  setFurniture(room, { chest: { x: 5, y: 4 } });
+  [g.x, g.y] = [5, 5];
+  assert.deepEqual(row(), [null, 'push:chest']);
+  // the star's list has them as the row does
+  [g.x, g.y] = [5, 3];
+  setFurniture(room, { chest: { x: 5, y: 2 } });
+  assert.deepEqual(row(), ['pull:chest', 'push:chest']);
+  const name = TEXT.readout.who.chest;
+  assert.deepEqual(listed().filter((label) => label.endsWith(name)), [TEXT.ability.pull(name), TEXT.ability.push(name)]);
 });
 
 test('pushing and pulling take energy, hidden: spent, it won’t move; it comes back with time and sleep', () => {

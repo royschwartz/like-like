@@ -1208,11 +1208,14 @@ function climbRope(g, ev) {
 // either side, from a page of which way). Pushing moves it one square straight away from you,
 // and you step into the square it was in ("when you push you move into the space the object
 // was in"). Pulling, you step straight back and it comes after you, into the square you were
-// in. It goes only onto open ground with nothing on it: never into a wall, and never down the
-// hole ("they are too large to be pushed down the hole"). Each is offered only while it can
-// go. The chest and the closet both move, "with effort": each push or pull spends energy, a
-// hidden stat, which comes back with time and sleep (CONFIG.energy; "which differs from
-// tiredness which is more clock based").
+// in. It goes only onto open ground with nothing on it, never into a wall; and over the hole,
+// which it covers and never falls down ("they are too large to be pushed down the hole";
+// December 6: "I should be able to push large objects over holes, they will cover the hole.
+// not fall in"). A covered hole is the thing's square, and the hole again once the thing is
+// off it; pushed on from over the hole, the thing goes and you stay, the open hole before
+// you (Claude's ruling). Each is offered only while it can go. The chest and the closet both
+// move, "with effort": each push or pull spends energy, a hidden stat, which comes back with
+// time and sleep (CONFIG.energy; "which differs from tiredness which is more clock based").
 
 // The things that move beside you, straight on: [{ what, x, y }]. And the one of a kind
 // (`what`: 'chest', 'closet'), or null: between the two, each is its own push and pull.
@@ -1224,7 +1227,7 @@ function openForThing(g, room, x, y, you = false) {
   const { idx, size } = terrainGrid(room.t);
   if (x < 0 || y < 0 || x >= size || y >= size) return false;
   const t = room.t[idx(x, y)];
-  if (t !== 'floor' && t !== 'grass') return false; // not a wall, nor the hole
+  if (t !== 'floor' && t !== 'grass' && t !== 'hole') return false; // not a wall; the hole it covers
   if (x === g.x && y === g.y && !you) return false;
   return !(toadAt(room, x, y) || motherAt(room, x, y) || looseAt(room, x, y) || corpseAt(room, x, y));
 }
@@ -1237,10 +1240,11 @@ function shovePlan(g, mode, what) {
   if (!thing) return null;
   const [dx, dy] = [thing.x - g.x, thing.y - g.y];
   if (mode === 'push') {
-    // you step into its square as it goes
+    // you step into its square as it goes, unless that is the hole it was covering
     const to = { x: thing.x + dx, y: thing.y + dy };
     if (!openForThing(g, room, to.x, to.y)) return null;
-    return { thing, to, you: { x: thing.x, y: thing.y } };
+    const overHole = room[thing.what]?.under === 'hole';
+    return { thing, to, you: overHole ? { x: g.x, y: g.y } : { x: thing.x, y: thing.y } };
   }
   const you = { x: g.x - dx, y: g.y - dy };
   const { idx, size } = terrainGrid(room.t);
@@ -1786,12 +1790,34 @@ function variableIds(g) {
   return ids;
 }
 
+// The row's two places, and what is in each: [id or null, id or null]. A thing to do keeps its
+// place while it is offered, and a new one takes a free place; with none free it stays in the
+// star's list (December 6: "when I pull an object or whatever and then the push becomes
+// available, it should not switch places with the pull"). A new one takes the first place if
+// it is free, but a push the second: so a pull is in the first place and a push in the second
+// whichever comes first, and neither ever comes where the other just was. So a place can be
+// empty with the other full: the pull gone, the push stays where it was. `g.row` is the row
+// as it was when you last acted on the map (act keeps it).
+function rowPlaces(g) {
+  const ids = variableIds(g);
+  const row = [0, 1].map((p) => (g.row?.[p] && ids.includes(g.row[p]) ? g.row[p] : null));
+  for (const id of ids) {
+    if (row.includes(id)) continue;
+    const free = (id.startsWith('push:') ? [1, 0] : [0, 1]).find((p) => row[p] === null);
+    if (free === undefined) break;
+    row[free] = id;
+  }
+  return row;
+}
+
 // Ground-specific actions come first. The map only needs a second shortcut
 // when there is something useful to do here; the full list also offers waiting.
 function abilityIds(g, shortcutsOnly = false) {
   if (g.edition === 'esoteric') {
-    const ids = variableIds(g);
-    if (shortcutsOnly) return ids.slice(0, 2);
+    // those on the row first, as they stand on it
+    const row = rowPlaces(g).filter(Boolean);
+    if (shortcutsOnly) return row;
+    const ids = [...row, ...variableIds(g).filter((id) => !row.includes(id))];
     // sense first in the list, when it would show something new (December 5); on the map it
     // has a place of its own, at the start of wait's line (the view's `sense`), so it is not
     // one of the two beside it
@@ -4080,6 +4106,8 @@ function feel(g, was, ev) {
 // One action. The events it made, for the screen.
 export function act(g, a) {
   const was = g && g.edition === 'esoteric' && a && typeof a === 'object' ? feeling(g) : null;
+  // the row as it stands while you act on the map: what is on it keeps its place (rowPlaces)
+  if (g && g.edition === 'esoteric' && !g.event && !g.menu && !g.inv) g.row = rowPlaces(g);
   const ev = takeAction(g, a);
   if (was) feel(g, was, ev);
   return ev;
@@ -4305,8 +4333,9 @@ export function view(g) {
     mood: g.edition === 'esoteric' ? g.mood ?? 0 : 0,
     // The wide button never blinks any more (decision 116); `more` stays for the screen code.
     context: { id: ctx, label: ctx ? TEXT.context[ctx] : '', more: false },
+    // each with its place on the row, 0 or 1, which it keeps while it is offered (December 6)
     abilities: g.edition === 'esoteric' && !g.menu && !g.inv && !g.event
-      ? abilityIds(g, true).map((id) => ({ id, label: abilityLabel(id), color: abilityColor(id) }))
+      ? rowPlaces(g).flatMap((id, place) => (id ? [{ id, label: abilityLabel(id), color: abilityColor(id), place }] : []))
       : [],
     // sense, on the map at the start of wait's line (December 3), when it would show something
     // new (December 5: "hide sense if sense would reveal nothing new")

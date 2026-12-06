@@ -1083,7 +1083,11 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       setAttr(btnOptions, 'title', TEXT.button.sys);
       drawDots();
     }
-    const shortcuts = view.abilities || [];
+    // What you can do where you stand, each in its place on the row, which the game says and
+    // which it keeps while it is offered (December 6: "it should not switch places with the
+    // pull"): the first place can be empty with the second full.
+    const shortcuts = [null, null];
+    (view.abilities || []).forEach((a, i) => { shortcuts[a.place ?? i] = a; });
     // sense, always offered on the map, first on wait's line (December 3)
     if (btnSense) {
       btnSense.hidden = !view.sense;
@@ -1121,18 +1125,21 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // where sense or wait does. One too long for its place has both ("Give dig for worms 2
     // spaces"; "if its too big for one it should take over 2 slots at the bottom"), and then a
     // second is left off the row. A second may run as far as a letter short of the dots, and
-    // past that is left off.
+    // past that is left off; alone on the row, with the first place empty, it has both places
+    // from the first instead.
     if (btnOptions) {
       const row = btnContext.parentElement;
       row.style.removeProperty('--row-fit');
       setStyle(btnContext, 'grid-column', null);
-      if (!ctx.label) return;
       const em = parseFloat(win.getComputedStyle(btnContext).fontSize) || 16;
       const letter = em * 0.6;
       const inkEnd = (el) => el.getBoundingClientRect().right - (parseFloat(win.getComputedStyle(el).paddingRight) || 0);
-      const cs = win.getComputedStyle(row);
-      const second = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.gridTemplateColumns) || 0);
-      if (inkEnd(btnContext) + letter > second) {
+      const wide = () => {
+        const cs = win.getComputedStyle(row);
+        const second = row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.gridTemplateColumns) || 0);
+        return inkEnd(btnContext) + letter > second;
+      };
+      if (ctx.label && wide()) {
         setStyle(btnContext, 'grid-column', '1 / span 2');
         btnSecondary.hidden = true;
         return;
@@ -1140,7 +1147,19 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       if (btnSecondary.hidden || !btnSecondary.textContent) return;
       const box = btnOptions.getBoundingClientRect();
       const mark = parseFloat(btnOptions.style.getPropertyValue('--dots-size')) || em;
-      if (inkEnd(btnSecondary) + letter > (box.left + box.right) / 2 - mark / 2) btnSecondary.hidden = true;
+      if (inkEnd(btnSecondary) + letter <= (box.left + box.right) / 2 - mark / 2) return;
+      btnSecondary.hidden = true;
+      if (ctx.label) return;
+      // too long for the second place, and nothing in the first: from the first, with both
+      const only = shortcuts[1];
+      btnSecondary.removeAttribute('data-ability');
+      setText(btnContext, only.label);
+      setColor(btnContext, only.color);
+      setAttr(btnContext, 'data-ability', only.id);
+      setAttr(btnContext, 'data-context', only.id);
+      btnContext.classList.remove('empty');
+      btnContext.disabled = false;
+      if (wide()) setStyle(btnContext, 'grid-column', '1 / span 2');
       return;
     }
     // The studies' pages: what you can do where you stand on one line, a second set smaller to
