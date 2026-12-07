@@ -93,6 +93,7 @@ test('a room holds animals up to its points; a stock of small things in a room, 
   placeAt(g, 6, 'c', { animal: 'sheep', count: 3, at: [2, 2] });
   assert.equal(roomPoints(room), 6);
   assert.equal(CONFIG.animals.roomPoints, 6);
+  g.levels[2].places[1].stocks = []; // the falls' own fish and leeches out (level 2's file): these alone
   PLACERS.small(g.levels[2], g.levels[2].places[1], { small: 'leeches', n: 3 });
   PLACERS.small(g.levels[2], g.levels[2].places[1], { small: 'hornets', at: [5, 5], n: 5 });
   const list = smallIn(g.levels[2].places[1]);

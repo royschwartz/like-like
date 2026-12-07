@@ -212,8 +212,15 @@ test('the ready-made meals on a level are counted (part 05 rule 53)', () => {
 // 53 deals it, and each level at least its least. A band with none placed yet is not judged.
 test('the food clock: ready-made food by band, as the levels place it', () => {
   const g = newGame({ seed: 1 });
+  // a jar of honey is honey (join ruling 12): slight food, which readyMealsOn leaves out; the bands'
+  // numbers count its meals with the ready-made (the upper band's 11 is 4 + 4 + 3, the jar of honey
+  // two of level 2's 4: spec/opus-levels.md 4.1), so this does too (the level agents, December 7)
+  const jars = (level) => level.rooms
+    .flatMap((r) => [...(r.loose ?? []), ...Object.values(r.fx ?? {}).flatMap((f) => f.items ?? [])])
+    .filter((it) => it.key === 'jarOfHoney')
+    .reduce((n, it) => n + mealsIn(it), 0);
   for (const [band, B] of Object.entries(CONFIG.life.readyMade)) {
-    const meals = B.levels.map((d) => readyMealsOn(g.levels[d]));
+    const meals = B.levels.map((d) => readyMealsOn(g.levels[d]) + jars(g.levels[d]));
     const total = meals.reduce((a, b) => a + b, 0);
     if (!total) continue;
     assert.ok(total <= B.meals + 1e-9, `${band}: ${total} meals, at most ${B.meals}`);

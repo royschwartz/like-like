@@ -46,7 +46,8 @@ test('the creature table: the golden toad\'s row has the shape every kind fills'
 test('an animal is a record of its kind in its room\'s list, with an id of its own; the level\'s animals in id order', () => {
   const g = game();
   const all = animalsOf(g.levels[1]);
-  assert.equal(all.length, 1, 'level 1 has its golden toad (the others wait for their kinds)');
+  // level 1's animals as its file places them (December 7): the golden toad first, in id order
+  assert.deepEqual(all.map((a) => a.kind), ['goldenToad', 'blindAnimal', 'hare', 'bird', 'blueAnimal']);
   const [toad] = all;
   assert.match(toad.id, /^a\d+$/);
   assert.deepEqual([toad.kind, toad.depth, toad.room], ['goldenToad', 1, 5]);
@@ -54,7 +55,9 @@ test('an animal is a record of its kind in its room\'s list, with an id of its o
   assert.equal(pointsOf(toad), CONFIG.animals.points.medium);
   // ids are unique in the game, and the same in every game
   assert.equal(game(99).levels[1].places[5].animals[0].id, toad.id);
-  for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, 0, `level ${d}: no animals yet`);
+  // ids unique in the game: every level's animals
+  const ids = g.levels.flatMap((l) => animalsOf(l)).map((a) => a.id);
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 test('many animals to a room, up to its points: small 1, medium 2, large 4', () => {
@@ -139,7 +142,7 @@ test('nothing follows you off a level: an animal after you stays on its level, f
   assert.equal(JSON.stringify(toad), was, 'a level you are not on is frozen');
   assert.equal(toad.depth, 1);
   assert.ok(animalsOf(g.levels[1]).includes(toad));
-  assert.equal(animalsOf(g.level).length, 0);
+  assert.ok(!animalsOf(g.level).includes(toad));
   assert.equal(lives(g, toad), false, 'its day runs only on the level you are on');
 });
 

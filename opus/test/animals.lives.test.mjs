@@ -215,6 +215,8 @@ test('signs: the blind animal comes up at its molehill, read on the observe line
   });
   assert.ok(up, 'it came up at its hill to feed');
   // a sign read on the observe line where its animal is not: the hare's form, the hare away
+  // the mire as a quiet bed: its own leeches, mosquitoes and the moon's pair out (level 3's file)
+  Object.assign(g.levels[3].places[0], { stocks: [], animals: [] });
   const [hare] = placeAt(g, 3, 'nw', { animal: 'hare', at: [2, 2] });
   [hare.x, hare.y] = [4, 4];
   goToLevel(g, 3, 0, 2, 3);

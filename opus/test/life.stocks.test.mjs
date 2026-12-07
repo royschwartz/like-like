@@ -32,8 +32,10 @@ test('a stock: stockAt and takeHelping; it comes back a helping every so many tu
   assert.deepEqual(other.stocks, [{ kind: 'worms', on: W.on, now: W.holds, holds: W.holds, every: W.every, since: 0 }], 'what a file leaves out is its kind\'s as a rule');
   assert.ok(view(g));
   // a level's whole: the points of the animals it is made with (part 05 rule 86)
-  assert.equal(g.levels[1].whole, 2, 'level 1: the golden toad, medium');
-  assert.equal(g.levels[2].whole, 0);
+  // level 1: the golden toad and the blue animal, medium; the hare, the bird and the blind animal,
+  // small (its file, December 7); level 2: three rabbits, the urchin, two small toads, the thief
+  assert.equal(g.levels[1].whole, 7);
+  assert.equal(g.levels[2].whole, 7);
 });
 
 test('foods are a table any kind\'s day reads: the toad\'s three, and a new one defined from outside', () => {

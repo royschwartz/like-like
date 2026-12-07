@@ -8,6 +8,7 @@ import { CONFIG } from '../src/config.js';
 import { KINDS, defineKinds, on } from '../src/core/hooks.js';
 import { makeAnimal, moveAnimal } from '../src/sys/animals/api.js';
 import { habitatOf, spoiledFor, tracksAt, freshestTrack, addHelpings } from '../src/sys/life/api.js';
+import { bareLevelOne } from './helpers.mjs';
 
 const fedWait = (g, n = 1) => {
   for (let k = 0; k < n; k++) {
@@ -91,7 +92,7 @@ test('with no fit room on its level an animal takes the stairs, and waits at the
 });
 
 test('tracks: yours at the passage you came through, then the toad\'s; they age, and a dull eye makes out less', () => {
-  const g = newGame({ seed: 4 });
+  const g = bareLevelOne(newGame({ seed: 4 })); // the toad alone on level 1, as written on
   const first = g.level.places[4];
   const worm = g.level.places[5];
   worm.animals[0].hungryAt = Infinity; // the toad asleep the while

@@ -58,6 +58,7 @@ test('purplish grass whose room keeps no worms gives none (level 2\'s worm groun
   goToLevel(g, 2, 8, 2, 2);
   const room = currentRoom(g);
   assert.equal(room.t[idx(2, 2)], 'grass');
+  room.stocks = []; // level 2's file fills it (December 7): its worms out, ground that keeps none
   assert.equal(stockAt(room, 'worms'), null);
   g.known.worms = true;
   for (let k = 0; k < 3; k++) {

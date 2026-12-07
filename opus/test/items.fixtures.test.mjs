@@ -46,11 +46,12 @@ test('the kitchen: tiled, its refrigerator on a battery of 5, its table and its 
   // the refrigerator stands tall: it blocks sight, as the closet does
   assert.equal(view(g).cells[2 * 7 + 1].t, 'refrigerator');
   assert.equal(view(g).cells[2 * 7 + 1].glyph.char, 'F');
-  // its chest, empty until its things are made, opens as a chest does
+  // its chest opens as a chest does, with what level 1's file puts in it (December 7)
   [g.x, g.y] = [4, 2];
   act(g, { type: 'move', dir: 'e' });
   assert.equal(view(g).event.id, 'chest');
-  assert.deepEqual(labels(g), [TEXT.menu.back]);
+  const inChest = ['canOfBeans', 'matches', 'candle', 'jar', 'bandage', 'pouch', 'sewingKit', 'clothMask'];
+  assert.deepEqual(labels(g), [...inChest.map((k) => TEXT.items.thing[k]), TEXT.menu.back]);
 });
 
 test('below the chamber nothing heavy moves: the kitchen\'s chest is neither pushed nor pulled', () => {
@@ -87,9 +88,11 @@ test('fixtures are keyed by their squares: a level may hold any number, each its
 test('things laid down by a level\'s file: on the ground, clothing in a pile; and inside a fixture', () => {
   const g = game();
   const tower = g.levels[1].places[2];
-  assert.deepEqual(tower.loose.map((it) => [it.key, it.x, it.y]), [['torch', 1, 5], ['belt', 4, 5], ['shirt', 4, 5]]);
-  assert.equal(tower.loose[0].burnt, 200, 'the torch half gone');
-  assert.ok(tower.loose.every((it) => it.ruin === 1), 'a step worse, with the remains of one who came before');
+  // level 1's tower as its file lays it (December 7): a club, a hard hat, the torch, a pile of a
+  // belt and a shirt, the boots beside it
+  assert.deepEqual(tower.loose.map((it) => [it.key, it.x, it.y]), [['club', 2, 4], ['hardHat', 3, 4], ['torch', 1, 5], ['belt', 4, 5], ['shirt', 4, 5], ['boots', 5, 5]]);
+  assert.equal(tower.loose.find((it) => it.key === 'torch').burnt, 200, 'the torch half gone');
+  assert.ok(tower.loose.every((it) => it.ruin >= 1), 'a step worse, with the remains of one who came before');
   const chamber = g.levels[0].places[4];
   assert.deepEqual(fxAt(chamber, 5, 1).items, [{ key: 'dagger', ruin: 1 }, { key: 'spear' }, { key: 'torch' }]);
 });

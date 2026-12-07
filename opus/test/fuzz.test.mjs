@@ -6,8 +6,9 @@ import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { isStep } from '../src/path.js';
 import { randomAction, isLegalToadCell, logLines, idx, DIRS, STEP, S, masksOf, toadIn } from './helpers.mjs';
-import { animalsIn } from '../src/sys/animals/api.js';
+import { animalsIn, pointsOf } from '../src/sys/animals/api.js';
 import { CONFIG as C } from '../src/config.js';
+import { KINDS } from '../src/core/hooks.js';
 
 const SEEDS = 30;
 const STEPS = 3000;
@@ -35,11 +36,16 @@ function check(g, v, lastId) {
   for (const r of g.level.rooms) {
     for (const t of animalsIn(r)) {
       assert.equal(t.room, r.id, 'an animal is listed in the room it is in');
-      assert.ok(['floor', 'grass'].includes(r.t[idx(t.x, t.y)]), 'an animal on open ground');
-      assert.equal(animalsIn(r).filter((a) => a.x === t.x && a.y === t.y).length, 1, 'one animal to a square');
+      // open ground: floor, grass, or any ground or water a system defines (core's standable; the
+      // level agents put the bird on reeds, the urchin in thorns, December 7)
+      const k = KINDS.terrain[r.t[idx(t.x, t.y)]];
+      assert.ok(['floor', 'grass'].includes(r.t[idx(t.x, t.y)]) || !!k?.ground || !!k?.env?.water, 'an animal on open ground');
+      // (one below the ground, a rabbit in its warren, is under whatever stands at its mouth)
+      if (!t.sys?.animals?.below) assert.equal(animalsIn(r).filter((a) => a.x === t.x && a.y === t.y && !a.sys?.animals?.below).length, 1, 'one animal to a square');
       if (t.kind === 'goldenToad') assert.ok(isLegalToadCell(g, r), 'toad on a legal cell, and not on you');
     }
-    const points = animalsIn(r).reduce((n, a) => n + C.animals.points.medium, 0);
+    // each by its size (small 1, medium 2, large 4): the level agents' warrens and pairs of small kinds
+    const points = animalsIn(r).reduce((n, a) => n + pointsOf(a), 0);
     assert.ok(points <= C.animals.roomPoints, 'a room holds its points at most');
   }
   // Nothing blinks.

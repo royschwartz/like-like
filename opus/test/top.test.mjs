@@ -13,7 +13,7 @@ import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
 import { CONFIG } from '../src/config.js';
 import { KINDS } from '../src/core/hooks.js';
 import { TEXT } from '../src/text.js';
-import { putToad, TOP_FLOOR, setFurniture, fxOf, TOAD } from './helpers.mjs';
+import { putToad, TOP_FLOOR, setFurniture, fxOf, TOAD, bareLevelOne } from './helpers.mjs';
 import { topEnergy } from '../src/sys/body/api.js';
 
 // A game in bed at the top, risen. The chest and the closet stand by the top wall, where the
@@ -24,7 +24,7 @@ function risen(seed = 7) {
   act(g, { type: 'choose', index: 0 }); // rise from your bed
   act(g, { type: 'choose', index: 0 }); // rise!
   assert.equal(view(g).event, null);
-  return g;
+  return bareLevelOne(g); // level 1 below as these tests were written on: the toad alone, nothing where you land
 }
 const texts = (g) => g.log.map((l) => l.text);
 const labels = (g) => view(g).event.options.map((o) => o.label);

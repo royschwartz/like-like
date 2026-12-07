@@ -9,6 +9,7 @@ import { CONFIG } from '../src/config.js';
 import { on } from '../src/core/hooks.js';
 import { harm } from '../src/sys/body/api.js';
 import { healthOf, isHealthy, lifeOn, stockAt, addHelpings, timeOf } from '../src/sys/life/api.js';
+import { bareLevelOne } from './helpers.mjs';
 
 const fedWait = (g, n = 1) => {
   for (let k = 0; k < n; k++) {
@@ -25,24 +26,33 @@ on('life.health', (g, level, now, was) => changes.push([level.depth, now, was]))
 test('a level\'s whole is its life as made; it is healthy while half lives and no lord sleeps there', () => {
   const g = newGame({ seed: 1 });
   const level = g.levels[1];
-  assert.equal(level.whole, 2, 'the golden toad, medium');
-  assert.equal(lifeOn(level), 2);
+  // level 1 as its file makes it (December 7): the golden toad and the blue animal, medium; the
+  // hare, the bird and the blind animal, small
+  assert.equal(level.whole, 7);
+  assert.equal(lifeOn(level), 7);
   assert.equal(healthOf(g, level), 'healthy');
-  assert.equal(healthOf(g, g.levels[2]), 'healthy', 'a level made with no animals has nothing to lose');
+  assert.equal(healthOf(g, g.levels[2]), 'healthy', 'as made, all its life');
   level.sys.testLord = true;
   assert.equal(healthOf(g, level), 'barren', 'a living lord sleeping on it');
   delete level.sys.testLord;
-  // killing the toad takes its points for good: the level is barren, and says so
-  const toad = level.places[5].animals[0];
+  // killing takes its points for good: the toad, and the level is still healthy (5 of 7); the blue
+  // animal too, and it is barren (3 of 7), and says so
+  const toad = level.places[5].animals.find((a) => a.kind === 'goldenToad');
+  const blue = level.places[7].animals.find((a) => a.kind === 'blueAnimal');
   changes.length = 0;
   harm(g, toad, { much: 99, kind: 'sharp', by: g }, []);
-  assert.equal(lifeOn(level), 0);
+  assert.equal(lifeOn(level), 5);
+  assert.equal(healthOf(g, level), 'healthy');
+  harm(g, blue, { much: 99, kind: 'sharp', by: 'world' }, []); // (bare hands from you would knock it out)
+  assert.equal(lifeOn(level), 3);
   assert.equal(healthOf(g, level), 'barren');
   assert.deepEqual(changes, [[1, 'barren', 'healthy']]);
 });
 
 test('on a barren level nothing comes back; the worm ground dug out has gone still', () => {
-  const g = newGame({ seed: 2 });
+  // the toad alone on level 1 (its other animals out, as the test was written on): its death leaves
+  // the level barren
+  const g = bareLevelOne(newGame({ seed: 2 }));
   const level = g.level;
   const room = level.places[5];
   const toad = room.animals[0];
@@ -60,7 +70,7 @@ test('on a barren level nothing comes back; the worm ground dug out has gone sti
   // and knowing it, you are not offered to dig it
   assert.deepEqual(act(g, { type: 'ability', id: 'dig' }), []);
   // dug, knowing worms but not yet this: the same
-  const h = newGame({ seed: 2 });
+  const h = bareLevelOne(newGame({ seed: 2 }));
   harm(h, h.level.places[5].animals[0], { much: 99, kind: 'sharp', by: h }, []);
   stockAt(h.level.places[5], 'worms').now = 0;
   h.known.worms = true;
