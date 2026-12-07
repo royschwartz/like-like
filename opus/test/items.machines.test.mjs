@@ -13,6 +13,7 @@ import { goToLevel } from '../src/core/ways.js';
 import { fxAt, setTerrain } from '../src/core/world.js';
 import { on } from '../src/core/hooks.js';
 import { squeezeCharge, stageOf, isCold } from '../src/sys/items/api.js';
+import { injure, injuriesOf, injuryWord } from '../src/sys/body/api.js';
 
 const labels = (g) => view(g).event?.options.map((o) => o.label) ?? [];
 const lines = (g) => view(g).event?.lines.map((l) => l.text) ?? [];
@@ -91,22 +92,24 @@ test('the healing machine: 3 charges and 50 turns, your hp refilled and the inju
   goToLevel(g, 3, 7, 2, 3);
   g.items = [{ key: 'battery', at: 'hand', inHand: true, charges: 2 }];
   g.hp = 4;
-  g.afflictions = [{ id: 'sprain', until: g.turn + 5000 }, { id: 'feet', until: g.turn + 5000 }];
+  injure(g, g, { place: 'leg', kind: 'blunt', grade: 'plain' });
+  injure(g, g, { place: 'arm', kind: 'sharp', grade: 'plain' });
+  const leg = injuryWord('leg', injuriesOf(g, g).leg);
   act(g, { type: 'move', dir: 'n' });
   assert.equal(lines(g)[0], TEXT.items.fixture.healingMachine);
   choose(g, TEXT.items.item.batteryIn);
   choose(g, TEXT.items.item.lieDown);
-  choose(g, TEXT.body.affliction.sprain);
+  choose(g, leg);
   assert.equal(g.hp, 4, 'two charges: it will not start');
   assert.ok(g.log.some((l) => l.text === TEXT.items.log.noCharge));
   fx.battery.charges = 4;
   act(g, { type: 'move', dir: 'n' });
   choose(g, TEXT.items.item.lieDown);
   const turn = g.turn;
-  choose(g, TEXT.body.affliction.sprain);
+  choose(g, leg);
   assert.equal(g.turn - turn, CONFIG.items.battery.treatTurns);
   assert.equal(g.hp, g.maxHp);
-  assert.deepEqual(g.afflictions.map((a) => a.id), ['feet']);
+  assert.deepEqual(Object.keys(injuriesOf(g, g)), ['arm'], 'the leg mended, the arm not');
   assert.equal(fx.battery.charges, 1);
 });
 
