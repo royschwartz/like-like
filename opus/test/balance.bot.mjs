@@ -25,6 +25,7 @@ import { CONFIG } from '../src/config.js';
 import { KINDS, on, first } from '../src/core/hooks.js';
 import { terrainMasks, terrainKind, DIRS, STEP, OPP, canPass } from '../src/core/world.js';
 import { eventOptions } from '../src/core/pages.js';
+import { abilityIds } from '../src/core/abilities.js';
 import { isStep, NEIGHBOURS } from '../src/path.js';
 import { terrainGrid } from '../src/grid.js';
 import { animalsIn, isHostile, maxHpOf, hitChance } from '../src/sys/animals/api.js';
@@ -824,6 +825,20 @@ function decide(B) {
   const beside = hostile.filter((a) => Math.max(Math.abs(a.x - g.x), Math.abs(a.y - g.y)) <= 1);
   const lordsHere = (g.lords ?? []).filter((L) => !L.dead && !L.coming && L.depth === g.depth && L.room === g.room);
   const energy = energyOf(g, g);
+
+  // 0. on fire: put out the flames (a turn and two breaths), as a player would at once
+  if (g.body?.conditions?.burning && abilityIds(g).includes('environment.smother')) {
+    A(g, { type: 'ability', id: 'environment.smother' });
+    return;
+  }
+  // held fast (a trap, a pinch, mud): break free when the game offers it
+  for (const id of ['breakFree', 'body.free']) {
+    if (abilityIds(g).includes(id) && (B.freeTry ?? -1) !== g.turn) {
+      B.freeTry = g.turn;
+      A(g, { type: 'ability', id });
+      return;
+    }
+  }
 
   // 1. what is against you, beside you: fight or flee by the odds
   if (beside.length) {
