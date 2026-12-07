@@ -29,7 +29,7 @@ import { endTurn } from '../../core/turn.js';
 import { readout, one } from '../../core/observe.js';
 import { openEvent, eventOptions, paragraphs } from '../../core/pages.js';
 import { currentRoom, fxAt } from '../../core/world.js';
-import { treat } from '../body/api.js';
+import { treatment, injuryList, injuryWord } from '../body/api.js';
 import { atOf, canCarry, gain, nameOf, rowOf, sizeOf, isPack, isBag } from './carry.js';
 import { brokenWord } from './condition.js';
 import { layDown } from './ground.js';
@@ -214,20 +214,21 @@ export function squeezeCharge(g, room, i, gas = false) {
 
 // ---- the healing machine ----------------------------------------------------------------------
 
-// Lie down: with what ails you, which to mend (a page of them); with nothing, at once.
+// Lie down: with what ails you (the body's injuries it can mend, never a grave one), which to mend
+// (a page of them); with nothing, at once.
+const mendable = (g) => (g.body ? injuryList(g, g).filter(({ inj }) => inj.grade !== 'grave') : []);
 defineRun('lieDown', (g, e, o, ev) => {
-  const ails = g.afflictions ?? [];
-  if (!ails.length) return lie(g, e, null, ev);
+  if (!mendable(g).length) return lie(g, e, null, ev);
   openEvent(g, { id: 'treatWhich', of: e, title: e.title, passages: [] }, ev);
   g.event.parentEvent = e;
 });
 definePage('treatWhich', {
-  options: (g) => (g.afflictions ?? []).map((a) => ({ label: TEXT.body.affliction[a.id] ?? a.id, kind: 'action', run: 'treatIt', arg: a.id })),
+  options: (g) => mendable(g).map(({ place, inj }) => ({ label: injuryWord(place, inj), kind: 'action', run: 'treatIt', arg: place })),
 });
 defineRun('treatIt', (g, e, o, ev) => lie(g, e.of, o.arg, ev));
 
-// One treatment: 3 charges, 50 turns in which the world goes on and hunger runs; then hp full and
-// the injury chosen mended (part 08's G3, body's `treat`).
+// One treatment: 3 charges, then 50 turns lying in it, helpless, in which the world goes on and
+// hunger runs; then hp full and the injury chosen mended (part 08's G3, body's `treatment`).
 function lie(g, e, choice, ev) {
   const fx = fxOf(g, e);
   if (!fx) return;
@@ -235,8 +236,7 @@ function lie(g, e, choice, ev) {
   const room = currentRoom(g);
   if (!drawCharge(g, room, iOf(g, e), B().treat)) return say(g, TEXT.items.log.noCharge, 'plain');
   say(g, TEXT.items.log.treated, 'plain');
-  for (let k = 0; k < B().treatTurns; k++) if (endTurn(g, ev).died) return;
-  treat(g, choice, ev);
+  if (!treatment(g, choice, ev)) return;
   ev.push({ type: 'treated' });
 }
 
