@@ -19,6 +19,7 @@ import { KINDS, defineAbility, definePlacer, on, emit } from '../../core/hooks.j
 import { currentRoom, setTerrain, noise } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
 import { endTurn } from '../../core/turn.js';
+import { makeRoom } from '../../core/log.js';
 import { float } from '../../rng.js';
 import { apply, spend, harm } from '../body/api.js';
 import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit } from '../items/api.js';
@@ -273,7 +274,10 @@ defineAbility({
     const E = roomEnv(room);
     E.sunk.splice(E.sunk.indexOf(it), 1);
     const { x, y, ...rest } = it;
-    gain(g, rest, TEXT.items.log.pickUp(TEXT.items.thing[it.key] ?? it.key));
+    // what the dive brought up is said over what the water said in its turn (two lines an action)
+    const line = TEXT.items.log.pickUp(TEXT.items.thing[it.key] ?? it.key);
+    makeRoom(g, line);
+    gain(g, rest, line);
   },
 });
 

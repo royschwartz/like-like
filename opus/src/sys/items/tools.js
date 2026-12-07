@@ -19,7 +19,7 @@ import { endTurn } from '../../core/turn.js';
 import { noise } from '../../core/world.js';
 import { openEvent, paragraphs } from '../../core/pages.js';
 import { apply } from '../body/api.js';
-import { atOf, gain, hasTag, isClothing, nameOf, removeItem, rowOf } from './carry.js';
+import { atOf, gain, hasTag, isClothing, nameOf, placeFor, placeOn, removeItem, rowOf } from './carry.js';
 import { conditionOf, endsRuined, gone, hasCondition, LAST } from './condition.js';
 import { refreshItem } from './pages.js';
 import { addItemChoices, addMoreLines } from './registry.js';
@@ -128,7 +128,11 @@ defineRun('rags', (g, e, o, ev) => {
   g.event = null;
   it.ruin = LAST;
   say(g, TEXT.items.log.rags, 'plain');
-  for (let k = 0; k < CONFIG.items.rags.per; k++) gain(g, { key: 'rag' }, TEXT.items.log.take(TEXT.items.thing.rag));
+  // the first rag taken is said; the rest come with it, unsaid (two lines an action: wave A merge)
+  for (let k = 0; k < CONFIG.items.rags.per; k++) {
+    if (k === 0) gain(g, { key: 'rag' }, TEXT.items.log.take(TEXT.items.thing.rag));
+    else placeOn(g, { key: 'rag' }, placeFor(g, 'rag') ?? 'kept');
+  }
   endTurn(g, ev);
 });
 

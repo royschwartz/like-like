@@ -349,7 +349,8 @@ on('levelBuilt', (g, level) => {
 // Drawn: fire over a burning square (drawing 29, its larger tongue, red); embers show red only where
 // nothing else lights.
 on('cell', (g, room, i, cell) => {
-  if (isBurning(room, i)) (cell.over ??= []).unshift({ char: '^', drawing: 29, color: 'red' });
+  // (burning water draws its own flames, in flame over its red: wave A merge, red on red was lost)
+  if (isBurning(room, i) && room.t[i] !== 'burningWater') (cell.over ??= []).unshift({ char: '^', drawing: 29, color: 'red' });
   if (room.t[i] === 'embers' && !room.lanterns?.some((l) => l.lit !== false) && !burningIn(room) && !(room === currentRoom(g) && heldTorch(g)?.lit)) {
     cell.glyph = { ...cell.glyph, color: 'red' };
   }

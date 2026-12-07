@@ -223,10 +223,13 @@
 }
 /* A drawing that fills its square to the edges (deep water) runs two screen pixels on to the right
    and down, under the next square's, so a pool shows no seam where squares meet at part of a
-   screen pixel (the browser softens a mask's last row where its box ends between pixels). */
+   screen pixel (the browser softens a mask's last row where its box ends between pixels); and one
+   back to the left and up, over the square before it, whose own run-on the next square's soft
+   first row would otherwise show through (wave A merge: a seam at his phone's 412 by 2.625, where
+   the fourth column starts at 463.4 screen pixels). */
 .map .c[data-fill]::before,
 .map .c > .ly[data-fill] {
-  inset: 0 calc(-2 * var(--px, 1px)) calc(-2 * var(--px, 1px)) 0;
+  inset: calc(-1 * var(--px, 1px)) calc(-2 * var(--px, 1px)) calc(-2 * var(--px, 1px)) calc(-1 * var(--px, 1px));
 }
 .map .c[data-fill],
 .map .c[data-fill-layer] {
