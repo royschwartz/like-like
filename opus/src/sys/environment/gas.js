@@ -27,7 +27,7 @@ import { float } from '../../rng.js';
 import { apply, harm, spend, energyOf } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
 import { held, setLit, removeItem, atOf, isClothing } from '../items/api.js';
-import { you, roomEnv, levelEnv, idx, xy, inside, EIGHT, onGrid, joined, levelOf, bandOf, hash, SIZE } from './state.js';
+import { later, you, roomEnv, levelEnv, idx, xy, inside, EIGHT, onGrid, joined, levelOf, bandOf, hash, SIZE } from './state.js';
 import { putOutLanterns } from './lanterns.js';
 import { burningIn, ignite, fuelAt, catchFire, burnYou } from './fire.js';
 import { soak, underWater, hurt } from './water.js';
@@ -350,7 +350,7 @@ function flash(g, room, ev) {
   const i = idx(g.x, g.y);
   if (held(g)?.lit || touches(room, 'marshAir', i) || room.height?.[i] === 'high') hurt(g, 'chest', 'burning', ev, 'environment.flash');
   fright(g, ev);
-  if (canSay(g, T.log.flash)) say(g, T.log.flash, 'slot');
+  later(g, T.log.flash, 'slot');
 }
 // Thick marsh air at a flame: a blast. Every body in the room takes 5, burning, and catches fire;
 // every square that can burn catches; lanterns go out; shut doors burst; a great noise; the marsh
@@ -418,12 +418,12 @@ function breathe(g, ev, t) {
     if (row.noAir || (row.thickNoAir && isThick)) {
       const alive = g.items.filter((it) => KINDS.items[it.key]?.alive);
       for (const it of alive) removeItem(g, it);
-      if (alive.length && canSay(g, T.log.pocketDied)) say(g, T.log.pocketDied, 'slot');
+      if (alive.length) later(g, T.log.pocketDied, 'slot');
     }
     // a flame goes out in it
     if (row.putsOut && held(g)?.lit) {
       setLit(held(g), false);
-      if (canSay(g, T.log.flameOut)) say(g, T.log.flameOut, 'slot');
+      later(g, T.log.flameOut, 'slot');
     }
   }
   if (rowOf('deadAir').putsOut && thick(room, 'deadAir')) putOutLanterns(room);
@@ -434,8 +434,8 @@ function breathe(g, ev, t) {
     if (energyOf(g, g) > 0) spend(g, g, 1, 'noAir');
     else {
       harm(g, g, { much: 1, kind: 'blunt', by: 'world' }, ev);
-      if (!Y.told.noAir && canSay(g, T.log.noAir)) {
-        say(g, T.log.noAir, 'bad');
+      if (!Y.told.noAir) {
+        later(g, T.log.noAir, 'bad');
         Y.told.noAir = true;
       }
     }

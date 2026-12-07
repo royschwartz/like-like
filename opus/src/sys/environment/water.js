@@ -18,7 +18,6 @@ import { TEXT } from '../../text.js';
 import { KINDS, defineAbility, definePlacer, on, emit } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
-import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { float } from '../../rng.js';
 import { apply, spend, harm } from '../body/api.js';
@@ -26,7 +25,7 @@ import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit } from '
 import { WATERS, waterTerrain } from './terrain.js';
 import { putOutLanterns } from './lanterns.js';
 import { lets } from './passages.js';
-import { you, roomEnv, idx, xy, inside, joined, levelOf, bandOf } from './state.js';
+import { later, you, roomEnv, idx, xy, inside, joined, levelOf, bandOf } from './state.js';
 
 const C = () => CONFIG.environment.water;
 const T = TEXT.environment;
@@ -173,7 +172,7 @@ export function setLevel(g, room, lvl, ev = []) {
   const here = currentRoom(g);
   const near = room === here || joined(levelOf(g, here), here).some((j) => j.other === room);
   const line = next > was ? T.log.waterComes : T.log.waterGoes;
-  if (near && room.depth === g.depth && canSay(g, line)) say(g, line, 'slot');
+  if (near && room.depth === g.depth) later(g, line, 'slot');
   return true;
 }
 
@@ -235,7 +234,7 @@ function stroke(g, room, ev) {
     if (!KINDS.items[it.key]?.alive || atOf(it) === 'hand') continue;
     if (float(r) >= W.pockets) continue;
     removeItem(g, it);
-    if (canSay(g, T.log.pocketDied)) say(g, T.log.pocketDied, 'slot');
+    later(g, T.log.pocketDied, 'slot');
   }
 }
 

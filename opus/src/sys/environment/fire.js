@@ -27,7 +27,7 @@ import { apply, harm, spend } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
 import { looseIn, kindOf, setLit, held, heldTorch } from '../items/api.js';
 import { WATERS, plain, waterTerrain } from './terrain.js';
-import { you, roomEnv, idx, xy, FOUR, EIGHT, arrivalOf, onGrid, levelOf, beyond } from './state.js';
+import { later, you, roomEnv, idx, xy, FOUR, EIGHT, arrivalOf, onGrid, levelOf, beyond } from './state.js';
 import { youAreWet, thingWet } from './water.js';
 import { flameInHand } from './lanterns.js';
 import { lets } from './passages.js';
@@ -203,7 +203,7 @@ export function catchFire(g, ev) {
   if (Y.burning) return false;
   Y.burning = true;
   apply(g, g, { line: 'burning', does: 'adds', source: 'environment.fire' }, { ev });
-  if (canSay(g, T.log.onFire)) say(g, T.log.onFire, 'bad');
+  later(g, T.log.onFire, 'bad');
   return true;
 }
 // A burning blow: off your hp, kind 'burning'.
@@ -216,7 +216,7 @@ export function putOutYou(g, ev) {
   if (!Y.burning) return;
   Y.burning = false;
   apply(g, g, { line: 'burning', does: 'lifts' }, { ev });
-  if (canSay(g, T.log.fireOut)) say(g, T.log.fireOut, 'plain');
+  later(g, T.log.fireOut, 'plain');
 }
 
 // Stepping onto a burning square: you catch fire, and the turn's burning blow follows (turn.you).

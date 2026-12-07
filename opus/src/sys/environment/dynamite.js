@@ -19,12 +19,12 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { defineKinds, defineAbility, on } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise, terrainKind, nearestFree } from '../../core/world.js';
-import { say, canSay, sayAnyway } from '../../core/log.js';
+import { say, sayAnyway } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { harm, apply } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
 import { looseIn, layDown, removeItem } from '../items/api.js';
-import { idx, xy, EIGHT, onGrid, inside } from './state.js';
+import { idx, xy, EIGHT, onGrid, inside, later } from './state.js';
 import { thingWet, waterAt, isWet } from './water.js';
 import { isBurning, ignite, fuelAt } from './fire.js';
 import { flameInHand, putOutLanterns } from './lanterns.js';
@@ -80,7 +80,7 @@ on('turn.world', (g, ev) => {
     if (it.key !== 'dynamite' || it.fuse == null) continue;
     if (thingWet(g, it)) {
       delete it.fuse;
-      if (canSay(g, T.log.fuseOut)) say(g, T.log.fuseOut, 'plain');
+      later(g, T.log.fuseOut, 'plain');
       continue;
     }
     it.fuse -= 1;
@@ -165,7 +165,10 @@ function blowFloor(g, level, room, x, y, ev) {
   const ground = k.walk && !k.bump && !k.passage && !k.fixture && inside(x, y);
   // the floor over the throne room only scorches (rule 81)
   if (!ground || !dry || below?.kind === 'throneRoom') return;
-  if (low || !below || shut || room.hole) {
+  // the square under it must be open ground the rubble can fall onto, else it is a pit
+  const under = below ? terrainKind(below.t[i]) : null;
+  const opens = under && under.walk && !under.passage && !under.bump && !under.fixture;
+  if (low || !below || shut || room.hole || !opens) {
     setTerrain(room, i, 'rubble');
     room.height ??= room.t.map((tt, j) => (inside(...xy(j)) ? 'floor' : null));
     room.height[i] = 'low';

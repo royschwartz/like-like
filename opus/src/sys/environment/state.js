@@ -9,7 +9,8 @@
 // you last stood.
 
 import { terrainGrid } from '../../grid.js';
-import { KINDS } from '../../core/hooks.js';
+import { KINDS, on } from '../../core/hooks.js';
+import { say, canSay } from '../../core/log.js';
 import { DIRS, STEP, OPP, currentRoom } from '../../core/world.js';
 
 export const SIZE = 7;
@@ -91,3 +92,18 @@ export function hash(...ns) {
   }
   return (h >>> 0) / 4294967296;
 }
+
+// A line that comes by itself while the world turns (water coming, a flame going out, the air going):
+// said after the turn, once what the action itself says is said, and only if it fits in the action's
+// two lines (ARCHITECTURE.md 2.4, 8: turn.after is for what came by itself).
+export function later(g, text, kind = 'plain') {
+  const Y = you(g);
+  Y.later ??= [];
+  if (!Y.later.some((l) => l.text === text)) Y.later.push({ text, kind });
+}
+on('turn.after', (g) => {
+  const Y = g.sys?.environment;
+  if (!Y?.later?.length) return;
+  for (const { text, kind } of Y.later) if (canSay(g, text)) say(g, text, kind);
+  Y.later = [];
+}, { order: 30 });

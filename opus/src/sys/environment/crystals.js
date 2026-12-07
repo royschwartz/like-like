@@ -8,7 +8,8 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { defineTerrain, defineBump, on } from '../../core/hooks.js';
-import { noise, setTerrain, terrainKind } from '../../core/world.js';
+import { noise, setTerrain, terrainKind, arrivalCells, moveFx } from '../../core/world.js';
+import { looseIn } from '../items/api.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { playerDamage, gainLove, exert } from '../body/api.js';
@@ -30,13 +31,24 @@ defineTerrain('crystal', {
   },
 });
 
-// Each crystal's hp, by its size, as the level is made.
+// Each crystal's hp, by its size, as the level is made. A crystal drawn just inside a passage, where
+// you come into the room, would stand where you must step: it stands on the nearest open square
+// instead (level 1's lantern room has one at (3, 5), inside its south passage).
 on('levelBuilt', (g, level) => {
   for (const room of level.rooms) {
-    for (const f of Object.values(room.fx ?? {})) {
+    for (const f of Object.values(room.fx ?? {}).slice()) {
       if (f.kind !== 'crystal') continue;
       f.size = C().hp[f.size] ? f.size : 'small';
       f.hp ??= C().hp[f.size];
+      const arrivals = arrivalCells(room);
+      if (!arrivals.some(([x, y]) => x === f.x && y === f.y)) continue;
+      const free = (x, y) => {
+        const k = terrainKind(room.t[idx(x, y)]);
+        return k.walk && !k.bump && !k.passage && !arrivals.some(([ax, ay]) => ax === x && ay === y) && !looseIn(room).some((it) => it.x === x && it.y === y);
+      };
+      const to = [[0, -1], [-1, 0], [1, 0], [-1, -1], [1, -1], [0, 1], [-1, 1], [1, 1], [0, -2], [-2, 0], [2, 0]]
+        .map(([dx, dy]) => [f.x + dx, f.y + dy]).find(([x, y]) => onGrid(x, y) && x > 0 && y > 0 && x < 6 && y < 6 && free(x, y));
+      if (to) moveFx(room, f, to[0], to[1]);
     }
   }
 });
