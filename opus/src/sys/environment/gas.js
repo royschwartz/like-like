@@ -486,7 +486,8 @@ export function wispAt(g, room, i) {
     const n = puffs(room, gas);
     const share = n >= G().thick ? 0.8 : (2 + n) / 25;
     const h = hash(room.key ?? 0, i, gas.length * 31 + gas.charCodeAt(0), now);
-    if (h < share) return { gas, glyph: { char: '~', drawing: WISPS[Math.floor(h * 1000) % 3], color: row.wisp } };
+    // thick, the art draws three wisps to the square (its `cut`, wave A merge)
+    if (h < share) return { gas, glyph: { char: '~', drawing: WISPS[Math.floor(h * 1000) % 3], color: row.wisp, ...(n >= G().thick && { cut: 'thick' }) } };
   }
   return null;
 }

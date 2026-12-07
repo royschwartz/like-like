@@ -141,7 +141,13 @@ function layersOf(cell, x, y, env, own = []) {
 
 // The furniture stands in the middle of its square (December 4: "for the chamber move the
 // furniture into the center"), as everything else does.
+// The environment keeps the three new walls as the core's `wall` and names what each is made of
+// in `cell.wall` (wave A merge); the art's looks are by kind: a wall of a make is drawn as its kind.
+// A lantern stays on the built wall's drawing.
+const WALL_MAKES = { winding: 'windingWall', thorny: 'thornyWall', crystal: 'crystalWall' };
+
 export function paintEsoteric(cell, x, y, env) {
+  if (cell?.t === 'wall' && WALL_MAKES[cell.wall] && !cell.lantern) cell = { ...cell, t: WALL_MAKES[cell.wall] };
   const out = paintSquare(cell, x, y, env);
   const layers = layersOf(cell, x, y, env, out.overs ?? []);
   delete out.overs;
