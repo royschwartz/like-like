@@ -293,6 +293,8 @@ export const isStuck = (g) => loadOf(g) >= strengthOf(g) * CONFIG.items.load.stu
 
 // Burdened, a step takes two turns; too heavy, you cannot walk (said once in the action you try).
 on('stepTurns', (g) => (isBurdened(g) ? CONFIG.items.load.burdenedTurns : 1));
+// The body asks whether a step is hard for its energy (part 08 B2): burdened, it is (wave A merge).
+on('burdened', (g) => (isBurdened(g) ? true : null));
 on('blocks', (g, room, x, y, who) => {
   if (who !== g || !isStuck(g)) return false;
   (g.sys.items ??= {}).triedHeavy = true;

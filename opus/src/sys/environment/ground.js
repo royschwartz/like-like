@@ -19,7 +19,7 @@ import { float } from '../../rng.js';
 import { apply, afflict } from '../body/api.js';
 import { atOf, wearWorn, worn } from '../items/api.js';
 import { you, idx, EIGHT, onGrid, envOf } from './state.js';
-import { hurt, soak, youAreWet } from './water.js';
+import { hurt, soak, youAreWet, waterAt } from './water.js';
 import { burnYou, catchFire } from './fire.js';
 import { wallOf } from './walls.js';
 
@@ -143,6 +143,15 @@ on('stepTurns', (g) => {
   const n = Y.turns ?? 1;
   Y.turns = 1;
   return n;
+});
+
+// A hard step for the body's energy (part 08 B2: through water, mud, sand or scree, up a slope):
+// ground that slows a step, water you wade, the slope (wave A merge: the body asks, this answers).
+on('body.hardStep', (g, room, x, y) => {
+  const t = room?.t?.[idx(x, y)];
+  if (!t) return null;
+  if ((GR().slow[t] ?? 1) > 1 || t === 'slope' || waterAt(room, idx(x, y)) === 'shallow') return true;
+  return null;
 });
 
 // Where you stand when put somewhere other than by a step, kept for ice.

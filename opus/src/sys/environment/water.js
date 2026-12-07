@@ -22,7 +22,7 @@ import { endTurn } from '../../core/turn.js';
 import { makeRoom } from '../../core/log.js';
 import { float } from '../../rng.js';
 import { apply, spend, harm } from '../body/api.js';
-import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit } from '../items/api.js';
+import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit, soak as soakThing } from '../items/api.js';
 import { WATERS, waterTerrain } from './terrain.js';
 import { putOutLanterns } from './lanterns.js';
 import { lets } from './passages.js';
@@ -206,6 +206,8 @@ export function soak(g, ev = []) {
   apply(g, g, { line: 'wet', does: 'adds', long: { dose: C().wet }, source: 'environment.water' }, { ev });
   for (const it of g.items) {
     it.sys = { ...it.sys, environment: { ...it.sys?.environment, wet: until } };
+    // the items' own record of wet (a match, a stick, a light will not light): wave A merge
+    soakThing(g, it);
     if (it.lit) setLit(it, false);
   }
   // a burning body is put out by water
@@ -213,7 +215,7 @@ export function soak(g, ev = []) {
 }
 export const youAreWet = (g) => you(g).wetUntil > g.turn;
 // Is a thing wet now?
-export const thingWet = (g, it) => (it?.sys?.environment?.wet ?? -1) > g.turn;
+export const thingWet = (g, it) => Math.max(it?.sys?.environment?.wet ?? -1, it?.wet ?? -1) > g.turn;
 
 // A stroke in deep water: what you carry gets soaked, a large thing in your hands is let go, and
 // each open pocket may lose what lives in it.
