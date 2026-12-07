@@ -275,14 +275,34 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         if (paint.passage) el.dataset.passage = paint.passage;
         else delete el.dataset.passage;
       }
-      if (last?.mask !== paint.mask) {
+      const spanSig = paint.span ? `${paint.span}|${paint.spanAt}` : '';
+      if (last?.mask !== paint.mask || (last?.spanSig ?? '') !== spanSig) {
         // a drawing wider than its square (the closet) is on a square `wide` times as big,
-        // centred on its own, over the squares beside it (edition.css)
-        if (paint.mask) el.style.setProperty('--drawing', picture(paint.mask, cellPx * (paint.wide ?? 1)));
+        // centred on its own, over the squares beside it (edition.css); a thing that fills
+        // several squares (a lord) on a square as big as the most it fills, from its anchor
+        // (`spanAt`: how far this square is from it), over the squares it fills
+        const side = paint.span ? Math.max(...paint.span) : paint.wide ?? 1;
+        if (paint.mask) el.style.setProperty('--drawing', picture(paint.mask, cellPx * side));
         else el.style.removeProperty('--drawing');
         el.toggleAttribute('data-drawing', !!paint.mask);
         el.toggleAttribute('data-wide', !!paint.wide);
+        el.toggleAttribute('data-span', !!paint.span);
+        if (paint.span) {
+          el.style.setProperty('--span', side);
+          el.style.setProperty('--span-x', paint.spanAt[0]);
+          el.style.setProperty('--span-y', paint.spanAt[1]);
+        } else for (const prop of ['--span', '--span-x', '--span-y']) el.style.removeProperty(prop);
       }
+      paint.spanSig = spanSig;
+      // what lies over the ground (water, fire, gas): a layer each, in order (edition.css)
+      if (!sameLayers(last?.layers, paint.layers) || !!last?.below !== !!paint.below) drawLayers(el, paint.layers ?? [], !!paint.below);
+      // a character's height by the size of what it is; a sign that flickers before it goes
+      if ((last?.size ?? null) !== (paint.size ?? null)) {
+        if (paint.size) el.dataset.size = paint.size;
+        else delete el.dataset.size;
+      }
+      if (!!last?.flicker !== !!paint.flicker) el.toggleAttribute('data-flicker', !!paint.flicker);
+      if (!!last?.fill !== !!paint.fill) el.toggleAttribute('data-fill', !!paint.fill);
       if (last?.glints !== paint.glints) {
         // a second drawing that stands over its square's edge (a lantern beside its wall) is on
         // a square `glintsWide` times as big, as a wide drawing is
@@ -304,12 +324,47 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
           el.removeAttribute('aria-label');
         }
       }
-      if (!last || last.ch !== paint.ch) el.textContent = paint.ch;
+      if (!last || last.ch !== paint.ch) charOf(el).nodeValue = paint.ch;
       if (!last || last.fg !== paint.fg) el.style.setProperty('--fg', paint.fg);
       if (!last || last.bg !== paint.bg) el.style.setProperty('--bg', paint.bg);
       if (!last || last.bold !== paint.bold) el.classList.toggle('b', !!paint.bold);
       lastPaint[i] = paint;
     }
+  }
+
+  // The layers over a square's ground, each an element of its own in the square: a drawing in
+  // its colour, or a character. Under what stands there when `below` (edition.css).
+  function sameLayers(a, b) {
+    if (!a?.length && !b?.length) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    return a.every((l, i) => l.mask === b[i].mask && l.char === b[i].char && l.ink === b[i].ink && !!l.fill === !!b[i].fill);
+  }
+  function drawLayers(el, layers, below) {
+    const have = [...el.children].filter((c) => c.classList.contains('ly'));
+    while (have.length > layers.length) have.pop().remove();
+    while (have.length < layers.length) {
+      const ly = el.ownerDocument.createElement('i');
+      ly.className = 'ly';
+      ly.setAttribute('aria-hidden', 'true');
+      el.appendChild(ly);
+      have.push(ly);
+    }
+    layers.forEach((l, i) => {
+      const ly = have[i];
+      ly.style.setProperty('--ly-ink', l.ink);
+      ly.toggleAttribute('data-fill', !!l.fill);
+      if (l.mask) {
+        ly.style.setProperty('--ly', picture(l.mask, cellPx));
+        ly.textContent = '';
+        ly.classList.remove('ch');
+      } else {
+        ly.style.removeProperty('--ly');
+        ly.textContent = l.char ?? '';
+        ly.classList.add('ch');
+      }
+    });
+    el.toggleAttribute('data-below', below && layers.length > 0);
+    el.toggleAttribute('data-fill-layer', layers.some((l) => l.fill));
   }
 
   function drawLook(view) {
@@ -871,6 +926,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         if (l.look) el.classList.add(l.look); // the title's: name, version, instructions
         // where a thing you carry is, in brackets (December 1: "sneakers [worn]")
         el.textContent = l.bracket ? `[${words(l.text)}]` : words(l.text);
+        // a picture in the line, before its words (ARCHITECTURE.md 5.3: the great door's slots
+        // and crowns), one or several side by side
+        if (l.glyph) el.prepend(...inlineGlyphs(doc, l.glyph));
         if (l.heading) el.classList.add('heading');
         // a line in a colour, one of the eleven (ARCHITECTURE.md 2.7, 5.2)
         if (l.color) el.dataset.color = l.color;
@@ -929,7 +987,33 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       songComes(els, { oneByOne: false, takes, after, goes: 0 });
     }
     eventDrawn = { sig, texts };
+    drawInlineGlyphs();
     eventLines.scrollTop = from > 0 ? eventLines.scrollHeight : 0;
+  }
+
+  // A page line's glyphs: each a box two of the line's type high, its drawing (the edition's
+  // painter's, as on the map) in its colour, or its character. Their pictures are made once
+  // they are on the page, at the type's size, one bit (drawInlineGlyphs).
+  const glyphMasks = new WeakMap();
+  function inlineGlyphs(doc, glyph) {
+    return (Array.isArray(glyph) ? glyph : [glyph]).map((g) => {
+      const box = doc.createElement('span');
+      box.className = 'ev-glyph';
+      box.setAttribute('aria-hidden', 'true');
+      const painted = cellPainter({ t: 'floor', state: 'visible', thing: { kind: 'glyph', glyph: { ...g, span: undefined } } }, 0, 0, { size, cells: [], key: 0 });
+      box.style.setProperty('--glyph-ink', painted.fg);
+      if (painted.mask) glyphMasks.set(box, painted.mask);
+      else box.textContent = painted.ch ?? g.char ?? '';
+      return box;
+    });
+  }
+  function drawInlineGlyphs() {
+    for (const box of eventLines.querySelectorAll('.ev-glyph')) {
+      const mask = glyphMasks.get(box);
+      if (!mask) continue;
+      box.style.setProperty('--glyph', pixels ? typePicture(box, mask, 2) : mask);
+      box.toggleAttribute('data-drawing', true);
+    }
   }
 
   function drawEventLinks(event, menu) {
@@ -1238,10 +1322,18 @@ function buildMap(map, size) {
     const c = doc.createElement('span');
     c.className = 'c';
     c.dataset.cell = String(i);
+    // its character, kept apart from the layers drawn in it (drawLayers)
+    c.appendChild(doc.createTextNode(''));
     map.appendChild(c);
     cells.push(c);
   }
   return cells;
+}
+
+// A square's character: the text it begins with, before any layer.
+function charOf(el) {
+  if (el.firstChild?.nodeType !== 3) el.insertBefore(el.ownerDocument.createTextNode(''), el.firstChild);
+  return el.firstChild;
 }
 
 function buildStats(box) {

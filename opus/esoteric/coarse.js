@@ -85,9 +85,10 @@ export function changed(grid, coarse, k = COARSE, dx = 0, dy = 0) {
 // across an edge. So they are laid the way that changes his drawing least (the first such, from
 // the corner). The empty edges are cut away, for the drawing to be set in the middle of its
 // square.
-export function coarseDrawing(grid, k = COARSE) {
+export function coarseDrawing(grid, k = COARSE, tries = null) {
   // where they can fall: each of his pixels, when k is whole; twelfths of a coarse pixel when not
-  const steps = Number.isInteger(k) ? k : 12;
+  // (or `tries` ways each way, for a large drawing shown once: a lord's sign, December 7)
+  const steps = tries ?? (Number.isInteger(k) ? k : 12);
   let best = null;
   for (let j = 0; j < steps; j++) {
     for (let i = 0; i < steps; i++) {
