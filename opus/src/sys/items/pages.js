@@ -142,7 +142,8 @@ definePage('item', {
       });
       if (g.items.some((t) => intoPackTo(g, t))) list.push({ label: I.putIn, kind: 'action', run: 'putInWhich' });
     }
-    if (holdable(it.key) && atOf(it) !== 'worn') {
+    // a lit stick of dynamite is never put away (rule 87)
+    if (holdable(it.key) && atOf(it) !== 'worn' && !(it.lit && rowOf(it.key)?.fuse && atOf(it) === 'hand')) {
       // put away only where there is somewhere to put it (December 1)
       const inHands = atOf(it) === 'hand';
       if (!inHands || putAwayTo(g, it)) list.push({ label: inHands ? I.unequip : I.equip, kind: 'action', run: 'equip' });
@@ -296,7 +297,7 @@ export function wield(g, it) {
       removeFrom(g, it);
       placeOn(g, stripped(it), 'bag');
     } else Object.assign(it, { at: to, inHand: false });
-    if (!rowOf(it.key)?.light?.stays || to !== 'hand') delete it.lit; // a light goes out when it is put away
+    delete it.lit; // a light goes out when it is put away
     line = TEXT.items.log.putAway(name);
   } else {
     const other = held(g);

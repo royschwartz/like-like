@@ -19,7 +19,7 @@ import { currentRoom, terrainKind, setTerrain, noise } from '../../core/world.js
 import { levelAt } from '../../core/ways.js';
 import { harm } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
-import { atOf, rowOf } from './carry.js';
+import { rowOf } from './carry.js';
 import { looseIn, layDown } from './ground.js';
 import { isWater, wetAt } from './light.js';
 import { addStateWords } from './registry.js';
@@ -115,6 +115,3 @@ on('turn.world', (g, ev) => {
     }
   }
 });
-
-// a lit stick is never put away (rule 87): its place stays the hands
-export const stickLit = (it) => isStick(it) && !!it.lit && atOf(it) === 'hand';
