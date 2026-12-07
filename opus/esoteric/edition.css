@@ -160,6 +160,14 @@
   margin: 0;
   background-color: transparent;
 }
+/* A letter on the map, for a thing with no drawing of his (a pile of clothing c, a weapon ↑,
+   armour [, and every other thing until it has one), is half the size it was, smaller than
+   your sign (December 7: "the letters should be much smaller - they can be smaller than the
+   player icon, maybe 50% smaller for everything"). Drawings are sized by their square, not
+   by this. */
+.map .c {
+  font-size: 50%;
+}
 /* Only the ink is masked. The hit area and the trail still occupy the whole cell. */
 .map .c[data-drawing]::before,
 .map .c[data-glints]::after {

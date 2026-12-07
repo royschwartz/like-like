@@ -1,5 +1,5 @@
 import { TEXT } from '../src/text.js';
-import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
+import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask, lanternWide } from './symbols.js';
 import { terrainMask, grassMasks, WALL_WIDE, facedWallCentre } from './terrain.js';
 import { drawingMask } from './drawings.js';
 
@@ -179,8 +179,9 @@ function paintSquare(cell, x, y, env) {
   const at = wide ? facedWallCentre(x, y, env.cells, env.size) : undefined;
   if (kind === 'wall' && cell.lantern) {
     const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
-    const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : 'n';
-    return { ch: '', fg, bg, mask, wide, at, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: wide };
+    // which wall it is on: a side's ('w', 'e'), the floor's ('s', December 7) or the top's
+    const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : y === env.size - 1 ? 's' : 'n';
+    return { ch: '', fg, bg, mask, wide, at, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: wide ?? (lanternWide(mask, side) || undefined) };
   }
   return { ch: '', fg, bg, mask, wide, at, label };
 }

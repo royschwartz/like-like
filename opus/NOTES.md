@@ -154,3 +154,8 @@ and not repeated here.
 ## Level 11
 
 ## Level 12
+
+## Between stages: Roy's fixes
+
+- December 7, "the lanterns are sticking out of the walls" (on a computer, level 1's tower): the levels hang lanterns on every side of a room, and only the top room's upright walls and the caves' top walls were drawn right. Now a lantern is turned so its top faces its own wall (his pixels turned) and comes up to it from the room's side until it touches its ink; a cave's lantern off its top wall is on a square twice its own, so it can stand over the edge into the room (`lanternMask`, `lanternWide` in `esoteric/symbols.js`; the side 's' in `esoteric/edition.js`). The top room's lanterns, set in the line, and the caves' top-wall lanterns are as they were. `test/lanterns.test.mjs` checks all 45: each touches its wall, never crosses it, with none of its wall between it and the room. Wave A's art merge must keep this.
+- December 7, "the letters should be much smaller - they can be smaller than the player icon, maybe 50% smaller for everything": every letter on the map (a thing with no drawing: c, ↑, [ and the rest) is half the size it was (`.map .c { font-size: 50% }` in `esoteric/edition.css`). Read as the map's letters only, not the log's or the pages' type. Wave A's art merge must keep this.

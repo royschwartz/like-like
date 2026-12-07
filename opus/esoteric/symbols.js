@@ -1,7 +1,7 @@
 import { stamp, inkMask } from './ink.js';
 import { COARSE, inkRows, rowsOf, coarseDrawing } from './coarse.js';
 import { inkGrid } from './pixels.js';
-import { WALL_IN, LANTERN_SET } from './terrain.js';
+import { WALL_IN, LANTERN_SET, WALL_WIDE } from './terrain.js';
 
 // Object stamps on a 36-pixel square. Dots leave the ground showing through.
 // The player is his spiral; the portrait and the cut stair treads follow marks in his room drawing.
@@ -576,16 +576,52 @@ const WALL_LINE = 6;
 const lanternsAt = new Map(); // where the lantern is, and which way -> its mask
 // The lantern, hung on the wall drawn as `wallMask`: under it, or (side 'w' or 'e') set in it.
 // Its mask is a square the size of the wall's, the wall's own square in its middle.
+//
+// The levels below hang lanterns on every side of a room (December 7, the opus fork), and in
+// the caves and on the floor side of a built wall they stood out of the wall ("the lanterns are
+// sticking out of the walls"): the setting in the line is the top room's (WALL_IN), and a
+// lantern under a wall's line is right only for a wall along the top. So, but for the top
+// room's upright walls (set in the line, as above) and any wall along the top (under it, as
+// before), a lantern is turned so its top faces its own wall, his pixels turned, none redrawn,
+// and comes up to the wall from the room's side until it touches its ink, as one under a wall
+// along the top does (lanternTop): the wall turned to the top, the lantern put under it, and
+// the two turned back. A cave's wall is on its own square, and its line can lie near the room's
+// side of it (along the floor, always): the lantern is then on a square WALL_WIDE times its
+// own, the wall's in its middle, and stands over the edge into the room, as the top room's do
+// (lanternWide, for edition.js).
+export const lanternWide = (wallMask, side) => (!!wallMask && side !== 'n' && inkGrid(wallMask).length === SHOWN ? WALL_WIDE : 0);
+const turnHalf = (grid) => grid.slice().reverse().map((row) => row.slice().reverse());
+const toTop = { w: (g) => turnRight(g), e: (g) => turnLeft(g), s: turnHalf };
+const fromTop = { w: (g) => turnLeft(g), e: (g) => turnRight(g), s: turnHalf };
 export function lanternMask(wallMask, side = 'n') {
   const grid = wallMask ? inkGrid(wallMask) : null;
   const size = grid ? grid.length : SHOWN;
   const over = (size - SHOWN) / 2;
-  const beside = (side === 'w' || side === 'e') && grid;
-  const lamp = beside ? lanternSides[side] : lanternGrid;
-  const [left, top] = beside
+  const setIn = (side === 'w' || side === 'e') && grid && size > SHOWN; // the top room's built wall
+  if (grid && !setIn && toTop[side]) {
+    const key = `${side},${wallMask}`;
+    if (!lanternsAt.has(key)) {
+      // the wall's square in the middle of one WALL_WIDE times as big, for a cave's
+      const wide = lanternWide(wallMask, side) || 1;
+      const big = size * wide;
+      const pad = (big - size) / 2;
+      const room = Array.from({ length: big }, (_, r) => Array.from({ length: big }, (_, c) => !!grid[r - pad]?.[c - pad]));
+      const turned = toTop[side](room);
+      const top = lanternTop(turned);
+      const left = Math.floor((big - lanternGrid[0].length) / 2);
+      const placed = Array.from({ length: big }, () => new Array(big).fill(false));
+      lanternGrid.forEach((row, r) => row.forEach((on, c) => {
+        if (on && placed[top + r]) placed[top + r][left + c] = true;
+      }));
+      lanternsAt.set(key, inkMask(big, stamp(0, 0, rowsOf(fromTop[side](placed)))));
+    }
+    return lanternsAt.get(key);
+  }
+  const lamp = setIn ? lanternSides[side] : lanternGrid;
+  const [left, top] = setIn
     ? [over + lanternLeft(side), over + LANTERN_SET.top]
     : [Math.floor((size - lamp[0].length) / 2), grid ? lanternTop(grid) : SHOWN - lamp.length];
-  const key = `${beside ? side : 'n'},${size},${left},${top}`;
+  const key = `${setIn ? side : 'n'},${size},${left},${top}`;
   if (!lanternsAt.has(key)) lanternsAt.set(key, inkMask(size, stamp(left, top, rowsOf(lamp))));
   return lanternsAt.get(key);
 }
