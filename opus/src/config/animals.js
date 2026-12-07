@@ -81,6 +81,8 @@ export default {
   // out, and it comes to after this with 1 hp
   stunShare: 0.25,
   knockedOutFor: 50,
+  // a trapped animal's chance a turn to break free, at a strength equal to the trap's hold
+  breakFree: 0.04,
   // a blow wakes and frightens what hears it: loudness of a blow, a fight
   blowLoud: 2,
 

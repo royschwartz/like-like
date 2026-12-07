@@ -217,3 +217,23 @@ test('signs: the blind animal comes up at its molehill, read on the observe line
   wait(g, 2);
   assert.ok(warren.some((r) => st(r).below), 'below');
 });
+
+test('a carcass says what butchering gives: a hide graded by how it died, a long bone from a large one, its part; a trap holds', async () => {
+  const { catchAnimal } = await import('../src/sys/animals/api.js');
+  const g = game(22);
+  const [stag] = placeAt(g, 2, 'c', { animal: 'hiddenStag', at: [2, 2] });
+  const [beaver] = placeAt(g, 2, 'c', { animal: 'beaver', at: [4, 4] });
+  goToLevel(g, 2, 4, 3, 5);
+  const room = g.level.places[4];
+  woundAnimal(g, room, stag, stag.hp + 1, [], 'world');
+  const c = room.corpses.find((k) => k.kind === 'hiddenStag');
+  assert.deepEqual(c.yields.hide, { size: 'large', grade: 'good', of: 'hiddenStag' });
+  assert.equal(c.yields.bone, true);
+  assert.deepEqual(c.yields.parts, ['antlers']);
+  assert.equal(c.meat, 8, 'large: 8 meals');
+  catchAnimal(g, beaver, 1000);
+  const [bx, by] = [beaver.x, beaver.y];
+  wait(g, 20);
+  assert.deepEqual([beaver.x, beaver.y], [bx, by], 'held where it is');
+  assert.equal(doingOf(g, beaver), TEXT.animals.doing.caught);
+});

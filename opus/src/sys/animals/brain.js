@@ -24,7 +24,7 @@ import { looseIn, kindOf as itemKind } from '../items/api.js';
 import { lags } from '../body/api.js';
 import { st, gs, seeing, NATURES } from './state.js';
 import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore, isAfraid } from './mind.js';
-import { strikeYou, strikeAnimal } from './blows.js';
+import { strikeYou, strikeAnimal, makeNoise } from './blows.js';
 import { defineBrain, animalsIn, roomFor, isHostile } from './animal.js';
 import { stepToward, goTo, roomsNear } from './move.js';
 
@@ -587,6 +587,13 @@ defineBrain('beast', (g, room, a, ev) => {
   if (s.stunned >= g.turn) return false;
   if (s.caught) {
     N.caught?.(g, room, a, ev);
+    // held in a trap (catchAnimal): it cries now and then, and may break free, its strength against
+    // the trap's hold (part 07 rule 68)
+    if (typeof s.caught === 'object') {
+      if ((g.turn - s.caught.since) % 5 === 0) makeNoise(g, room, a.x, a.y, 3, ev);
+      const strength = R.stats?.strength ?? 10;
+      if (chance(rng(g), (strength / (strength + (s.caught.hold ?? 10))) * C().breakFree)) s.caught = false;
+    }
     return false;
   }
   if (s.held > g.turn) return false;
@@ -710,3 +717,12 @@ function rehome(g, a) {
 }
 
 export { hunt, flee, approach, keepOff, seesSquare };
+
+// Caught (part 03 rule 34; part 07's traps call it through the animals' api): held where it is
+// until it breaks free, is freed (`> free` on its page) or is killed. `hold`: the trap's hold.
+export function catchAnimal(g, a, hold = 10) {
+  const s = st(a);
+  s.caught = { hold, since: g.turn };
+  a.asleep = false;
+  fright(g, a, C().fear.fright, a);
+}

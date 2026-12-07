@@ -130,7 +130,7 @@ function nearSquares(room, x, y, n) {
 }
 
 definePlacer('animal', (level, room, put, ctx) => {
-  const { animal, at, home, count = 1, roam, friendly, empty, hidden, vigour, ...state } = put;
+  const { animal, at, home, count = 1, roam, friendly, empty, hidden, vigour, mouths: _mouths, ...state } = put;
   const kinds = Array.isArray(animal) ? animal : Array.from({ length: count }, () => animal);
   for (const k of kinds) if (!KINDS.creatures[k]) throw new Error(`level ${level.depth}: no kind of animal "${k}"`);
   const [x, y] = at;

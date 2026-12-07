@@ -92,6 +92,8 @@ export const turnsSerpent = (g) => {
 
 // ---- dispatch: the natures' moments that come from elsewhere ----------------------------------------
 on('animals.struck', (g, room, a, by, dmg, ev) => {
+  // struck where it burns: its hide is ruined if it dies of it
+  if (room.fire?.[terrainGrid(room.t).idx(a.x, a.y)] > 0) st(a).burnt = true;
   const N = NATURE_OF(a);
   N?.struck?.(g, room, a, by, dmg, ev);
 });
@@ -103,11 +105,34 @@ on('kill', (g, victim, by, ev) => {
   // the eternal bird's flesh never rots (life's clock reads it)
   if (c && R?.keeps) c.keeps = true;
   if (c && victim.record?.sys?.animals?.twin === 'away') c.poison = 'heavy';
+  // what butchering it gives (part 03 rules 46 to 50), for items' `> cut meat` to read: a hide or a
+  // pelt graded by how it died, a long bone from a large carcass, and its one part
+  if (c && R) c.yields = yieldsOf(R, victim.record, by, g);
   if (c && victim.record?.sys?.animals?.empty) c.empty = true;
   NATURE_OF(victim.record ?? { kind: victim.kind })?.died?.(g, victim.room, victim.record, by, ev);
   // the killer's nature: the beast of tears weeps; the ermine that killed a little king dies of it
   if (by && typeof by === 'object' && by.kind) NATURE_OF(by)?.killed?.(g, victim.room, by, victim, ev);
 });
+const PELT = new Set(['hare', 'rabbit', 'ermine', 'fox', 'thief', 'dormouse']);
+const PARTS = {
+  blindAnimal: ['heart'], beaver: ['castor'], greatFish: ['heart', 'liver', 'gall'], seal: ['flipper', 'fat'],
+  smallToad: ['coldBone', 'hotBone'], hiddenStag: ['antlers'], beastOfVoice: ['eyeStone'], elk: ['hoof'],
+  playfulBeast: ['horns'], uselessBull: ['dung'], beastOfFace: ['spines'], goat: ['blood'],
+};
+function yieldsOf(R, rec, by, g) {
+  const s = rec?.sys?.animals ?? {};
+  const you = by === 'g' || by === g;
+  let grade = 'good';
+  if (s.burnt) grade = 'ruined';
+  else if (!you && by && typeof by === 'object') grade = 'poor';
+  else if ((s.hits ?? 0) > 6) grade = 'poor';
+  else if ((s.hits ?? 0) > 3) grade = 'fair';
+  const out = { parts: (PARTS[R.key] ?? []).filter((p) => !(p === 'castor' && s.castor)) };
+  if (R.size !== 'small' && !R.fish && R.nature !== 'serpent') out.hide = { size: R.size, grade, of: R.key };
+  else if (PELT.has(R.key)) out.hide = { size: 'small', grade, of: R.key };
+  if (R.size === 'large' && !R.fish) out.bone = true;
+  return out;
+}
 const NATURE_OF = (a) => (a?.kind ? NATURES_BY[KINDS.creatures[a.kind]?.nature] : null);
 const NATURES_BY = {};
 const nature = (key, spec) => {

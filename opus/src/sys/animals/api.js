@@ -21,3 +21,5 @@ export { smallIn, smallHeard, onYou } from './small.js';
 export const isMute = (g) => (g.sys?.animals?.mute ?? 0) > g.turn;
 // The signs animals leave (part 03 rule 23).
 export { signsIn, signAt, leaveSign } from './signs.js';
+// A trap holds an animal (part 07's snare, jaw trap, pit call it).
+export { catchAnimal } from './brain.js';
