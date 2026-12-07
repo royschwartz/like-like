@@ -11,7 +11,7 @@ import { terrainGrid } from '../src/grid.js';
 import { makeRng } from '../src/rng.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
-import { arrivalCells } from '../src/core/world.js';
+import { arrivalCells, terrainKind } from '../src/core/world.js';
 import { animalsIn } from '../src/sys/animals/api.js';
 import { inTheLight, randomAction, TOP_FLOOR, TOAD, toadIn, toadOn } from './helpers.mjs';
 
@@ -65,7 +65,10 @@ function legal(g) {
   const room = roomOf(g);
   if (!room) return true;
   const t = toadIn(room);
-  if (!['floor', 'grass'].includes(room.t[t.y * SIZE + t.x])) return false;
+  // open ground an animal may stand on: dirt and grass, and wave A environment's grounds (reeds,
+  // shallow water, sand...)
+  const k = terrainKind(room.t[t.y * SIZE + t.x]);
+  if (!(k.creature ?? k.walk) || k.passage || k.bump) return false;
   if (arrivalCells(room).some(([x, y]) => x === t.x && y === t.y)) return false;
   return !(room === currentRoom(g) && t.x === g.x && t.y === g.y);
 }

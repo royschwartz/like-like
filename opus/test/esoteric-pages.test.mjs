@@ -576,7 +576,7 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   const west = currentRoom(g);
   [g.x, g.y] = [2, 3];
   assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
-  assert.equal(view(g).event.color, 'light-green', 'its one glowing grass');
+  assert.equal(view(g).event.color, 'light-blue', 'the young river: its kind’s own colour (part 01 rule 72, wave A environment)');
   act(g, { type: 'back' });
   // a narrow room below, a passage by its shape
   g.room = 3;
@@ -591,7 +591,8 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   toad.animals = [];
   const open = toad.t.findIndex((c, i) => (c === 'floor' || c === 'grass') && i % 7 > 0 && i % 7 < 6 && i > 7 && i < 42);
   [g.x, g.y] = [open % 7, Math.floor(open / 7)];
-  assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
+  // the level's draught comes into it from the south (part 01 rule 41; his breeze, wave A environment)
+  assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting', 'a breeze comes from the south']);
 });
 
 // The names the screen has a shade for (edition.css): the eleven colours of The Way of Tarot
@@ -638,8 +639,10 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   toad.calm = false;
   assert.equal(senseColor(room), 'red', 'hostile');
   room.animals = [];
-  assert.equal(senseColor(room), 'deep-green', 'away: its grass, with worms under it');
+  assert.equal(senseColor(room), 'deep-green', 'away: the worm ground’s own colour (part 01 rule 72)');
   assert.equal(paged(g), 'deep-green');
+  // a room of no kind falls back on what is in it, as built
+  room.kind = null;
   room.stocks[0].now = 0;
   assert.equal(senseColor(room), 'light-green', 'its grass, with no worms left');
   room.t[3 * 7 + 6] = 'stairs';

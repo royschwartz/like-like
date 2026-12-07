@@ -115,7 +115,8 @@ test('a short rope already hanging down a hole: a way back up from below; taken 
   assert.ok(labels(g).includes(TEXT.readout.who.rope));
   act(g, { type: 'choose', index: labels(g).indexOf(TEXT.readout.who.rope) });
   assert.deepEqual(g.items.map((it) => [it.key, it.yards, it.ruin]), [['rope', 3, 1]]);
-  assert.equal(below.t[2 * 7 + 2], 'floor');
+  // the ground it had again: the lake of fire's bare rock, since wave A environment made it so
+  assert.equal(below.t[2 * 7 + 2], 'bareRock');
   // the hanged tree's root on level 9 hangs the same way, and is no rope to take
   const tree = g.levels[9].places[3];
   assert.equal(tree.hole.rope, 'down');

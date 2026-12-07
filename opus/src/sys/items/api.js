@@ -26,3 +26,11 @@ export { crawlOut } from './live.js';
 export { wearByUse, reachTarget } from './weapons.js';
 // Wave A merge: another system's word in a thing's brackets (life's rotten and spoiled, rule 55).
 export { addStateWords, addGroundWord } from './registry.js';
+
+// A thing lit or put out (wave A environment: water and dead air put a flame out; a fire or embers
+// light a torch).
+export function setLit(it, on) {
+  if (!it) return;
+  if (on) it.lit = true;
+  else delete it.lit;
+}
