@@ -1,26 +1,41 @@
-// Level 12, as spec/opus-levels.md section 3 draws it: its rooms' pictures, exactly. F2's
-// placeholder: the terrain only, with no animals or things yet; the level agent fills it.
-// A character whose terrain is not built yet stands as plain ground (or wall, in the ring)
-// until its system defines it (src/levels/legend.js).
+// Level 12, the domain with the dead water: spec/opus-levels.md section 3 (the structure, the ways
+// and the economy) as spec/opus-fill/level-12.md calibrates it. The bottom: eight rooms round the
+// throne room ([0,0] is solid rock); every wall crystalline; dark but for the crystals' squares and
+// fool's fire in the mire. Arrivals: level 11's holes into the dead water (3, 3) and onto the
+// Nameless Shell's ash in the bottom (3, 3). Nothing lies below: no way down.
+//
+// The throne room's one opening is the great door in its south wall, facing the bottom, where the
+// Shell lies before it; behind it the computer. Things only of those who came before, a step worse
+// than they came. Waiting for wave B (NOTES.md, "Level 12"): the Nameless Shell, the great door and
+// its three slots, the computer's page and the win; the last stem, the mirror cap, the black cap.
 
 export default {
   depth: 12,
   tendency: ['domain', 'deadWater'],
   rooms: {
-    // [1,0] the frozen lake · dead end
+    // [1,0] the frozen lake · dead end: ice over cold water (fire melts it); the last stem frozen
+    // at (3, 3) (wave B); the double serpents at the ice's edge.
     n: {
       kind: 'frozenLake',
+      water: { under: 'cold' },
       map: [
         'CCCCCCC',
         'CoiiioC',
         'CoiiioC',
         'Coiiio+',
         'CoiiioC',
-        'CoooooC',
+        'C;ooooC', // (1, 5): rock to remains (the calibration)
         'CCCCCCC',
       ],
+      put: [
+        // a pair, white, hidden at the ice's edge: kill one and the other follows you
+        { animal: 'doubleSerpent', count: 2, at: [1, 2] },
+        // with the remains at (1, 5), one who came for the last stem: the shield the cutting needs
+        { thing: 'steelShield', at: [2, 5], ruin: 1 },
+      ],
     },
-    // [2,0] the dead water · arrival: level 11's hole lands at `(3,3)`, in the water
+    // [2,0] the dead water · arrival: level 11's hole lands at (3, 3), in the water. Deep foul water
+    // with the drowned adrift, a shore of bones along the west and the south. Thin fume.
     ne: {
       kind: 'deadWater',
       map: [
@@ -32,8 +47,22 @@ export default {
         'C;;;;;C',
         'CCC+CCC',
       ],
+      put: [
+        // the bottom's food that never runs out, paid in madness: coiled on the shore
+        { animal: 'circularSerpent', at: [1, 1] },
+        // the black birds, awake, waiting on the shore by the drowned dog; they range the dead
+        // water, the floor of bones and the luminous cave (a pair, so the second stands on the
+        // nearest free square: placed from (1, 5) it is (1, 4) on the shore, not the water)
+        { animal: 'blackBird', count: 2, at: [1, 5], asleep: false, roam: ['ne', 'e', 'se'] },
+        // a dark dog drowned and washed up whole, some 200 turns dead: stale
+        { corpse: 'darkDog', at: [2, 5], age: 200 },
+        { small: 'leeches', n: 6 },
+        { small: 'flies', n: 4 },
+        { gas: 'fume', puffs: 2 },
+      ],
     },
-    // [0,1] the narrow room · dead end
+    // [0,1] the narrow room · dead end: a strip one square wide, (3, 1..5). The dark dogs' den, and a
+    // web across the strip's mouth at (3, 5), inside the room.
     w: {
       kind: 'narrowRoom',
       map: [
@@ -45,8 +74,15 @@ export default {
         'CCCoCCC',
         'CCC+CCC',
       ],
+      put: [
+        // a pack of three, asleep in the strip (3, 2) to (3, 4)
+        { animal: 'darkDog', count: 3, at: [3, 3] },
+        // the web: found by searching the square; whole, the dogs have not come out since
+        { small: 'hangedSpiders', at: [3, 5], n: 1, every: 100 },
+      ],
     },
-    // [1,1] THE THRONE ROOM
+    // [1,1] THE THRONE ROOM: shut behind the great door (3, 6) until the third crown (wave B);
+    // the computer (3, 1) against the wall across from the door.
     c: {
       kind: 'throneRoom',
       map: [
@@ -59,7 +95,8 @@ export default {
         'CCCGCCC',
       ],
     },
-    // [2,1] the floor of bones
+    // [2,1] the floor of bones: every step loud, and through the level in crystal; its west wall is
+    // the throne room's. The pause: the noise of your own steps and nothing else.
     e: {
       kind: 'floorOfBones',
       map: [
@@ -72,9 +109,20 @@ export default {
         'CCC+CCC',
       ],
     },
-    // [0,2] the stagnant mire
+    // [0,2] the stagnant mire: mud, foul shallows and reeds; marsh air at 8 puffs, thick, and any
+    // flame is a blast. Fool's fire.
     sw: {
       kind: 'stagnantMire',
+      water: { kind: 'foul', level: 1 },
+      heights: [
+        '.......',
+        '..._...',
+        '..___..',
+        '..___..',
+        '.._._..',
+        '.......',
+        '.......',
+      ],
       map: [
         'CCC+CCC',
         'Cm|-|mC',
@@ -84,8 +132,16 @@ export default {
         'Cmm|mmC',
         'CCCCCCC',
       ],
+      put: [
+        { gas: 'marshAir', puffs: 8 },
+        // leeches in the foul shallows: no flame may burn them off here
+        { small: 'leeches', n: 4 },
+        { thing: 'whetstone', at: [1, 4], ruin: 1 },
+      ],
     },
-    // [1,2] THE BOTTOM · THE NAMELESS SHELL's temple · arrival: level 11's hole lands at `(3,3)`
+    // [1,2] THE BOTTOM, THE NAMELESS SHELL's temple · arrival: level 11's hole lands at (3, 3), on
+    // its ash. Ash that keeps no sound and no tracks; the great door (3, 0) in its north wall; at
+    // (5, 1) the heap of what the Shell has gathered, where flies, worms and beetles thrive.
     s: {
       kind: 'bottom',
       map: [
@@ -97,8 +153,16 @@ export default {
         "C''''*C",
         'CCCCCCC',
       ],
+      put: [
+        { fx: [5, 5], size: 'great' },
+        // the heap (5, 1), the room's one square of bones
+        { stock: 'flies', on: ['bones'], now: 4, holds: 4 },
+        { stock: 'worms', on: ['bones'], now: 3, holds: 3 },
+        { small: 'beetles', n: 4 },
+      ],
     },
-    // [2,2] the luminous cave
+    // [2,2] the luminous cave: the great crystal, shards round it, lovers thick; the last love
+    // before the door.
     se: {
       kind: 'luminousCave',
       map: [
@@ -109,6 +173,12 @@ export default {
         'Coo%ooC',
         'C%o;o%C',
         'CCCCCCC',
+      ],
+      put: [
+        { fx: [3, 3], size: 'great' },
+        { small: 'lovers', at: [3, 3], reach: 1, n: 5 },
+        // with the remains at (3, 5)
+        { thing: 'flask', at: [2, 5] },
       ],
     },
   },
