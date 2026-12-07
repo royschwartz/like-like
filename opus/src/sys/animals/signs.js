@@ -36,5 +36,8 @@ on('cell', (g, room, i, cell) => {
   const { size } = terrainGrid(room.t);
   const s = signAt(room, i % size, Math.floor(i / size));
   if (!s) return;
+  // shown where its animal is not: one standing on it is drawn alone, never over a letter (the
+  // wave B creatures merge)
+  if ((room.animals ?? []).some((a) => a.x === s.x && a.y === s.y && !a.sys?.animals?.below)) return;
   (cell.over ??= []).push({ char: SIGN_CHAR[s.kind] ?? '.', color: KINDS.creatures[s.by]?.color ?? 'dim-white' });
 });

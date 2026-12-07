@@ -1588,7 +1588,86 @@ large carrying a large thing: environment), `blocks` (traps, weight, dread, fire
 - Fists knock out rather than kill; injuries live in `g.body.injuries` and `g.afflictions` stays
   empty; knocked out, you lie at 1 hp.
 - A passage gives light only from a lit room; carrying something large makes you too large for a
-  narrow passage; thorns, brambles and deep water are closed to animals.
+  narrow passage; thorns, brambles and deep water are closed to animals (since the wave B creatures
+  merge: closed by the creatures to the kinds that cannot go there, section 16).
 - Two lines an action still holds everywhere: a result after turns (a dive's find, an arrival by a
   slope, a hatch lifted, bars raised) uses `makeRoom`. `test/levels.fuzz.test.mjs` checks it on
   every level.
+
+## 16. Wave B creatures merge: the contract changes (merged December 7)
+
+Part 03's animals (branch `opus-animals`) merged into `opus` after wave A, and wired into wave A's
+systems. NOTES has the reasons under "Wave B creatures merge". What other code may now rely on:
+
+### 16.1 Core
+
+- **`groundWord` hook**, `(room, i) => word | null`: core's `groundWord` asks it for any square that is
+  not floor or grass, so "entity, activity, terrain" names a system's ground ("otter, caught,
+  bones"; "hare, awake, shallow water"). The environment answers for its grounds and waters.
+- **`standable(g, room, self)`** counts any terrain a system defines as a ground (`row.ground`) or a
+  water (`row.env.water`), not only floor and grass; still never a way, a gap or a fixture.
+
+### 16.2 Body
+
+- `LINES` lives on a hoisted table (`effects.js`), so `defineLine` may be called by any module at
+  load, whatever the import order (the animals' natures define `animals.held`, `animals.mute`).
+
+### 16.3 Environment
+
+- Every water square and thorns and brambles are `creature: true`; the creatures bar what may not
+  go there (section 16.5). The rest of 15.6 holds.
+- Api: `cutThorns(g, room, i)` (a square of thorns or brambles to dirt, back in a day: yours and
+  the playful beast's).
+
+### 16.4 Daily life and items
+
+- **Small things are life's stocks.** `{ small: kind, at?, reach?, n?, holds?, every? }` makes a stock
+  of `room.stocks` (life's `addHelpings`); a stock may live on one square: `x`, `y`, `reach`, which
+  `livesAt` reads. Life keeps the counts, their coming back on a healthy level, the flies on the
+  dead, and finds them by its searches; `KINDS.small` (the creatures') says what each kind does.
+  Gone: the creatures' `animals.search`, and the hooks `animals.regrow`, `animals.flies`,
+  `animals.foundSmall`. The creatures answer `life.found` (a scorpion's sting when it is found).
+- Life api: `quietTurns` (work that stops when something awake comes into sight).
+- **One food world.** The creatures' five foods take from life's: `graze` by life's grass food (a
+  square eaten bare every `CONFIG.animals.grazeBite` helpings, back as life's grass comes back),
+  `forage` a helping of a small thing's stock under it (else the ground gives), `carrion` life's
+  carcass (`cut`, its taint), `worms` and `fish` life's stocks (fish, eels; water with neither gives
+  fish). What they eat taints them through life's `taintAnimal`.
+- Items: a trap that catches calls the animals' `catchAnimal(g, a, hold, { trap: true })`;
+  `freeAnimal(a, room)` lets it go (the trap's `holding`, the animals' `caught`).
+- New item rows (`sys/animals/things.js`, words in `TEXT.animals.things`, given over to
+  `TEXT.items` at load): `pelt`, `hide`, `heavyHide` (they wear; `ruin` from the hide's grade),
+  `longBone`, the parts (`heart`, `liver`, `gall`, `castor`, `flipper`, `fat`, `coldBone`, `hotBone`,
+  `antlers`, `eyeStone`, `hoof`, `horns`, `spines`, `spine`, `sprig`), and every small thing's
+  helping, `alive` (`leeches` ... `poorMoths`; the fish and the eel are life's food rows). Their
+  descriptions are slots.
+- Ability `animals.butcher` (flesh, order 22): with a blade on a carcass, its yields one at a time
+  (hide, bone, part).
+
+### 16.5 Animals
+
+- Api added: `movesOf(a)` (a kind's ways of moving, always a list: life's habitats and tracks and
+  the body's injuries read it), `freeCaught(a)`; `catchAnimal(g, a, hold, { trap })`;
+  `blockedSquares(room, who, g)` (by the kind of mover).
+- `isWater`, `isDeep` are the environment's `waterAt`. What a kind may enter (`barredGround`, the
+  `blocks` hook and the paths): deep water only swimmers and fliers whose wing is whole; thorns
+  only small kinds, the playful beast and kinds that live in them; strong water none (unless
+  panicked); fire by `isBurning` (lasting fire too).
+- The natures' hooks are answered (`sys/animals/world.js`): `animals.fire`, `animals.ash`,
+  `animals.douse`, `animals.gas` (poison air is the fume), `animals.saw`, `animals.cleanse`,
+  `animals.root`, `animals.drag`. Each turn on your level: no air (deep water it cannot swim, dead
+  air, thick smoke) costs breath, then a point of hp a turn (`CONFIG.animals.breath`); strong water
+  bites legs every few turns; deep running water carries what does not swim downstream.
+- The body read: an animal lying helpless by the body (`a.body.out`) or held by the items does
+  nothing on its turn; its line's middle word is `helplessWord`; `isCowed` keeps it off; madness's
+  `extraWord` may add one word (what it eats, or a lie); a taint from what it ate (life's slot)
+  colours its sign two days.
+- A sign is drawn only where its animal is not standing.
+- Your kill's line makes room over your blow's (two wrapped lines an action).
+
+### 16.6 Art
+
+- Every letter on the map stays at Roy's half size: the per-size letter heights (`data-size`) are
+  gone from the stylesheet. An animal with one of his drawings is drawn by its size (drawings.js,
+  as wave A art made it).
+

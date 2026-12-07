@@ -13,13 +13,13 @@ import { chebyshev } from '../../path.js';
 import { los } from '../../fov.js';
 import { KINDS, LEGEND, PLACERS, defineOccupant, definePlacer, emit, on } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
-import { say } from '../../core/log.js';
+import { say, canSay, makeRoom } from '../../core/log.js';
 import { endTurn, checkDeath } from '../../core/turn.js';
 import { currentRoom, mayStand, nearestFree, terrainKind, arrivalCells } from '../../core/world.js';
 import { readout, groundWord } from '../../core/observe.js';
 import { attack, modifierOf, blowKind, topHp, injuryList, helplessWord, isCowed, extraWord } from '../body/api.js';
 import { waterAt, waterKindAt, isBurning } from '../environment/api.js';
-import { lives } from '../life/api.js';
+import { lives, taintOf } from '../life/api.js';
 import { st, gs, rs, seeing, NATURES } from './state.js';
 import { row, fright, wrong, isFriend, isWronged, HOSTILE, sizeRank, perception } from './mind.js';
 import { shownName, makeNoise } from './blows.js';
@@ -261,7 +261,13 @@ export function woundAnimal(g, room, a, dmg, ev, by = 'g') {
   emit('kill', g, { kind: a.kind, record: a, room, x: a.x, y: a.y }, by, ev);
   // said where you see it, or it was your doing
   const inSight = room === currentRoom(g) && !!seeing(g, room).vis?.[terrainGrid(room.t).idx(a.x, a.y)];
-  if (you || inSight) say(g, a.kind === 'goldenToad' ? TEXT.animals.log.toadDies : TEXT.animals.log.dies(shownName(g, a)), you ? 'good' : 'plain');
+  // within two lines an action: your kill is said over the blow's line, if they are too long for
+  // both (a long name wraps); one you only saw, if there is room (the wave B creatures merge)
+  const line = a.kind === 'goldenToad' ? TEXT.animals.log.toadDies : TEXT.animals.log.dies(shownName(g, a));
+  if (you) {
+    makeRoom(g, line);
+    say(g, line, 'good');
+  } else if (inSight && canSay(g, line)) say(g, line, 'plain');
   ev.push({ type: 'kill', x: a.x, y: a.y });
 }
 
@@ -566,6 +572,12 @@ function glyphOf(g, room, a) {
   const glyph = { ...R.glyph, size: R.size };
   if (lyingAsDead(g, a)) return { char: '%', drawing: 'corpse', ink: 'blood-ink', size: R.size };
   if (R.nature === 'ambiguousBeast') glyph.color = besideColour(g, room, a) ?? 'black';
+  // a taint it carries from what it ate overrides its colour while it lasts (part 03 rule 55,
+  // part 05's two days: life's taint slot; the wave B creatures merge)
+  else if (glyph.color) {
+    const t = taintOf(g, a);
+    if (t?.color && t.color !== R.color) glyph.color = t.color;
+  }
   return glyph;
 }
 // The strongest colour beside a body: a carcass, another animal, what you hold.

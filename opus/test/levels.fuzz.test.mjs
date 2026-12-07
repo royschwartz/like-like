@@ -4,6 +4,10 @@
 // bandage, a pack), playing random actions, the abilities on offer and the choices on the pages
 // that open. Nothing throws, you stand where you may, hp stays in bounds, every drawn thing has a
 // character, the way back stays last on a page, and an action says two wrapped lines at most.
+// Since the wave B creatures merge, a dozen kinds of animal are put on each level as it is played
+// (of the kinds its depth has, awake or asleep, in rooms with space for them, among the level's own
+// water, fire and grass), with a few small things: every animal stands where its kind may, on its
+// room's grid, with a whole number of hp.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +18,9 @@ import { TEXT } from '../src/text.js';
 import { KINDS } from '../src/core/hooks.js';
 import { goToLevel } from '../src/core/ways.js';
 import { abilityIds } from '../src/core/abilities.js';
+import { standable } from '../src/core/world.js';
+import { PLACERS } from '../src/core/hooks.js';
+import { placeAt, roomFor } from '../src/sys/animals/api.js';
 import { randomAction, logLines, idx, S } from './helpers.mjs';
 
 const SEEDS = Number(process.env.LEVELS_FUZZ_SEEDS) || 3;
@@ -31,6 +38,35 @@ function openSquare(room) {
     if (k.walk && !k.bump && !k.passage && !k.fixture && !/deep|running|burning|strong|foul|hot|cold|black/i.test(t)) out.push([x, y]);
   });
   return out;
+}
+
+// A dozen kinds of animal on a level, of those its depth has where there are that many, and a few
+// small things.
+const KINDS_ON = 12;
+const SMALL = ['leeches', 'mosquitoes', 'hornets', 'fleas', 'scorpions', 'lanternWorms', 'lovers', 'danceSpiders'];
+function populate(g, depth, r) {
+  const all = Object.entries(KINDS.creatures).filter(([key]) => key !== 'goldenToad' && !key.includes('.'));
+  const here = all.filter(([, row]) => !row.levels || (depth >= row.levels[0] && depth <= row.levels[1]));
+  const pool = here.length >= KINDS_ON ? here : all;
+  const level = g.levels[depth];
+  const put = new Set();
+  for (let tries = 0; put.size < KINDS_ON && tries < 400; tries++) {
+    const [kind] = pick(r, pool);
+    if (put.has(kind)) continue;
+    const room = pick(r, level.rooms);
+    if (!roomFor(room, { kind })) continue;
+    const spots = standable(g, room, { kind, sys: {} });
+    if (!spots.length) continue;
+    placeAt(g, depth, room.id, { animal: kind, at: pick(r, spots), ...(float(r) < 0.6 && { asleep: false }) });
+    put.add(kind);
+  }
+  for (let k = 0; k < 3; k++) {
+    const room = pick(r, level.rooms);
+    const spots = standable(g, room, null);
+    const small = pick(r, SMALL);
+    PLACERS.small(level, room, float(r) < 0.5 && spots.length ? { small, at: pick(r, spots), n: 3 } : { small, n: 3 });
+  }
+  return put.size;
 }
 
 function kit(g, seed) {
@@ -60,6 +96,8 @@ test('random play on every level, with the new systems in hand, breaks no rule',
       const rooms = g.levels[depth].rooms.filter((room) => openSquare(room).length);
       const room = pick(r, rooms);
       const [x, y] = pick(r, openSquare(room));
+      const placed = populate(g, depth, r);
+      assert.ok(placed >= KINDS_ON, `level ${depth} seed ${seed}: ${placed} kinds placed`);
       goToLevel(g, depth, room.id, x, y);
       kit(g, seed + depth);
       for (let k = 0; k < STEPS; k++) {
@@ -96,6 +134,16 @@ test('random play on every level, with the new systems in hand, breaks no rule',
         assert.ok(KINDS.terrain[t]?.walk || g.over, `${where}: you on ${t}`);
         assert.ok(w.stats.hp <= w.stats.maxHp && (w.stats.hp > 0 || g.over === 'lost'), `${where}: hp ${w.stats.hp}/${w.stats.maxHp}`);
         for (const cell of w.cells) if (cell.thing) assert.ok(typeof cell.thing.glyph?.char === 'string' && cell.thing.glyph.char.length > 0, `${where}: a glyph with a char`);
+        // the animals of the level you are on: on their room's grid, where their kind may stand
+        for (const r2 of g.level.rooms) {
+          for (const a of r2.animals ?? []) {
+            assert.ok(Number.isInteger(a.x) && Number.isInteger(a.y) && a.x >= 0 && a.y >= 0 && a.x < S && a.y < S, `${where}: ${a.kind} at ${a.x},${a.y}`);
+            assert.ok(Number.isFinite(a.hp), `${where}: ${a.kind} hp ${a.hp}`);
+            if (a.sys?.animals?.below) continue;
+            const k = KINDS.terrain[r2.t[idx(a.x, a.y)]];
+            assert.ok(k && (k.creature ?? k.walk), `${where}: ${a.kind} on ${r2.t[idx(a.x, a.y)]}`);
+          }
+        }
         if (w.event && !['waking', 'end'].includes(w.event.id) && !w.event.out) {
           const opts = w.event.options;
           assert.equal(opts.filter((o) => o.kind === 'back').length, 1, `${where}: ${w.event.id} has one way back`);

@@ -185,16 +185,20 @@ test('a full level stays quick: 1000 turns with twenty bodies and more well unde
     });
     return performance.now() - t0;
   };
-  const ms = time(g, 1000);
   // Alone this takes about half its bound. The suite runs its files side by side, and on a busy
   // machine every turn is slower: there the bound is relative, the same turns on the level with no
-  // animals at all (the wave B creatures merge).
-  if (ms < 1000) return;
+  // animals at all, timed by turns, a hundred of each in turn, so both see the same load (the wave B
+  // creatures merge). Alone, the full level is about four times the bare one.
   const bare = game(20);
   goToLevel(bare, depth, r0.id, x, y);
   wait(bare, 50);
-  const base = time(bare, 1000);
-  assert.ok(ms < 1000 * Math.max(1, base / 200), `${ms.toFixed(0)} ms, against ${base.toFixed(0)} ms with none`);
+  let ms = 0;
+  let base = 0;
+  for (let k = 0; k < 10; k++) {
+    ms += time(g, 100);
+    base += time(bare, 100);
+  }
+  assert.ok(ms < 1000 || ms < 1000 * (base / 200), `${ms.toFixed(0)} ms, against ${base.toFixed(0)} ms with none`);
 });
 
 test('signs: the blind animal comes up at its molehill, read on the observe line; a warren\'s mouths, and rabbits that go below', async () => {
