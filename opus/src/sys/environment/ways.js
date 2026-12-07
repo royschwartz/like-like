@@ -15,7 +15,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { OCCUPANTS, defineTerrain, defineBump, definePage, defineRun, addChoices, on, emit } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise, terrainKind } from '../../core/world.js';
-import { say, sayDescend } from '../../core/log.js';
+import { say, sayDescend, descendLine, makeRoom } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { see, roomLight } from '../../core/sight.js';
 import { openEvent, prose } from '../../core/pages.js';
@@ -44,6 +44,7 @@ defineBump('hatch', (g, room, x, y, ev) => {
   for (let k = 0; k < P.hatch; k++) if (endTurn(g, ev).died) return;
   setTerrain(room, idx(x, y), 'hole');
   noise(g, { room: room.id, x, y, loud: CONFIG.environment.noise.loud }, ev);
+  makeRoom(g, T.log.hatchUp); // over what its turns said (two lines an action: wave A merge)
   say(g, T.log.hatchUp, 'plain');
   openHole(g, ev);
 });
@@ -116,6 +117,8 @@ defineBump('slope', (g, room, x, y, ev) => {
   const down = to.depth > g.depth;
   emit('leaveLevel', g, g.level, 'slope', ev);
   goToLevel(g, to.depth, room.id, out[0], out[1]);
+  // where you come to is said over what the climb's turns said (two lines an action: wave A merge)
+  makeRoom(g, down ? descendLine(g) : TEXT.log.ascend);
   if (down) sayDescend(g);
   else say(g, TEXT.log.ascend, 'story');
   ev.push({ type: down ? 'descend' : 'ascend', by: 'slope' });

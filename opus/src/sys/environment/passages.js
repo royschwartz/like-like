@@ -15,7 +15,7 @@ import { TEXT } from '../../text.js';
 import { KINDS, defineKinds, defineTerrain, defineBump, definePage, defineRun, defineAbility, definePlacer, on, emit } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise, DIRS, STEP, OPP } from '../../core/world.js';
 import { endTurn } from '../../core/turn.js';
-import { say, canSay } from '../../core/log.js';
+import { say, canSay, makeRoom } from '../../core/log.js';
 import { openEvent } from '../../core/pages.js';
 import { spend } from '../body/api.js';
 import { atOf, sizeOf, held } from '../items/api.js';
@@ -220,6 +220,7 @@ defineRun('environment.raise', (g, e, o, ev) => {
   for (let k = 0; k < P().bars; k++) if (endTurn(g, ev).died) return;
   changePassage(levelOf(g, room), pass, 'raised', ev);
   noise(g, { room: room.id, x: g.x, y: g.y, loud: CONFIG.environment.noise.loud }, ev);
+  makeRoom(g, T.log.raised); // over what its turns said (two lines an action: wave A merge)
   say(g, T.log.raised, 'plain');
 });
 

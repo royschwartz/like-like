@@ -18,6 +18,7 @@ import { randomAction, logLines, idx, S } from './helpers.mjs';
 
 const SEEDS = Number(process.env.LEVELS_FUZZ_SEEDS) || 3;
 const STEPS = Number(process.env.LEVELS_FUZZ_STEPS) || 350;
+const BASE = Number(process.env.LEVELS_FUZZ_BASE) || 0; // another set of games, for a longer hunt
 const HANDS = ['torch', 'violetDagger', 'pickaxe', 'dynamite', 'redAxe', 'candle', 'steelSpear'];
 
 // An open square of a room to start on: walkable ground, no passage, no fixture, no deep water.
@@ -54,8 +55,8 @@ test('random play on every level, with the new systems in hand, breaks no rule',
   let actions = 0;
   for (let depth = 1; depth <= 12; depth++) {
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const g = newGame({ seed: depth * 101 + seed });
-      const r = makeRng(depth * 31 + seed);
+      const g = newGame({ seed: depth * 101 + seed + BASE });
+      const r = makeRng(depth * 31 + seed + BASE);
       const rooms = g.levels[depth].rooms.filter((room) => openSquare(room).length);
       const room = pick(r, rooms);
       const [x, y] = pick(r, openSquare(room));
