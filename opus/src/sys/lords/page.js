@@ -71,6 +71,7 @@ export function doingOf(g, L) {
   if (why === 'eating') return D.eating;
   if (why === 'doused') return D.doused;
   if (why === 'bound') return D.bound;
+  if (why === 'held') return D.held;
   if (why === 'bane') return D.quiet;
   if (L.roused) return D.hostile;
   if (row(L).round) return D.waiting;

@@ -11,7 +11,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { chance, float } from '../../rng.js';
-import { KINDS } from '../../core/hooks.js';
+import { KINDS, first } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { checkDeath } from '../../core/turn.js';
@@ -98,6 +98,10 @@ export function harm(g, who, blow, ev = []) {
   const place = kind ? placeOf(g, who, blow) : null;
   const lord = !!who?.lord || (g.lords ?? []).includes(who);
   if (who === g) {
+    // a blow by a creature that would kill or fell you may be turned whole by luck (part 02 rule
+    // 22: magic answers `magic.spare`; the wave B merge)
+    const fells = (isKnockedOut(g, g) && (n > 0 || kind)) || (n > 0 && g.hp - n <= 0);
+    if (fells && by !== 'g' && by !== 'world' && first('magic.spare', g, blow)) return { dealt: 0, died: false, turned: true };
     if (g.body?.out?.why === 'asleep' && n > 0) wakeFromSleep(g);
     // knocked out, any blow kills (E7)
     if (isKnockedOut(g, g) && (n > 0 || kind)) {

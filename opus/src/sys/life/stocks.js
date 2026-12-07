@@ -22,7 +22,7 @@ import { CONFIG } from '../../config.js';
 import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS } from '../../path.js';
 import { chance } from '../../rng.js';
-import { KINDS, definePlacer } from '../../core/hooks.js';
+import { KINDS, definePlacer, on } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
 import { setTerrain, grassOf, DIRS } from '../../core/world.js';
 import { looseIn } from '../items/api.js';
@@ -244,4 +244,14 @@ definePlacer('stock', (level, room, put) => {
   if (put.taint) s.taint = { ...put.taint };
   if (put.at) Object.assign(s, { x: put.at[0], y: put.at[1], reach: put.reach ?? 0 });
   room.stocks.push(s);
+});
+
+// ---- what crawls out of you (the items' `items.crawledOut`; the wave B merge) ----------------------
+
+// A live small thing that crawled out of a pocket or an open pack goes back to its kind's stock in
+// the room, hidden, to be found again as stocks are: by searching (part 07 rule 14).
+on('items.crawledOut', (g, { room, thing }) => {
+  if (!room || !thing || thing.dead || !KINDS.items[thing.key]?.alive) return;
+  const kind = Object.keys(STOCKS).find((k) => STOCKS[k].item === thing.key) ?? thing.key;
+  addHelpings(room, kind, 1, thing.taint ? { taint: thing.taint } : {});
 });

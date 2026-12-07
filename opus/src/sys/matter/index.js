@@ -14,4 +14,5 @@ import './gas.js';
 import './squeezer.js';
 import './uses.js';
 import './world.js';
+import './magic.js';
 import './api.js';

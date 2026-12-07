@@ -84,7 +84,8 @@ export function dosesOf(liquid) {
 // Two liquids poured together: both act; a dose and its bane destroy each other, one for one;
 // lunaria turns a colour into its sibling and is used up. Water thins (rule 17): each dose a step
 // weaker, a slight one lost. Returns the liquid, and says what it learns.
-export function mix(g, a, b, ev = []) {
+// `quiet`: worked out only (the result of the union, part 02), nothing said or learned.
+export function mix(g, a, b, ev = [], { quiet = false } = {}) {
   const pa = dosesOf(a);
   const pb = dosesOf(b);
   const water = (l) => !isEssence(l) && l?.what !== 'nothing';
@@ -114,6 +115,7 @@ export function mix(g, a, b, ev = []) {
       if (!k) continue;
       p.n -= k;
       q.n -= k;
+      if (quiet) continue;
       learn(g, 'colour', p.color, 'bane', q.color, ev);
       learn(g, 'colour', q.color, 'bane', p.color, ev);
       if (canSay(g, T().log.quenched)) say(g, T().log.quenched, 'plain');

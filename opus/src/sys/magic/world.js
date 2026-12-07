@@ -86,6 +86,10 @@ on('turn.animals', (g) => {
 
 // ---- the long breath: no air does not choke you -----------------------------------------------------
 
+// Holding your breath (the long breath): the environment and matter ask before air or gas reaches
+// you (`breath.held`; the wave B merge).
+on('breath.held', (g) => (standing(g, 'longBreath') ? true : null));
+
 // What no air took of your breath this turn is given back while you hold it.
 on('turn.you', (g) => {
   const s = ms(g);

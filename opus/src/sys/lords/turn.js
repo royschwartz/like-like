@@ -56,6 +56,10 @@ export function raise(g, L, n, { yours = true } = {}) {
   L.raisedAt = g.turn;
 }
 
+// The love a lord feels on you: none while you are unnoticed (the dead face, part 02; the wave B
+// merge).
+const felt = (g) => (g.body && hasCondition(g, g, 'unnoticed') ? 0 : g.love);
+
 // Its depth of sleep now: its kind's, twice after a meal, half after a fight; three quarters while
 // you are on its level or carry 10 love in a room joined to its; half with 40 love on its level.
 export function depthNow(g, L) {
@@ -68,10 +72,10 @@ export function depthNow(g, L) {
   const D = C().depth;
   if (here(g, L)) {
     f = Math.min(f, D.onLevel);
-    if (g.love >= D.narcissistic) f = Math.min(f, D.half);
+    if (felt(g) >= D.narcissistic) f = Math.min(f, D.half);
     const room = currentRoom(g);
     const joined = L.room === g.room || DIRS.some((dir) => room.nb[dir] === L.room);
-    if (joined && g.love >= D.felt) f = Math.min(f, D.joined);
+    if (joined && felt(g) >= D.felt) f = Math.min(f, D.joined);
   }
   if ((L.toldUntil ?? -1) > g.turn) f = Math.min(f, D.onLevel);
   return d * f;
@@ -146,6 +150,8 @@ export function jump(g, L, to, ev) {
   if (inYourRoom(g, L) && canSay(g, T().log.goes(callOf(L)))) say(g, T().log.goes(callOf(L)), 'slot');
   if (home) return arriveHome(g, L);
   L.force = Math.max(0, L.force - jumpCost(L, to));
+  // a lord coming onto a level: magic's vertical gaze hears it (part 02 rule 26.2)
+  emit('lords.coming', g, { lord: L, depth: to.depth, place: to.room, turns: to.depth === g.depth ? C().coming : 0 }, ev);
   if (to.depth === g.depth) {
     L.coming = { depth: to.depth, room: to.room, x: to.x, y: to.y, at: g.turn + C().coming, roused: !!to.roused };
     alarm(g, g.level.places[to.room], to.x, to.y, ev);
@@ -459,7 +465,7 @@ function asleepTurn(g, L, ev) {
   const full = L.force >= R.force;
   if (full && g.turn >= L.hungryAt) return feed(g, L, ev);
   // drawn by your love (rule 36): 40 or more on a level within its reach, within a day
-  if (full && isNarcissistic(g) && g.depth >= R.reach && float(rng(g)) < 1 / 125) comeToYou(g, L, ev);
+  if (full && isNarcissistic(g) && felt(g) > 0 && g.depth >= R.reach && float(rng(g)) < 1 / 125) comeToYou(g, L, ev);
 }
 
 function awakeTurn(g, L, ev) {
@@ -522,7 +528,7 @@ function lordTurn(g, L, ev) {
   if (inYourRoom(g, L) && L.asleep) {
     const M = row(L).minds;
     if (M.light && heldLight(g)?.lit) raise(g, L, C().regard.light);
-    raise(g, L, Math.floor(g.love / C().regard.loveEach));
+    raise(g, L, Math.floor(felt(g) / C().regard.loveEach));
   }
   if (L.asleep) asleepTurn(g, L, ev);
   else if (L.roused) rousedTurn(g, L, ev);

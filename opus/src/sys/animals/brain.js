@@ -24,7 +24,7 @@ import { looseIn, kindOf as itemKind, isHeld } from '../items/api.js';
 import { lags } from '../body/api.js';
 import { isBurning } from '../environment/api.js';
 import { st, gs, seeing, NATURES } from './state.js';
-import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore, isAfraid } from './mind.js';
+import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore, isAfraid, isEnraged, nearestFoe } from './mind.js';
 import { strikeYou, strikeAnimal, makeNoise } from './blows.js';
 import { defineBrain, animalsIn, roomFor, isHostile } from './animal.js';
 import { stepToward, goTo, roomsNear } from './move.js';
@@ -490,8 +490,10 @@ function keepPlace(g, room, a) {
 // fight for what it holds): it goes at it, unless it is afraid. Returns whether it took its turn.
 function feud(g, room, a, ev) {
   const R = row(a);
-  if (!R.enemies?.length || !(R.blow?.much > 0)) return false;
-  const foe = animalsIn(room).find((b) => R.enemies.includes(b.kind) && !b.sys?.animals?.below && !b.sys?.animals?.knockedOut && seesAnimal(g, room, a, b));
+  // enraged, the nearest it can fight, of any kind (the wave B merge)
+  const raging = isEnraged(g, a) ? nearestFoe(g, room, a) : null;
+  if (!raging && (!R.enemies?.length || !(R.blow?.much > 0))) return false;
+  const foe = raging && raging !== 'you' ? raging : animalsIn(room).find((b) => R.enemies?.includes(b.kind) && !b.sys?.animals?.below && !b.sys?.animals?.knockedOut && seesAnimal(g, room, a, b));
   if (!foe) return false;
   const s = st(a);
   s.act = null;

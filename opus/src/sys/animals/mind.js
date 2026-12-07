@@ -8,7 +8,7 @@ import { chebyshev } from '../../path.js';
 import { los } from '../../fov.js';
 import { currentRoom } from '../../core/world.js';
 import { heldTorch, held, kindOf as itemKind } from '../items/api.js';
-import { statOf, isCowed } from '../body/api.js';
+import { statOf, isCowed, hasCondition } from '../body/api.js';
 import { st, gs, seeing } from './state.js';
 
 const C = () => CONFIG.animals;
@@ -158,6 +158,7 @@ export function pushOf(g, room, a) {
   if (s.fedAt != null && g.turn - s.fedAt < C().fedFor) p--;
   if (R.fire !== false && heldTorch(g)?.lit) p--;
   if (s.breathed > g.turn) p = 0; // the amorous beast's breath
+  if (s.riled > g.turn) p++; // the voice of peace's slip (part 02; the wave B merge)
   p -= s.fear ?? 0;
   return Math.max(0, Math.min(3, p));
 }
@@ -176,10 +177,38 @@ const TABLE = {
 const WRONGED = { shy: 'flee', calm: 'fight', curious: 'flee', playful: 'fight', bold: 'hunt2', fierce: 'huntLevel' };
 export const HOSTILE = new Set(['drive', 'hunt1', 'hunt2', 'huntLevel', 'fight']);
 
+// Enraged (the wild heart, red's bad face: parts 02 and 04): one with a blow goes for the nearest
+// thing it can fight, which may be you. The wave B merge.
+export function isEnraged(g, a) {
+  const R = row(a);
+  if (!(R.blow?.much > 0) || R.never?.includes('enraged')) return false;
+  return (st(a).enragedUntil ?? -1) > g.turn || (!!a.body && hasCondition(g, a, 'enraged'));
+}
+// The nearest thing an enraged animal would fight in its room: you ('you') or another animal awake
+// or asleep that it can see, or null.
+export function nearestFoe(g, room, a) {
+  let best = null;
+  if (room === currentRoom(g) && perceives(g, room, a)) best = { foe: 'you', d: chebyshev(a.x, a.y, g.x, g.y) };
+  for (const b of room.animals ?? []) {
+    if (b === a || b.sys?.animals?.below || b.hp <= 0) continue;
+    const d = chebyshev(a.x, a.y, b.x, b.y);
+    if ((!best || d < best.d) && seesAnimal(g, room, a, b)) best = { foe: b, d };
+  }
+  return best?.foe ?? null;
+}
+
 // Its stance toward you now, if it has noticed you; null if it has not (it goes on with its day).
 export function stanceOf(g, room, a) {
   const R = row(a);
   const s = st(a);
+  if (isEnraged(g, a)) {
+    const foe = nearestFoe(g, room, a);
+    if (foe === 'you') {
+      s.noticed ??= g.turn;
+      return 'fight';
+    }
+    if (foe) return 'goOn';
+  }
   // afraid, it flees whatever frightened it, whether or not it has noticed you
   if (isAfraid(g, room, a) && !R.neverFlees) return isPanicked(g, room, a) ? 'panic' : 'flee';
   if (s.noticed == null) return null;

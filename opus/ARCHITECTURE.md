@@ -1712,3 +1712,58 @@ sections above differ, this section holds.
 - **Art:** an animal the colour of the water it stands in is drawn on the dark, the water left off
   its square.
 - **The frozen loader test** takes a mixed group's list of kinds.
+
+## 18. Wave B merge (matter, magic, lords): the contract changes (merged December 7)
+
+`opus-matter`, `opus-magic` and `opus-lords` merged into `opus` in that order, on top of the merge of
+the levels, with no conflicts in the files; the suite green after each but one test (below). Then
+the hooks each had left for the others were answered. Where this section and the sections above
+differ, this section holds.
+
+### 18.1 New hooks
+
+| Hook | Args | Fired by | Answered by |
+|---|---|---|---|
+| `magic.spare` | (g, blow) => true | body (`harm`: a blow by a creature that would kill or fell you, before it lands) | magic (a point of luck spent; the blow turned whole: `{ dealt: 0, turned: true }`) |
+| `breath.held` | (g) => true | environment (`breathe`: no air, gas effects), matter (essence gas doses) | magic (while the long breath stands) |
+| `magic.breathed` | (g, ev) | magic (an act of vital magic or prayer, once paid) | matter (the essence gas on your square doses you again, through masks) |
+
+### 18.2 Hooks now answered
+
+| Hook | Answered by | What it does |
+|---|---|---|
+| `magic.holdLord` (g, L, turns) | lords | `L.helpless.held` until then: `helplessWhy` says `'held'`, its line reads "held" (`TEXT.lords.doing.held`); it cannot strike, take or teleport |
+| `magic.sendHome` (g, L, ev) | lords | its force set to 0 and `goHome` (fading a turn first in your room) |
+| `magic.rouse` (g, L, ev) | lords | `rouse` |
+| `magic.readLord` (g, L) => [words] | lords | its proper name, its colour, its bane's colour, its force (full, waning, low, gone, from `force / row.force`); `L.seenThrough` set |
+| `magic.markLord` (g, L, turns) | lords | `L.marked` until then: `strikeLord` always lands, and a magic weapon's harm is 1 more |
+| `lords.coming` (g, { lord, depth, place, turns }, ev) | emitted by lords | on every jump that is not home (`turns` is the dim sign's 2 on your level, else 0); magic's vertical gaze listens |
+| `magic.bear` (g, { room, x, y, animal, ask, taint }, ev) | matter (a plant), animals (a kind whose friend gift is milk or fleece) | the plant's harvest gathered now (fresh, the slip's taint), then the plant is dug (`dugAt`: back only while its level is healthy); the animal's gift now, then `bornUntil` 1000 turns (its page offers no gift meanwhile) |
+| `magic.essence` (g, { room, color, much }, ev) | matter | `letOut` a dose of that colour's gas in the room at `much` |
+| `magic.union` (g, things) => { color, word } \| { name } | matter | each thing as its liquid (a vessel's; a plant's essence as it is now; a small live thing's kind), mixed by `mix(..., { quiet: true })` (nothing said or learned), the main part's colour and strength word |
+| `magic.enraged` (g, a, turns) | animals | `st(a).enragedUntil`; it wakes |
+| `life.spoiled` (g, a, room, cause) | animals | true (it stays) for `haunted` when its kind lives beside the lords (`lordProof` or `BESIDE_LORDS`) |
+| `items.crawledOut` (g, { room, thing }) | life | a live thing gone from a pocket is one helping more of its kind's stock in the room (found again by searching) |
+
+Still emitted with no one listening, as notifications: `lords.killed`, `lords.roused`,
+`magic.done`, `animals.found`, `animals.yield` (the natures lay the thing down themselves),
+`life.disrupted`, `life.health`, `life.left`, the environment's `environment.*`.
+
+### 18.3 Records and functions
+
+- **Animals.** `st(a)`: `enragedUntil`, `riled` (push +1 while it stands), `sure` (its blows on
+  you land without fail), `bornUntil`. `bySpell(g, 'rile' | 'sure', a, turns)` beside 'soothe' and
+  'playDead'. `mind.js`: `isEnraged(g, a)` (its own clock or the body's `enraged` condition, a kind
+  with a blow and not `never: ['enraged']`), `nearestFoe(g, room, a)`; an enraged animal's stance
+  is `'fight'` when you are the nearest thing it sees, and its `feud` goes for the nearest animal
+  otherwise. The voice of peace's slip riles; the gaze of justice's slip makes its blows sure (it
+  no longer wrongs the animal).
+- **Lords.** `helpless.held`, `marked` on a lord's record. The love a lord feels is none while
+  you are `unnoticed` (the body's condition: the dead face, the Guide's good face): its depth of
+  sleep, the regard your love raises, and being drawn by 40 love.
+- **Matter.** `mix(g, a, b, ev, { quiet })`. New module `sys/matter/magic.js` (imported from
+  `sys/matter/index.js`).
+- **Items.** The computer's page leaves `TEXT.items.computerPage` off while it is a slot.
+- **Tests.** `test/waveb.merge.test.mjs`. `test/magic.test.mjs`'s lord test now uses the game's
+  Guide: held (3 turns), read through, then sent home (it had hooked `magic.sendHome` itself and
+  built a lord record with no `home`, which life's `sleepsOn` read).

@@ -87,6 +87,45 @@ on('animals.scream', (g, room, a, ev) => {
   }
 });
 
+// ---- magic (part 02; the wave B merge) ---------------------------------------------------------------
+
+// The eternal moment holds a lord where it stands, helpless (rule 26), a few turns.
+on('magic.holdLord', (g, L, turns) => {
+  if (!isLord(g, L) || L.dead) return null;
+  L.helpless ??= {};
+  L.helpless.held = Math.max(L.helpless.held ?? -1, g.turn + turns);
+  return true;
+});
+// The return of the shadow: its force emptied, it goes home (held, it stays, its force gone).
+on('magic.sendHome', (g, L, ev) => {
+  if (!isLord(g, L) || L.dead) return null;
+  L.force = 0;
+  goHome(g, L, ev);
+  return true;
+});
+// A slip, or the truth's look felt in its sleep: it wakes roused.
+on('magic.rouse', (g, L, ev) => {
+  if (isLord(g, L)) rouse(g, L, ev);
+});
+// The truth of the shadow: its proper name through any feint, its colour, its bane's colour, its
+// force in a word (part 02's words). Its feint is seen through from then.
+on('magic.readLord', (g, L) => {
+  if (!isLord(g, L)) return null;
+  const R = row(L);
+  L.seenThrough = true;
+  const colour = TEXT.magic?.sees?.color ?? {};
+  const f = R.force ? L.force / R.force : 0;
+  const force = f >= 0.75 ? 'full' : f >= 0.4 ? 'waning' : f > 0 ? 'low' : 'gone';
+  return [TEXT.lords.name[L.kind], colour[R.color], colour[R.bane], T().force[force]].filter(Boolean);
+});
+// The gaze of justice: your blows on it land without fail and a magic weapon's does 1 more
+// (strikeLord reads `marked`).
+on('magic.markLord', (g, L, turns) => {
+  if (!isLord(g, L) || L.dead) return null;
+  L.marked = Math.max(L.marked ?? -1, g.turn + turns);
+  return true;
+});
+
 // ---- the environment: colour and light --------------------------------------------------------------
 
 // Each room of the level you are on is told whose colour it takes (kept on the room, which the sense

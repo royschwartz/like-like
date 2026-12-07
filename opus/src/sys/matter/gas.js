@@ -10,7 +10,7 @@
 // weaker, thin. Claude's, provisional.
 
 import { CONFIG } from '../../config.js';
-import { KINDS, defineKinds, on } from '../../core/hooks.js';
+import { KINDS, defineKinds, on, first } from '../../core/hooks.js';
 import { currentRoom } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
 import { float } from '../../rng.js';
@@ -81,6 +81,8 @@ on('turn.you', (g, ev) => {
   M.breathedAt ??= {};
   const here = airsAt(room, idx(g.x, g.y));
   for (const key of Object.keys(M.breathedAt)) if (!here.some((a) => a.key === key)) delete M.breathedAt[key];
+  // holding your breath (magic's long breath, `breath.held`): gas does not land (the wave B merge)
+  if (first('breath.held', g)) return;
   for (const a of here) {
     const last = M.breathedAt[a.key];
     if (last != null && g.turn - last < C().breathEvery) continue;
@@ -95,6 +97,19 @@ on('turn.you', (g, ev) => {
     learn(g, 'colour', a.color, 'place', a.color, ev, false);
   }
 }, { order: 24 });
+// An act of breath or voice done in gas (part 02 rule 8): you take the gas's dose again, through
+// what guards your mouth (magic's `magic.breathed`; the wave B merge).
+on('magic.breathed', (g, ev) => {
+  if (!g.level || !g.body || first('breath.held', g)) return;
+  const room = currentRoom(g);
+  const M = ms(g);
+  for (const a of airsAt(room, idx(g.x, g.y))) {
+    if (M.spared?.key === a.key && M.spared.until > g.turn) continue;
+    const mask = Math.max(guards(g).gas, (M.mouthUntil ?? 0) > g.turn ? 0.5 : 0);
+    if (mask >= 1 || (mask > 0 && float(rngOf(g, 'matter.mask')) < mask)) continue;
+    dose(g, g, { color: a.color, strength: a.strength }, ev);
+  }
+});
 on('turn.animals', (g, ev) => {
   if (!g.level) return;
   for (const room of g.level.rooms) {

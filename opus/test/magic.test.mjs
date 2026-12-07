@@ -13,6 +13,7 @@ import { terrainGrid } from '../src/grid.js';
 import { isHelpless, injuriesOf, injure, hasCondition } from '../src/sys/body/api.js';
 import { animalsIn, makeAnimal, isFriend } from '../src/sys/animals/api.js';
 import * as magic from '../src/sys/magic/api.js';
+import * as lords from '../src/sys/lords/api.js';
 import { ms } from '../src/sys/magic/state.js';
 import { begin, perform, canDo, targetAt } from '../src/sys/magic/cast.js';
 import { riskOf } from '../src/sys/magic/risk.js';
@@ -495,29 +496,29 @@ test('the plan: a grid of the level\'s rooms, you in yours; the sense of the liv
   assert.ok(planPassages(g).flat().some((l) => (l.text ?? '').includes(TEXT.magic.plan.thing.coming)));
 });
 
-test('against a lord: the return of the shadow asks the lords to send it home; the eternal moment holds it 3 turns; the truth reads it', () => {
+test('against a lord: the eternal moment holds it 3 turns; the truth reads it through; the return of the shadow sends it home (the lords answer, the wave B merge)', () => {
   const { g } = besideToad();
   steady(g);
   g.body.belly = 2;
-  const lord = { kind: 'awareLantern', depth: g.depth, room: g.room, x: g.x + 1, y: g.y - 1, hp: 30, force: 1, asleep: false };
-  g.lords = [lord];
-  const sent = [];
-  const home = (gg, l) => (sent.push(l), true);
-  HOOKS_ON.on('magic.sendHome', home);
-  try {
-    knows(g, 'returnOfShadow');
-    assert.ok(canDo(g, 'returnOfShadow'));
-    cast(g, 'returnOfShadow', { at: [lord.x, lord.y] });
-    assert.deepEqual(sent, [lord]);
-  } finally {
-    HOOKS_ON.off('magic.sendHome', home);
-  }
+  // the game's Guide, come to rest beside you (one square, and it waits where it comes)
+  const lord = g.lords.find((L) => L.kind === 'impersonalGuide');
+  Object.assign(lord, { depth: g.depth, room: g.room, x: g.x + 1, y: g.y - 1, asleep: false, roused: false, coming: null, fading: null, force: 6, restUntil: g.turn + 500 });
   knows(g, 'eternalMoment');
   cast(g, 'eternalMoment', { at: [lord.x, lord.y] });
-  assert.ok(lord.sys.magic.held <= g.turn + KINDS.acts.eternalMoment.lord && lord.sys.magic.held > g.turn);
+  assert.equal(lords.helplessWhy(g, lord), 'held');
+  assert.ok(lord.helpless.held <= g.turn + KINDS.acts.eternalMoment.lord && lord.helpless.held > g.turn);
   knows(g, 'truthOfShadow');
   cast(g, 'truthOfShadow', { at: [lord.x, lord.y] });
-  assert.ok(g.log.slice(-3).some((l) => l.text.split(', ').length >= 2));
+  assert.ok(g.log.slice(-3).some((l) => l.text.split(', ').length >= 3), 'its name, colour, bane and force');
+  assert.ok(lord.seenThrough);
+  for (let k = 0; k < 4; k++) act(g, { type: 'wait' });
+  assert.equal(lords.helplessWhy(g, lord), null, 'the hold is over');
+  knows(g, 'returnOfShadow');
+  assert.ok(canDo(g, 'returnOfShadow'));
+  cast(g, 'returnOfShadow', { at: [lord.x, lord.y] });
+  assert.equal(lord.force, 0, 'its force emptied');
+  act(g, { type: 'wait' });
+  assert.ok(lord.depth === lord.home.depth && lord.room === lord.home.room, 'gone home');
 });
 
 test('every act can be done once without error, aimed at the toad where it is aimed', () => {

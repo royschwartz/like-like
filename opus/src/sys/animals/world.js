@@ -22,12 +22,14 @@ import { NEIGHBOURS, chebyshev, isStep } from '../../path.js';
 import { KINDS, emit, on } from '../../core/hooks.js';
 import { currentRoom, mayStand, setTerrain, terrainKind, blockerAt, STEP } from '../../core/world.js';
 import { apply, harm } from '../body/api.js';
-import { looseIn } from '../items/api.js';
+import { looseIn, gain, canCarry, layDown } from '../items/api.js';
 import { addHelpings } from '../life/api.js';
 import {
   ignite, isBurning, lanternOn, release, cutThorns, waterKindAt, waterTerrain, WATERS, touches, thick,
 } from '../environment/api.js';
 import { st, rs, seeing, forget } from './state.js';
+import { BESIDE_LORDS } from './kinds.js';
+import { wakeAnimal } from './animal.js';
 import { animalsIn, rowOf, movesOf, fliesNow, isWater, isDeep } from './animal.js';
 import { tell } from './blows.js';
 
@@ -233,3 +235,34 @@ on('turn.animals', (g, ev) => {
     }
   }
 }, { order: -10 });
+
+// ---- magic and daily life (the wave B merge) ----------------------------------------------------------
+
+// The wild heart (part 02): enraged for its turns, it wakes and goes for the nearest thing it can
+// fight (mind.js's isEnraged).
+on('magic.enraged', (g, a, turns) => {
+  if (!a || a === g || !a.kind) return;
+  st(a).enragedUntil = Math.max(st(a).enragedUntil ?? -1, g.turn + turns);
+  if (a.asleep) wakeAnimal(g, a);
+});
+
+// The birth of the seed on an animal that bears something (part 03 rule 41: the goat's milk, the
+// sheep's fleece): what it would give comes now, into your hands or onto your square, carrying the
+// slip's taint; then it bears nothing for ~1000 turns. Asked first (`ask`) whether it bears at all.
+const BEARS = { milk: 'milk', shear: 'fleece' };
+on('magic.bear', (g, o, ev) => {
+  const a = o?.animal;
+  const key = a && BEARS[rowOf(a)?.friend];
+  if (!key) return null;
+  if (o.ask) return !((st(a).bornUntil ?? -1) > g.turn);
+  st(a).bornUntil = g.turn + (KINDS.acts?.birthOfSeed?.barren ?? 1000);
+  if (!KINDS.items[key]) return true;
+  const it = { key, of: a.kind, ...(o.taint && { taint: o.taint }) };
+  if (canCarry(g, key)) gain(g, it, TEXT.animals.log[key === 'milk' ? 'milked' : 'sheared'], 'good');
+  else layDown(currentRoom(g), it, g.x, g.y);
+  return true;
+});
+
+// A home spoiled (part 05 rule 29) that the creatures keep: the kinds that live beside the lords
+// (BESIDE_LORDS, `lordProof`) stay in a room a lord haunts, as levels 11 and 12 have them.
+on('life.spoiled', (g, a, room, cause) => (cause === 'haunted' && (rowOf(a)?.lordProof || BESIDE_LORDS.includes(a.kind)) ? true : null));

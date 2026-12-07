@@ -41,6 +41,15 @@ export function bySpell(g, what, a = null, turns = 0) {
     if (s.wronged != null) s.cowed = Math.max(s.cowed ?? 0, g.turn + turns);
     return true;
   }
+  // 'rile': the voice of peace's slip, its push a step up for `turns`; 'sure': the gaze of
+  // justice's slip, its blows on you landing without fail for `turns` (the wave B merge)
+  if ((what === 'rile' || what === 'sure') && a) {
+    a.sys ??= {};
+    const s = (a.sys.animals ??= {});
+    const key = what === 'rile' ? 'riled' : 'sure';
+    s[key] = Math.max(s[key] ?? 0, g.turn + turns);
+    return true;
+  }
   if (what === 'playDead') {
     g.sys ??= {};
     const G = (g.sys.animals ??= {});

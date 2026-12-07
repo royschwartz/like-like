@@ -85,7 +85,9 @@ function throwBack(g, room, a, ev) {
 export function strikeYou(g, room, a, ev, blow = row(a).blow) {
   const feeble = isSpent(g, a);
   const lands = (blow.lands ?? 0.5) + (a.vigour ?? 0) * (row(a).day?.hits ?? 0);
-  const hit = isHelpless(g, g) || chance(rng(g), feeble ? lands * CONFIG.body.swing.spent : lands);
+  // the gaze of justice's slip: it reads you, its blows land without fail (part 02; the wave B merge)
+  const sure = (st(a).sure ?? -1) > g.turn;
+  const hit = isHelpless(g, g) || sure || chance(rng(g), feeble ? lands * CONFIG.body.swing.spent : lands);
   if (!feeble) spend(g, a, CONFIG.body.effort.blow, 'blow');
   else (a.body ??= {}).actedAt = g.turn;
   const much = blow.much ?? 1;

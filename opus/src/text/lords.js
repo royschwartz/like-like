@@ -66,6 +66,7 @@ export default {
     asleep: 'sleeping', awake: 'awake', hostile: 'hostile', eating: 'eating', gorged: 'gorged', doused: 'doused',
     stranded: 'stranded', quiet: 'quiet', bound: 'bound', fading: 'fading', dead: 'dead', waiting: 'waiting',
     dying: 'dying', wounded: 'wounded', swallowed: 'quiet',
+    held: 'held', // the eternal moment holds it (part 02's descriptor; the wave B merge)
   },
   // Its force in one word (3.11, part 02's), for the truth of the shadow.
   force: { full: 'full', waning: 'waning', low: 'low', gone: 'gone' },

@@ -48,6 +48,7 @@ export function helplessWhy(g, L) {
   if (L.asleep) return 'asleep';
   const h = L.helpless ?? {};
   if (h.bound) return 'bound';
+  if ((h.held ?? -1) > g.turn) return 'held';
   if ((h.eating ?? -1) > g.turn) return 'eating';
   if ((h.doused ?? -1) > g.turn) return 'doused';
   if ((h.bane ?? -1) > g.turn) return 'bane';
@@ -227,11 +228,14 @@ export function strikeLord(g, L, ev) {
   }
   const feeble = isSpent(g, g);
   if (!feeble) exert(g, g, 'blow');
-  const sure = isHelpless(g, L);
+  // helpless, or marked by the gaze of justice (part 02): the blow lands without fail
+  const marked = (L.marked ?? -1) > g.turn;
+  const sure = isHelpless(g, L) || marked;
   const lands = sure || chance(g.rng, swingOf(g));
   const [x, y] = squaresOf(L)[squaresOf(L).length - 1];
   const w = weaponInHand(g);
   let n = lands && w ? lordHarm(g, w, row(L).color, row(L).resists) : 0;
+  if (n && marked) n += 1;
   if (feeble && n) n = Math.min(n, CONFIG.body.swing.spentHarm);
   ev.push({ type: 'attack', by: 'player', x, y, hit: lands, dmg: n, done: true, lord: L.id });
   if (!lands) say(g, T().log.youMiss(callOf(L)), 'plain');

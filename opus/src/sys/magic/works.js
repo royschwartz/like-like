@@ -35,7 +35,7 @@ import {
 } from '../body/api.js';
 import { waterAt, waterKindAt, dryYou, isWet } from '../environment/api.js';
 import { arise, corpseAt, isFood, stateOf, taintOfFood, stocksUnder } from '../life/api.js';
-import { wakeAnimal, bySpell, animalsIn, isFriend, kindOf as creatureRow, wrong } from '../animals/api.js';
+import { wakeAnimal, bySpell, animalsIn, isFriend, kindOf as creatureRow } from '../animals/api.js';
 import { ms, own, setOn, standing, liftOn } from './state.js';
 import { actRow } from './know.js';
 import { addLuck } from './luck.js';
@@ -418,9 +418,9 @@ WORKS.voiceOfPeace = {
   // a lord refuses it
   can: (g, t) => !!t.body && !isLord(g, t.body),
   does: (g, t) => bySpell(g, 'soothe', t.body, row('voiceOfPeace').lasts),
-  // it is roused instead
+  // its push adds a step for as long (the animals' rile; the wave B merge)
   slip: (g, t) => {
-    if (t.body && !isLord(g, t.body)) wakeAnimal(g, t.body);
+    if (t.body && !isLord(g, t.body)) bySpell(g, 'rile', t.body, row('voiceOfPeace').lasts);
   },
 };
 
@@ -716,11 +716,10 @@ WORKS.gazeOfJustice = {
     if (isLord(g, t.body) && first('magic.markLord', g, t.body, R.lasts, ev)) return;
     own(t.body).marked = g.turn + R.lasts;
   },
-  // it reads you: it turns on you
+  // it reads you: its blows on you land without fail as long (the animals' sure; the wave B merge)
   slip: (g, t) => {
     if (isLord(g, t.body)) return;
-    wakeAnimal(g, t.body);
-    wrong(g, t.body);
+    bySpell(g, 'sure', t.body, row('gazeOfJustice').lasts);
   },
 };
 

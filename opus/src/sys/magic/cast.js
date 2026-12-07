@@ -338,6 +338,8 @@ export function perform(g, act, opts, target, ev) {
     ms(g).prayed[row.god] = true;
   }
   if (row.mood) frighten(g, M().mood[row.mood]);
+  // done by breath or voice in gas, you take the gas's dose again (rule 8; matter's, the wave B merge)
+  if (row.school === 'vital' || row.school === 'prayer') emit('magic.breathed', g, ev);
   // done once, well or slipped, it is clear (rule 13)
   makeClear(g, act);
   let slipped = risk.chance > 0 && float(rngOf(g, 'magic.slip')) < risk.chance;

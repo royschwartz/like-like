@@ -18,7 +18,7 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { KINDS, defineKinds, defineAbility, definePlacer, on } from '../../core/hooks.js';
+import { KINDS, defineKinds, defineAbility, definePlacer, on, first } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise, OPP } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
@@ -400,6 +400,13 @@ function breathe(g, ev, t) {
   const Y = you(g);
   const i = idx(g.x, g.y);
   Y.breathed ??= {};
+  // holding your breath (magic's long breath, `breath.held`): no air does not choke you and gas
+  // does not land (part 02; the wave B merge)
+  if (first('breath.held', g)) {
+    Y.airless = false;
+    Y.breath = 0;
+    return;
+  }
   let airless = false;
   for (const gas of Object.keys(KINDS.gases)) {
     const row = rowOf(gas);

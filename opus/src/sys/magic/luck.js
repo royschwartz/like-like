@@ -7,8 +7,8 @@
 //     luck lays it on you as you fall and takes it off after;
 //   - a blow that lands on you: what the animals' and the lords' turns took off you, that did not
 //     kill or fell you, is given back (your hp, a new injury or one it worsened, a stun), a point
-//     spent. A killing blow is past luck's reach from outside the body (Claude's: the body's harm
-//     asks no hook; noted for the merge).
+//     spent; one that would kill or fell you the body's harm asks of `magic.spare` before it lands
+//     (the wave B merge), and it is turned whole.
 //
 // Nothing else: never a lord's taking of love, hunger, sickness, or what is not chance.
 
@@ -82,6 +82,14 @@ on('turn.lords', (g, ev, t) => {
   if (!b.stunned && hasCondition(g, g, 'stunned')) apply(g, g, { line: 'stunned', does: 'lifts' });
   sayLuck(g);
 }, { order: 1000 });
+
+// A blow by chance that would kill or fell you (the body's harm asks; the wave B merge): turned
+// whole, a point spent.
+on('magic.spare', (g) => {
+  if (!g.body || !spendLuck(g)) return null;
+  sayLuck(g);
+  return true;
+});
 
 // The word lucky on the attributes page, counted as the log counts (rule 32.4).
 export function luckWord(g) {

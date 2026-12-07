@@ -22,7 +22,7 @@
 // machine, 21 the computer), and a character of the font till then.
 
 import { CONFIG } from '../../config.js';
-import { TEXT } from '../../text.js';
+import { TEXT, isSlot } from '../../text.js';
 import { KINDS, defineBump, defineKinds, definePage, definePlacer, defineRun, on } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
@@ -88,7 +88,8 @@ export function openMachine(g, ev, key, x, y) {
   const room = currentRoom(g);
   const fx = fxAt(room, x, y);
   const passages = [];
-  if (key === 'computer') passages.push(...paragraphs([TEXT.items.computerPage]));
+  // his slot is left off the page until he writes it (the wave B merge)
+  if (key === 'computer' && !isSlot(TEXT.items.computerPage)) passages.push(...paragraphs([TEXT.items.computerPage]));
   if (fx && 'battery' in fx && fx.battery) passages.push([{ text: lightsOf(fx.battery.charges), song: false }]);
   openEvent(g, { id: key === 'table' ? 'fixture' : key, title: name(key), passages, at: { x, y } }, ev);
 }
@@ -103,7 +104,7 @@ function refresh(g, e) {
   if (g.event !== e) return;
   const fx = fxOf(g, e);
   e.passages = [
-    ...(e.id === 'computer' ? paragraphs([TEXT.items.computerPage]) : []),
+    ...(e.id === 'computer' && !isSlot(TEXT.items.computerPage) ? paragraphs([TEXT.items.computerPage]) : []),
     ...(fx?.battery ? [[{ text: lightsOf(fx.battery.charges), song: false }]] : []),
   ];
   e.now = 0;

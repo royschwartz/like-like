@@ -71,7 +71,8 @@ definePage('animal', {
     const out = [{ label: X.strike, kind: 'action', run: 'animals.strike' }];
     if (foodCarried(g) && !s.knockedOut) out.push({ label: X.feed, kind: 'action', run: 'animals.feed' });
     if (!isHostile(a) && !['flee', 'panic'].includes(s.stance) && !s.knockedOut) out.push({ label: X.touch, kind: 'action', run: 'animals.touch' });
-    const content = s.content === today(g);
+    // what it bore at the birth of the seed (part 02) was its next ~1000 turns' (the wave B merge)
+    const content = s.content === today(g) && !((s.bornUntil ?? -1) > g.turn);
     if (R.friend === 'milk' && isFriend(a) && content && s.giftDay !== today(g)) out.push({ label: X.milk, kind: 'action', run: 'animals.gift', arg: 'milk' });
     if (R.friend === 'shear' && isFriend(a) && content && s.giftDay !== today(g) && weaponInHand(g) && blowKind(g) === 'sharp') out.push({ label: X.shear, kind: 'action', run: 'animals.gift', arg: 'fleece' });
     if (s.caught) out.push({ label: X.free, kind: 'action', run: 'animals.free' });
