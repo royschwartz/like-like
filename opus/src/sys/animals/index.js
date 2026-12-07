@@ -6,6 +6,7 @@
 import './kinds.js';
 import './state.js';
 import './animal.js';
+import './signs.js';
 import './toad.js';
 import './move.js';
 import './day.js';

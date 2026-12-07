@@ -485,11 +485,31 @@ function keepPlace(g, room, a) {
   if (room.id !== a.home.room || chebyshev(a.x, a.y, a.home.x, a.home.y) > 1) goTo(g, room, a, a.home.room, a.home.x, a.home.y);
 }
 
-// Going on with its day: what its nature does now; its hunger; company; its range; life's day.
+// An enemy of its kind in sight in its room (part 03 3.11: the moon's dogs and the crayfish they
+// fight for what it holds): it goes at it, unless it is afraid. Returns whether it took its turn.
+function feud(g, room, a, ev) {
+  const R = row(a);
+  if (!R.enemies?.length || !(R.blow?.much > 0)) return false;
+  const foe = animalsIn(room).find((b) => R.enemies.includes(b.kind) && !b.sys?.animals?.below && !b.sys?.animals?.knockedOut && seesAnimal(g, room, a, b));
+  if (!foe) return false;
+  const s = st(a);
+  s.act = null;
+  if (beside(g, room, a, foe.x, foe.y)) strikeAnimal(g, room, a, foe, ev);
+  else if (hasStep(s)) {
+    useStep(s);
+    toward(g, room, a, foe.x, foe.y);
+  }
+  seenDoing(g, room, a, 'fights');
+  return true;
+}
+
+// Going on with its day: what its nature does now; its enemies; its hunger; company; its range;
+// its day.
 export function goOn(g, room, a, ev) {
   const R = row(a);
   const s = st(a);
   if (NATURES[R.nature]?.day?.(g, room, a, ev)) return;
+  if (feud(g, room, a, ev)) return;
   if (hunger(g, room, a, ev)) return;
   if (company(g, room, a, ev)) return;
   if (roamRange(g, room, a)) return;

@@ -22,6 +22,7 @@ import { lives } from '../life/api.js';
 import { st, gs, rs, seeing, NATURES } from './state.js';
 import { row, fright, wrong, isFriend, isWronged, HOSTILE, sizeRank, perception } from './mind.js';
 import { shownName, makeNoise } from './blows.js';
+import { leaveSign } from './signs.js';
 
 // ---- the records ---------------------------------------------------------------------------------
 
@@ -156,6 +157,23 @@ definePlacer('animal', (level, room, put, ctx) => {
     room.animals.push(a);
     first ??= a;
   });
+  // its sign where it lives (part 03 rule 23): the blind animal's molehill where it is placed (it
+  // comes up there; its den may be elsewhere); the hare's form, the urchin's hoard, the beaver's
+  // dam at its den; a warren's mouths (`mouths: [[x, y], ...]`, or its den and the two free
+  // squares nearest); the little king's ring of dead ground round its den
+  const R = KINDS.creatures[kinds[0]];
+  if (!R.sign || !first) return;
+  const den = first.home.room === room.id ? [first.home.x, first.home.y] : null;
+  const leave = (x2, y2) => leaveSign(room, R.sign, kinds[0], x2, y2);
+  if (R.sign === 'molehill') {
+    leave(x, y);
+    st(first).sign = { room: room.id, x, y };
+  } else if (R.sign === 'warren') {
+    const mouths = put.mouths ?? [[x, y], ...nearSquares(room, x, y, 25).filter(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) >= 2).slice(0, 2)];
+    for (const [mx, my] of mouths) leave(mx, my);
+  } else if (R.sign === 'deadGround') {
+    for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) if (freeAtBuild(room, x + dx, y + dy) || animalAt(room, x + dx, y + dy)) leave(x + dx, y + dy);
+  } else if (den) leave(...den);
 });
 
 // Placing at runtime (tests, a script through window.__likelike): a placement of the level files'

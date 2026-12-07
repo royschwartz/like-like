@@ -185,3 +185,35 @@ test('a full level stays quick: 1000 turns with twenty bodies and more well unde
   const ms = performance.now() - t0;
   assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
 });
+
+test('signs: the blind animal comes up at its molehill, read on the observe line; a warren\'s mouths, and rabbits that go below', async () => {
+  const { signsIn } = await import('../src/sys/animals/api.js');
+  const { fright } = await import('../src/sys/animals/mind.js');
+  const g = game(21);
+  const [mole] = placeAt(g, 1, 'e', { animal: 'blindAnimal', at: [2, 3], home: { place: 'se', at: [2, 2] } });
+  const worm = g.levels[1].places[5];
+  assert.deepEqual(signsIn(worm).map((s) => [s.kind, s.x, s.y]), [['molehill', 2, 3]]);
+  goToLevel(g, 1, 4, 3, 4);
+  let up = false;
+  wait(g, 900, () => {
+    if (mole.room === 5 && mole.x === 2 && mole.y === 3 && !mole.asleep) up = true;
+  });
+  assert.ok(up, 'it came up at its hill to feed');
+  // a sign read on the observe line where its animal is not: the hare's form, the hare away
+  const [hare] = placeAt(g, 3, 'nw', { animal: 'hare', at: [2, 2] });
+  [hare.x, hare.y] = [4, 4];
+  goToLevel(g, 3, 0, 2, 3);
+  const from = g.log.length;
+  inTheLight(() => act(g, { type: 'observe', x: 2, y: 2 }));
+  const said = g.log.slice(from).map((l) => l.text).join(' | ');
+  assert.match(said, new RegExp(`^${TEXT.animals.sign.form}, `), said);
+  assert.ok(view(g).cells[IDX(2, 2)].over?.some((o) => o.char), 'given to the view as a character over the ground');
+  // a warren, and its rabbits going below at a fright
+  const warren = placeAt(g, 2, 'ne', { animal: 'rabbit', count: 3, at: [3, 3], asleep: false });
+  const room = g.levels[2].places[2];
+  assert.equal(signsIn(room).filter((s) => s.kind === 'warren').length, 3, 'three mouths');
+  goToLevel(g, 2, 2, 1, 1);
+  for (const r of warren) fright(g, r, 5, { x: 1, y: 1 });
+  wait(g, 2);
+  assert.ok(warren.some((r) => st(r).below), 'below');
+});

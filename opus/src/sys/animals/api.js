@@ -19,3 +19,5 @@ export { ANIMAL_FOODS, defineAnimalFood, foodOf, liveDay } from './day.js';
 export { smallIn, smallHeard, onYou } from './small.js';
 // Is your voice gone (the dark dog's look)? Part 02's spoken acts ask it.
 export const isMute = (g) => (g.sys?.animals?.mute ?? 0) > g.turn;
+// The signs animals leave (part 03 rule 23).
+export { signsIn, signAt, leaveSign } from './signs.js';

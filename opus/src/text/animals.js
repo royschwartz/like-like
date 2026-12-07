@@ -226,6 +226,8 @@ export default {
     waiting: 'waiting',
   },
   // States before its name (3.12; part 08's words where they are his, these stand-ins otherwise).
+  // The signs animals leave (part 03 rule 23), named on the observe line: "molehill, dirt".
+  sign: { molehill: 'molehill', form: 'form', warren: 'warren', hoard: 'hoard', dam: 'dam', deadGround: 'dead ground' },
   state: {
     afraid: 'afraid',
     panicked: 'panicked',
