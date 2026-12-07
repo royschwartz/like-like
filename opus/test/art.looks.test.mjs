@@ -67,8 +67,7 @@ test('the new walls are part of the ring: a cave wall beside one runs on into it
 
 test('every ground, water, wall and fixture of the level pictures is drawn by a built painting or a look', () => {
   const BUILT = new Set(['wall', 'floor', 'grass', 'door', 'golddoor', 'opendoor', 'stairs', 'upstairs', 'hole', 'bed', 'chest', 'closet']);
-  // left to their system's glyph: the abyss, the slope and the fountain's spouts have no drawing of his
-  const GLYPH = new Set(['abyss', 'slope', 'spout']);
+  const GLYPH = new Set();
   const keys = new Set();
   for (const spec of Object.values(LEGEND)) for (const m of [spec.ring, spec.ground]) if (m?.t) keys.add(m.t);
   for (const t of keys) assert.ok(BUILT.has(t) || lookOf(t) || GLYPH.has(t), t);

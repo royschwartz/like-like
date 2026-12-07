@@ -205,9 +205,12 @@ function paintSquare(cell, x, y, env) {
     // gives way to what stands on it, as built
     const look = lookOf(cell.t);
     const overs = look?.kind === 'water' ? [waterGlyph(look, cell), ...(look.over ? [look.over] : [])] : [];
-    const span = thing.glyph.span;
+    // a sign that rises over the square behind it (the Guide's, part 06 table 3.1): drawn one
+    // square across and `rise` more high, from the square above, though it stands on one
+    const rise = thing.glyph.rise | 0;
+    const span = rise > 0 ? [1, 1 + rise] : thing.glyph.span;
     if (Array.isArray(span) && span[0] * span[1] > 1) {
-      const where = spanOf(cell, x, y, env);
+      const where = rise > 0 ? { here: true, at: [0, rise] } : spanOf(cell, x, y, env);
       if (!where.here) return { ch: '', fg: bg, bg, label: nameOf(name), overs };
       const painted = paintGlyph(cell, thing.glyph, bg, nameOf(name), { fit: span });
       if (painted.mask) return { ...painted, span: [...span], spanAt: where.at, overs };
@@ -288,7 +291,9 @@ function paintSquare(cell, x, y, env) {
 // A square of a kind the art has a look for (looks.js): the shape is the art's, the colour the
 // system's glyph's where it gives one, else the look's.
 function paintNew(look, cell, x, y, env, bg) {
-  const painted = paintLook(look, cell, x, y, env);
+  const painted = look.kind === 'built'
+    ? { mask: BUILT_DRAWINGS[look.name](), color: cell.glyph?.color ?? (cell.glyph?.ink ? null : look.color), ink: cell.glyph?.ink ?? null }
+    : paintLook(look, cell, x, y, env);
   const label = nameOf(cell.label ?? '');
   const lit = cell.tint && cell.state === 'visible' && look.kind === 'dots' ? lightInk(cell.tint) : null;
   const ink = lit ? `var(${lit})` : painted.color ? colourVar(painted.color) : inkVar(painted.ink ?? 'chalk');

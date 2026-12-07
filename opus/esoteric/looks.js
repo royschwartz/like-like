@@ -216,6 +216,11 @@ const LOOKS = {
   hatch: { kind: 'drawing', id: 34, color: 'white' },
   hive: { kind: 'char', char: '#', color: 'light-yellow' },
   treeTrunk: { kind: 'window', id: 36, color: 'deep-green' },
+  // the ways: the slope a character, as the design draws it; the abyss his hole from below, solid,
+  // dark; a spout of the fountain his ragged upright line, light blue (Claude's choices)
+  slope: { kind: 'char', char: '/', color: 'dim-white' },
+  abyss: { kind: 'built', name: 'solidHole', color: 'black' },
+  spout: { kind: 'window', id: 36, color: 'light-blue' },
 };
 
 export function lookOf(t) {
@@ -296,7 +301,8 @@ export function paintLook(look, cell, x, y, env) {
       out.mask = rowMask(look.id, look.n);
       break;
     case 'char':
-      out.char = look.char;
+      // the system's own character, where its glyph gives one
+      out.char = glyph?.char ?? look.char;
       break;
   }
   return out;

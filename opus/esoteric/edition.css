@@ -213,12 +213,12 @@
 .map .c[data-below] > .ly {
   z-index: -1;
 }
-/* A drawing that fills its square to the edges (deep water) runs one screen pixel on to the right
+/* A drawing that fills its square to the edges (deep water) runs two screen pixels on to the right
    and down, under the next square's, so a pool shows no seam where squares meet at part of a
-   screen pixel. */
+   screen pixel (the browser softens a mask's last row where its box ends between pixels). */
 .map .c[data-fill]::before,
 .map .c > .ly[data-fill] {
-  inset: 0 calc(-1 * var(--px, 1px)) calc(-1 * var(--px, 1px)) 0;
+  inset: 0 calc(-2 * var(--px, 1px)) calc(-2 * var(--px, 1px)) 0;
 }
 .map .c[data-fill],
 .map .c[data-fill-layer] {
