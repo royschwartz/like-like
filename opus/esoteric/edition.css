@@ -168,12 +168,19 @@
 .map .c {
   font-size: 50%;
 }
-/* Only the ink is masked. The hit area and the trail still occupy the whole cell. */
+/* Only the ink is masked. The hit area and the trail still occupy the whole cell.
+   One bit (the polish round): a picture on the map has a clear margin round it, --mg screen pixels
+   each way (render.js sets it on the map, pixels.js makes the pictures), and its box is grown by as
+   many (--px is a screen pixel), so the box's edge cuts no ink: the browser greys the ink a box's
+   edge cuts where that edge falls between the screen's pixels. A phone's browser puts each box's
+   edges on whole pixels, the same pixel for two squares that meet: the grown box's edges are the
+   square's own moved out by whole pixels, so the picture lies one to one on the screen's pixels and
+   squares meet without a seam. */
 .map .c[data-drawing]::before,
 .map .c[data-glints]::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--mg, 0) * var(--px, 1px));
   pointer-events: none;
   background: currentColor;
   -webkit-mask: var(--drawing) center / 100% 100% no-repeat;
@@ -191,7 +198,7 @@
   z-index: 1;
 }
 .map .c[data-wide]::before {
-  inset: -50%;
+  inset: calc(-50% - var(--mg, 0) * var(--px, 1px));
 }
 .map .c[data-wide],
 .map .c[data-glints-wide] {
@@ -199,7 +206,7 @@
 }
 /* A lantern's drawing is on a square as big as its wall's (December 3). */
 .map .c[data-glints-wide]::after {
-  inset: -50%;
+  inset: calc(-50% - var(--mg, 0) * var(--px, 1px));
 }
 /* What lies over a square's ground (December 7, ARCHITECTURE.md 5.1): water, fire, a gas, thorns,
    each a layer of its own in its colour, one bit, in order. Over the ground and its glints; under
@@ -208,9 +215,14 @@
 .map .c {
   isolation: isolate;
 }
+/* A square's grown boxes run their clear margins over its edges; a clip at its edge, which falls
+   between the screen's pixels, would grey the ink it cut (the polish round). */
+.map[data-px] .c {
+  overflow: visible;
+}
 .map .c > .ly {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--mg, 0) * var(--px, 1px));
   z-index: 1;
   pointer-events: none;
   background: var(--ly-ink);
@@ -227,8 +239,8 @@
    back to the left and up, over the square before it, whose own run-on the next square's soft
    first row would otherwise show through (wave A merge: a seam at his phone's 412 by 2.625, where
    the fourth column starts at 463.4 screen pixels). */
-.map .c[data-fill]::before,
-.map .c > .ly[data-fill] {
+.map:not([data-px]) .c[data-fill]::before,
+.map:not([data-px]) .c > .ly[data-fill] {
   inset: calc(-1 * var(--px, 1px)) calc(-2 * var(--px, 1px)) calc(-2 * var(--px, 1px)) calc(-1 * var(--px, 1px));
 }
 .map .c[data-fill],
@@ -254,10 +266,10 @@
 }
 .map .c[data-span]::before {
   inset: auto;
-  left: calc(var(--span-x, 0) * -100%);
-  top: calc(var(--span-y, 0) * -100%);
-  width: calc(var(--span, 1) * 100%);
-  height: calc(var(--span, 1) * 100%);
+  left: calc(var(--span-x, 0) * -100% - var(--mg, 0) * var(--px, 1px));
+  top: calc(var(--span-y, 0) * -100% - var(--mg, 0) * var(--px, 1px));
+  width: calc(var(--span, 1) * 100% + 2 * var(--mg, 0) * var(--px, 1px));
+  height: calc(var(--span, 1) * 100% + 2 * var(--mg, 0) * var(--px, 1px));
 }
 /* A character's height by the size of what it is (part 03 rule 3) is not shown: every letter on
    the map stays at the half size Roy set for all of them (December 7, "maybe 50% smaller for
