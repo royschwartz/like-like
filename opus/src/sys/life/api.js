@@ -13,7 +13,8 @@
 // Stocks:      stockAt(room, kind), takeHelping(g, room, kind), addHelpings(room, kind, n, fields),
 //              stocksUnder(room, i), livesAt, fitFor, groundsAt, defineStock, STOCKS, itemOf
 // Food:        foodOf(key), isFood(it), stateOf(it), spoilWord(it), mealsIn(it), taintOfFood(it),
-//              readyMealsOn(level), running(room, i) (a refrigerator with charge), foodName
+//              readyMealsOn(level), running(room, i) (a refrigerator with charge), foodName,
+//              saltFood(it) (a handful of salt on a piece of meat: items' or matter's salt calls it)
 // Eating:      consume(g, portion, food, ev), eatItem(g, i, ev), isBlade(key), carriesBlade(g),
 //              fireBeside(g)
 // Corpses:     corpseAt(room, x, y), carcassState(c), addCarcass(g, room, c)
@@ -33,7 +34,7 @@ export { lives, stirs, calmDown, liveOn, defineFood, FOODS, foodFor, taintAnimal
 export { stockAt, takeHelping, addHelpings, stocksUnder, livesAt, fitFor, groundsAt, defineStock, STOCKS, itemOf } from './stocks.js';
 export { job, timeOf } from './clock.js';
 export { healthOf, isHealthy, lifeOn, judgeHealth } from './health.js';
-export { foodOf, isFood, stateOf, spoilWord, mealsIn, taintOfFood, readyMealsOn, running, foodName } from './food.js';
+export { foodOf, isFood, stateOf, spoilWord, mealsIn, taintOfFood, readyMealsOn, running, foodName, saltFood } from './food.js';
 export { consume, eatItem, isBlade, carriesBlade, fireBeside } from './eat.js';
 export { SEARCHES, searchToLearn } from './searches.js';
 export { arise } from './arise.js';

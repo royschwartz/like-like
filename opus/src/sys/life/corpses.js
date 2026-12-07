@@ -1,8 +1,8 @@
 // Corpses and their meat (part 05 rule 55, table 3.5; part 08 D5 to D7). What an animal leaves when
 // it dies: a carcass where it fell, of its kind, holding what it carried (the golden toad its golden
 // key, join ruling 31) and its meat: small 1 meal, medium 3, large 8, a quarter less or more for each
-// step of its vigour. Standing on one, its menu offers eat, take items, and with a blade, cut meat
-// (decisions 264, 276; join ruling 47); stepping off it also closes the menu. Take items opens a
+// step of its vigour. Standing on one, its menu offers eat and take items (decisions 264, 276), and
+// with a blade the row offers cut meat (join ruling 47); stepping off it also closes the menu. Take items opens a
 // page of its own. A corpse you have seen is remembered where it lay.
 //
 // Its meat's clock runs from the death on its level's own turns (rule 55): fresh to 150, stale to
@@ -22,10 +22,11 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { KINDS, defineAbility, defineMenu, defineOccupant, definePage, definePlacer, defineRun, on } from '../../core/hooks.js';
-import { say, canSay } from '../../core/log.js';
+import { say, canSay, makeRoom } from '../../core/log.js';
 import { currentRoom, setTerrain } from '../../core/world.js';
 import { openEvent, prose, eventOptions } from '../../core/pages.js';
 import { openMenu } from '../../core/menu.js';
+import { awakeInSight } from '../../core/sight.js';
 import { readout, one, groundWord } from '../../core/observe.js';
 import { canCarry, gain, nameOf, brokenWord, layDown } from '../items/api.js';
 import { hasRoom } from '../body/api.js';
@@ -211,7 +212,8 @@ function makeFixture(room, i, kind) {
 
 // ---- the corpse's menu (esoteric, decision 264) -------------------------------------------------
 
-// Eat it, take what it has on a page of its own, and with a blade cut meat from it.
+// Eat it, or take what it has on a page of its own (decision 276). Cutting meat from it is a thing to
+// do on the row beside it, with a blade.
 const hasMeat = (c) => !!c && !c.bones && c.meat > 0;
 defineMenu('corpse', {
   overMap: true,
@@ -221,7 +223,6 @@ defineMenu('corpse', {
     return [
       { label: TEXT.menu.eat, kind: 'action', disabled: !hasMeat(c) || !!c?.frozen, run: 'eat' },
       { label: TEXT.menu.takeItems, kind: 'action', disabled: false, run: 'loot' },
-      ...(carriesBlade(g) && hasMeat(c) ? [{ label: TEXT.life.choice.cutMeat, kind: 'action', disabled: false, run: 'life.cutMeat' }] : []),
     ];
   },
 });
@@ -251,13 +252,14 @@ defineRun('eat', (g, e, o, ev) => {
   if (!eaten) return say(g, TEXT.body.log.full, 'plain');
   c.meat = Math.max(0, c.meat - eaten);
   c.cut = true;
+  makeRoom(g, TEXT.life.log.eat);
   say(g, TEXT.life.log.eat, 'good');
   ev.push({ type: 'eat', x: g.x, y: g.y });
 });
 
-// Cutting meat: with a blade, a piece in 5 turns, a meal (or what is left, if less), small, on the
-// carcass's clock and in its taint; into a pocket or a hand, or at your feet.
-defineRun('life.cutMeat', (g, e, o, ev) => {
+// Cutting meat: with a blade, standing on the carcass, a piece in 5 turns, a meal (or what is left, if
+// less), small, on the carcass's clock and in its taint; into a pocket or a hand, or at your feet.
+function cutMeat(g, ev) {
   const c = corpseHere(g);
   if (!hasMeat(c) || !carriesBlade(g)) return;
   if (!quietTurns(g, C().cut, TEXT.life.log.cutStopped, ev)) return;
@@ -266,6 +268,7 @@ defineRun('life.cutMeat', (g, e, o, ev) => {
   c.meat = Math.max(0, c.meat - meals);
   c.cut = true;
   const piece = { key: 'meat', of: c.kind, age: c.age ?? 0, ...(meals < 1 && { meals }), ...(c.taint && { taint: { ...c.taint } }) };
+  makeRoom(g, TEXT.life.log.cutMeat);
   if (canCarry(g, 'meat')) gain(g, piece, TEXT.life.log.cutMeat, 'plain');
   else {
     layDown(currentRoom(g), piece, g.x, g.y);
@@ -273,6 +276,17 @@ defineRun('life.cutMeat', (g, e, o, ev) => {
     if (canSay(g, TEXT.items.log.handsFull)) say(g, TEXT.items.log.handsFull, 'plain');
   }
   ev.push({ type: 'cut', x: g.x, y: g.y });
+}
+defineAbility({
+  id: 'life.cutMeat',
+  color: 'deep-green', // the join's ruling 47: one name, cut meat, deep green
+  order: 21,
+  offered: (g) => {
+    const c = corpseHere(g);
+    return hasMeat(c) && !c.frozen && carriesBlade(g) && !awakeInSight(g);
+  },
+  label: () => TEXT.life.choice.cutMeat,
+  run: (g, ev) => cutMeat(g, ev),
 });
 
 // Take items: its things, and back to the corpse's menu.

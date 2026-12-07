@@ -65,16 +65,17 @@ test('a kill leaves a carcass of its kind: meat by its size, its taint, and how 
   assert.deepEqual(c.items, [{ key: 'key' }], 'what it carried stays with its bones');
 });
 
-test('with a blade, cut meat: a piece in 5 turns, on the carcass\'s clock; carried, it turns, and is said; gone, it is worms', () => {
+test('with a blade, cut meat on the row: a piece in 5 turns, on the carcass\'s clock; carried, it turns, and is said; gone, it is worms', () => {
   const { g, c } = killToad(4);
   [g.x, g.y] = [c.x, c.y];
   g.items.push({ key: 'dagger', at: 'hand', inHand: true }, { key: 'pants', at: 'worn', inHand: false });
+  // the corpse's menu is as built; cutting is on the row beside it
   act(g, { type: 'context' });
-  assert.equal(view(g).menu.id, 'corpse');
-  const opts = view(g).menu.options.map((o) => o?.label ?? null);
-  assert.ok(opts.includes(TEXT.life.choice.cutMeat), `${opts}`);
+  assert.deepEqual(view(g).menu.options.map((o) => o?.label ?? null), [TEXT.menu.eat, TEXT.menu.takeItems, null, TEXT.menu.back]);
+  act(g, { type: 'back' });
+  assert.deepEqual(view(g).abilities.map((a) => a.id), ['corpse', 'life.cutMeat']);
   const turn = g.turn;
-  act(g, { type: 'choose', index: opts.indexOf(TEXT.life.choice.cutMeat) });
+  act(g, { type: 'ability', id: 'life.cutMeat' });
   assert.equal(g.turn, turn + CONFIG.life.cut);
   assert.equal(c.meat, CONFIG.life.meat.medium - 1);
   const piece = g.items.find((it) => it.key === 'meat');
@@ -186,4 +187,24 @@ test('what comes of a whole carcass: a grazer\'s killed without blood, a hive; a
   assert.notEqual(r2.t[2 * 7 + 5], 'nest');
   assert.equal(stockAt(r2, 'beetles'), null);
   setTerrain(r2, 0, r2.t[0]);
+});
+
+test('meat kept a hundred turns by a fire is smoked; meat left on worm ground goes into the worms', () => {
+  const g = newGame({ seed: 8 });
+  const room = currentRoom(g);
+  g.items.push({ key: 'meat', of: 'goldenToad', age: 0, at: 'hand', inHand: true });
+  room.fire = { [g.y * 7 + g.x + 2]: 999 };
+  fedWait(g, CONFIG.life.smokeTurns + 1);
+  assert.equal(g.items[0].smoked, true);
+  room.fire = {};
+  // on the worm ground, a piece lying on the purplish grass
+  const worm = g.level.places[5];
+  worm.animals[0].hungryAt = Infinity;
+  const worms = stockAt(worm, 'worms');
+  worms.now = 1;
+  worm.loose.push({ key: 'meat', of: 'goldenToad', age: 0, x: 2, y: 2, taint: { color: 'red', weight: 'plain' } });
+  fedWait(g, CONFIG.life.wormGround + 1);
+  assert.ok(!worm.loose.some((it) => it.key === 'meat'), 'gone into the ground');
+  assert.equal(worms.now, worms.holds, 'the worms gained it');
+  assert.deepEqual(worms.taint, { color: 'red', weight: 'plain' }, 'taint and all');
 });

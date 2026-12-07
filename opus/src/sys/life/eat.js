@@ -128,6 +128,7 @@ defineRun('life.cook', (g, e, o, ev) => {
   if (!quietTurns(g, CONFIG.life.cook, TEXT.life.log.eatStopped, ev)) return;
   if (!g.items.includes(it)) return;
   it.cooked = true;
+  makeRoom(g, TEXT.life.log.cook);
   say(g, TEXT.life.log.cook, 'plain');
 });
 

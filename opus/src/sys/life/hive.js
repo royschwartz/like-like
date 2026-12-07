@@ -21,7 +21,7 @@ import { chebyshev } from '../../path.js';
 import { chance } from '../../rng.js';
 import { defineBump, defineKinds, definePage, defineRun, on } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
-import { say, canSay } from '../../core/log.js';
+import { say, canSay, makeRoom } from '../../core/log.js';
 import { currentRoom, fxAt, DIRS } from '../../core/world.js';
 import { readout, one } from '../../core/observe.js';
 import { openEvent } from '../../core/pages.js';
@@ -140,9 +140,11 @@ defineRun('life.digHeap', (g, e, o, ev) => {
   const n = Math.max(1, Math.floor(heap.took.length * CONFIG.life.ants.back));
   const back = heap.took.splice(0, n);
   heap.took = [];
+  makeRoom(g, TEXT.life.log.digHeap);
   say(g, TEXT.life.log.digHeap, 'plain');
+  // what comes back is said only if it fits (two lines an action)
   for (const it of back) {
-    if (canCarry(g, it.key)) gain(g, it, TEXT.items.log.take(nameOf(it)));
+    if (canCarry(g, it.key) && canSay(g, TEXT.items.log.take(nameOf(it)))) gain(g, it, TEXT.items.log.take(nameOf(it)));
     else layDown(currentRoom(g), it, g.x, g.y);
   }
 });
