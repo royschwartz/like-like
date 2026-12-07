@@ -1671,3 +1671,44 @@ systems. NOTES has the reasons under "Wave B creatures merge". What other code m
   gone from the stylesheet. An animal with one of his drawings is drawn by its size (drawings.js,
   as wave A art made it).
 
+
+## 17. The merge of the levels: the contract changes (merged December 7)
+
+The four level branches (levels 1 to 12, filled to the design and its calibration) merged into
+`opus`, and what their placements could not say, said by the systems. Where this section and the
+sections above differ, this section holds.
+
+- **Placing an animal** (`sys/animals/animal.js`): `at: [[x, y], ...]` gives a group a square each
+  (`count` is the number of squares unless given); `stray: [k, ...]` or `true` marks members of a
+  group as strays; a den in another room (`home: { place, at }`) is where the group is put, asleep,
+  its sign (the molehill) still where it is placed. No animal is put on ground its kind may not
+  stand on (`barredGround`) or on another's square: it goes on the nearest it may. A square named
+  for it may be just inside a gap (a sleeper across the way); the rest of a group never goes there.
+  `placeAt` returns the animals placed wherever they went.
+- **Stocks and small things:** `{ stock, at: [x, y], reach }` lives on one square (life); `{ small,
+  taint, on }` takes a taint and a ground of its own (animals).
+- **Coming into a room** onto an animal's square: it makes way (`enterRoom`, as `placed` does).
+- **The log keeps two lines itself:** in an action (`act` sets `g.acting`), `say` lets a line with
+  no room go unsaid (the first line of an action always goes); `say(g, text, kind, true)` forces
+  one through (an ability gained); `sayAnyway` forces and makes room. Dying makes room over a
+  knock-out said in the same action.
+- **One line for a pile:** `pickUp` gains each thing silently (`gain(g, it, null)`) and says one
+  line, `TEXT.items.log.pickUpAll(names)`; too long for two, "the pile". "your hands are full" only
+  where there is room.
+- **Hooks:** `landing` `(g) => factor` (the environment's `landingOf`; the body's fall multiplies
+  its chances by it, none in deep water); `bedFleas` `(g, room, fx) => true | null` (life's flea
+  stock on a bed counts as the bed's fleas for the body's sleep: one sickness).
+- **Rule 30** (environment): water crosses a passage only where it stands wet on the square just
+  inside it in the higher room; a pool drawn in a room with dry banks keeps its level.
+- **Life:** `readyMealsOn` counts food in a container on the ground and the jar of honey (its row's
+  `dealt`); a live thing `dead: true` lying loose stays where it is; a hive or nest raised on a
+  carcass's square moves what stood there.
+- **Animals:** `woundAnimal(g, room, a, dmg, ev, by, how)` takes the blow's kind (the body's
+  `harm` passes it); a kind whose home is the thicket goes in thorns and brambles; the ant heap
+  carries food for the ants of its room (not both); the crayfish's nature has `fed` (it drops what
+  it holds); the blind animal goes up to its hill as hunger wakes it.
+- **Core:** the descend line names any other ground by its readout word (`TEXT.log.descendOn`),
+  his grass and dirt lines kept.
+- **Art:** an animal the colour of the water it stands in is drawn on the dark, the water left off
+  its square.
+- **The frozen loader test** takes a mixed group's list of kinds.

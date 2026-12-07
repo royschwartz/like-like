@@ -15,7 +15,6 @@ import { pointsOf } from '../src/sys/animals/api.js';
 import { makeRng, float, int, pick } from '../src/rng.js';
 import { randomAction, idx, S } from './helpers.mjs';
 
-const PICK_UP = TEXT.items.log.pickUp('\u0000').split('\u0000')[0];
 export const PLACES = ['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se'];
 export const game = (seed = 1) => {
   const g = newGame({ seed });
@@ -275,10 +274,8 @@ export function longRun(depth, seed, turns = 3000, { kit = [] } = {}) {
     actions++;
     const said = g.log.filter((l) => l.id >= fromLog);
     const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained);
-    // (a pile of clothing picked up says a line a piece: the items' pickUp, NOTES.md Level 6's
-    // placer problems; a pile of three is level 6's design)
-    const pile = said.filter((l) => l.text.startsWith(PICK_UP)).length > CONFIG.saysAtMost;
-    assert.ok(gained || pile || said.length <= CONFIG.saysAtMost, `${where} said ${said.length}: ${said.map((l) => l.text).join(' | ')}`);
+    // (a pile picked up is one line since the merge of the levels: no exception for it)
+    assert.ok(gained || said.length <= CONFIG.saysAtMost, `${where} said ${said.length}: ${said.map((l) => l.text).join(' | ')}`);
     if (g.depth === depth) {
       const here = currentRoom(g);
       assert.ok(terrainKind(here.t[idx(g.x, g.y)]).walk || g.over, `${where}: you on ${here.t[idx(g.x, g.y)]}`);

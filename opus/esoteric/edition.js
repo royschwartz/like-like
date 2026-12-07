@@ -210,7 +210,11 @@ function paintSquare(cell, x, y, env) {
     // water stays drawn under what stands in it, as a layer (paintEsoteric); any other ground
     // gives way to what stands on it, as built
     const look = lookOf(cell.t);
-    const overs = look?.kind === 'water' ? [waterGlyph(look, cell), ...(look.over ? [look.over] : [])] : [];
+    const water = look?.kind === 'water' ? waterGlyph(look, cell) : null;
+    // a thing the colour of the water it stands in is drawn on the dark, the water left off its own
+    // square, or it would not be seen (the merge of the levels: level 8's crayfish in its pool)
+    const lost = !!water && !!thing.glyph.color && thing.glyph.color === water.color;
+    const overs = water && !lost ? [water, ...(look.over ? [look.over] : [])] : [];
     // a sign that rises over the square behind it (the Guide's, part 06 table 3.1): drawn one
     // square across and `rise` more high, from the square above, though it stands on one
     const rise = thing.glyph.rise | 0;
