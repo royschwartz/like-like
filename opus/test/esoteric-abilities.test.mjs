@@ -103,15 +103,16 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
   assert.equal(view(g).menu.id, 'corpse', 'back to the corpse');
-  // eat: a meal of its meat, a turn, and no hp ("eating only relieves hunger", December 6); the
-  // corpse keeps the rest, and it can be eaten while the belly has room
+  // eat: a meal of its meat, in ten turns a meal (part 05 rule 55), and no hp ("eating only
+  // relieves hunger", December 6): what hp comes in those turns is rest's, a point a ten quiet
+  // turns; the corpse keeps the rest, and it can be eaten while the belly has room
   g.hp = 1;
   g.body.belly = 0;
   const turn = g.turn;
   act(g, { type: 'choose', index: 0 });
-  assert.equal(g.hp, 1, 'no hp from eating');
+  assert.ok(g.hp <= 1 + CONFIG.life.eat.carcass / CONFIG.body.rest.every, 'no hp from eating, only rest\'s');
   assert.ok(Math.abs(g.body.belly - 1) < 0.01, `a meal in the belly: ${g.body.belly}`);
-  assert.equal(g.turn, turn + 1);
+  assert.equal(g.turn, turn + CONFIG.life.eat.carcass);
   assert.equal(g.log.at(-1).text, TEXT.life.log.eat);
   assert.equal(view(g).menu.options[0].disabled, false, 'more meat on it');
   act(g, { type: 'choose', index: 0 });

@@ -20,14 +20,16 @@ test('a stock: stockAt and takeHelping; it comes back a helping every so many tu
   for (let k = 0; k < 4; k++) assert.equal(takeHelping(g, room, 'worms'), true);
   assert.equal(takeHelping(g, room, 'worms'), false, 'none left');
   assert.equal(wormsIn(room), 0);
-  // on the level you are on, it comes back
-  g.levels[1].places[5].animals = []; // the toad would eat them
+  // on the level you are on, it comes back: from nothing after 60 turns, as built (the toad, which
+  // would eat them, kept full; it is the level's life, and the level stays healthy with it)
+  g.levels[1].places[5].animals[0].hungryAt = Infinity;
   for (let k = 0; k < 60; k++) act(g, { type: 'wait' });
   assert.equal(worms.now, 1);
   // a stock placed by a level file with its numbers left out takes its kind's
   const other = { stocks: [] };
   PLACERS.stock({ depth: 2 }, other, { stock: 'worms' });
-  assert.deepEqual(other.stocks, [{ kind: 'worms', on: 'grass', now: CONFIG.life.stocks.worms.holds, holds: CONFIG.life.stocks.worms.holds, every: CONFIG.life.stocks.worms.every, since: 0 }], 'what a file leaves out is its kind\'s as a rule');
+  const W = CONFIG.life.stocks.worms;
+  assert.deepEqual(other.stocks, [{ kind: 'worms', on: W.on, now: W.holds, holds: W.holds, every: W.every, since: 0 }], 'what a file leaves out is its kind\'s as a rule');
   assert.ok(view(g));
   // a level's whole: the points of the animals it is made with (part 05 rule 86)
   assert.equal(g.levels[1].whole, 2, 'level 1: the golden toad, medium');
@@ -35,7 +37,8 @@ test('a stock: stockAt and takeHelping; it comes back a helping every so many tu
 });
 
 test('foods are a table any kind\'s day reads: the toad\'s three, and a new one defined from outside', () => {
-  assert.deepEqual(Object.keys(FOODS).sort(), ['grass', 'worms', 'wormsLying']);
+  // the toad's three, and meat lying at home (a scavenger's)
+  assert.deepEqual(Object.keys(FOODS).sort(), ['carcass', 'grass', 'worms', 'wormsLying']);
   for (const f of Object.values(FOODS)) {
     assert.ok(['fill', 'gorge'].includes(f.limit));
     for (const fn of ['here', 'at', 'take']) assert.equal(typeof f[fn], 'function');

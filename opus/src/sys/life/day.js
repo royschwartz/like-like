@@ -15,8 +15,10 @@ import { rngOf } from '../../core/state.js';
 import { DIRS, setTerrain, standable, terrainMasks } from '../../core/world.js';
 import { looseIn } from '../items/api.js';
 import { on } from '../../core/hooks.js';
-import { goTo, stepToward, roomsNear, blockedSquares, maxHpOf, rowOf, roomFor, animalsOf, pointsOf } from '../animals/api.js';
-import { stockAt, takeHelping } from './stocks.js';
+import { goTo, stepToward, roomsNear, blockedSquares, maxHpOf, rowOf, roomFor } from '../animals/api.js';
+import { CONFIG } from '../../config.js';
+import { KINDS } from '../../core/hooks.js';
+import { stockAt, takeHelping, stocksUnder, livesAt } from './stocks.js';
 
 const lifeRng = (g) => rngOf(g, 'life');
 const dayOf = (a) => rowOf(a).day;
@@ -31,12 +33,6 @@ export function lives(g, a) {
   if (!D || !home || a.depth !== g.depth) return false;
   return !D.homeStock || !!stockAt(home, D.homeStock);
 }
-
-// A level's whole (part 05 rule 86): the points of the animals it is made with, against which its
-// health is read (wave A daily life reads it).
-on('levelBuilt', (g, level) => {
-  level.whole = animalsOf(level).reduce((n, a) => n + pointsOf(a), 0);
-});
 
 // ---- foods (part 05 rule 9) ----------------------------------------------------------------------
 // What an animal eats, by key, in the order its kind lists them, first, second, last. Each:
@@ -55,6 +51,31 @@ const onGrass = (room, a) => room.t[squareOf(room, a)] === 'grass';
 const grassSpots = (room, spots) => spots.filter(([x, y]) => room.t[terrainGrid(room.t).idx(x, y)] === 'grass');
 const wormLying = (room, x, y) => looseIn(room).find((it) => it.key === 'worms' && it.x === x && it.y === y);
 
+// Starved (its lowest vigour): it takes the last of anything. Otherwise it leaves seed (part 05 rule
+// 19): the last helping of a stock, and the last squares of a patch of grass.
+const starved = (a) => (a.vigour ?? 0) <= -(dayOf(a).steps ?? 2);
+const spare = (a, s) => (starved(a) ? 0 : 1) < (s?.now ?? 0);
+const grassLeft = (room) => room.t.filter((t) => t === 'grass').length;
+
+// What it eats carries what its food carried (part 05 rule 15): a stock's taint, stronger than its
+// own colour, rides in its one slot for two days after its last such meal (a newer or stronger takes
+// the place of the old). Its meat carries it (corpses.js).
+export function taintAnimal(g, a, taint) {
+  if (!taint?.color) return;
+  const L = (a.sys.life ??= {});
+  const now = L.taint;
+  const w = CONFIG.body.sizes.weight;
+  const strength = (t) => (typeof t?.weight === 'number' ? t.weight : w[t?.weight] ?? 0);
+  if (now && g.turn < now.until && strength(now) > strength(taint)) return;
+  L.taint = { color: taint.color, weight: taint.weight, until: g.turn + 2 * CONFIG.life.day };
+}
+// The taint an animal carries now: its slot while it lasts, else its own colour, slight.
+export function taintOf(g, a) {
+  const t = a?.sys?.life?.taint;
+  if (t && g.turn < t.until) return { color: t.color, weight: t.weight };
+  return { color: rowOf(a)?.color ?? null, weight: 'slight' };
+}
+
 // Worms lying on its grass (dug up and left, or put down): a feast, each where it lies, up to a gorge.
 defineFood('wormsLying', {
   limit: 'gorge',
@@ -62,28 +83,73 @@ defineFood('wormsLying', {
   at: (g, home, a, spots) => grassSpots(home, spots).filter(([x, y]) => wormLying(home, x, y)),
   take: (g, home, a) => {
     const loose = looseIn(home);
-    loose.splice(loose.indexOf(wormLying(home, a.x, a.y)), 1);
+    const it = wormLying(home, a.x, a.y);
+    loose.splice(loose.indexOf(it), 1);
+    taintAnimal(g, a, it.taint);
   },
 });
-// Worms from the ground under its grass, while there are any: up to its fill.
+// Worms from the ground under its grass, while there are any: up to its fill, and not the last one
+// unless it is starved.
 defineFood('worms', {
   limit: 'fill',
-  here: (g, home, a) => onGrass(home, a) && (stockAt(home, 'worms')?.now ?? 0) > 0,
-  at: (g, home, a, spots) => ((stockAt(home, 'worms')?.now ?? 0) > 0 ? grassSpots(home, spots) : []),
-  take: (g, home) => takeHelping(g, home, 'worms'),
+  here: (g, home, a) => onGrass(home, a) && spare(a, stockAt(home, 'worms')),
+  at: (g, home, a, spots) => (spare(a, stockAt(home, 'worms')) ? grassSpots(home, spots) : []),
+  take: (g, home, a) => {
+    taintAnimal(g, a, stockAt(home, 'worms')?.taint);
+    takeHelping(g, home, 'worms');
+  },
 });
 // Its grass, short of worms, a square a helping (December 3: "so toad may eat grass"), which is
-// finite: the square is dirt, kept as eaten for when it comes back.
+// finite: the square is dirt, kept as eaten for when it comes back. It leaves the last squares of
+// its patch unless it is starved (rule 19).
+const grassSpare = (home, a) => starved(a) || grassLeft(home) > CONFIG.life.grass.lastSquares;
 defineFood('grass', {
   limit: 'fill',
-  here: (g, home, a) => onGrass(home, a),
-  at: (g, home, a, spots) => grassSpots(home, spots),
+  here: (g, home, a) => onGrass(home, a) && grassSpare(home, a),
+  at: (g, home, a, spots) => (grassSpare(home, a) ? grassSpots(home, spots) : []),
   take: (g, home, a) => {
     const i = squareOf(home, a);
     setTerrain(home, i, 'floor');
     (home.eaten ??= []).push(i);
   },
 });
+
+// Any small thing kept as a stock in its home, for a kind that lists it among its foods by the
+// stock's kind (wave B creatures: a forager's 'nakedSnails', a bird's 'leafWorms'): eaten where it
+// lives, up to its fill, leaving the last helping unless it is starved. Defined the first time a
+// kind's day asks for it (foodFor).
+function stockFood(kind) {
+  const spots = (home, list) => list.filter(([x, y]) => livesAt(home, stockAt(home, kind), terrainGrid(home.t).idx(x, y)));
+  return {
+    limit: 'fill',
+    here: (g, home, a) => spare(a, stockAt(home, kind)) && stocksUnder(home, squareOf(home, a)).some((s) => s.kind === kind),
+    at: (g, home, a, list) => (spare(a, stockAt(home, kind)) ? spots(home, list) : []),
+    take: (g, home, a) => {
+      taintAnimal(g, a, stockAt(home, kind)?.taint);
+      takeHelping(g, home, kind);
+    },
+  };
+}
+// Meat lying in its home, a helping a turn (a scavenger's first food, a hunter's second: part 05
+// table 3.2): fresh, stale or rotten alike (part 08 D7). Four helpings to a meal.
+const carcassAt = (home, x, y) => (home.corpses ?? []).find((c) => c.x === x && c.y === y && !c.bones && c.meat > 0) ?? null;
+defineFood('carcass', {
+  limit: 'gorge',
+  here: (g, home, a) => !!carcassAt(home, a.x, a.y),
+  at: (g, home, a, list) => list.filter(([x, y]) => carcassAt(home, x, y)),
+  take: (g, home, a) => {
+    const c = carcassAt(home, a.x, a.y);
+    c.meat = Math.max(0, c.meat - 0.25);
+    c.cut = true; // eaten from: nothing arises from it whole (table 3.5)
+    if (c.taint) taintAnimal(g, a, c.taint);
+  },
+});
+
+// The food of a key: a defined food, or a stock's kind made into one.
+export function foodFor(key) {
+  if (!FOODS[key] && (KINDS.items[key] || CONFIG.life.stocks[key])) FOODS[key] = stockFood(key);
+  return FOODS[key] ?? null;
+}
 
 // ---- the day ------------------------------------------------------------------------------------
 
@@ -145,7 +211,7 @@ function feed(g, room, a) {
   const spots = standable(g, home, a).filter(([x, y]) => dist[idx(x, y)] >= 0);
   const nearest = (list) => list.reduce((best, s) => (!best || dist[idx(...s)] < dist[idx(...best)] ? s : best), null);
   for (const key of D.foods) {
-    const F = FOODS[key];
+    const F = foodFor(key);
     if (!F || a.ate >= D[F.limit]) continue;
     if (F.here(g, home, a)) {
       F.take(g, home, a);
