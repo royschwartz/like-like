@@ -4,7 +4,6 @@
 // was left. Standing beside one, `light the lantern` (with a flame in your hands) or `put out the
 // lantern` is offered.
 
-import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { defineAbility, on } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
@@ -12,7 +11,7 @@ import { endTurn } from '../../core/turn.js';
 import { currentRoom } from '../../core/world.js';
 import { readout, one } from '../../core/observe.js';
 import { held } from '../items/api.js';
-import { idx, xy, EIGHT } from './state.js';
+import { idx, EIGHT } from './state.js';
 
 // The lantern set in the wall at square i of a room, lit or cold, or null.
 export const lanternOn = (room, i) => (room?.lanterns ?? []).find((l) => idx(l.x, l.y) === i) ?? null;
@@ -78,5 +77,3 @@ defineAbility({
     endTurn(g, ev);
   },
 });
-
-export { CONFIG, xy };

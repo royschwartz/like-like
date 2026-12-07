@@ -11,14 +11,14 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { KINDS, on, emit } from '../../core/hooks.js';
+import { KINDS, on, emit, definePlacer } from '../../core/hooks.js';
 import { currentRoom, noise, blockerAt, blockedAt, terrainKind } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { float } from '../../rng.js';
 import { apply, afflict } from '../body/api.js';
 import { atOf, wearWorn, worn } from '../items/api.js';
-import { you, idx, EIGHT, onGrid, bandOf, envOf } from './state.js';
+import { you, idx, EIGHT, onGrid, envOf } from './state.js';
 import { hurt, soak, youAreWet } from './water.js';
 import { burnYou, catchFire } from './fire.js';
 import { wallOf } from './walls.js';
@@ -58,6 +58,13 @@ function brambleOf(room) {
   const B = GR().brambles;
   return { color: room.sys?.environment?.bramble ?? 'deep-green', much: room.depth >= B.from ? B.deep : B.slight };
 }
+
+// { brambles: 'light-green' }: the colour of this room's brambles, the essence their scratch carries
+// (part 04 says what each does; deep green where a level names none).
+definePlacer('brambles', (level, room, put) => {
+  room.sys ??= {};
+  (room.sys.environment ??= { mudSince: {}, sunk: [], rifts: {}, springs: [], drains: [], regrow: {}, flash: 0 }).bramble = put.brambles;
+});
 
 // Thorns beside a square, the eight ways: any thorny ground or thorny wall, and whether any is
 // brambles.
@@ -198,5 +205,3 @@ on('turn.you', (g, ev) => {
   // wet things dry twice as fast on hot ground
   if (e.hot && Y.wetUntil > g.turn) Y.wetUntil -= 1;
 }, { order: 14 });
-
-export { bandOf };

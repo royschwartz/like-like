@@ -309,3 +309,39 @@ test('dynamite: lit from a flame, it goes off three turns later; on dry floor it
   assert.equal(room.t[at(4, 2)], 'rubble');
   assert.equal(room.height[at(4, 2)], 'low');
 });
+
+test('the placers a level file may use: doors, bars, springs, drains, rifts, nostrils, the draught, gas, brambles, the hot end', async () => {
+  const { PLACERS } = await import('../src/core/hooks.js');
+  const g = newGame({ seed: 20 });
+  const level = g.levels[2];
+  const dream = level.places[P.e];
+  PLACERS.door(level, dream, { door: 'n', locked: true, key: 'brassKey', opens: 'inside' });
+  assert.deepEqual([dream.pass.n.locked, dream.pass.n.key, dream.pass.n.opensFrom], [true, 'brassKey', P.e]);
+  const tower = level.places[P.w];
+  PLACERS.bars(level, tower, { bars: 's' });
+  assert.equal(tower.pass.s.raisesFrom, P.w);
+  PLACERS.spring(level, tower, { spring: [0, 2], top: 3, every: 100 });
+  PLACERS.drain(level, tower, { drain: [2, 2] });
+  PLACERS.rift(level, tower, { rift: [0, 1], air: 'fume', breath: 3, every: 40 });
+  assert.equal(tower.t[at(0, 1)], 'rift');
+  PLACERS.nostril(level, tower, { nostril: [0, 5], way: 'out' });
+  assert.equal(tower.t[at(0, 5)], 'nostril');
+  PLACERS.draught(level, tower, { draught: 'e' });
+  PLACERS.gas(level, tower, { gas: 'marshAir', puffs: 3 });
+  assert.equal(tower.gas.marshAir, 3);
+  PLACERS.brambles(level, tower, { brambles: 'light-green' });
+  PLACERS.hotEnd(level, tower, { hotEnd: [2, 2] });
+  const E = tower.sys.environment;
+  assert.equal(E.springs.at(-1).top, 3);
+  assert.equal(E.drains.at(-1).open, true);
+  assert.deepEqual([E.rifts[at(0, 1)].air, E.rifts[at(0, 5)].way, E.draughtTo, E.bramble, E.hotEnd], ['fume', 'out', 'e', 'light-green', at(2, 2)]);
+  // a locked door opens only with its key
+  put(g, 2, 'e', 3, 1);
+  // (opened only from inside, which is where you are)
+  act(g, { type: 'move', dir: 'n' });
+  assert.equal(g.event, null, 'locked, and no key: it does not give');
+  assert.equal(g.log.at(-1).text, TEXT.environment.log.locked);
+  g.items = [{ key: 'brassKey', at: 'kept' }];
+  act(g, { type: 'move', dir: 'n' });
+  assert.deepEqual(labels(g), [TEXT.environment.choice.unlock, TEXT.menu.back]);
+});

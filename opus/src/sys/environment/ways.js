@@ -13,7 +13,7 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { KINDS, OCCUPANTS, defineTerrain, defineBump, definePage, defineRun, addChoices, on, emit } from '../../core/hooks.js';
+import { OCCUPANTS, defineTerrain, defineBump, definePage, defineRun, addChoices, on, emit } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise, terrainKind } from '../../core/world.js';
 import { say, sayDescend } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
@@ -22,7 +22,7 @@ import { openEvent, prose } from '../../core/pages.js';
 import { observableAt } from '../../core/observe.js';
 import { openHole, goToLevel, levelAt, holeBelow } from '../../core/ways.js';
 import { spend } from '../body/api.js';
-import { idx, xy, EIGHT, onGrid, roomEnv } from './state.js';
+import { idx, xy, EIGHT, onGrid } from './state.js';
 import { plain } from './terrain.js';
 
 const T = TEXT.environment;
@@ -168,5 +168,3 @@ function lineOf(g, room, i) {
   const own = observableAt(g, room, i, null);
   return own?.list?.[0]?.text ? { text: own.list[0].text, thing: false } : null;
 }
-
-export { KINDS, roomEnv };

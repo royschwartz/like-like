@@ -17,15 +17,15 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { KINDS, defineKinds, defineAbility, on } from '../../core/hooks.js';
+import { defineKinds, defineAbility, on } from '../../core/hooks.js';
 import { currentRoom, setTerrain, noise, terrainKind, nearestFree } from '../../core/world.js';
 import { say, canSay, sayAnyway } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { harm, apply } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
-import { looseIn, layDown, removeItem, held, heldTorch } from '../items/api.js';
-import { idx, xy, EIGHT, FOUR, onGrid, inside } from './state.js';
-import { thingWet, waterAt, isWet, sunkAt } from './water.js';
+import { looseIn, layDown, removeItem } from '../items/api.js';
+import { idx, xy, EIGHT, onGrid, inside } from './state.js';
+import { thingWet, waterAt, isWet } from './water.js';
 import { isBurning, ignite, fuelAt } from './fire.js';
 import { flameInHand, putOutLanterns } from './lanterns.js';
 import { openDoor } from './passages.js';
@@ -188,5 +188,3 @@ function blowFloor(g, level, room, x, y, ev) {
     layDown(below, it, x, y);
   }
 }
-
-export { held, heldTorch, KINDS, FOUR, sunkAt };

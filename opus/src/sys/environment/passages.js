@@ -13,13 +13,13 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS, defineKinds, defineTerrain, defineBump, definePage, defineRun, defineAbility, definePlacer, on, emit } from '../../core/hooks.js';
-import { currentRoom, setTerrain, noise, DIRS, STEP, OPP, SIZES } from '../../core/world.js';
+import { currentRoom, setTerrain, noise, DIRS, STEP, OPP } from '../../core/world.js';
 import { endTurn } from '../../core/turn.js';
 import { say, canSay } from '../../core/log.js';
 import { openEvent } from '../../core/pages.js';
 import { spend } from '../body/api.js';
 import { atOf, sizeOf, held } from '../items/api.js';
-import { SIZE, idx, gapOf, arrivalOf, levelOf, beyond } from './state.js';
+import { idx, gapOf, arrivalOf, levelOf, beyond } from './state.js';
 import { plain } from './terrain.js';
 
 const P = () => CONFIG.environment.passages;
@@ -132,7 +132,13 @@ const hasKey = (g, pass) => !!pass.key && g.items.some((it) => it.key === pass.k
 
 defineBump('shutDoor', (g, room, x, y, ev, dir) => {
   const d = sideFrom(dir);
-  if (!d || !room.pass?.[d]) return;
+  const pass = room.pass?.[d];
+  if (!d || !pass) return;
+  // locked with no key for it, or opened only from the other side: it does not give
+  if ((pass.locked && !hasKey(g, pass)) || !mayOpen(g, room, pass)) {
+    say(g, T.log.locked, 'plain');
+    return;
+  }
   openDoorPage(g, room, d, ev);
 });
 definePage('environment.door', {
@@ -257,4 +263,3 @@ on('size', (g, who) => {
 
 // The room a passage leads to from `room`, on its level.
 export const across = (level, room, d) => beyond(level, room, d);
-export { SIZES, SIZE };

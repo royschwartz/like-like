@@ -21,9 +21,9 @@
 import { CONFIG } from '../../config.js';
 import { TEXT, isSlot } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
-import { KINDS, defineAbility, definePage, on } from '../../core/hooks.js';
+import { KINDS, defineAbility, definePage } from '../../core/hooks.js';
 import { endTurn } from '../../core/turn.js';
-import { currentRoom, grassOf, OPP } from '../../core/world.js';
+import { currentRoom } from '../../core/world.js';
 import { openEvent, paragraphs } from '../../core/pages.js';
 import { animalsIn, isHostile } from '../animals/api.js';
 import { joined, levelOf, idx } from './state.js';
@@ -184,5 +184,3 @@ defineAbility({
   run: (g, ev) => senseRoom(g, ev),
 });
 definePage('sense', {});
-
-export { grassOf, OPP, on };

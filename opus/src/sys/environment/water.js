@@ -16,7 +16,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS, defineAbility, definePlacer, on, emit } from '../../core/hooks.js';
-import { currentRoom, setTerrain, noise, OPP } from '../../core/world.js';
+import { currentRoom, setTerrain, noise } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
@@ -24,8 +24,9 @@ import { float } from '../../rng.js';
 import { apply, spend, harm } from '../body/api.js';
 import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit } from '../items/api.js';
 import { WATERS, waterTerrain } from './terrain.js';
+import { putOutLanterns } from './lanterns.js';
 import { lets } from './passages.js';
-import { you, roomEnv, idx, xy, inside, joined, levelOf, bandOf, openGround, SIZE } from './state.js';
+import { you, roomEnv, idx, xy, inside, joined, levelOf, bandOf } from './state.js';
 
 const C = () => CONFIG.environment.water;
 const T = TEXT.environment;
@@ -165,6 +166,8 @@ export function setLevel(g, room, lvl, ev = []) {
   room.water.trend = next > was ? 'rising' : 'falling';
   room.water.trendAt = g.turn;
   const changed = flow(room, next, g);
+  // water to the roof puts the lanterns out (rule 20)
+  if (next >= 4) putOutLanterns(room);
   emit('environment.flooded', g, room, changed, ev);
   sinkLoose(room);
   const here = currentRoom(g);
@@ -379,5 +382,3 @@ on('enterLevel', (g, level, how, ev) => {
   const room = currentRoom(g);
   if (['deep', 'under'].includes(waterAt(room, idx(g.x, g.y)))) soak(g, ev);
 }, { order: 5 });
-
-export { openGround, OPP, SIZE };

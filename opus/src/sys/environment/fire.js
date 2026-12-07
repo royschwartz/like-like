@@ -18,7 +18,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS, defineAbility, defineAim, on, emit } from '../../core/hooks.js';
-import { currentRoom, setTerrain, DIRS, STEP, OPP } from '../../core/world.js';
+import { currentRoom, setTerrain, DIRS, OPP } from '../../core/world.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
@@ -26,8 +26,8 @@ import { float } from '../../rng.js';
 import { apply, harm, spend } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
 import { looseIn, kindOf, setLit, held, heldTorch } from '../items/api.js';
-import { WATERS, plain } from './terrain.js';
-import { you, roomEnv, idx, xy, FOUR, EIGHT, gapOf, arrivalOf, onGrid, levelOf, beyond } from './state.js';
+import { WATERS, plain, waterTerrain } from './terrain.js';
+import { you, roomEnv, idx, xy, FOUR, EIGHT, arrivalOf, onGrid, levelOf, beyond } from './state.js';
 import { youAreWet, thingWet } from './water.js';
 import { flameInHand } from './lanterns.js';
 import { lets } from './passages.js';
@@ -164,6 +164,21 @@ function fireTurn(g, level, ev) {
     if (!Object.keys(room.fire).length) room.fire = null;
     // animals standing in fire are burnt
     for (const a of animalsIn(room).slice()) if (isBurning(room, idx(a.x, a.y))) harm(g, a, { much: F().blow, kind: 'burning', by: 'world' }, ev);
+  }
+  // ice beside fire melts in a few turns, to the water under it (3.2)
+  for (const room of level.rooms) {
+    if (!room.fire) continue;
+    room.t.forEach((t, i) => {
+      if (t !== 'ice') return;
+      const [x, y] = xy(i);
+      if (!FOUR.some(([dx, dy]) => onGrid(x + dx, y + dy) && isBurning(room, idx(x + dx, y + dy)))) return;
+      const E = roomEnv(room);
+      E.melting ??= {};
+      E.melting[i] = (E.melting[i] ?? 0) + 1;
+      if (E.melting[i] < F().melts) return;
+      delete E.melting[i];
+      setTerrain(room, i, waterTerrain(room.water?.under ?? 'cold', 'deep'));
+    });
   }
   // what was charred grows back
   for (const room of level.rooms) {
@@ -347,5 +362,3 @@ on('readout', (g, room, i) => {
   return plainFire([T.fixture.fire, ground].filter(Boolean));
 }, { order: -5 });
 const plainFire = (parts) => plain('fire', parts);
-
-export { STEP, gapOf };

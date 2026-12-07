@@ -97,6 +97,7 @@ export default {
     blow: 2, //                          stepping onto a burning square: a burning blow (rule 52)
     beside: 3, //                        standing beside this many burning squares: 1 hp a turn ~
     smother: 2, //                       energy to put out the flames on you, and a turn
+    melts: 5, //                         turns beside fire for ice to melt ~ (3.2)
     regrow: 250, //                      a burnt thorny wall's thorns grow back in a day ~ (rule 79)
     thrownLights: 0.5, //                a lit thing thrown onto fuel lights it ~ (rule 50)
     // what lying on a burning square burns: kinds of item, and items by key (part 07's wood,

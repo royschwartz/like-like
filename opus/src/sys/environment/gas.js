@@ -414,6 +414,12 @@ function breathe(g, ev, t) {
     if (row.ague && isThick && t.beat && float(rngOf(g, 'environment.gas')) < G().ague) apply(g, g, { line: 'ague', does: 'adds', long: 'healed', source: 'environment.marshAir' }, { ev });
     if (row.cough && turns === (isThick ? G().cough.thick : G().cough.thin)) apply(g, g, { line: 'cough', does: 'adds', long: { dose: 250 }, source: `environment.${gas}` }, { ev });
     if (row.dose && isThick && turns % G().fume === 0) apply(g, g, { line: 'taint', does: 'adds', much: 'plain', color: row.dose, source: `environment.${gas}` }, { ev });
+    // the smallest first: a live thing you carry dies in bad air at once, and the log says so
+    if (row.noAir || (row.thickNoAir && isThick)) {
+      const alive = g.items.filter((it) => KINDS.items[it.key]?.alive);
+      for (const it of alive) removeItem(g, it);
+      if (alive.length && canSay(g, T.log.pocketDied)) say(g, T.log.pocketDied, 'slot');
+    }
     // a flame goes out in it
     if (row.putsOut && held(g)?.lit) {
       setLit(held(g), false);
