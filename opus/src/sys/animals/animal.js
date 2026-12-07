@@ -11,7 +11,7 @@ import { terrainGrid } from '../../grid.js';
 import { chance } from '../../rng.js';
 import { chebyshev } from '../../path.js';
 import { los } from '../../fov.js';
-import { KINDS, LEGEND, defineOccupant, definePlacer, emit, on } from '../../core/hooks.js';
+import { KINDS, LEGEND, PLACERS, defineOccupant, definePlacer, emit, on } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
 import { say } from '../../core/log.js';
 import { endTurn, checkDeath } from '../../core/turn.js';
@@ -35,8 +35,12 @@ export const animalsIn = (room) => room?.animals ?? [];
 export const animalAt = (room, x, y) => animalsIn(room).find((a) => a.x === x && a.y === y && !a.sys?.animals?.below) ?? null;
 
 // Every animal of a level, in the order of their ids (the order they act in).
-const order = (id) => Number(String(id).replace(/\D/g, '')) || 0;
-export const animalsOf = (level) => level.rooms.flatMap((r) => animalsIn(r)).sort((a, b) => order(a.id) - order(b.id));
+const order = (id) => (typeof id === 'string' && id.charCodeAt(0) === 97 ? +id.slice(1) : Number(String(id).replace(/\D/g, ''))) || 0;
+export const animalsOf = (level) => {
+  const all = [];
+  for (const r of level.rooms) for (const a of animalsIn(r)) all.push(a);
+  return all.length > 1 ? all.sort((a, b) => order(a.id) - order(b.id)) : all;
+};
 
 // Its points in a room (small 1, medium 2, large 4), and a room's.
 export const pointsOf = (a) => CONFIG.animals.points[rowOf(a).size] ?? 2;
@@ -138,6 +142,8 @@ definePlacer('animal', (level, room, put, ctx) => {
     if (Array.isArray(home)) h = k === 0 ? { x: home[0], y: home[1] } : undefined;
     else if (home) h = { room: placeOf(home.place), x: home.at[0] + (k ? (k % 2 ? 1 : -1) : 0), y: home.at[1] };
     const a = makeAnimal(kind, room, ax, ay, { id: `a${ctx.next++}`, home: h, ...state });
+    // placed awake, it is about its day, calm, not against you
+    if (state.asleep === false) a.calm = true;
     if (vigour != null) a.vigour = vigour;
     if (roam) a.roam = roam.map(placeOf).filter((p) => p >= 0);
     const s = st(a);
@@ -151,6 +157,19 @@ definePlacer('animal', (level, room, put, ctx) => {
     first ??= a;
   });
 });
+
+// Placing at runtime (tests, a script through window.__likelike): a placement of the level files'
+// shape (above) on level `depth`, room `place` (a name 'nw'..'se' or a number), with ids after the
+// game's last. Returns the animals placed.
+export function placeAt(g, depth, place, put) {
+  const level = g.levels[depth];
+  const room = level?.places[placeOf(place)];
+  if (!room) throw new Error(`no room ${place} on level ${depth}`);
+  const top = g.levels.flatMap((l) => animalsOf(l)).reduce((n, a) => Math.max(n, order(a.id)), 0);
+  const before = new Set(animalsIn(room));
+  PLACERS.animal(level, room, put, { next: top + 1 });
+  return animalsIn(room).filter((a) => !before.has(a));
+}
 
 // ---- what an animal is now -----------------------------------------------------------------------
 
@@ -371,7 +390,8 @@ on('blocks', (g, room, x, y, who) => {
   if (!who || who === g || !who.kind) return false;
   const K = rowOf(who);
   const s = who.sys?.animals;
-  if (s?.panicked) return false;
+  // panicked, it heeds nothing; a sheep behind its ram goes where the ram went (part 03 record 29)
+  if (s?.panicked || (s?.act === 'following' && s.actUntil >= g.turn && who.kind === 'sheep')) return false;
   const i = terrainGrid(room.t).idx(x, y);
   const moves = K.moves ?? ['walks'];
   if (K.waterOnly && !isWater(room, i)) return true;

@@ -180,9 +180,10 @@ export const HOSTILE = new Set(['drive', 'hunt1', 'hunt2', 'huntLevel', 'fight']
 export function stanceOf(g, room, a) {
   const R = row(a);
   const s = st(a);
+  // afraid, it flees whatever frightened it, whether or not it has noticed you
+  if (isAfraid(g, room, a) && !R.neverFlees) return isPanicked(g, room, a) ? 'panic' : 'flee';
   if (s.noticed == null) return null;
   if (s.cowed > g.turn) return 'keepOff';
-  if (isAfraid(g, room, a) && !R.neverFlees) return isPanicked(g, room, a) ? 'panic' : 'flee';
   if (isFriend(a) && !isWronged(g, a)) return 'friend';
   let stance;
   if (isWronged(g, a)) {

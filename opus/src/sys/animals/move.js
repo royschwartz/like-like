@@ -6,14 +6,19 @@ import { NEIGHBOURS, isStep, stepsFrom } from '../../path.js';
 import { on } from '../../core/hooks.js';
 import { DIRS, STEP, OPP, currentRoom, terrainMasks, arrivalCells, mayStand, nearestFree, canPass } from '../../core/world.js';
 import { animalAt, roomFor, moveAnimal, rowOf } from './animal.js';
+import { terrainOf } from './state.js';
 
 // Squares an animal may never stand on: what its kind of ground forbids (walls, gaps, the golden
 // door, stairs in the wall, furniture, the hole), and just inside a gap.
+const blockedCache = new WeakMap();
 export function blockedSquares(room) {
+  const m = terrainOf(room);
+  const c = blockedCache.get(room);
+  if (c?.m === m) return c.b;
   const { idx } = terrainGrid(room.t);
-  const m = terrainMasks(room.t);
   const b = m.creature.map((ok) => !ok);
   for (const [x, y] of arrivalCells(room)) b[idx(x, y)] = true;
+  blockedCache.set(room, { m, b });
   return b;
 }
 
@@ -21,7 +26,7 @@ export function blockedSquares(room) {
 export function stepToward(g, room, animal, tx, ty) {
   const { idx } = terrainGrid(room.t);
   const blocked = blockedSquares(room);
-  const { corner } = terrainMasks(room.t);
+  const { corner } = terrainOf(room);
   const dist = stepsFrom(corner, [idx(tx, ty)], (i) => !blocked[i]);
   let best = null;
   let bestD = dist[idx(animal.x, animal.y)];
@@ -97,13 +102,13 @@ function throughGap(g, room, animal, dir) {
   const next = canPass(room, dir, rowOf(animal).size) ? g.level.places[room.nb[dir]] : null;
   if (!next) return false;
   const [ax, ay] = terrainGrid(room.t).arrivals[dir];
-  if (!isStep(terrainMasks(room.t).corner, animal.x, animal.y, ax, ay)) return stepToward(g, room, animal, ax, ay);
+  if (!isStep(terrainOf(room).corner, animal.x, animal.y, ax, ay)) return stepToward(g, room, animal, ax, ay);
   if (!roomFor(next, animal)) return false; // a room holds animals up to its points
   const [bx, by] = terrainGrid(next.t).arrivals[OPP[dir]];
   const you = currentRoom(g);
   if ((you === room && g.x === ax && g.y === ay) || (you === next && g.x === bx && g.y === by)) return false;
   const [dx, dy] = STEP[dir];
-  const nextCorner = terrainMasks(next.t).corner;
+  const nextCorner = terrainOf(next).corner;
   const spot = [[dx, dy], ...NEIGHBOURS]
     .map(([nx, ny]) => [bx + nx, by + ny])
     .find(([x, y]) => isStep(nextCorner, bx, by, x, y) && mayStand(g, next, x, y, animal));

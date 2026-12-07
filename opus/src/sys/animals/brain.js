@@ -23,7 +23,7 @@ import { liveDay } from './day.js';
 import { looseIn, kindOf as itemKind } from '../items/api.js';
 import { lags } from '../body/api.js';
 import { st, gs, seeing, NATURES } from './state.js';
-import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore } from './mind.js';
+import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore, isAfraid } from './mind.js';
 import { strikeYou, strikeAnimal } from './blows.js';
 import { defineBrain, animalsIn, roomFor, isHostile } from './animal.js';
 import { stepToward, goTo, roomsNear } from './move.js';
@@ -328,6 +328,8 @@ function friend(g, room, a, ev) {
   const s = st(a);
   const helper = R.friend === 'help' || R.friend === 'always';
   if (!helper) return goOn(g, room, a, ev);
+  // hungry, it eats first, where it is, and comes back to you after
+  if (a.doing === 'feeding' && hungerOf(a) >= 1 && !animalsIn(room).some((b) => b !== a && isHostile(b))) return goOn(g, room, a, ev);
   // something that came for you, beside it: it fights it
   if (FIGHTERS.has(a.kind) && room === currentRoom(g)) {
     const foe = animalsIn(room).find((b) => b !== a && isHostile(b) && chebyshev(b.x, b.y, g.x, g.y) <= 2);
@@ -493,6 +495,9 @@ export function goOn(g, room, a, ev) {
   if (roamRange(g, room, a)) return;
   if (R.day && lives(g, a)) {
     const was = a.doing;
+    // its day goes at its speed too: a slow animal about its day moves every other turn
+    if (!a.asleep && a.doing !== 'feeding' && !hasStep(s)) return;
+    if (!a.asleep) useStep(s);
     liveDay(g, room, a);
     if (a.eating) {
       s.ateDay = dayNow(g);
@@ -591,6 +596,9 @@ defineBrain('beast', (g, room, a, ev) => {
   let stance = stanceOf(g, room, a);
   if (N.stance) stance = N.stance(g, room, a, stance) ?? stance;
   if (stance && HOSTILE.has(stance) && lyingStill(g, a)) stance = R.niche === 'scavenger' ? 'come' : null;
+  // shy of you but not afraid, and you are not in its room: it goes on with its day (and its
+  // roaming keeps out of your room: day.js)
+  if ((stance === 'flee' || stance === 'keepOff') && !here && !isAfraid(g, room, a)) stance = null;
   s.stance = stance;
   a.calm = !HOSTILE.has(stance);
   if (HOSTILE.has(stance)) {

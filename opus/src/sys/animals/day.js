@@ -17,10 +17,10 @@ import { terrainGrid } from '../../grid.js';
 import { chebyshev, stepsFrom, NEIGHBOURS } from '../../path.js';
 import { chance, int, pick } from '../../rng.js';
 import { rngOf } from '../../core/state.js';
-import { DIRS, standable, terrainMasks } from '../../core/world.js';
+import { DIRS, standable } from '../../core/world.js';
 import { CONFIG } from '../../config.js';
 import { FOODS, stockAt, takeHelping, corpseAt } from '../life/api.js';
-import { st } from './state.js';
+import { st, terrainOf } from './state.js';
 import { rowOf, roomFor, maxHpOf, isWater } from './animal.js';
 import { goTo, stepToward, roomsNear, blockedSquares } from './move.js';
 
@@ -120,7 +120,7 @@ function reachable(g, room, a) {
   const { idx } = terrainGrid(room.t);
   const blocked = blockedSquares(room);
   const from = room.id === a.room ? [idx(a.x, a.y)] : [];
-  const dist = from.length ? stepsFrom(terrainMasks(room.t).corner, from, (i) => !blocked[i]) : null;
+  const dist = from.length ? stepsFrom(terrainOf(room).corner, from, (i) => !blocked[i]) : null;
   const spots = standable(g, room, a).filter(([x, y]) => !dist || dist[idx(x, y)] >= 0);
   return { spots, dist, idx };
 }
@@ -217,11 +217,14 @@ function roam(g, room, a) {
   if (!a.goal) return;
   if (goTo(g, room, a, a.goal.room, a.goal.x, a.goal.y) !== 'moved') a.goal = null;
 }
+// A shy animal that has noticed you, or one cowed, keeps its roaming out of the room you are in.
+const shunsYou = (g, a) => a.depth === g.depth && st(a).noticed != null && (rowOf(a).temper === 'shy' || st(a).cowed > g.turn);
 function walkGoal(g, room, a) {
   const D = dayOf(a);
   const r = rng(g);
   const near = roomsNear(g.level, a.home.room, D.range ?? 1, rowOf(a).size);
-  const beside = DIRS.map((d) => room.nb[d]).filter((n) => n != null && near.has(n) && roomFor(g.level.places[n], a));
+  const shuns = shunsYou(g, a);
+  const beside = DIRS.map((d) => room.nb[d]).filter((n) => n != null && near.has(n) && roomFor(g.level.places[n], a) && !(shuns && n === g.room));
   const to = beside.length && chance(r, D.away) ? g.level.places[pick(r, beside)] : room;
   let spots = standable(g, to, a);
   const grass = to.id === a.home.room ? spots.filter(([x, y]) => isGrass(to, x, y)) : [];

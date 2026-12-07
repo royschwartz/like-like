@@ -4,7 +4,7 @@
 
 import { terrainGrid } from '../../grid.js';
 import { on } from '../../core/hooks.js';
-import { masks, currentRoom } from '../../core/world.js';
+import { masks, currentRoom, terrainMasks } from '../../core/world.js';
 import { roomLight, sightFrom } from '../../core/sight.js';
 
 // An animal's own record of the animals system: fear, trust, what it has noticed, its stance.
@@ -48,12 +48,38 @@ export function seeing(g, room) {
   const key = `${g.turn}:${room.rev ?? 0}:${g.room}:${g.x},${g.y}:${g.depth}`;
   let c = cache.get(room);
   if (c?.key === key) return c;
-  const m = masks(g, room);
-  const lit = roomLight(room, [], g);
-  const here = room === currentRoom(g);
-  c = { key, m, lit, vis: here ? sightFrom(g, room) : null, idx: terrainGrid(room.t).idx };
+  // each part worked out only when first asked for this turn: most rooms want only their masks
+  let m = null;
+  let lit = null;
+  let vis;
+  c = {
+    key,
+    idx: terrainGrid(room.t).idx,
+    get m() {
+      return (m ??= masks(g, room));
+    },
+    get lit() {
+      return (lit ??= roomLight(room, [], g));
+    },
+    get vis() {
+      if (vis === undefined) vis = room === currentRoom(g) ? sightFrom(g, room) : null;
+      return vis;
+    },
+  };
   cache.set(room, c);
   return c;
+}
+
+// A room's terrain masks (what blocks a step, a corner, sight), kept while its terrain is
+// unchanged: animals ask for them many times a turn.
+const terrainCache = new WeakMap();
+export function terrainOf(room) {
+  const key = room.rev ?? 0;
+  let c = terrainCache.get(room);
+  if (c?.key === key && c.t === room.t) return c.m;
+  c = { key, t: room.t, m: terrainMasks(room.t) };
+  terrainCache.set(room, c);
+  return c.m;
 }
 // Drop what a turn worked out for a room (something in it changed: a light went out).
 export const forget = (room) => cache.delete(room);

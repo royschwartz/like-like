@@ -127,7 +127,9 @@ nature('smallToad', {});
 nature('urchin', {
   stance: (g, room, a, stance) => {
     const s = st(a);
-    if (stance === 'flee' || stance === 'panic') {
+    // threatened close, it rolls; farther off it walks away as any shy thing does
+    const near = room === currentRoom(g) && chebyshev(a.x, a.y, g.x, g.y) <= 2;
+    if ((stance === 'flee' || stance === 'panic') && near && (s.fear ?? 0) > nerveOf(g, room, a)) {
       s.rolled = g.turn + 6;
       return 'roll';
     }

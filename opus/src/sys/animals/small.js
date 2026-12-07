@@ -59,7 +59,7 @@ defineKinds('small', [
   { key: 'hangedSpiders', color: 'violet', rule: 'web', on: ['web', 'roots'], respun: 100, item: 'hangedSpiders' },
   { key: 'danceSpiders', color: 'deep-yellow', rule: 'bite', on: ['sand', 'saltCrust', 'hotGround'], chance: 1, item: 'danceSpiders',
     effect: { line: 'dance', does: 'sets', much: 'heavy', long: { dose: 100 }, source: 'danceSpiders', else: { line: 'mood', does: 'sets', much: 0.7 } } },
-  { key: 'circleWorms', color: 'white', rule: 'stay', on: ['floor'], item: 'circleWorms' },
+  { key: 'circleWorms', color: 'white', rule: 'stay', on: ['grass', 'rubble', 'bareRock'], item: 'circleWorms' },
   { key: 'nakedSnails', color: 'black', rule: 'stay', on: ['mud', 'moss', 'reeds', 'roots'], item: 'nakedSnails' },
   { key: 'cicadas', color: 'light-blue', rule: 'stay', on: ['grass', 'gardenPlants', 'hotGround'], item: 'cicadas', flier: true },
   { key: 'eels', color: 'light-blue', rule: 'stay', on: ['shallowWater', 'deepWater'], item: 'eels' },
@@ -279,9 +279,18 @@ on('lights', (g, room) => {
 });
 
 // ---- finding them -----------------------------------------------------------------------------------
-// Searching where you stand (part 04 rule 25): a patch on your square or beside it that you have not
-// found shows itself; a helping comes with you if you have somewhere to put it and its kind is a
-// thing you can carry; with nowhere to put it, it stays.
+// Searching where you stand (part 04 rule 25): it is offered on any ground some kind of small thing
+// keeps to, once for each ground of a room, whether anything is there or not, so that its being
+// offered never gives away what is hidden. A patch on your square or beside it, or over the ground
+// you stand on, shows itself; a helping comes with you if its kind is a thing you can carry (part 04
+// and part 07's rows: `item`) and you have somewhere to put it; with nowhere to put it, it stays.
+// Inspecting grass (life's ability) finds what keeps to grass the same way.
+const keptTo = () => new Set(Object.values(KINDS.small).flatMap((r) => r.on ?? []));
+const groundHere = (g) => {
+  const { room, i } = here(g);
+  return groundAt(room, i) === 'floor' && room.t[i] !== 'floor' ? room.t[i] : groundAt(room, i);
+};
+const searchKey = (g, ground) => `${g.depth}:${g.room}:${ground}`;
 function findable(g) {
   const room = currentRoom(g);
   const { i } = here(g);
@@ -291,25 +300,41 @@ function findable(g) {
   }
   return null;
 }
+function search(g, ev) {
+  const G = gs(g);
+  (G.searched ??= {})[searchKey(g, groundHere(g))] = true;
+  const p = findable(g);
+  if (!p) return false;
+  p.found = true;
+  const row = rowOf(p);
+  const name = T().small[p.kind] ?? p.kind;
+  if (row.item && KINDS.items[row.item] && canCarry(g, row.item) && p.n > 0) {
+    p.n--;
+    gain(g, { key: row.item, alive: true }, T().log.found(name), 'good');
+  } else tell(g, T().log.found(name), 'observe');
+  if (row.rule === 'stay' && row.effect) land(g, g, row.effect, ev, null);
+  emit('animals.foundSmall', g, currentRoom(g), p, ev);
+  return true;
+}
 defineAbility({
   id: 'animals.search',
   color: 'light-green',
   order: 32,
-  offered: (g) => !!g.level && !!findable(g),
+  row: false,
+  offered: (g) => {
+    if (!g.level || g.depth === 0) return false;
+    const ground = groundHere(g);
+    return ground !== 'grass' && ground !== 'floor' && keptTo().has(ground) && !gs(g).searched?.[searchKey(g, ground)];
+  },
   label: () => T().ability.search,
   run: (g, ev) => {
-    const p = findable(g);
-    if (!p) return;
-    p.found = true;
-    const row = rowOf(p);
-    const name = T().small[p.kind] ?? p.kind;
-    if (row.item && KINDS.items[row.item] && canCarry(g, row.item) && p.n > 0) {
-      p.n--;
-      gain(g, { key: row.item, alive: true }, T().log.found(name), 'good');
-    } else say(g, T().log.found(name), 'observe');
-    if (row.rule === 'stay' && row.effect) land(g, g, row.effect, ev, null);
+    if (!search(g, ev)) tell(g, T().log.foundNothing, 'plain');
     endTurn(g, ev);
   },
+});
+// inspecting the grass (life's) finds what keeps to the grass you stand in
+on('afterAct', (g, a, ev) => {
+  if (a?.type === 'ability' && a.id === 'inspect' && g.level && groundHere(g) === 'grass') search(g, ev ?? []);
 });
 
 // What the sense page may hear and feel of the small things in a room (environment reads it):
