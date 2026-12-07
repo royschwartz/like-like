@@ -1,8 +1,15 @@
-// The animals system (ARCHITECTURE.md 1.1): the creature kind table, the animal records and how
-// they stand on the map, what they do on their turn (brains), how they move between the rooms of
-// their level, and the golden toad. Wave B builds the creature table out.
+// The animals system (ARCHITECTURE.md 1.1, part 03): the creature kind table, the animal records and
+// how they stand on the map, what they do on their turn (the 'beast' brain, and the golden toad's
+// built one), each kind's nature, their pages and the abilities that come of them, the small things,
+// and how they move between the rooms of their level.
 
 import './kinds.js';
+import './state.js';
 import './animal.js';
 import './toad.js';
 import './move.js';
+import './day.js';
+import './brain.js';
+import './natures.js';
+import './page.js';
+import './small.js';

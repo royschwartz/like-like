@@ -7,3 +7,14 @@ export {
 } from './animal.js';
 export { openToad } from './toad.js';
 export { stepToward, goTo, wayTo, roomsNear, blockedSquares } from './move.js';
+// Wave B creatures (part 03): the animals' own state and what other systems may ask of them.
+export { st as animalState, gs as animalsOfGame, rs as animalsOfRoom, NATURES, defineNature } from './state.js';
+export { SERPENTS, BESIDE_LORDS } from './kinds.js';
+export { row as kindOf, fright, isFriend, isWronged, stanceOf, nerveOf, trustMore, wrong, HOSTILE } from './mind.js';
+export { strikeYou, strikeAnimal, shownName, makeNoise, coverOf } from './blows.js';
+export { doingOf, wordsOf, groundAt, isWater, isDeep } from './animal.js';
+export { alarm, standsBetween, strikeStones, stoneTaken, voiceIn, crow } from './natures.js';
+export { openAnimal } from './page.js';
+export { smallIn, smallHeard, onYou } from './small.js';
+// Is your voice gone (the dark dog's look)? Part 02's spoken acts ask it.
+export const isMute = (g) => (g.sys?.animals?.mute ?? 0) > g.turn;
