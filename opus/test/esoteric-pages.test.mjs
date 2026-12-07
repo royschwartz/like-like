@@ -407,7 +407,8 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   assert.equal(view(g).event.id, 'inventory');
   assert.equal(view(g).event.cursor, 0);
   act(g, { type: 'choose', index: 1 });
-  assert.deepEqual(labels(), [TEXT.items.item.throw, TEXT.items.item.drop, TEXT.menu.back]);
+  // worms are food (part 05 table 3.2: a quarter of a meal a helping): eat, after the item's own
+  assert.deepEqual(labels(), [TEXT.items.item.throw, TEXT.items.item.drop, TEXT.menu.eat, TEXT.menu.back]);
   assert.deepEqual(lines(g), [TEXT.items.thing.worms, TEXT.items.slot.worms]);
   back(g);
   back(g);

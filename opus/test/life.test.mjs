@@ -590,14 +590,16 @@ test('short of worms, it eats its grass, a square a helping: the square is dirt;
     assert.equal(grass(), whole);
     assert.equal(room.eaten, undefined);
 
-    // one worm short: one square of grass makes it up
-    worms(room).now = L.fill - 1;
+    // one worm left: it leaves the last one for seed (part 05 rule 19), and its grass makes up its
+    // fill, a square a helping
+    worms(room).now = 1;
     meal(g);
-    assert.equal(worms(room).now, 0);
-    assert.equal(grass(), whole - 1);
-    assert.equal(room.eaten.length, 1);
+    assert.equal(worms(room).now, 1, 'the last helping left in the ground');
+    assert.equal(grass(), whole - L.fill);
+    assert.equal(room.eaten.length, L.fill);
     assert.equal(room.t[room.eaten[0]], 'floor', 'where it ate is dirt');
     assert.equal(toad.vigour ?? 0, 0, 'fed, it stays as it is');
+    worms(room).now = 0;
 
     // no worms at all: a square a helping, until the grass is gone
     let meals = 0;
@@ -632,6 +634,14 @@ test('eaten grass comes back very slowly, a square at a time, beside grass that 
   {
     const g = grassy(6);
     const room = home(g);
+    // long waits: you are kept fed through them, or you would starve and wake at the top
+    const fed = (n) => {
+      for (let k = 0; k < n; k++) {
+        Object.assign(g.body, { belly: 2, vigour: 0 });
+        wait(g);
+      }
+      assert.equal(g.depth, 1, 'still on the level');
+    };
     const toad = toadOf(g);
     noRegrow(g);
     g.room = HOME;
@@ -644,32 +654,42 @@ test('eaten grass comes back very slowly, a square at a time, beside grass that 
     toad.hungryAt = Infinity;
     const eaten = [...room.eaten];
     room.grassSince = 0;
-    wait(g, CONFIG.life.grass.back - 1);
+    fed(CONFIG.life.grass.back - 1);
     assert.equal(grass(), whole - L.fill, 'not yet');
     wait(g, 1);
     assert.equal(grass(), whole - L.fill + 1, 'one square');
-    wait(g, CONFIG.life.grass.back * 3);
+    fed(CONFIG.life.grass.back * 3);
     assert.equal(grass(), whole, 'all of it, in time');
     assert.ok(eaten.every((i) => room.t[i] === 'grass'), 'where it was');
     assert.equal(room.eaten.length, 0);
-    wait(g, CONFIG.life.grass.back * 2);
+    fed(CONFIG.life.grass.back * 2);
     assert.equal(grass(), whole, 'and no more than there was');
 
-    // every square eaten: nothing for it to come back from
+    // every square eaten: nothing beside it to come back from; from the edge of the bare patch it
+    // comes back far more slowly (part 05 rule 17), and with that at 0, never
     room.eaten = [];
     room.t.forEach((c, i) => {
       if (c !== 'grass') return;
       room.t[i] = 'floor';
       room.eaten.push(i);
     });
-    wait(g, CONFIG.life.grass.back * 4);
-    assert.equal(grass(), 0);
+    room.grassSince = 0;
+    fed(CONFIG.life.grass.fromNothing - 1);
+    assert.equal(grass(), 0, 'not yet');
+    fed(1);
+    assert.equal(grass(), 1, 'one square, from the edge, on a healthy level');
+    withConfig('grass', { fromNothing: 0 }, () => {
+      room.t[room.eaten.at(-1)] = 'floor';
+      room.t.forEach((c, i) => c === 'grass' && room.eaten.push(i) && (room.t[i] = 'floor'));
+      fed(CONFIG.life.grass.back * 4);
+      assert.equal(grass(), 0, 'never, with no coming back from nothing');
+    });
 
     // and with CONFIG.life.grass.back at 0, none ever does
     withConfig('grass', { back: 0 }, () => {
       room.t[room.eaten[0]] = 'grass';
       room.eaten.shift();
-      wait(g, 2000);
+      fed(2000);
       assert.equal(grass(), 1);
     });
   }
