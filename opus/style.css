@@ -1,0 +1,1282 @@
+/* LIKE LIKE — the look.
+   A black slab, upright, 9.5 wide and 20 tall. From the top: the log, the square map (or
+   the inventory in its place), the stat line, and the controls: a column of buttons on the
+   left and an empty space on the right, with wait in its middle. An event takes the whole slab
+   for itself. Every size is a multiple of --u, one hundredth of the slab's width, so the
+   whole screen scales as one piece.
+
+   Nothing here moves smoothly. Every effect is a few hard frames, each --f long: a tile
+   flashes, the screen jumps, a box blinks. No easing, no fades, no glows, no soft shadows.
+   A keyframe holds for its frames and then jumps to the next (steps(1, end)). An effect's
+   keyframes are named after its class (render.js takes the class off when they end). */
+
+:root {
+  --mono: Monaco, Menlo, "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace;
+  --around: #191816;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--around);
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- the slab ---------- */
+
+#screen {
+  --w: min(100vw, calc(100vh * 9.5 / 20));
+  --w: min(100vw, calc(100dvh * 9.5 / 20));
+  --u: calc(var(--w) / 100);
+
+  /* time. One frame; everything that happens is a whole number of these. */
+  --f: 70ms;
+  --blink-on: 2; /*     frames a blink stays white (render.js reads these two) */
+  --blink-every: 28; /* frames from one blink to the next: about two seconds */
+  --step-on: 5; /*      frames a unit's icon takes to step to white and back, in step with
+                        the blink (render.js reads it too) */
+  --slide-step: calc(var(--f) / 2); /* changing rooms: the map moves a tile each this long */
+  /* sensing, in frames (render.js reads these three, to know when the wave is over) */
+  --sense-step: 0.5; /*  the wave moves out a ring each this long */
+  --sense-on: 1; /*      an open cell is solid this long as the wave crosses it */
+  --sense-absorb: 4; /*  a wall that takes it in: solid for half of this, then held for half */
+  --ev-every: 4; /*     an event's new paragraphs come this many frames apart */
+  /* a press on the map, in frames (render.js reads these three; input.js and main.js
+     time by them) */
+  --hold-grace: 2; /*   held this long, the cell starts its observing blink (so a quick tap
+                        never flashes) */
+  --look-on: 4; /*      the observing blink. Held through it, you observe; let go before it
+                        is done and it is a tap: you go there */
+  --travel-step: 1; /*  a fast move takes a step each this long */
+  /* the marks round the square under a finger (marks.js reads these four), as chosen in
+     the marks study: line and edge in hundredths of the map's width; box, how many squares
+     out the marks go; tap, the frames a tap's corners flash. Observing takes --look-on. */
+  --mark-line: 0.7;
+  --mark-edge: 0.25;
+  --mark-box: 1;
+  --mark-tap: 3;
+
+  /* type on buttons is the size of an event screen's: "the same size as the text screen font" */
+  --text-size: calc(var(--u) * 4.2);
+
+  /* the controls, in u: a column of five equal boxes on the left, a square space on the
+     right with wait in its middle. A box is as wide as the space and its gap leave, and five
+     of them are as tall as the space. */
+  --right: 58; /*       the space on the right, across */
+  --col-gap: 8; /*      between the column of boxes and that space */
+  --btn-gap: 2.5; /*    between one box and the next */
+  --side: 4; /*         the margin at the sides */
+  --top: 3; /*          above the controls */
+  --bot: 4; /*          below them (more if the phone's home bar needs it) */
+  --stat-h: 8; /*       the stat line */
+
+  /* paper look: the drawing. A pale map, pale buttons, black everything else. */
+  --slab: #0b0a09;
+  --paper: #ece7d8;
+  --unknown: rgb(14, 13, 12);
+  --log-now: #f3eee0;
+  --log-old: #9a9486;
+  --quiet: #6f6a5f;
+  --ink-bad: #ee7460;
+  --ink-warn: #f0b060;
+  --ink-good: #e2cb6c;
+  --ink-sense: #93bfd4;
+  --ink-slot: #c4beae;
+  --btn: #ece7d8;
+  --btn-ink: #0b0a09;
+  --btn-edge: transparent;
+  --quiet-edge: var(--quiet); /* the edge of a quiet button: back, and menu */
+  --open-edge: var(--paper); /*  menu's edge while its menu is open */
+  --btn-down: #0b0a09;
+  --btn-down-ink: #ece7d8;
+  --btn-down-edge: #ece7d8;
+  --inv-bg: #ece7d8;
+  --inv-ink: #0b0a09;
+  --inv-quiet: #8b8576;
+  --stairs: #f0d060;
+  --stairs-ink: #17130b;
+  --corpse: #7d1a1a;
+  --corpse-ink: #f3eee0;
+  /* tile effects: a solid tile and the ink on it */
+  --blink: #ffffff;
+  --blink-ink: #0b0a09;
+  --step-to: #0b0a09; /* a unit's icon steps to this and back: on pale ground, to ink */
+  --blink-box: #0b0a09;
+  --hit: #c8281a;
+  --hit-ink: #ffffff;
+  /* sense: a little white over the square (the paper look is light, so a little more) */
+  --sense-wash: rgba(255, 255, 255, 0.3);
+  --sense-wash-held: rgba(255, 255, 255, 0.15);
+  --gold: #f0c020;
+  --gold-ink: #17130b;
+  --dig: #6e4a22;
+  --dig-ink: #ece7d8;
+  --box: #0b0a09; /*    the look cursor: two hard rings, so it reads on any tile */
+  --box-in: #ffffff;
+  /* the trail: a wash laid over each cell of the way, bright while you drag, dim as you walk */
+  --trail-hot: rgba(52, 40, 18, 0.3);
+  --trail-dim: rgba(52, 40, 18, 0.13);
+  --blood: #a01212;
+
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 20 / 9.5);
+  display: grid;
+  /* the log takes whatever the map, the stat line and the controls leave */
+  grid-template-rows: minmax(0, 1fr) calc(var(--u) * 100) calc(var(--u) * var(--stat-h)) auto;
+  overflow: hidden;
+  background: var(--slab);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-variant-ligatures: none;
+}
+
+/* dark look: Ultima V. Pure black, and a few flat inks from the EGA's sixteen. */
+#screen[data-look="dark"] {
+  --slab: #000;
+  --paper: #fff;
+  --unknown: #000;
+  --log-now: #fff;
+  --log-old: #aaa;
+  --quiet: #555;
+  --ink-bad: #f55;
+  --ink-warn: #ff5;
+  --ink-good: #ff5;
+  --ink-sense: #5ff;
+  --ink-slot: #aaa;
+  --btn: transparent;
+  --btn-ink: #fff;
+  /* The lines round the buttons and the menu's options: none, or a step of
+     grey up to white, as set in the menu ("outlines", data-outlines below). Quiet buttons
+     and the event screen's menu take half as much. */
+  --edge: transparent;
+  --edge-quiet: transparent;
+  --btn-edge: var(--edge);
+  --quiet-edge: var(--edge-quiet);
+  --open-edge: var(--edge);
+  --event-edge: var(--edge-quiet);
+  --btn-down: #fff;
+  --btn-down-ink: #000;
+  --btn-down-edge: #fff;
+  --inv-bg: #000;
+  --inv-ink: #fff;
+  --inv-quiet: #aaa;
+  --stairs: #ff5;
+  --stairs-ink: #000;
+  --corpse: #a00;
+  --corpse-ink: #fff;
+  --blink: #fff;
+  --blink-ink: #000;
+  --step-to: #fff;
+  --blink-box: #fff;
+  --hit: #f55;
+  --hit-ink: #000;
+  --sense-wash: rgba(255, 255, 255, 0.14);
+  --sense-wash-held: rgba(255, 255, 255, 0.07);
+  --gold: #ff5;
+  --gold-ink: #000;
+  --dig: #a50;
+  --dig-ink: #000;
+  --box: #fff;
+  --box-in: #000;
+  /* the trail: a blue the dungeon has nowhere else (the walls are grey), a flat light step
+     and then a darker one */
+  --trail-hot: rgba(120, 140, 255, 0.5);
+  --trail-dim: rgba(120, 140, 255, 0.26);
+  --blood: #a00;
+}
+
+/* The outlines setting, a step at a time: n eighths of the way from black to white,
+   and half that for the quiet ones. 0, the start, is no lines at all. */
+#screen[data-look="dark"][data-outlines="1"] { --edge: #202020; --edge-quiet: #101010; }
+#screen[data-look="dark"][data-outlines="2"] { --edge: #404040; --edge-quiet: #202020; }
+#screen[data-look="dark"][data-outlines="3"] { --edge: #606060; --edge-quiet: #303030; }
+#screen[data-look="dark"][data-outlines="4"] { --edge: #808080; --edge-quiet: #404040; }
+#screen[data-look="dark"][data-outlines="5"] { --edge: #9f9f9f; --edge-quiet: #505050; }
+#screen[data-look="dark"][data-outlines="6"] { --edge: #bfbfbf; --edge-quiet: #606060; }
+#screen[data-look="dark"][data-outlines="7"] { --edge: #dfdfdf; --edge-quiet: #707070; }
+#screen[data-look="dark"][data-outlines="8"] { --edge: #ffffff; --edge-quiet: #808080; }
+
+/* ---------- the log: one list. The newest lines are bright; older ones climb, dimmer ---------- */
+
+#log {
+  overflow: hidden;
+  padding: 0 calc(var(--u) * 4) calc(var(--u) * 2.6);
+}
+
+/* The newest line is first in the list and sits at the bottom; older ones stack up from it.
+   A line that would not fit whole wraps into a second column, which is off the edge and
+   clipped. So the top is a hard cut, and it never slices a line. */
+#log-lines {
+  height: 100%;
+  display: flex;
+  flex-flow: column-reverse wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+/* events are spaced out a little: the gap is part of the line */
+.line {
+  flex: none;
+  width: 100%;
+  padding-top: calc(var(--u) * 1.9);
+  font-size: calc(var(--u) * 3.7);
+  line-height: 1.34;
+  color: var(--log-now);
+  overflow-wrap: anywhere;
+}
+
+.line.k-bad {
+  color: var(--ink-bad);
+}
+.line.k-good {
+  color: var(--ink-good);
+}
+.line.k-sense {
+  color: var(--ink-sense);
+}
+/* an empty slot is quieter than writing, but still readable while it is the newest line */
+.line.k-slot {
+  color: var(--ink-slot);
+}
+/* whatever it was, an older line is one flat dimmer colour */
+.line.old {
+  color: var(--log-old);
+}
+
+/* ---------- the map: 11 by 11 characters, each on one flat tile ---------- */
+
+#map-wrap {
+  position: relative;
+  overflow: hidden;
+  background: var(--unknown);
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--room-size, 11), 1fr);
+  grid-template-rows: repeat(var(--room-size, 11), 1fr);
+  font-size: calc(var(--u) * 6.7);
+  line-height: 1;
+  background: var(--unknown);
+}
+
+/* render.js gives each cell its ink and its ground as --fg and --bg */
+.c {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--fg);
+  background-color: var(--bg);
+  /* cells overlap a hair so no seam shows between them */
+  margin: 0 -0.6px -0.6px 0;
+}
+.map .c {
+  cursor: pointer;
+}
+/* the map is pressed, held and dragged on: no zoom, no scroll, no selection, no callout */
+#map,
+#map .c {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The trail: the way a fast move would walk, from the step beside you to where you would
+   stop, as Brogue lights its travel route. A flat wash over each cell's own ground (a
+   picture on top of --bg, so the painting under it is never touched). Bright while you
+   drag (the map is trail-hot), and the cell under your finger has the look cursor, held
+   steady. Let go and the walk begins: then it is dim, the way still ahead. The tile
+   effects and the blink lay their own solid ground and take the wash off while they last. */
+.c.trail {
+  background-image: linear-gradient(var(--trail-dim), var(--trail-dim));
+}
+.map.trail-hot .c.trail {
+  background-image: linear-gradient(var(--trail-hot), var(--trail-hot));
+}
+/* the cell a drag would go to: the look cursor, steady. A finger covers the cell's middle
+   on a phone, so it is its edges that show it. */
+.c.aim {
+  z-index: 2;
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.5) var(--box), inset 0 0 0 calc(var(--u) * 1) var(--box-in);
+}
+
+/* The marks round the square under a finger (marks.js): corners round where a drag would
+   go, and a box closing in on a square held to observe. A finger hides the square itself,
+   so they are drawn in the squares round it, on a layer over the map: plain rectangles in
+   the look cursor's two colours, each line on a thin edge of the other so it reads on any
+   tile. Over the cells and their effects, under the sheet for dying and going down (5).
+   Never takes a touch. */
+.marks,
+.marks-dest,
+.marks-look {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.marks {
+  z-index: 4;
+  overflow: hidden;
+}
+.marks-line,
+.marks-edge {
+  position: absolute;
+}
+.marks-line {
+  background: var(--box);
+}
+.marks-edge {
+  background: var(--box-in);
+}
+
+/* Monaco has no bold. A thin stroke in the same ink does the job. */
+.c.b {
+  -webkit-text-stroke: 0.045em currentColor;
+}
+
+/* Something new to observe on a unit you've noticed, sensing found it most often: its icon,
+   not its square, steps to white and back (to ink in the paper look), a frame a step ("the individual icon (not the
+   square should change color in stepwise fashion)"). About every two seconds; render.js puts
+   "stepping" on the slab for those frames, so every unit steps in step, and never while a
+   sense wave is still going. :where() keeps this weaker than the tile effects below, so a
+   blow or the observing blink on the same tile shows over it. */
+:where(#screen.stepping) .c.more {
+  animation: fx-step calc(var(--f) * var(--step-on)) steps(1, end);
+}
+@keyframes fx-step {
+  0% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 33%);
+  }
+  20% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 67%);
+  }
+  40% {
+    color: var(--step-to);
+  }
+  60% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 67%);
+  }
+  80%,
+  100% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 33%);
+  }
+}
+
+/* --- tile effects. One to a tile at a time. Each that lays a solid ground takes the
+   trail's wash off for its frames (background-image: none). --- */
+
+/* observing: a look cursor on the held cell, for the whole --look-on window. A hard box:
+   on a frame, off a frame, on a frame, off a frame. Still held when it is over, the
+   observation comes; let go before, and it stops. */
+.c.fx-observe {
+  z-index: 2;
+  animation: fx-observe calc(var(--f) * var(--look-on)) steps(1, end);
+}
+@keyframes fx-observe {
+  0% {
+    box-shadow: inset 0 0 0 calc(var(--u) * 0.5) var(--box), inset 0 0 0 calc(var(--u) * 1) var(--box-in);
+  }
+  25% {
+    box-shadow: none;
+  }
+  50% {
+    box-shadow: inset 0 0 0 calc(var(--u) * 0.5) var(--box), inset 0 0 0 calc(var(--u) * 1) var(--box-in);
+  }
+  75%,
+  100% {
+    box-shadow: none;
+  }
+}
+
+/* sense: a wave. It starts on your square and spreads a step at a time through every cell
+   it can cross. render.js gives each cell --d, the step it arrives on; the cell waits that
+   many steps and is then lightened for --sense-on frames, so what you see is a band moving
+   out, two rings wide. Only lightened, a little: "sense should not be as radical color
+   wise. square color should only be slightly lightened". A wash of white over the square's
+   own colour (an inset shadow, under its mark), so the mark keeps its colour too. */
+.c.fx-wave {
+  z-index: 2;
+  animation: fx-wave calc(var(--f) * var(--sense-on)) steps(1, end)
+    calc(var(--f) * var(--sense-step) * var(--d, 0));
+}
+@keyframes fx-wave {
+  0%,
+  100% {
+    background-image: none;
+    box-shadow: inset 0 0 0 999px var(--sense-wash);
+  }
+}
+/* ...and what stops it takes it in: a wall, the locked door, the bust. Lightened like the
+   rest when the wave arrives, but it holds a frame longer, and then for two frames it is
+   lightened half as much before it is itself again. So the band goes out and the room's
+   edge stays lit behind it for a moment, fading. (--sense-absorb is the four frames.) */
+.c.fx-absorb {
+  z-index: 2;
+  animation: fx-absorb calc(var(--f) * var(--sense-absorb)) steps(1, end)
+    calc(var(--f) * var(--sense-step) * var(--d, 0));
+}
+@keyframes fx-absorb {
+  0% {
+    background-image: none;
+    box-shadow: inset 0 0 0 999px var(--sense-wash);
+  }
+  50%,
+  100% {
+    background-image: none;
+    box-shadow: inset 0 0 0 999px var(--sense-wash-held);
+  }
+}
+
+/* ...and a unit the wave reaches, the toad or the bust: its square stays as it is, and its
+   icon steps to white and back as the wave gets there, as it does when it has something new
+   (fx-step). "the individual icon (not the square should change color in stepwise fashion)". */
+.c.fx-wave-icon {
+  z-index: 2;
+  animation: fx-wave-icon calc(var(--f) * var(--step-on)) steps(1, end)
+    calc(var(--f) * var(--sense-step) * var(--d, 0));
+}
+@keyframes fx-wave-icon {
+  0% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 33%);
+  }
+  20% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 67%);
+  }
+  40% {
+    color: var(--step-to);
+  }
+  60% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 67%);
+  }
+  80%,
+  100% {
+    color: color-mix(in srgb, var(--fg), var(--step-to) 33%);
+  }
+}
+
+/* digging: your tile, two frames */
+.c.fx-dig {
+  z-index: 2;
+  animation: fx-dig calc(var(--f) * 2) steps(1, end);
+}
+@keyframes fx-dig {
+  0%,
+  100% {
+    color: var(--dig-ink);
+    background-color: var(--dig);
+    background-image: none;
+  }
+}
+
+/* the golden door opening: its tile, solid gold, two frames */
+.c.fx-unlock {
+  z-index: 2;
+  animation: fx-unlock calc(var(--f) * 2) steps(1, end);
+}
+@keyframes fx-unlock {
+  0%,
+  100% {
+    color: var(--gold-ink);
+    background-color: var(--gold);
+    background-image: none;
+  }
+}
+
+/* a miss: the tile in inverse video, two frames. No jolt. */
+.c.fx-miss {
+  z-index: 2;
+  animation: fx-miss calc(var(--f) * 2) steps(1, end);
+}
+@keyframes fx-miss {
+  0%,
+  100% {
+    color: var(--bg);
+    background-color: var(--fg);
+    background-image: none;
+  }
+}
+
+/* a hit: the struck tile is solid red, itself, solid red. Three frames, with the jolt. */
+.c.fx-hit {
+  z-index: 2;
+  animation: fx-hit calc(var(--f) * 3) steps(1, end);
+}
+@keyframes fx-hit {
+  0% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+    background-image: none;
+  }
+  33.33% {
+    color: var(--fg);
+    background-color: var(--bg);
+    background-image: none;
+  }
+  66.67%,
+  100% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+    background-image: none;
+  }
+}
+
+/* a kill: the same, two frames longer. Then the corpse is simply there. */
+.c.fx-kill {
+  z-index: 2;
+  animation: fx-kill calc(var(--f) * 5) steps(1, end);
+}
+@keyframes fx-kill {
+  0% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+    background-image: none;
+  }
+  20% {
+    color: var(--fg);
+    background-color: var(--bg);
+    background-image: none;
+  }
+  40% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+    background-image: none;
+  }
+  60% {
+    color: var(--fg);
+    background-color: var(--bg);
+    background-image: none;
+  }
+  80%,
+  100% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+    background-image: none;
+  }
+}
+
+/* --- changing rooms: the old room leaves the way you came from and the new one follows
+   it in, a tile at a time, eleven steps --- */
+.map.ghost {
+  z-index: 3;
+  pointer-events: none;
+}
+.map.out-n {
+  animation: out-n calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start) forwards;
+}
+.map.out-e {
+  animation: out-e calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start) forwards;
+}
+.map.out-s {
+  animation: out-s calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start) forwards;
+}
+.map.out-w {
+  animation: out-w calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start) forwards;
+}
+.map.in-n {
+  animation: in-n calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start);
+}
+.map.in-e {
+  animation: in-e calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start);
+}
+.map.in-s {
+  animation: in-s calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start);
+}
+.map.in-w {
+  animation: in-w calc(var(--slide-step) * var(--room-size, 11)) steps(var(--room-size, 11), start);
+}
+@keyframes out-n {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes in-n {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes out-s {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes in-s {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes out-e {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes in-e {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes out-w {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes in-w {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* --- a sheet over the map, for dying and for going down --- */
+#map-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  visibility: hidden;
+  background-color: #000;
+}
+
+/* dying: red, black, red, two frames each. Then you are at the entrance. */
+#screen.fx-death #map-wrap::before {
+  animation: fx-death calc(var(--f) * 6) steps(1, end);
+}
+@keyframes fx-death {
+  0% {
+    visibility: visible;
+    background-color: var(--blood);
+  }
+  33.33% {
+    visibility: visible;
+    background-color: #000;
+  }
+  66.67%,
+  100% {
+    visibility: visible;
+    background-color: var(--blood);
+  }
+}
+
+/* going down, and starting again: the map is black for two frames, then it is the new one */
+#screen.fx-descend #map-wrap::before {
+  animation: fx-descend calc(var(--f) * 2) steps(1, end);
+}
+@keyframes fx-descend {
+  0%,
+  100% {
+    visibility: visible;
+  }
+}
+
+/* --- damage: the whole screen jolts. Hard offsets, a frame each, then home. --- */
+
+/* something else is struck: right-down, left-up, right */
+#screen.fx-jolt > * {
+  animation: fx-jolt calc(var(--f) * 3) steps(1, end);
+}
+@keyframes fx-jolt {
+  0% {
+    transform: translate(calc(var(--u) * 1), calc(var(--u) * 1));
+  }
+  33.33% {
+    transform: translate(calc(var(--u) * -1), calc(var(--u) * -1));
+  }
+  66.67%,
+  100% {
+    transform: translate(calc(var(--u) * 1), 0);
+  }
+}
+
+/* you are struck: bigger, a frame longer, and the hp number flashes red with it */
+#screen.fx-hurt > * {
+  --hurt-x: calc(var(--u) * 2);
+  animation: fx-hurt calc(var(--f) * 4) steps(1, end);
+}
+@keyframes fx-hurt {
+  0% {
+    transform: translate(var(--hurt-x), calc(var(--u) * 1));
+  }
+  25% {
+    transform: translate(calc(-1 * var(--hurt-x)), calc(var(--u) * -1));
+  }
+  50% {
+    transform: translate(var(--hurt-x), 0);
+  }
+  75%,
+  100% {
+    transform: translate(calc(var(--u) * -1), 0);
+  }
+}
+#screen.fx-hurt .stat.hp .v {
+  animation: fx-hurt-hp calc(var(--f) * 4) steps(1, end);
+}
+@keyframes fx-hurt-hp {
+  0% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+  }
+  50% {
+    color: var(--c);
+    background-color: transparent;
+  }
+  75%,
+  100% {
+    color: var(--hit-ink);
+    background-color: var(--hit);
+  }
+}
+
+/* ---------- the inventory: a list where the map was, on the map's eleven rows ---------- */
+
+#inv {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: 1fr 10fr;
+  background: var(--inv-bg);
+  color: var(--inv-ink);
+}
+#inv[hidden] {
+  display: none;
+}
+#inv-title {
+  display: flex;
+  align-items: flex-end;
+  padding: 0 calc(var(--u) * 5) calc(var(--u) * 1.2);
+  font-size: calc(var(--u) * 3.7);
+  color: var(--inv-quiet);
+}
+#inv-rows {
+  display: grid;
+  grid-template-rows: repeat(10, 1fr);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 3);
+  min-width: 0;
+  padding: 0 calc(var(--u) * 5);
+  font-size: calc(var(--u) * 4.6);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.row .state {
+  font-size: calc(var(--u) * 3.7);
+  color: var(--inv-quiet);
+}
+/* the item you are on: inverse video */
+.row.cursor {
+  background: var(--inv-ink);
+  color: var(--inv-bg);
+}
+/* Something about an item you have not inspected: its name blinks, in step with the map's
+   blink and for the same two frames. The name alone turns to inverse video, a flat tile
+   behind the word (on the row you are on, which is inverse already, it turns back). */
+.row .name {
+  margin: 0 calc(var(--u) * -1.2);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2);
+}
+#screen.blink .row.more .name {
+  background: var(--inv-ink);
+  color: var(--inv-bg);
+}
+#screen.blink .row.more.cursor .name {
+  background: var(--inv-bg);
+  color: var(--inv-ink);
+}
+
+/* ---------- an event: a screen of its own. No log, no map, no stats, no buttons.
+   Text from the top, and the choices as links at the bottom. ---------- */
+
+#event {
+  --ev-bg: #000;
+  --ev-ink: #e6e1d2;
+  --ev-old: #8e897c; /*   paragraphs that were already there */
+  --ev-slot: #6f6a5f; /*  an empty slot */
+  --ev-song: #b3ad92; /*  what is sung */
+  --ev-link: #99a3ff; /*  hypertext */
+  --ev-link-quiet: #666da6; /* the way back */
+  --ev-side: calc(var(--u) * 8);
+  --ev-size: var(--text-size);
+  --ev-gap: calc(var(--u) * 6.7); /*   between paragraphs: a line */
+  --ev-inner: calc(var(--u) * 2.5); /* inside a paragraph, between a line and the next */
+  --ev-indent: calc(var(--u) * 6); /*  a song */
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 14) var(--ev-side) calc(var(--u) * 3.5);
+  background: var(--ev-bg);
+  color: var(--ev-ink);
+  font-size: var(--ev-size);
+  line-height: 1.6;
+}
+#event[hidden] {
+  display: none;
+}
+
+/* a little colour by kind of event, kept flat */
+#event[data-id="toad"] {
+  --ev-song: #8fbd78;
+}
+#event[data-id="memory"] {
+  --ev-bg: #0c0922;
+  --ev-ink: #d2c8f2;
+  --ev-old: #8a81ad;
+  --ev-slot: #6a628c;
+}
+
+/* everything else is gone while it is up */
+#screen[data-screen="event"] > :not(#event) {
+  visibility: hidden;
+}
+
+/* the text. If it is taller than the room above the links, it scrolls. */
+#event-lines {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+#event-lines::-webkit-scrollbar {
+  display: none;
+}
+
+.passage + .passage {
+  margin-top: var(--ev-gap);
+}
+.passage > * + * {
+  margin-top: var(--ev-inner);
+}
+/* a song a line to a paragraph: its lines as close as a verse's ("use a smaller margin
+   between all of these"). Its paragraphs are kept together (render.js), as wide as its
+   widest line, so what is centred over it is centred over its lines. */
+.passage.sung + .passage.sung {
+  margin-top: var(--ev-inner);
+}
+.song {
+  width: fit-content;
+  max-width: 100%;
+}
+.song + .passage,
+.passage + .song,
+.song + .song {
+  margin-top: var(--ev-gap);
+}
+.ev-line {
+  overflow-wrap: anywhere;
+}
+.ev-line.slot {
+  color: var(--ev-slot);
+}
+/* a song: indented, its lines run together, in its own quiet colour */
+.verse {
+  padding-left: var(--ev-indent);
+  color: var(--ev-song);
+}
+.passage.old,
+.passage.old .verse {
+  color: var(--ev-old);
+}
+.passage.old .ev-line.slot {
+  color: var(--ev-slot);
+}
+
+/* New paragraphs come one after another, each whole: the k-th is not there, then it is. */
+.passage.enter {
+  animation: ev-enter calc(var(--f) * var(--ev-every) * var(--k, 0)) steps(1, end);
+}
+@keyframes ev-enter {
+  0% {
+    visibility: hidden;
+  }
+  100% {
+    visibility: visible;
+  }
+}
+
+/* the choices: links, one to a line, each a full-width row for a thumb */
+#event-links {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  margin: calc(var(--u) * 5) calc(var(--ev-side) * -1) 0;
+}
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: calc(var(--u) * 10);
+  padding: 0 var(--ev-side);
+  border: 0;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  color: var(--ev-link);
+  font-family: var(--mono);
+  font-size: var(--ev-size);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.link[data-kind="back"] {
+  color: var(--ev-link-quiet);
+}
+/* the one the keys are on */
+.link.cursor::before {
+  content: ">";
+  position: absolute;
+  left: calc(var(--u) * 3.4);
+}
+/* pressed: inverse video, at once */
+.link.down {
+  background: var(--ev-link);
+  color: var(--ev-bg);
+}
+.link[data-kind="back"].down {
+  background: var(--ev-link-quiet);
+}
+
+#btn-event-sys {
+  flex: none;
+  justify-content: center;
+  height: calc(var(--u) * 7.5);
+  margin-top: calc(var(--u) * 4);
+  padding: 0;
+  color: var(--ev-old);
+  font-size: calc(var(--u) * 3.7);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.3) var(--event-edge, var(--ev-slot));
+}
+#btn-event-sys.open {
+  color: var(--ev-ink);
+}
+
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+/* ---------- the stat line ---------- */
+
+#stats {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 4);
+  font-size: calc(var(--u) * 4.3);
+  white-space: nowrap;
+}
+
+.stat {
+  display: inline-flex;
+  gap: calc(var(--u) * 1.2);
+}
+
+.stat .v {
+  --c: var(--paper);
+  color: var(--c);
+}
+.stat .v.unknown {
+  --c: var(--quiet);
+}
+.stat.hp.hurt .v {
+  --c: var(--ink-warn);
+}
+.stat.hp.low .v {
+  --c: var(--ink-bad);
+}
+
+/* ---------- the controls: a column of boxes on the left, wait on the right ----------
+   Five boxes, all the same, wider than they are tall: the top one (sense), inv, psy, *
+   and menu, top to bottom. The column is as tall as the space on the right is wide, and
+   its left is the screen's margin; a wide gap keeps it away from that space. Pressed is
+   inverse video, in one step. The d-pad is gone: tap the map to go somewhere. */
+
+#controls {
+  --btn-w: calc(100 - 2 * var(--side) - var(--right) - var(--col-gap));
+  --btn-h: calc((var(--right) - 4 * var(--btn-gap)) / 5);
+  display: grid;
+  /* the column of boxes, the gap, the space on the right */
+  grid-template-columns: calc(var(--u) * var(--btn-w)) calc(var(--u) * var(--right));
+  column-gap: calc(var(--u) * var(--col-gap));
+  /* five boxes: as tall as the space is wide */
+  grid-template-rows: repeat(5, calc(var(--u) * var(--btn-h)));
+  row-gap: calc(var(--u) * var(--btn-gap));
+  /* clear of the phone's home bar */
+  padding: calc(var(--u) * var(--top)) calc(var(--u) * var(--side))
+    max(calc(var(--u) * var(--bot)), env(safe-area-inset-bottom, 0px));
+}
+
+/* The buttons sit straight on the controls' grid, so menu is one of the column. */
+#buttons {
+  display: contents;
+}
+#btn-context {
+  grid-area: 1 / 1;
+}
+#btn-inv {
+  grid-area: 2 / 1;
+}
+#btn-psy {
+  grid-area: 3 / 1;
+}
+#btn-act {
+  grid-area: 4 / 1;
+}
+#btn-sys {
+  grid-area: 5 / 1;
+}
+/* wait sits in the middle of the space on the right, a third of it across. The rest of the
+   space is empty for now. */
+#btn-wait {
+  grid-area: 1 / 2 / 6 / 3;
+  place-self: center;
+  width: calc(var(--u) * var(--right) * 0.335);
+  height: calc(var(--u) * var(--right) * 0.335);
+}
+
+/* on the inventory screen: inspect, use, back, a space, and menu. No psy, no *.
+   Wait's place is blank, as there is no waiting (the arrow keys move through the list). */
+#btn-use {
+  display: none;
+  grid-area: 2 / 1;
+}
+#screen[data-screen="inv"] #btn-use {
+  display: flex;
+}
+#screen[data-screen="inv"] #btn-inv {
+  grid-area: 3 / 1;
+}
+#screen[data-screen="inv"] #btn-psy,
+#screen[data-screen="inv"] #btn-act {
+  display: none;
+}
+
+/* a menu: four options, two by two, across the whole width above menu's box (the top four
+   rows). Wait goes while it is up (the arrow keys move between the options). */
+#options {
+  display: none;
+  grid-area: 1 / 1 / 5 / 3;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: calc(var(--u) * 3);
+}
+#controls[data-menu] #options {
+  display: grid;
+}
+#controls[data-menu] #buttons {
+  display: none;
+}
+#controls[data-menu] #btn-wait {
+  visibility: hidden;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--btn);
+  color: var(--btn-ink);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--btn-edge);
+  font-family: var(--mono);
+  font-size: var(--text-size);
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+/* A mark, not a word (the * and the "..."): render.js measures where its ink sits in the
+   font the device uses and sets --ink-y, and this moves it there, so it is in the middle. */
+#btn-act,
+#btn-wait {
+  padding-top: max(0em, calc(var(--ink-y, 0em) * 2));
+  padding-bottom: max(0em, calc(var(--ink-y, 0em) * -2));
+}
+
+.btn.down {
+  background: var(--btn-down);
+  color: var(--btn-down-ink);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--btn-down-edge);
+}
+
+/* the top button takes the colour of what you are standing on */
+#btn-context[data-context="stairs"] {
+  background: var(--stairs);
+  color: var(--stairs-ink);
+  box-shadow: none;
+}
+#btn-context[data-context="stairs"].down {
+  background: var(--stairs-ink);
+  color: var(--stairs);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--stairs);
+}
+#btn-context[data-context="corpse"] {
+  background: var(--corpse);
+  color: var(--corpse-ink);
+  box-shadow: none;
+}
+#btn-context[data-context="corpse"].down {
+  background: var(--corpse-ink);
+  color: var(--corpse);
+}
+
+/* quiet buttons: outlined, on the slab. Back, and menu. */
+#screen[data-screen="inv"] #btn-inv,
+.opt[data-kind="back"],
+#btn-sys {
+  background: transparent;
+  color: var(--paper);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--quiet-edge);
+}
+#screen[data-screen="inv"] #btn-inv.down,
+.opt[data-kind="back"].down,
+#btn-sys.down {
+  background: var(--paper);
+  color: var(--slab);
+  box-shadow: none;
+}
+
+/* menu: restart and the look are under it. It is a square, not a word (decision 104). */
+#btn-sys {
+  color: var(--log-old);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.3) var(--quiet-edge);
+}
+#controls[data-menu="sys"] #btn-sys {
+  color: var(--paper);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.3) var(--open-edge);
+}
+#btn-sys::before,
+#btn-event-sys::before {
+  content: "";
+  flex: none;
+  width: calc(var(--u) * 3.6);
+  height: calc(var(--u) * 3.6);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) currentColor;
+}
+
+.opt {
+  padding: 0 calc(var(--u) * 1);
+}
+.opt.empty {
+  visibility: hidden;
+}
+/* the option the arrow keys are on: a hard ring inside it */
+.opt.cursor {
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.8) var(--btn), inset 0 0 0 calc(var(--u) * 1.5) var(--btn-ink);
+}
+.opt[data-kind="back"].cursor {
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--paper);
+}
+.opt.cursor.down {
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--btn-down-edge);
+}
+/* a readout, not a button */
+.opt:disabled {
+  background: transparent;
+  color: var(--paper);
+  box-shadow: none;
+  cursor: default;
+}
+
+#screen[data-look="dark"] .opt.cursor {
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--btn-ink), inset 0 0 0 calc(var(--u) * 0.9) #000,
+    inset 0 0 0 calc(var(--u) * 1.35) var(--btn-ink);
+}
+#screen[data-look="dark"] .opt[data-kind="back"].cursor {
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.45) var(--paper);
+}
+#screen[data-look="dark"] .opt.cursor.down {
+  box-shadow: none;
+}
+
+/* ---------- wait ("..."), alone where the middle of the pad was ----------
+   No box of its own (decision 108), in either look and at any outlines setting. In the
+   paper look it is a pale square, as the pad's middle was; in the dark look, just the mark.
+   Pressed, it fills. */
+
+#btn-wait {
+  box-shadow: none;
+}
+#btn-wait.down {
+  background: var(--btn-down);
+  color: var(--btn-down-ink);
+  box-shadow: none;
+}
+/* there is no waiting in the inventory */
+#screen[data-screen="inv"] #btn-wait {
+  color: transparent;
+  pointer-events: none;
+}
+
+/* For someone who has asked for less motion: nothing jumps and nothing slides.
+   The flashes on single tiles stay. The sense wave is a thing that travels, so it does not
+   run: render.js flashes only your own square (the wave's first step) and leaves the rest.
+   The held cell's box comes once, not twice; the hold is as long as ever. */
+@keyframes fx-observe-still {
+  0% {
+    box-shadow: inset 0 0 0 calc(var(--u) * 0.5) var(--box), inset 0 0 0 calc(var(--u) * 1) var(--box-in);
+  }
+  50%,
+  100% {
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c.fx-observe {
+    animation-name: fx-observe-still;
+  }
+  #screen.fx-jolt > *,
+  #screen.fx-hurt > *,
+  .map.in-n,
+  .map.in-e,
+  .map.in-s,
+  .map.in-w {
+    animation: none;
+  }
+  .map.ghost {
+    display: none;
+  }
+}

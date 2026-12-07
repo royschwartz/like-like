@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-edition="esoteric">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>LIKE LIKE opus</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="esoteric/font/crooked-hand.woff2?v=6" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="esoteric/edition.css?v=19">
+<link rel="stylesheet" href="esoteric/type.css?v=14">
+<link rel="stylesheet" href="esoteric/controls.css?v=57">
+<!-- Every file asked for fresh on each load (sw.js), so a reload always gets the newest
+     version, not one the browser kept for ten minutes (December 3). -->
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<!-- Load matching room geometry, pointer input and art even with a previous edition cached. -->
+<script type="importmap">
+{
+  "imports": {
+    "./src/config.js": "./src/config.js?v=24",
+    "./src/game.js": "./src/game.js?v=49",
+    "./src/gen.js": "./src/gen.js?v=18",
+    "./src/fov.js": "./src/fov.js?v=4",
+    "./src/path.js": "./src/path.js?v=4",
+    "./src/render.js": "./src/render.js?v=42",
+    "./src/marks.js": "./src/marks.js?v=4",
+    "./src/text.js": "./src/text.js?v=53",
+    "./src/input.js": "./src/input.js?v=14",
+    "./esoteric/edition.js": "./esoteric/edition.js?v=20",
+    "./esoteric/more.js": "./esoteric/more.js?v=4",
+    "./esoteric/stairs.js": "./esoteric/stairs.js?v=3",
+    "./esoteric/symbols.js": "./esoteric/symbols.js?v=18",
+    "./esoteric/pixels.js": "./esoteric/pixels.js?v=2",
+    "./esoteric/terrain.js": "./esoteric/terrain.js?v=17"
+  }
+}
+</script>
+</head>
+<body>
+<main id="stage">
+  <div id="screen" data-look="dark">
+
+    <section id="log" aria-live="polite">
+      <div id="log-lines"></div>
+    </section>
+
+    <section id="map-wrap">
+      <div id="map-field">
+        <div id="map" class="map"></div>
+      </div>
+      <div id="inv" hidden>
+        <div id="inv-title"></div>
+        <div id="inv-rows"></div>
+      </div>
+    </section>
+
+    <!-- The stat row: all of it one button, the way to the psyche ("clicking on this entire
+         bar will lead you to psyche"), the stats and at its end the waves, evenly apart
+         (December 5: "Keep the waves instead of gnostic symbol"), which the mood stirs ("I think waves -
+         there should just be a single line a waves", "the waves should get stronger and
+         fiercer if your mood shifts"). They are real water since later that day, worked out by
+         physics and shown as its highest particles, one bit ("I LIKE THESE SETTINGS PUT THEM
+         INTO THE GAME"; esoteric/sea.js, esoteric/water.js). The rule-made waves that were
+         there (esoteric/waves.js) and the changing sign before them (esoteric/morph.js) are
+         kept, and no longer shown. -->
+    <div id="bar">
+      <button id="stats" class="btn" type="button" data-menu="psy"><span id="waves" aria-hidden="true"></span></button>
+    </div>
+
+    <section id="event" hidden aria-live="polite">
+      <div id="event-lines"></div>
+      <div id="event-items"></div>
+      <div id="event-links"></div>
+      <button id="btn-event-sys" class="link" type="button" data-menu="sys"></button>
+    </section>
+
+    <section id="controls">
+      <!-- Under the stat row, as on the afternoon of December 4 (December 5: "Actually lets
+           go back to this"): sense, wait and the star (the list of abilities) on one line;
+           on the line below, what you can do where you stand, and at its end, under the star,
+           three square dots, the way to the menu ("Put the 3 square dots below for the
+           menu"). -->
+      <div id="buttons">
+        <button id="btn-sense" class="btn" type="button" data-ability="sense" hidden></button>
+        <button id="btn-wait" class="btn" type="button" data-action="wait" data-repeat></button>
+        <button id="btn-act" class="btn" type="button" data-menu="act"></button>
+        <button id="btn-use" class="btn" type="button" data-action="use"></button>
+      </div>
+      <div id="choices">
+        <button id="btn-context" class="btn" type="button" data-action="context"></button>
+        <button id="btn-secondary" class="btn" type="button" hidden></button>
+        <button id="btn-options" class="btn" type="button" data-menu="options"></button>
+      </div>
+
+      <div id="options">
+        <button class="btn opt" type="button" data-choose="0"></button>
+        <button class="btn opt" type="button" data-choose="1"></button>
+        <button class="btn opt" type="button" data-choose="2"></button>
+        <button class="btn opt" type="button" data-choose="3"></button>
+      </div>
+    </section>
+
+  </div>
+</main>
+<template id="brightness-control">
+  <label class="brightness">
+    <span class="brightness-label"></span>
+    <input type="range" min="40" max="100" value="100">
+    <span class="brightness-value" aria-hidden="true"></span>
+  </label>
+</template>
+<script type="module" src="esoteric/center.js?v=1"></script>
+<script type="module" src="esoteric/icons.js?v=9"></script>
+<script type="module" src="esoteric/sea.js?v=6"></script>
+<script type="module" src="esoteric/brightness.js?v=4"></script>
+<script type="module" src="./src/main.js?v=23"></script>
+</body>
+</html>

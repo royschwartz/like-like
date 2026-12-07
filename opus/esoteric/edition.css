@@ -1,0 +1,274 @@
+@font-face {
+  font-family: "Crooked Hand";
+  src: url("font/crooked-hand.woff2?v=6") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+/* Thinner cuts for smaller text (font/make_thin.py): the same pixels, narrower strokes. */
+@font-face {
+  font-family: "Crooked Hand";
+  src: url("font/crooked-hand-300.woff2?v=1") format("woff2");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Crooked Hand";
+  src: url("font/crooked-hand-200.woff2?v=1") format("woff2");
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Crooked Hand";
+  src: url("font/crooked-hand-100.woff2?v=1") format("woff2");
+  font-style: normal;
+  font-weight: 100;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Like Menu Serif";
+  src: url("font/menu-serif.woff2?v=1") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --mono: "Crooked Hand", Monaco, monospace;
+  /* The menu's face, its box and its page (December 5: "a different font (the one used for
+     alignment - a dark room)", "the menu will be all in this font", "use in a dark room
+     font"): A Dark Room's Times New Roman, as Alignment has it (~/alignment/game-opus/web/
+     style.css, copied on purpose). Where the device has none (Android) Liberation Serif,
+     which is made to stand in for it, cut down to the menu's letters (font/menu-serif.woff2,
+     its licence beside it). */
+  --face-menu: "Times New Roman", Times, "Like Menu Serif", serif;
+  --around: #0c0c0b;
+}
+/* Full screen, from the menu: the whole screen black round the game ("a full screen mode
+   that makes the screen all black", November 23). */
+:root:fullscreen { --around: #000; }
+:root:-webkit-full-screen { --around: #000; }
+::backdrop { background: #000; }
+
+#screen[data-look="dark"] {
+  --chalk: #fff;
+  --shoot: #75fb4c;
+  --sulphur: #ffff54;
+  --stone: #c6c6ba;
+  --asleep: #b7cf9c;
+  --awake: #dcffb5;
+  --blood-ink: #ff7467;
+  --log-old: #99998e;
+  --quiet: #79796f;
+  --ink-sense: var(--shoot);
+  --ink-good: var(--sulphur);
+  --stairs: var(--sulphur);
+  /* things of interest each have a colour (decision 300): the bust a cool blue, the toad
+     a deep olive green, the entrance's rope a worn tan. The player stays white. */
+  --bust: #6fa8ff;
+  --toad: #74892c;
+  --rope: #c99c64;
+  --steel: #a9bdd6;
+  --worm: #f09aa6;
+  --mother: #a54cff;
+  --light-magenta: #ff45d6; /* her light on the ground and walls: "a bright magenta light" */
+  --grass-purple: #a35ff0;
+  --trail-hot: rgb(255 255 195 / 36%);
+  --trail-dim: rgb(255 255 195 / 16%);
+}
+
+#screen[data-look="paper"] {
+  --unknown: #ece7d8;
+  --chalk: #252219;
+  --shoot: #35701a;
+  --sulphur: #886000;
+  --stone: #5c5b4e;
+  --asleep: #425735;
+  --awake: #164e17;
+  --blood-ink: #a23327;
+  --bust: #1f5aa8;
+  --toad: #4e5e16;
+  --rope: #7c5629;
+  --steel: #46586e;
+  --worm: #a8455a;
+  --mother: #5f1fa3;
+  --light-magenta: #c2189a;
+  --grass-purple: #6a2aa8;
+}
+
+/* Seven equal tracks run to the edge, on every floor ("grid should be the same size between
+   straight wall and cave"). The caves' drawn walls have their own clearance inside the outer
+   tiles; the top room's lie further in, along the edge of its floor, with black round them
+   ("walls shrunk smaller (leaving larger borders on the side", December 3). */
+#map-field {
+  position: absolute;
+  inset: 0;
+}
+/* The outermost wall ink has five brush pixels of clearance. Keep the
+   larger incoming hit inside four of those pixels, even after rounding. */
+#screen.fx-hurt > #map-wrap {
+  --hurt-x: min(calc(2 * var(--u)), calc(var(--board-side) / 72));
+}
+
+.map {
+  font-size: calc(var(--u) * 72 / var(--room-size, 7));
+}
+/* A square has no ground of its own colour: the map's is under them all, so a drawing that lies
+   over the edge of its square (the top room's wall, its lantern, the bed by its wall) is never
+   covered by the square beside it. */
+.map .c {
+  margin: 0;
+  background-color: transparent;
+}
+/* Only the ink is masked. The hit area and the trail still occupy the whole cell. */
+.map .c[data-drawing]::before,
+.map .c[data-glints]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: currentColor;
+  -webkit-mask: var(--drawing) center / 100% 100% no-repeat;
+  mask: var(--drawing) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.map .c[data-glints]::after {
+  background: var(--glint-ink);
+  -webkit-mask-image: var(--glints);
+  mask-image: var(--glints);
+}
+/* A drawing wider than its square (the closet, December 1) is on a square twice as big,
+   centred on its own, over half of each square beside it, and drawn over them. */
+.map .c[data-wide] {
+  z-index: 1;
+}
+.map .c[data-wide]::before {
+  inset: -50%;
+}
+.map .c[data-wide],
+.map .c[data-glints-wide] {
+  overflow: visible;
+}
+/* A lantern's drawing is on a square as big as its wall's (December 3). */
+.map .c[data-glints-wide]::after {
+  inset: -50%;
+}
+#event {
+  --ev-link: #ffff84;
+  --ev-link-quiet: #b9b79e;
+  --ev-ink: #f2f1e9;
+}
+#event[data-id="toad"] {
+  --ev-song: #b7cf9c;
+}
+/* A page's colour: "sensing should also create a screen of different color. rooms project a
+   color which can clue you into things" (December 3); "choose a color for every sense page, or
+   programatically determine it", "do the same for memories", "you can use jodorowsky's color
+   system" (December 4). The ground of a sense page is the colour its room projects, and of a
+   memory's page the colour chosen for it: which is which is the game's (CONFIG.sense,
+   CONFIG.memoryColors), by these names. "the color change should be way more subtlke than what
+   you have, barely noticeable, still very black": each is black with a little of its colour in
+   it, about a tenth of the way there. The eleven are The Way of Tarot's (pages 69–73), a light
+   and a deep of blue, yellow and green; magenta is his, the mother's light. The shades are
+   tuning, provisional. Black is the page as every other page is. */
+#event[data-color="violet"] { --ev-bg: #120a1e; }
+#event[data-color="white"] { --ev-bg: #141414; }
+#event[data-color="light-blue"] { --ev-bg: #0a1418; }
+#event[data-color="deep-blue"] { --ev-bg: #070a20; }
+#event[data-color="light-yellow"] { --ev-bg: #181709; }
+#event[data-color="deep-yellow"] { --ev-bg: #1a1103; }
+#event[data-color="flesh"] { --ev-bg: #1b1211; }
+#event[data-color="red"] { --ev-bg: #1c0907; }
+#event[data-color="light-green"] { --ev-bg: #0f1809; }
+#event[data-color="deep-green"] { --ev-bg: #04160a; }
+#event[data-color="black"] { --ev-bg: #000; }
+#event[data-color="magenta"] { --ev-bg: #1b071a; }
+
+/* --- going up and down stairs (decision 346, esoteric/stairs.js) ---
+   You go as the first tread folds away, the treads go one a frame, the screen rolls over
+   the way you went at half a frame a tile (as between rooms), the treads come back one a
+   frame, and you come with the last. In frames of --f. With no roll, black instead. */
+#screen {
+  --stairs-tread: 1;
+  --stairs-gone: 0;
+  --stairs-roll: 0.5;
+  --stairs-wait: 0;
+  --stairs-black: 1;
+}
+/* the copies of the two floors, over the map */
+.stairway {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--unknown);
+}
+.stairway .map {
+  background: transparent;
+  pointer-events: none;
+}
+.stairway .map .c {
+  cursor: default;
+}
+
+/* --- moving by whole screen pixels ("keep it 1 bit") ---
+   A drawing moved by part of a screen pixel is smoothed by the browser, grey at every edge,
+   for as long as it is moved. So the jolts move by whole screen pixels (--px, one of them, is
+   set by esoteric/pixels.js), and the rooms slide by moving the map's box, not by transforming
+   it, so every square lands on whole pixels at every step. The look cursor's rings are whole
+   screen pixels thick, so their edges are never grey either. */
+@supports (width: round(nearest, 1.5px, 1px)) {
+  #screen {
+    --jolt: round(nearest, var(--u), var(--px, 1px));
+    /* the look cursor's two rings round a square, each a whole number of screen pixels */
+    --ring-out: round(nearest, calc(var(--u) * 0.5), var(--px, 1px));
+    --ring-in: round(nearest, var(--u), var(--px, 1px));
+    --look-rings: inset 0 0 0 var(--ring-out) var(--box), inset 0 0 0 var(--ring-in) var(--box-in);
+  }
+  .c.aim {
+    box-shadow: var(--look-rings);
+  }
+  @keyframes fx-observe {
+    0% { box-shadow: var(--look-rings); }
+    25% { box-shadow: none; }
+    50% { box-shadow: var(--look-rings); }
+    75%,
+    100% { box-shadow: none; }
+  }
+  @keyframes fx-observe-still {
+    0% { box-shadow: var(--look-rings); }
+    50%,
+    100% { box-shadow: none; }
+  }
+  #screen.fx-hurt > * {
+    --hurt-x: round(nearest, calc(var(--u) * 2), var(--px, 1px));
+  }
+  #screen.fx-hurt > #map-wrap {
+    --hurt-x: round(nearest, min(calc(2 * var(--u)), calc(var(--board-side) / 72)), var(--px, 1px));
+  }
+  @keyframes fx-jolt {
+    0% { transform: translate(var(--jolt), var(--jolt)); }
+    33.33% { transform: translate(calc(-1 * var(--jolt)), calc(-1 * var(--jolt))); }
+    66.67%,
+    100% { transform: translate(var(--jolt), 0); }
+  }
+  @keyframes fx-hurt {
+    0% { transform: translate(var(--hurt-x), var(--jolt)); }
+    25% { transform: translate(calc(-1 * var(--hurt-x)), calc(-1 * var(--jolt))); }
+    50% { transform: translate(var(--hurt-x), 0); }
+    75%,
+    100% { transform: translate(calc(-1 * var(--jolt)), 0); }
+  }
+}
+@keyframes out-n { to { top: 100%; bottom: -100%; } }
+@keyframes in-n { from { top: -100%; bottom: 100%; } }
+@keyframes out-s { to { top: -100%; bottom: 100%; } }
+@keyframes in-s { from { top: 100%; bottom: -100%; } }
+@keyframes out-e { to { left: -100%; right: 100%; } }
+@keyframes in-e { from { left: 100%; right: -100%; } }
+@keyframes out-w { to { left: 100%; right: -100%; } }
+@keyframes in-w { from { left: -100%; right: 100%; } }

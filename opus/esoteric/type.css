@@ -1,0 +1,178 @@
+#screen {
+  --text-units: 4.9;
+  /* --text-scale: the options page's text size ("an option to make ALL the text smaller",
+     November 23), set by esoteric/brightness.js, with --text-weight: the smaller the text,
+     the thinner the cut of Crooked Hand ("the text should also get skinnier as you shrink
+     it"). The map's signs keep their size and weight. */
+  --text-size: calc(var(--u) * var(--text-units) * var(--text-scale, 1));
+  font-weight: var(--text-weight, 400);
+  --reading-ink: color-mix(in srgb, white var(--text-brightness, 100%), black);
+  --reading-paper-ink: color-mix(in srgb, #17150f var(--text-brightness, 100%), #878477);
+}
+
+.line {
+  line-height: 1.12;
+  padding-top: .72em;
+}
+/* Newer entries sit below their predecessors. The gap belongs above them, and every
+   entry has the same one, lines said by one action too (decision 382). */
+.line:last-child {
+  padding-top: 0;
+}
+/* Every line the latest action said is lit alike; older ones dim (decision 382). */
+#log-lines > .line.now {
+  color: var(--reading-ink);
+  -webkit-text-stroke: 0.02em currentColor;
+}
+#log-lines > .line.old {
+  color: color-mix(in srgb, var(--reading-ink) 60%, var(--slab));
+}
+/* A new line blinks in, as he set it in the log study (decision 384): gone for three frames,
+   then there. In frames of --f; render.js reads these four. Starts: 1 shows the line for
+   --log-on frames before its first blink, 0 does not. */
+#screen {
+  --log-blinks: 1;
+  --log-off: 3;
+  --log-on: 1;
+  --log-starts: 0;
+}
+#log-lines > .line.blink-off {
+  visibility: hidden;
+}
+
+#inv-title,
+.row .state,
+.brightness {
+  font-size: calc(var(--text-size) * .9);
+}
+.row {
+  font-size: calc(var(--text-size) * 1.05);
+}
+.row.cursor .state {
+  color: inherit;
+}
+
+/* The pages' text runs almost to the sides ("expand the margins almost to the sides for all
+   non-map screens", November 23). */
+#event {
+  --ev-side: calc(var(--u) * 2.5);
+  line-height: 1.42;
+}
+#screen button { font-weight: inherit; }
+.map { font-weight: 400; }
+
+/* The toad's lowercase t follows the smaller of the room and the type slab.
+   Widening a short phone's room still leaves space around the letter. */
+.map {
+  font-size: calc(min(var(--board-side), var(--w)) * .78 / var(--room-size, 7));
+}
+
+/* The slab and event screens are dark in both looks. Inverse selections use
+   their own ground as their text colour, including the inventory state. */
+#screen[data-look] {
+  --paper: var(--reading-ink, #fff);
+  --quiet: var(--paper);
+  --log-now: var(--paper);
+  --log-old: var(--paper);
+  --ink-slot: var(--paper);
+  --ink-warn: var(--paper);
+  --ink-bad: var(--paper);
+  --ink-good: var(--paper);
+  --ink-sense: var(--paper);
+  --stairs-ink: var(--reading-paper-ink, #17150f);
+}
+#screen[data-look="dark"] {
+  --btn-ink: var(--paper);
+  --inv-ink: var(--paper);
+  --inv-quiet: var(--inv-ink);
+  --corpse-ink: var(--paper);
+  --asleep: var(--paper);
+  --awake: var(--paper);
+}
+#screen[data-look="paper"] {
+  --btn-ink: var(--reading-paper-ink, #17150f);
+  --btn-down-ink: var(--paper);
+  --inv-ink: var(--btn-ink);
+  --inv-quiet: var(--inv-ink);
+  --asleep: var(--btn-ink);
+  --awake: var(--btn-ink);
+}
+#screen #event {
+  --ev-ink: var(--paper);
+  --ev-old: var(--ev-ink);
+  --ev-slot: var(--ev-ink);
+  --ev-song: var(--ev-ink);
+  --ev-link: var(--ev-ink);
+  --ev-link-quiet: var(--ev-ink);
+}
+
+.brightness {
+  display: none;
+  grid-template-columns: auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: calc(var(--u) * 2.5);
+  color: var(--reading-ink);
+  white-space: nowrap;
+}
+#controls[data-menu="sys"] .brightness {
+  display: grid;
+  grid-area: 1 / 1 / 2 / 3;
+}
+#controls[data-menu="sys"] #options {
+  grid-row: 2 / 5;
+}
+/* The menu, all of it in Alignment's face (December 5: "the menu will be all in this font";
+   --face-menu, edition.css). */
+#event[data-id="options"],
+#event[data-id="options"] * { font-family: var(--face-menu); }
+/* on the options page the two sliders' tracks line up */
+#event[data-id="options"] .brightness { grid-template-columns: 16ch minmax(0, 1fr) 4ch; }
+#event:has(#btn-event-sys.open) .brightness,
+#event[data-id="options"] .brightness {
+  display: grid;
+  flex: none;
+  margin-top: calc(var(--u) * 4);
+}
+.brightness-value { text-align: right; }
+.brightness input {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: max(28px, calc(var(--u) * 9));
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+}
+.brightness input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: currentColor;
+}
+.brightness input::-moz-range-track {
+  height: 2px;
+  background: currentColor;
+}
+.brightness input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 9px;
+  height: 18px;
+  margin-top: -8px;
+  background: currentColor;
+}
+.brightness input::-moz-range-thumb {
+  width: 9px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+}
+.brightness input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

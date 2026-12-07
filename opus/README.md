@@ -1,0 +1,12 @@
+# LIKE LIKE — the opus fork
+
+A fork of the main game, split off on December 6, 2026, to build the spec sheet (`spec/` in the
+notes) as a whole game. It plays at [royschwartz.github.io/like-like/opus](https://royschwartz.github.io/like-like/opus/).
+The main game at the site's root is untouched by it.
+
+It began as an exact copy of the main game (the esoteric edition) and grows from there. Its
+levels are made by hand, not generated ("I think to start you shouldn't make things proc gen",
+December 6): twelve fixed levels under the chamber, each in its own file.
+
+Run it: `python3 -m http.server 5173` in the folder above, then `http://localhost:5173/opus/`.
+Test it: `node --test opus/test/*.test.mjs`.
