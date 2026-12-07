@@ -10,7 +10,6 @@
 
 import { TEXT } from '../../text.js';
 import { addChoices, defineAttribute, definePage, defineRun, on } from '../../core/hooks.js';
-import { say, canSay } from '../../core/log.js';
 import { keep } from '../../core/state.js';
 import { openEvent, prose } from '../../core/pages.js';
 import { ms } from './state.js';

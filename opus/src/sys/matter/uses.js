@@ -21,11 +21,11 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS, addChoices, definePage, defineRun, on } from '../../core/hooks.js';
-import { say, canSay } from '../../core/log.js';
+import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { openEvent, paragraphs, prose } from '../../core/pages.js';
 import { currentRoom, around, noise } from '../../core/world.js';
-import { openItem, openInventory, removeItem, gain, canCarry, isVessel, liquidIn, itemRow, heldTorch, worn, atOf, isClothing, everything } from '../items/api.js';
+import { openItem, openInventory, removeItem, gain, canCarry, isVessel, liquidIn, itemRow, heldTorch, worn, atOf, isClothing } from '../items/api.js';
 import { apply, cure, stanch, mendInjury, injuriesOf, unload, residueOf } from '../body/api.js';
 import { fireBeside, isFood, quietTurns } from '../life/api.js';
 import { waterAt } from '../environment/api.js';
@@ -35,7 +35,7 @@ import { isEssence, partsOf, liquidOf, dosesOf } from './potions.js';
 import { letOut } from './gas.js';
 import { dose, facesNow } from './dose.js';
 import { learn, thingLines } from './record.js';
-import { tell, maybe } from './tell.js';
+import { tell } from './tell.js';
 import { weaker, stronger } from './colours.js';
 import { mr, idx, ms } from './state.js';
 
@@ -88,7 +88,7 @@ addChoices('item', (g, e) => {
     if (it.key === 'birdFlower' && freshOf(it) === 'fresh') out.push(choice(CH().eyes, 'matter.eyes'));
     if (it.key === 'breathMoss') out.push(choice(CH().mouth, 'matter.mouth'));
     if (['cobweb', 'redBranch'].includes(it.key)) out.push(choice(CH().press, 'matter.press'));
-    if (it.key === 'thread' && worn(g).some((w) => w && w.ruin > 0 && isClothing(w.key))) out.push(choice(CH().mend, 'matter.mend'));
+    if (it.key === 'thread' && wornToMend(g)) out.push(choice(CH().mend, 'matter.mend'));
     if (it.key === 'cocoon') out.push(choice(CH().unwind, 'matter.unwind'));
     if (it.key === 'leeches' && !it.drank) out.push(choice(CH().putOn, 'matter.putOn'));
   }
@@ -103,6 +103,8 @@ addChoices('item', (g, e) => {
   return out;
 }, { order: -5 });
 
+// A piece of clothing you wear that has worn a step (thread mends it; rope is never mended).
+const wornToMend = (g) => g.items.find((x) => atOf(x) === 'worn' && x.ruin > 0 && isClothing(x.key)) ?? null;
 const canSteep = (v) => (liquidVessel(v) || (gasVessel(v) && !liquidIn(v)?.doses)) && !v.stone;
 const canAdd = (v) => liquidVessel(v) && !!liquidIn(v)?.doses && isEssence(liquidIn(v)) && !v.special;
 
@@ -346,7 +348,7 @@ defineRun('matter.press', (g, e, o, ev) => {
 });
 defineRun('matter.mend', (g, e, o, ev) => {
   const it = g.items[e.item];
-  const w = worn(g).find((x) => x && x.ruin > 0 && isClothing(x.key));
+  const w = wornToMend(g);
   if (!it || !w) return;
   w.ruin--;
   removeItem(g, it);

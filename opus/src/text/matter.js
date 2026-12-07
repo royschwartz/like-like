@@ -96,7 +96,7 @@ export default {
     chew: 'chew', burn: 'burn', boil: 'boil', rub: 'rub on a stick', steep: 'steep a stone', unsteep: 'take the stone out',
     add: 'add', thin: 'thin with water', touch: 'touch to', putOn: 'put on', press: 'press on a wound', mend: 'mend',
     eyes: 'put in the eyes', unwind: 'unwind', squeezeLiquid: 'squeeze to liquid', squeezeGas: 'squeeze to gas', mouth: 'hold in the mouth',
-    known: 'known',
+    known: 'known', sow: 'sow',
   },
   // PLAIN: what a "which" page asks.
   which: { stone: 'which stone', special: 'which', vessel: 'into which', touch: 'touch it to what', rub: 'on which', mend: 'which' },

@@ -17,7 +17,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS, defineAbility, definePlacer, on } from '../../core/hooks.js';
-import { say, canSay, makeRoom } from '../../core/log.js';
+import { say, makeRoom } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { readout, one, groundWord } from '../../core/observe.js';
 import { currentRoom, grassOf } from '../../core/world.js';
@@ -41,7 +41,7 @@ const name = (key) => TEXT.items.thing[key] ?? T().name[key];
 
 definePlacer('plant', (level, room, put) => {
   const row = material(put.plant);
-  if (!row || !['plant', 'fungus', 'stone'].includes(row.sort)) throw new Error(`level ${level.depth}: no plant "${put.plant}"`);
+  if (!row || !(['plant', 'fungus'].includes(row.sort) || put.plant === 'moonMilk')) throw new Error(`level ${level.depth}: no plant "${put.plant}"`);
   const [x, y] = put.at;
   const rec = { key: put.plant, x, y };
   if (put.moon) rec.moon = put.moon;
@@ -153,8 +153,10 @@ on('turn.you', (g) => {
     if (material(it.key)?.keeps) it.age = (it.age ?? 0) + 1;
   }
   for (const room of g.level.rooms) {
+    if (room.sys?.matter?.fronds) room.sys.matter.fronds = [];
     for (const it of looseIn(room)) {
       colourThing(it);
+      if (it.key === 'tedorixe' && freshOf(it) === 'fresh') (mr(room).fronds ??= []).push(idx(it.x, it.y));
       const row = material(it.key);
       if (!row?.keeps) continue;
       it.age = (it.age ?? 0) + 1;
@@ -316,15 +318,17 @@ defineAbility({
 
 // Tedorixe (3.2): no hostile animal steps onto a square where a fresh frond lies.
 on('blocks', (g, room, x, y, who) => {
-  if (!who || who === g || !room) return false;
-  if (!(room.loose ?? []).some((it) => it.key === 'tedorixe' && it.x === x && it.y === y && freshOf(it) === 'fresh')) return false;
-  return !who.calm;
+  const f = room?.sys?.matter?.fronds;
+  if (!f?.length || !who || who === g || who.calm) return false;
+  return f.includes(idx(x, y));
 });
 
-// Layers for lights: a fresh handful of glowing grass lights the squares beside you (1.5).
+// A fresh handful of glowing grass lights the squares beside you (1.5).
+// So does a jar of lantern worms, while they live (3.1: light with no fuel).
+const glowsOn = (it) => (it.key === 'glowingGrass' && freshOf(it) === 'fresh') || (it.key === 'lanternWorms' && !it.dead) || (it.key === 'jar' && (it.inside ?? []).some((t) => t.key === 'lanternWorms' && !t.dead));
 on('lights', (g, room) => {
   if (!g?.level || room !== currentRoom(g) || !g.items) return [];
-  return g.items.some((it) => it.key === 'glowingGrass' && freshOf(it) === 'fresh') ? [{ x: g.x, y: g.y, reach: 1.5 }] : [];
+  return g.items.some(glowsOn) ? [{ x: g.x, y: g.y, reach: 1.5 }] : [];
 });
 
 export { lit };

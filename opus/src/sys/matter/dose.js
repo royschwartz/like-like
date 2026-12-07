@@ -16,9 +16,8 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { on, emit } from '../../core/hooks.js';
-import { say, canSay } from '../../core/log.js';
 import { currentRoom } from '../../core/world.js';
-import { apply, defineLine, inMeasure, load, unload, shares, hasCondition, heat, chill, poison, topHp, topEnergy } from '../body/api.js';
+import { apply, defineLine, inMeasure, unload, shares, hasCondition, heat, chill, poison, topHp, topEnergy } from '../body/api.js';
 import { animalsOf, animalState, kindOf, fright, wrong } from '../animals/api.js';
 import { BANE, undoes, weightOf } from './colours.js';
 import { ms, facesOf } from './state.js';

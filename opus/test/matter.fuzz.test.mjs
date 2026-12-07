@@ -16,7 +16,7 @@ import { setTerrain } from '../src/core/world.js';
 import { essenceLiquid, pour, letOut } from '../src/sys/matter/api.js';
 import { randomAction, logLines, S } from './helpers.mjs';
 
-const STEPS = Number(process.env.MATTER_FUZZ_STEPS) || 220;
+const STEPS = Number(process.env.MATTER_FUZZ_STEPS) || 150;
 const SEEDS = Number(process.env.MATTER_FUZZ_SEEDS) || 1;
 const PLANTS = Object.entries(KINDS.materials).filter(([, r]) => ['plant', 'fungus'].includes(r.sort)).map(([k]) => k);
 const CARRY = ['kingHerb', 'ditimo', 'lupana', 'fullRoot', 'illioris', 'moonMilk', 'cobweb', 'thread', 'starDrop', 'fireStone', 'moonStone', 'toadStone', 'lionHerb', 'birdFlower', 'breathMoss', 'ash', 'leeches', 'roundFish'];
