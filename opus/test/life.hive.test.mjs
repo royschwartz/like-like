@@ -9,6 +9,7 @@ import { CONFIG } from '../src/config.js';
 import { KINDS, defineTerrain, LEGEND } from '../src/core/hooks.js';
 import { setTerrain } from '../src/core/world.js';
 import { addHelpings } from '../src/sys/life/api.js';
+import { sickWith } from '../src/sys/body/api.js';
 
 const OPEN = { walk: true, sight: true, corner: false, solid: false, lie: true, fly: true, bump: false, creature: true };
 if (!KINDS.terrain.shallowWater) defineTerrain('shallowWater', { ...OPEN });
@@ -129,6 +130,8 @@ test('mosquitoes bite in their room; a leech fastens in its water and lets go fu
   Object.assign(g, { level: g.levels[0], depth: 0, room: 4, x: bed.x, y: bed.y + 1 });
   g.wokeAt = g.turn - CONFIG.body.sleep.tiredAfter;
   act(g, { type: 'move', dir: 'n' });
-  assert.ok(g.log.some((l) => l.text === TEXT.life.log.itch), 'lousy');
+  // one sickness, the body's (the merge of the levels): its line says it, and the action's two lines
+  // leave the itch unsaid
+  assert.ok(sickWith(g, g, 'fleas'), 'lousy');
   assert.equal(g.sys.life.lousy, true);
 });

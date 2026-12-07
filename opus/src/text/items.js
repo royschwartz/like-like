@@ -336,6 +336,12 @@ export default {
     shotMisses: (who) => `the shot misses the ${who}`,
     shoots: 'you shoot',
     pickUp: (name) => `you pick up the ${name}`,
+    // PLAIN. A pile picked up at once, in one line (the merge of the levels: a line a thing ran past two).
+    pickUpAll: (names) => {
+      const n = [].concat(names).map(String);
+      return n.length > 1 ? `you pick up the ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `you pick up the ${n[0]}`;
+    },
+    pile: 'pile',
     take: (name) => `you take the ${name}`,
     // The golden door.
     golddoorOpens: '[the golden door opens]',

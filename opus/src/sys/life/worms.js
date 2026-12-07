@@ -72,7 +72,9 @@ function inspectGround(g, ev) {
       room.toldWorms = told;
       // An ability gained is said with what gained it, though the two run past two lines: his two
       // lines, one after the other (provisional).
-      if (!g.known.worms) say(g, lines.gained, 'good');
+      // an ability gained is said with what gained it, past two lines as built (the log's own limit
+      // lets it through: core/log.js say)
+      if (!g.known.worms) say(g, lines.gained, 'good', true);
       g.known.worms = true;
       return;
     }

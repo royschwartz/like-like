@@ -31,7 +31,8 @@ export default {
         // a short rope already hanging down the hole, poor (opus-levels 2.2, way 23)
         { hole: [3, 3], rope: { ruin: 2, yards: 3 } },
         // the dark dogs, a pack of three, starved: they eat earth; their den a heap in the corner
-        { animal: 'darkDog', count: 3, at: [1, 5], vigour: -2 },
+        // one a stray (part 05: its push is a stray's)
+        { animal: 'darkDog', count: 3, at: [1, 5], vigour: -2, stray: [2] },
         { small: 'fleas', at: [1, 5], n: 2 },
         // the hook, for throwing a rope up a hole
         { thing: 'hook', at: [5, 1] },
@@ -99,10 +100,8 @@ export default {
         { fx: [5, 1], size: 'plain' },
         // an elk frozen in the ice, its meat kept for ever (cut out of the ice)
         { corpse: 'elk', at: [3, 3], frozen: true },
-        // the double serpents, a pair, at the ice's edge (placed one by one: the placer puts a pair
-        // side by side)
-        { animal: 'doubleSerpent', at: [1, 3] },
-        { animal: 'doubleSerpent', at: [5, 3] },
+        // the double serpents, a pair, at the ice's edge
+        { animal: 'doubleSerpent', at: [[1, 3], [5, 3]] },
         // three who came before, frozen, each with what they carried, a step worse than it came:
         // by the bones at (1, 1) and (2, 1), a bow, a mail shirt, a pickaxe
         { thing: 'bow', at: [2, 1], ruin: 1 },

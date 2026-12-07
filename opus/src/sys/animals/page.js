@@ -114,6 +114,7 @@ defineRun('animals.feed', (g, e, o, ev) => {
   if (it.taint?.color) apply(g, a, { line: 'taint', does: 'adds', much: it.taint.weight ?? 'slight', color: it.taint.color }, { ev, by: g });
   (gs(g).seen[a.kind] ??= {}).eats = true;
   say(g, T().log.fed(shownName(g, a)), 'good');
+  NATURES[row(a).nature]?.fed?.(g, g.level.places[a.room], a, ev);
   ev.push({ type: 'feed', x: a.x, y: a.y });
   endTurn(g, ev);
 });

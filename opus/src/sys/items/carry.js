@@ -214,12 +214,13 @@ export function placeOn(g, rest, at) {
 // You gain an item: it goes with what you carry, and the log says so, its name underlined, which
 // opens its page (November 23: "objects that you gain that are noted in the status should be
 // underlined"). Whatever you gain comes unlit but into your hands, and where it goes.
+// With no `text`, nothing is said (a pile picked up says one line for all: ground.js).
 export function gain(g, it, text, kind = 'plain') {
   const { inHand, x, y, at, lit, ...rest } = it;
   const place = placeFor(g, rest.key) ?? 'kept';
   const put = placeOn(g, rest, place);
   if (lit && place === 'hand') put.lit = lit;
-  say(g, text, kind).item = it.key;
+  if (text != null) say(g, text, kind).item = it.key;
 }
 
 // A thing you carry, out of what you carry.

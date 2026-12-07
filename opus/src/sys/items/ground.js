@@ -12,11 +12,12 @@
 // in its cover's (rule 4). Holding on it says its name, broken or ruined before it, what it is
 // doing (rule 5's words: lit, set, sprung), and the ground under it.
 
+import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS } from '../../path.js';
 import { defineOccupant, on } from '../../core/hooks.js';
-import { say } from '../../core/log.js';
+import { say, canSay, makeRoom, statusLines } from '../../core/log.js';
 import { currentRoom, terrainKind } from '../../core/world.js';
 import { readout, one, groundWord } from '../../core/observe.js';
 import { rowOf, kindOf, isClothing, canCarry, gain, nameOf } from './carry.js';
@@ -68,16 +69,29 @@ export function pickUp(g, room) {
   const here = looseIn(room).filter((it) => it.x === g.x && it.y === g.y && !it.set && !it.hidden);
   if (!here.length) return;
   let refused = false;
+  const took = [];
   for (const it of here) {
+    // what fits is taken as it comes (what the first took up leaves room for the next, or not)
     if (!canCarry(g, it.key)) {
       refused = true;
       continue;
     }
     room.loose.splice(room.loose.indexOf(it), 1);
     const { x, y, ...rest } = it;
-    gain(g, rest, TEXT.items.log.pickUp(nameOf(it)));
+    took.push(it);
+    gain(g, rest, null);
   }
-  if (refused) say(g, TEXT.items.log.handsFull, 'plain');
+  // a pile is one line, whatever is in it (two lines an action: the merge of the levels, December
+  // 7; a line a thing ran a pile of three past two); too long for two, "the pile"
+  if (took.length) {
+    const names = took.map((it) => nameOf(it));
+    let line = took.length === 1 ? TEXT.items.log.pickUp(names[0]) : TEXT.items.log.pickUpAll(names);
+    if (statusLines(line) > CONFIG.saysAtMost) line = TEXT.items.log.pickUp(TEXT.items.log.pile);
+    makeRoom(g, line);
+    const said = say(g, line, 'plain');
+    if (took.length === 1) said.item = took[0].key;
+  }
+  if (refused && canSay(g, TEXT.items.log.handsFull)) say(g, TEXT.items.log.handsFull, 'plain');
 }
 on('stepped', (g, room) => pickUp(g, room), { order: 10 });
 // landing down a hole, or climbing down its rope: what lies on the square you come to

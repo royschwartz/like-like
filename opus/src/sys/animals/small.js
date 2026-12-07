@@ -88,8 +88,10 @@ export const smallIn = (room) => (room?.stocks ?? []).filter((s) => KINDS.small[
 const covers = (room, p, i) => livesAt(room, p, i);
 
 // { small: kind, at?: [x, y], reach?: squares round it, n?: helpings, holds?: helpings, every?:
-// turns, found?: true }: small things, on a square (and as far round it as `reach`) or over all
-// the ground of the room that its kind keeps to: a stock of daily life's.
+// turns, found?: true, taint?: { color, weight }, on?: [grounds] }: small things, on a square (and
+// as far round it as `reach`) or over all the ground of the room that its kind keeps to (or `on`):
+// a stock of daily life's. `taint` and `on` since the merge of the levels (December 7): the dead
+// water's tainted fish, flies on a heap of bones.
 definePlacer('small', (level, room, put) => {
   const row = KINDS.small[put.small];
   if (!row) throw new Error(`level ${level.depth}: no small thing "${put.small}"`);
@@ -98,8 +100,9 @@ definePlacer('small', (level, room, put) => {
   const p = addHelpings(room, put.small, n, {
     holds: put.holds ?? n,
     ...((put.every ?? (rule ? null : 300)) != null && { every: put.every ?? 300 }),
-    ...(!rule && { on: row.on }),
+    ...((put.on || !rule) && { on: put.on ?? row.on }),
   });
+  if (put.taint) p.taint = { ...put.taint };
   if (put.at) Object.assign(p, { x: put.at[0], y: put.at[1], reach: put.reach ?? 0 });
   if (put.found) p.found = true;
   if (row.rule === 'web') p.web = true;
@@ -226,8 +229,9 @@ on('turn.animals', (g, ev) => {
   for (const r of g.level.rooms) {
     for (const p of smallIn(r)) {
       const row = rowOf(p);
-      // ants: food lying in their room goes, now and then
-      if (row?.rule === 'ants' && p.now > 0 && g.turn % (row.every ?? 50) === 0) {
+      // ants: food lying in their room goes, now and then; where their heap stands in the room, the
+      // heap carries it for them (daily life's ants job: the merge of the levels, not both)
+      if (row?.rule === 'ants' && p.now > 0 && g.turn % (row.every ?? 50) === 0 && !Object.values(r.fx ?? {}).some((f) => f.kind === 'antHeap')) {
         const it = looseIn(r).find((t) => itemKind(t.key) === 'food' && !t.hidden);
         if (it) {
           looseIn(r).splice(looseIn(r).indexOf(it), 1);

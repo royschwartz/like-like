@@ -16,7 +16,8 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS, defineAbility, definePlacer, on, emit } from '../../core/hooks.js';
-import { currentRoom, setTerrain, noise } from '../../core/world.js';
+import { currentRoom, setTerrain, noise, OPP } from '../../core/world.js';
+import { terrainGrid } from '../../grid.js';
 import { rngOf } from '../../core/state.js';
 import { endTurn } from '../../core/turn.js';
 import { makeRoom } from '../../core/log.js';
@@ -344,7 +345,10 @@ on('turn.world', (g, ev, t) => {
 
 // Rule 30: where a room stands at 2 or more, and 2 or more above the room through a passage that
 // lets water through, a level moves across. Rubble lets it through every second beat; a shut door
-// holds until the difference is 3, then bursts open (a great noise).
+// holds until the difference is 3, then bursts open (a great noise). The water must reach the
+// passage: the square just inside it, in the higher room, wet at its level (the merge of the
+// levels, December 7: a pool drawn in a room, its banks dry, drained into the dry room beside it
+// within a beat, and its deep water went shallow).
 function findLevel(g, level, t, ev) {
   for (const pass of level.passages) {
     const a = level.places[pass.a];
@@ -355,6 +359,8 @@ function findLevel(g, level, t, ev) {
     const [hi, lo] = la >= lb ? [a, b] : [b, a];
     const diff = Math.abs(la - lb);
     if (Math.max(la, lb) < 2 || diff < 2) continue;
+    const [ax, ay] = terrainGrid(hi.t).arrivals[hi === a ? pass.side : OPP[pass.side]];
+    if (C().depths[Math.max(la, lb)][hi.height?.[idx(ax, ay)] ?? 'floor'] === 'dry' && !WATERS[hi.t[idx(ax, ay)]]) continue;
     let flows = lets(pass, 'water');
     if (pass.kind === 'door' && diff >= C().burst) {
       emit('environment.burst', g, level, pass, ev);
@@ -381,6 +387,9 @@ export function landingOf(g) {
   if (looseIn(room).some((it) => it.x === g.x && it.y === g.y && KINDS.items[it.key]?.kind === 'clothing')) return 0.5;
   return 1;
 }
+// The body's fall asks it (the `landing` hook: the merge of the levels, December 7; the body rolled
+// every fall alike, so a jump into level 12's dead water could sprain an ankle).
+on('landing', (g) => landingOf(g));
 // Landing in deep water soaks you.
 on('enterLevel', (g, level, how, ev) => {
   if (how !== 'hole') return;

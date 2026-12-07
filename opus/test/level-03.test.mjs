@@ -76,7 +76,7 @@ test('level 3, room by room: what lies where, and who lives where', () => {
   // the stairs, one who went down armed and laden
   const ne = roomAt(L, 'ne');
   assert.equal(at(ne, 5, 3), 'bones');
-  assert.ok(stockAt(ne, 'smallLions'));
+  assert.deepEqual([stockAt(ne, 'smallLions').x, stockAt(ne, 'smallLions').y], [2, 1], 'in its pit beside the heap');
   assert.deepEqual(keysOf(looseAt(ne, 5, 2)), ['belt', 'vest'], 'a pile of clothing');
   assert.deepEqual(looseAt(ne, 5, 4).map((it) => [it.key, keysOf(it.inside)]), [['backpack', ['plasticBag', 'knife', 'rag', 'wineBottle', 'pouch']]]);
   assert.deepEqual(ne.loose.map((it) => [it.key, it.ruin ?? 0]).sort(), [['backpack', 1], ['belt', 1], ['leatherArmour', 1], ['spear', 2], ['sword', 1], ['vest', 2], ['woodenShield', 2]]);
@@ -93,7 +93,7 @@ test('level 3, room by room: what lies where, and who lives where', () => {
   assert.deepEqual([flock[0].x, flock[0].y, flock[0].sys.animals.lead], [2, 2, true], 'the ram leads');
   assert.ok(flock.every((a) => a.sys.animals.group === flock[0].id));
   assert.deepEqual(keysOf(looseAt(c, 1, 4)), ['woodenLadder']);
-  assert.deepEqual([keysOf(looseAt(c, 3, 5)), keysOf(looseAt(c, 2, 5))], [['jacket', 'shirt'], ['toolBelt', 'sneakers']]);
+  assert.deepEqual(keysOf(looseAt(c, 3, 5)), ['jacket', 'shirt', 'toolBelt', 'sneakers'], 'one pile');
   assert.equal(at(c, 1, 1), 'crystal');
   // [2,1] the hole, the pause: the hole and nothing else
   const e = roomAt(L, 'e');

@@ -55,8 +55,9 @@ export default {
         '###x###', // the secret passage to the snare: a thin wall
       ],
       put: [
-        // a pack of 3 dark dogs, asleep on their heap
-        { animal: 'darkDog', count: 3, at: [3, 2] },
+        // a pack of 3 dark dogs, asleep on their heap by the battery, a square each (the battery's
+        // own square left clear: the merge of the levels)
+        { animal: 'darkDog', at: [[3, 2], [3, 1], [4, 2]] },
         { small: 'fleas', at: [3, 2], n: 4 },
         // beetles and flies among the bones
         { small: 'beetles', n: 4 },
@@ -150,8 +151,7 @@ export default {
       ],
       put: [
         // the pair of thirst serpents, hidden in the sand; they hunt the salt next door
-        { animal: 'thirstSerpent', at: [1, 5], roam: ['e', 's'] },
-        { animal: 'thirstSerpent', at: [5, 1], roam: ['e', 's'] },
+        { animal: 'thirstSerpent', at: [[1, 5], [5, 1]], roam: ['e', 's'] },
         // a dance spider's hole
         { small: 'danceSpiders', at: [4, 4], n: 1 },
         // buried: 3 turns a square to dig

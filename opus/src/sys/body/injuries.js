@@ -19,7 +19,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { float } from '../../rng.js';
 import { terrainGrid } from '../../grid.js';
-import { on } from '../../core/hooks.js';
+import { on, first } from '../../core/hooks.js';
 import { defineModifier } from './effects.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
@@ -265,7 +265,11 @@ on('fell', (g, ev) => {
   const f = CONFIG.body.fall;
   wearWorn(g, CONFIG.items.wears.landing, ['legs', 'feet']);
   if (g.body?.conditions?.light) return null;
-  const soft = worn(g).reduce((m, w) => m * (w.falls ?? 1), 1);
+  // what you land in (the environment's landingOf through the `landing` hook): deep water none,
+  // soft ground half, hard ground half again
+  const land = first('landing', g) ?? 1;
+  if (land <= 0) return null;
+  const soft = worn(g).reduce((m, w) => m * (w.falls ?? 1), 1) * land;
   const leg = injuriesOf(g, g).leg || crookedOf(g, g).leg ? f.wrongLeg : 1;
   const r = float(rngOf(g, 'fate'));
   let id = r < f.broken * soft * leg ? 'broken' : r < (f.broken + f.sprain) * soft * leg ? 'sprain' : null;

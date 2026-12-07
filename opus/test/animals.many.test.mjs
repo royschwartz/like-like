@@ -71,7 +71,7 @@ test('an animal is a record of its kind in its room\'s list, with an id of its o
     }
   }
   const placed = (file) => Object.values(file.rooms).flatMap((r) => r.put ?? []).filter((p) => p.animal)
-    .reduce((n, p) => n + (Array.isArray(p.animal) ? p.animal.length : p.count ?? 1), 0);
+    .reduce((n, p) => n + (Array.isArray(p.animal) ? p.animal.length : p.count ?? (Array.isArray(p.at?.[0]) ? p.at.length : 1)), 0);
   for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, placed(LEVELS[d]), `level ${d}: the animals its file places`);
 });
 

@@ -133,7 +133,7 @@ export function harm(g, who, blow, ev = []) {
     knockOut(g, who, ev, by);
     return { dealt: n, died: false, out: true, place };
   }
-  woundAnimal(g, room, who, n, ev, by);
+  woundAnimal(g, room, who, n, ev, by, kind);
   if (who.hp <= 0) return { dealt: n, died: true, place };
   const stunned = kind === 'blunt' && n > 0 && !lord && (place === 'head' || n >= topHp(g, who) * CONFIG.body.blunt.stun) && stun(g, who, ev);
   if (blow?.element) rider(g, who, blow.element, ev, by);

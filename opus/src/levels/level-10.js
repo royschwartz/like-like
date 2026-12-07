@@ -191,9 +191,7 @@ export default {
       put: [
         // the seals hauled out on the island, asleep, the deepest sleepers; weakened (the lake's
         // fish are few and tainted); they range the lake through the flooded passage
-        { animal: 'seal', at: [2, 2], vigour: -1, roam: ['s', 'c'] },
-        { animal: 'seal', at: [4, 2], vigour: -1, roam: ['s', 'c'] },
-        { animal: 'seal', at: [2, 4], vigour: -1, roam: ['s', 'c'] },
+        { animal: 'seal', at: [[2, 2], [4, 2], [2, 4]], vigour: -1, roam: ['s', 'c'] },
         // the throat's own water holds few fish (its seals' food is the lake's)
         { stock: 'fish', on: ['deepWater'], now: 1, holds: 1, taint: { color: 'violet', weight: 'slight' } },
         // with the remains at (4, 4), one who came down the hatch and never dived out

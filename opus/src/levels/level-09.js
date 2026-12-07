@@ -29,9 +29,8 @@ export default {
       ],
       put: [
         { fx: [1, 1], size: 'plain' },
-        // the blood serpents, a pair, hidden in the thorns along the south wall (placed one by one)
-        { animal: 'bloodSerpent', at: [1, 5] },
-        { animal: 'bloodSerpent', at: [5, 5] },
+        // the blood serpents, a pair, hidden in the thorns along the south wall
+        { animal: 'bloodSerpent', at: [[1, 5], [5, 5]] },
         // the one who bled in the thorns, the remains at (2, 4) and (3, 4), a step worse than it came,
         // and what the serpents' bite asks for; the landing (3, 3) stays clear
         { thing: 'machete', at: [1, 3], ruin: 1 },

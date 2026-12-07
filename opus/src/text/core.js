@@ -134,6 +134,8 @@ export default {
   log: {
     // What you arrive in, by what the entrance stands in. HIS: grass, and dirt (November 20).
     descend: { grass: 'you descend and find yourself in low, soft grass', dirt: 'you descend, dirt' },
+    // PLAIN, after his "you descend, dirt": any other ground by its readout word (water, sand, ash).
+    descendOn: (ground) => `you descend, ${ground}`,
     // [...]: going back up (stairs, the rope), his to write.
     ascend: '[you go back up]',
     // [...]. Tied from the hole's page, never saying to what (December 3: "should not be

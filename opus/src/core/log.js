@@ -4,6 +4,7 @@
 import { CONFIG } from '../config.js';
 import { TEXT, isSlot } from '../text.js';
 import { first } from './hooks.js';
+import { groundWord } from './observe.js';
 
 // The log is monospaced and wraps at spaces. Count the actual lines a status uses
 // so a two-line observation leaves no room for a second status in the same action.
@@ -27,8 +28,14 @@ export function statusLines(text) {
 }
 
 // At most two wrapped lines per action ("2 lines at a time"). The first status an action says
-// is `fresh`. kind: plain good bad observe story slot.
-export function say(g, text, kind) {
+// is `fresh`. kind: plain good bad observe story slot. In an action (act), a line with no room left
+// for it goes unsaid, whatever system says it: the log keeps the two lines itself (the merge of the
+// levels, December 7: a fall, a death, a crisis each ran to three). Lines that must be said go
+// through sayAnyway, which makes room. The first line of an action is always said.
+export function say(g, text, kind, force = false) {
+  if (!force && g.acting && g.said > 0 && !canSay(g, text)) {
+    return { id: null, actionId: g.fresh, turn: g.turn, text, kind, unsaid: true };
+  }
   const id = g.nextLogId++;
   if (g.said === 0) g.fresh = id;
   g.said += statusLines(text);
@@ -45,7 +52,7 @@ export const canSay = (g, text) => g.said + statusLines(text) <= CONFIG.saysAtMo
 // never another that had to be said.
 export function sayAnyway(g, text, kind) {
   makeRoom(g, text);
-  const line = say(g, text, kind);
+  const line = say(g, text, kind, true);
   line.kept = true;
   return line;
 }
@@ -73,11 +80,15 @@ export function sayUnbidden(g, id, text) {
   say(g, text, 'observe');
 }
 
-// What you arrive in, going down: grass, or dirt (his two, November 20), by the square you come to.
+// What you arrive in, going down: grass, or dirt (his two, November 20), by the square you come to;
+// any other ground by its readout word in the form of his dirt line (the merge of the levels: water
+// and ash read "dirt"). A tile reads as dirt, as built.
 export function descendLine(g) {
   const room = g.level.places[g.room];
-  const ground = room.t[g.y * Math.sqrt(room.t.length) + g.x] === 'grass' ? 'grass' : 'dirt';
-  return TEXT.log.descend[ground];
+  const i = g.y * Math.sqrt(room.t.length) + g.x;
+  if (room.t[i] === 'grass') return TEXT.log.descend.grass;
+  const word = room.t[i] === 'floor' ? null : groundWord(room, i);
+  return word && word !== TEXT.readout.ground.floor ? TEXT.log.descendOn(word) : TEXT.log.descend.dirt;
 }
 export function sayDescend(g) {
   const line = say(g, descendLine(g), 'story');

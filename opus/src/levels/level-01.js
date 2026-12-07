@@ -39,10 +39,9 @@ export default {
         // the worms under its purplish grass: 4 helpings, one back in 60 turns (built)
         { stock: 'worms', on: 'grass', now: 4, holds: 4, every: 60 },
         // the blind animal: it comes up at its molehill (2,3) for the same worms, and dens in the
-        // second hole's bare dirt at (1,2). Placed at its hill having just fed (`ate`, awake), so on
-        // its first turn it goes under the floor to its den and sleeps: the animal placer puts an
-        // animal in the room of its square, and its molehill where it is placed
-        { animal: 'blindAnimal', at: [2, 3], home: { place: 'se', at: [1, 2] }, asleep: false, ate: 1 },
+        // second hole's bare dirt at (1,2), where it sleeps as the game begins (the placer puts an
+        // animal whose den is in another room there: the merge of the levels)
+        { animal: 'blindAnimal', at: [2, 3], home: { place: 'se', at: [1, 2] } },
       ],
     },
     // [0,0] the lantern room · light yellow: four lanterns, seen from both passages; the draught
@@ -105,12 +104,11 @@ export default {
         { thing: 'club', at: [2, 4], ruin: 2 },
         { thing: 'hardHat', at: [3, 4], ruin: 1 },
         { thing: 'torch', at: [1, 5], burnt: 200, ruin: 1 },
-        // a pile of clothing: a belt + holster and a shirt, the boots beside it (the design's one pile
-        // of three is two squares: stepping onto a pile says a line for each thing picked up, and an
-        // action says two lines at most)
+        // a pile of clothing: a belt + holster, a shirt and the boots (the design's one pile of three:
+        // picked up, one line: the merge of the levels)
         { thing: 'belt', at: [4, 5], ruin: 1 },
         { thing: 'shirt', at: [4, 5], ruin: 1 },
-        { thing: 'boots', at: [5, 5], ruin: 1 },
+        { thing: 'boots', at: [4, 5], ruin: 1 },
       ],
     },
     // [0,1] the young river · light blue: a slow spring at (0,1), the stream running south to the

@@ -17,11 +17,6 @@
 // mire; green wand in the dark mirror's reeds; ditimo in the soft grass; the red branch on the
 // lake's bottom.
 
-// A group of two kinds (the moon's pair), as the animals placer takes it: a list of kinds, one
-// group, the first leading. levels.test.mjs (frozen) names a placement's kind by its string, which
-// for a list is its first kind.
-const pair = (...kinds) => Object.assign(kinds, { toString: () => kinds[0] });
-
 export default {
   depth: 3,
   tendency: ['darkMirror', 'softGrass'],
@@ -42,7 +37,7 @@ export default {
       put: [
         // the moon's pair, the blue dog and the flesh dog: their den at the reed bank; they range
         // the pools of the dark mirror and the lake's shore
-        { animal: pair('blueDog', 'fleshDog'), at: [1, 3], roam: ['w', 'sw'] },
+        { animal: ['blueDog', 'fleshDog'], at: [1, 3], roam: ['w', 'sw'] },
         // leeches (4) and mosquitoes (4) in the shallows; naked snails in the mud
         { small: 'leeches', n: 4 },
         { small: 'mosquitoes', n: 4 },
@@ -99,8 +94,8 @@ export default {
         '###d###',
       ],
       put: [
-        // a small lion in its pit in the loose ground beside the heap, hidden (found by digging)
-        { stock: 'smallLions', on: ['floor'], now: 1, holds: 1 },
+        // a small lion in its pit in the loose ground beside the heap, (2,1), hidden (found by digging)
+        { stock: 'smallLions', at: [2, 1], now: 1, holds: 1 },
         // with the remains at (5,3), each a step worse than it came: a pile of clothing, the belt +
         // holster and the vest
         { thing: 'belt', at: [5, 2], ruin: 1 },
@@ -156,13 +151,12 @@ export default {
         { animal: 'sheep', count: 3, at: [2, 2], roam: ['w'] },
         // the wooden ladder (level 3's)
         { thing: 'woodenLadder', at: [1, 4] },
-        // the clothing: a jacket and a shirt, the tool belt and the sneakers (calibration), in two
-        // piles side by side (one pile of four would say four lines when you step on it; an action
-        // says two at most)
+        // the clothing: a jacket and a shirt, the tool belt and the sneakers (calibration), one pile
+        // (picked up, one line: the merge of the levels)
         { thing: 'jacket', at: [3, 5] },
         { thing: 'shirt', at: [3, 5] },
-        { thing: 'toolBelt', at: [2, 5] },
-        { thing: 'sneakers', at: [2, 5], ruin: 1 },
+        { thing: 'toolBelt', at: [3, 5] },
+        { thing: 'sneakers', at: [3, 5], ruin: 1 },
       ],
     },
     // [2,1] the hole · deep blue · way down: bare hole (3,3) to level 4's sand. The pause: a hole and
@@ -199,10 +193,8 @@ export default {
         // round fish shine faintly in it; fish
         { small: 'roundFish', n: 2 },
         { small: 'fish', n: 3 },
-        // the sleep serpents, a pair, asleep on the island's roots (placed one by one: the placer
-        // would put the second of a group in the lake)
-        { animal: 'sleepSerpent', at: [5, 4] },
-        { animal: 'sleepSerpent', at: [4, 5] },
+        // the sleep serpents, a pair, asleep on the island's roots, a square each
+        { animal: 'sleepSerpent', at: [[5, 4], [4, 5]] },
         // with the remains, a step worse: the key to the kitchen's chest, the lantern (the first of
         // three), the machete
         { thing: 'steelKey', at: [4, 4], opens: 'kitchenChest3' },

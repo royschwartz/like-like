@@ -10,7 +10,7 @@ import { goToLevel } from '../src/core/ways.js';
 import { standable } from '../src/core/world.js';
 import { KINDS } from '../src/core/hooks.js';
 import { TEXT } from '../src/text.js';
-import { idx as IDX, inTheLight } from './helpers.mjs';
+import { idx as IDX, inTheLight, bareLevelOne } from './helpers.mjs';
 import { placeAt, animalsOf, animalsIn, animalState as st, woundAnimal, moveAnimal, doingOf, roomFor } from '../src/sys/animals/api.js';
 
 const game = (seed = 11) => {
@@ -208,7 +208,7 @@ test('a full level stays quick: 1000 turns with twenty bodies and more well unde
 test('signs: the blind animal comes up at its molehill, read on the observe line; a warren\'s mouths, and rabbits that go below', async () => {
   const { signsIn } = await import('../src/sys/animals/api.js');
   const { fright } = await import('../src/sys/animals/mind.js');
-  const g = game(21);
+  const g = bareLevelOne(game(21)); // level 1's own blind animal comes up at this hill (the merge of the levels)
   const [mole] = placeAt(g, 1, 'e', { animal: 'blindAnimal', at: [2, 3], home: { place: 'se', at: [2, 2] } });
   const worm = g.levels[1].places[5];
   assert.deepEqual(signsIn(worm).map((s) => [s.kind, s.x, s.y]), [['molehill', 2, 3]]);

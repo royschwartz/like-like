@@ -204,7 +204,9 @@ nature('blindAnimal', {
     const s = st(a);
     const hill = s.sign;
     if (!hill) return false;
-    const hungry = a.age != null && a.hungryAt != null && a.age >= a.hungryAt;
+    // hungry this turn (life's stirs counts the turn after this): it goes up to its hill before it
+    // wakes to forage in its den (the merge of the levels: placed asleep in its den, it never came up)
+    const hungry = a.age != null && a.hungryAt != null && a.age + (a.asleep ? 1 : 0) >= a.hungryAt;
     if (a.asleep && !hungry) return false;
     if (hungry && (a.ate ?? 0) < (row(a).day?.fill ?? 1)) {
       // under the floor to its hill
@@ -1163,8 +1165,14 @@ nature('beastOfFace', {
 
 // ---- 3.6 in and beside water ----------------------------------------------------------------------------
 
-// The crayfish: its pinch holds; it always carries one thing, and offered food it drops it.
-nature('crayfish', {});
+// The crayfish: its pinch holds; it always carries one thing (its `carries`, held in its pincers,
+// dropped at its death), and offered food it drops it (`fed`: the merge of the levels, December 7,
+// for level 8's vial).
+nature('crayfish', {
+  fed(g, room, a) {
+    for (const it of (a.carries ?? []).splice(0)) layDown(room, it, a.x, a.y);
+  },
+});
 
 // The beaver: cornered, held or hurt, it bites off its castor and leaves it, and is free; whatever
 // hunted it stops for the prize. The next time, it shows that it has none.

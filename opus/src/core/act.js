@@ -72,7 +72,16 @@ export function act(g, a) {
   const before = a && typeof a === 'object' ? askById('beforeAct', g, a) : null;
   // the row as it stands while you act on the map: what is on it keeps its place (rowPlaces)
   if (!g.event && !g.menu && !g.inv) g.row = rowPlaces(g);
-  const ev = takeAction(g, a);
+  // the log keeps an action to two lines (core/log.js say)
+  const acting = g.acting;
+  g.acting = true;
+  let ev;
+  try {
+    ev = takeAction(g, a);
+  } finally {
+    if (acting) g.acting = acting;
+    else delete g.acting;
+  }
   if (before) emit('afterAct', g, a, ev, before);
   return ev;
 }

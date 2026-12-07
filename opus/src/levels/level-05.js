@@ -93,9 +93,6 @@ export default {
     // back fourfold; the bull whose fire is yours to aim; one the fire caught.
     w: {
       kind: 'fieldOfAshes',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 5)
-      water: { level: 1, kind: 'plain' },
       map: [
         '###+###',
         "#'z\"'\"#",
@@ -133,8 +130,7 @@ export default {
       put: [
         { hotEnd: [4, 4] },
         // the pair of sleep serpents, hidden on the warm ground
-        { animal: 'sleepSerpent', at: [1, 1] },
-        { animal: 'sleepSerpent', at: [5, 5] },
+        { animal: 'sleepSerpent', at: [[1, 1], [5, 5]] },
         // the beasts of the voice: their dug hole in the warm ground; they range the level after
         // carcasses, calling from the rooms beside the bath
         { animal: 'beastOfVoice', count: 2, at: [5, 1], roam: ['c', 'w', 'e', 's'] },
@@ -150,9 +146,6 @@ export default {
     // the sleeper across it, the wall of fire and the rag for its rift.
     e: {
       kind: 'hole',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 5)
-      water: { level: 1, kind: 'plain' },
       map: [
         '###F###',
         '#.....#',
@@ -197,9 +190,6 @@ export default {
     // [1,2] the kitchen · dead end. Two days of cold left: eat it here, or take the battery.
     s: {
       kind: 'kitchen',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 5)
-      water: { level: 1, kind: 'plain' },
       map: [
         'HHH+HHH',
         'H_____H',

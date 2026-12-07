@@ -57,6 +57,10 @@ export default {
         { thing: 'lightBlueBow', at: [3, 3] },
         // the warning, in plain sight: a bird the air killed
         { corpse: 'bird', at: [2, 2], age: 20 },
+        // small dead things on the floor, found by feeling for them where they lie (the dead air's
+        // signs, not elements: the merge of the levels puts them back)
+        { thing: 'beetles', at: [4, 4], dead: true, hidden: true },
+        { thing: 'poorMoths', at: [1, 4], dead: true, hidden: true },
       ],
     },
     // [2,0] the hole · way down: bare hole `(3,3)` to level 8's floor of bones (the level's cache)
@@ -216,10 +220,8 @@ export default {
         { fx: [2, 2], size: 'plain' },
         // the little king at its den, the ground dead round it
         { animal: 'littleKing', at: [4, 4] },
-        // the thirst serpents, a pair, hidden at the far corners (placed one by one: the placer puts
-        // a pair side by side)
-        { animal: 'thirstSerpent', at: [1, 5] },
-        { animal: 'thirstSerpent', at: [5, 1] },
+        // the thirst serpents, a pair, hidden at the far corners
+        { animal: 'thirstSerpent', at: [[1, 5], [5, 1]] },
       ],
     },
   },

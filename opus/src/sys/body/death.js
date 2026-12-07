@@ -57,6 +57,9 @@ definePage('end', {
 
 // You have died: with love, you wake beside your bed and pay for it; with none, the game ends.
 on('died', (g, ev) => {
+  // that you die comes over the knock-out the action said, within its two lines (the merge of the
+  // levels, December 7: a collapse, a knock-out and a death came together)
+  if (g.said) for (const l of g.log) if (l.actionId === g.fresh && l.text === TEXT.body.log.knockedOut) l.kept = false;
   sayAnyway(g, TEXT.body.log.youDie, 'bad');
   ev.push({ type: 'death' });
   g.menu = null;

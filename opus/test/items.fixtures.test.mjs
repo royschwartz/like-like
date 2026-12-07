@@ -89,8 +89,8 @@ test('things laid down by a level\'s file: on the ground, clothing in a pile; an
   const g = game();
   const tower = g.levels[1].places[2];
   // level 1's tower as its file lays it (December 7): a club, a hard hat, the torch, a pile of a
-  // belt and a shirt, the boots beside it
-  assert.deepEqual(tower.loose.map((it) => [it.key, it.x, it.y]), [['club', 2, 4], ['hardHat', 3, 4], ['torch', 1, 5], ['belt', 4, 5], ['shirt', 4, 5], ['boots', 5, 5]]);
+  // belt, a shirt and the boots
+  assert.deepEqual(tower.loose.map((it) => [it.key, it.x, it.y]), [['club', 2, 4], ['hardHat', 3, 4], ['torch', 1, 5], ['belt', 4, 5], ['shirt', 4, 5], ['boots', 4, 5]]);
   assert.equal(tower.loose.find((it) => it.key === 'torch').burnt, 200, 'the torch half gone');
   assert.ok(tower.loose.every((it) => it.ruin >= 1), 'a step worse, with the remains of one who came before');
   const chamber = g.levels[0].places[4];

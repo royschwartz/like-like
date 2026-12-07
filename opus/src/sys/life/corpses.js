@@ -23,7 +23,7 @@ import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { KINDS, defineAbility, defineMenu, defineOccupant, definePage, definePlacer, defineRun, on } from '../../core/hooks.js';
 import { say, canSay, makeRoom } from '../../core/log.js';
-import { currentRoom, setTerrain } from '../../core/world.js';
+import { currentRoom, setTerrain, nearestFree } from '../../core/world.js';
 import { openEvent, prose, eventOptions } from '../../core/pages.js';
 import { openMenu } from '../../core/menu.js';
 import { awakeInSight } from '../../core/sight.js';
@@ -196,18 +196,30 @@ function arise(g, room, c, i) {
   const niche = nicheOf(c.kind);
   if (niche === 'grazer' && bigEnough(c.kind) && c.bloodless && KINDS.terrain.hive && !WATER.has(room.t[i])) {
     toBones(room, c, { worms: false });
-    makeFixture(room, i, 'hive');
+    makeFixture(g, room, i, 'hive');
   } else if (niche === 'hunter' && bigEnough(c.kind) && KINDS.terrain.nest && !WATER.has(room.t[i])) {
-    makeFixture(room, i, 'nest');
+    makeFixture(g, room, i, 'nest');
   } else addHelpings(room, 'beetles', 4, { on: ['bones', 'carcass'] });
 }
 
 // A fixture where a carcass lay (the hive, the nest): its record, on the ground that was there.
-function makeFixture(room, i, kind) {
+// Whatever stood on the square makes way to the nearest it may stand on (the merge of the levels,
+// December 7: the inner beast was left standing on the nest of the beast of tears it killed).
+function makeFixture(g, room, i, kind) {
   const { size } = terrainGrid(room.t);
   const under = room.t[i];
+  const [x, y] = [i % size, Math.floor(i / size)];
   setTerrain(room, i, kind);
-  room.fx[i] = { kind, x: i % size, y: Math.floor(i / size), under, ...structuredClone(KINDS.terrain[kind].fx ?? {}) };
+  room.fx[i] = { kind, x, y, under, ...structuredClone(KINDS.terrain[kind].fx ?? {}) };
+  for (const a of room.animals ?? []) {
+    if (a.x !== x || a.y !== y) continue;
+    const to = nearestFree(g, room, x, y, a);
+    if (to) [a.x, a.y] = to;
+  }
+  if (g.level?.places?.[g.room] === room && g.x === x && g.y === y) {
+    const to = nearestFree(g, room, x, y, g);
+    if (to) [g.x, g.y] = to;
+  }
 }
 
 // ---- the corpse's menu (esoteric, decision 264) -------------------------------------------------

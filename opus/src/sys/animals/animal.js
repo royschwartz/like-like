@@ -97,6 +97,13 @@ export function makeAnimal(kind, room, x, y, { id, home, ...state } = {}) {
 //   animal: a kind (KINDS.creatures), or a list of kinds for a mixed group (the moon's pair)
 //   at: [x, y]: the first's square; the rest of a group on the free squares nearest it, each its
 //     own den there, so a group sleeps side by side; a cluster (bats) all on the one square
+//   at: [[x, y], [x, y], ...]: a group with a square each (a pair set apart: the serpents at
+//     either end of a room); `count` is the number of squares unless given
+//   A square its kind may not stand on (deep water for a walker, thorns for what is not small,
+//     dry ground for a fish, strong water, another animal's) is never used: it goes on the nearest
+//     square it may (the merge of the levels, December 7). A square named for it may be just inside
+//     a gap (a sleeper across the way: you are put beside it as you come in, the `enterRoom` hook);
+//     the rest of a group never goes there.
 //   count: how many of the kind (a herd, a pack, a flock, a warren); the first is the group's
 //     first (the ram, the cock): it leads
 //   home: [x, y] in its room, or { place: 'se', at: [x, y] } in another room of the level: its
@@ -104,48 +111,65 @@ export function makeAnimal(kind, room, x, y, { id, home, ...state } = {}) {
 //   asleep: false to have it awake when the game begins (default asleep, as built)
 //   roam: ['n', 'c', 'w']: the rooms it keeps to by day (its range), by place name; a hare's ring
 //   vigour: -2 to 2 (starved, weakened, as made, grown, fat); friendly: a friend from the first;
-//   empty: drained by a lord (part 06 rule 16); carries: [{ key }] inside it, its corpse's
+//   empty: drained by a lord (part 06 rule 16); carries: [{ key }] inside it, its corpse's (the
+//     crayfish's one thing, held in its pincers); stray: [k, ...] the members of the group that
+//     are strays (part 05: a stray's push is 2), or true for all
 const PLACE_NAMES = ['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se'];
 const placeOf = (p) => (Number.isInteger(p) ? p : PLACE_NAMES.indexOf(p));
 
 // Free for an animal while a level is made: ground it may stand on, not just inside a gap, and
-// no animal there yet.
-function freeAtBuild(room, x, y) {
+// no animal there yet; for a kind, not ground its kind of body never goes into (barredGround).
+function freeAtBuild(room, x, y, kind = null, named = false) {
   const { size, idx } = terrainGrid(room.t);
   if (x < 1 || y < 1 || x > size - 2 || y > size - 2) return false;
   const k = terrainKind(room.t[idx(x, y)]);
   if (!(k.creature ?? k.walk) || k.passage) return false;
-  if (arrivalCells(room).some(([ax, ay]) => ax === x && ay === y)) return false;
+  if (!named && arrivalCells(room).some(([ax, ay]) => ax === x && ay === y)) return false;
+  if (kind && barredGround(null, room, idx(x, y), { kind })) return false;
   return !animalsIn(room).some((a) => a.x === x && a.y === y);
 }
 // The free squares nearest (x, y), ring by ring, in a fixed order (nothing about a level is drawn).
-function nearSquares(room, x, y, n) {
+function nearSquares(room, x, y, n, kind = null) {
   const out = [];
   for (let r = 0; r <= 6 && out.length < n; r++) {
     for (let dy = -r; dy <= r && out.length < n; dy++) {
       for (let dx = -r; dx <= r && out.length < n; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        if (freeAtBuild(room, x + dx, y + dy)) out.push([x + dx, y + dy]);
+        if (freeAtBuild(room, x + dx, y + dy, kind)) out.push([x + dx, y + dy]);
       }
     }
   }
   return out;
 }
+// The square for one of a group: its own if its kind may stand there, else the nearest it may.
+const spotFor = (room, [x, y], kind) => (freeAtBuild(room, x, y, kind, true) ? [x, y] : nearSquares(room, x, y, 1, kind)[0] ?? [x, y]);
 
 definePlacer('animal', (level, room, put, ctx) => {
-  const { animal, at, home, count = 1, roam, friendly, empty, hidden, vigour, mouths: _mouths, ...state } = put;
-  const kinds = Array.isArray(animal) ? animal : Array.from({ length: count }, () => animal);
+  const { animal, at, home, count, roam, friendly, empty, hidden, vigour, stray, mouths: _mouths, ...state } = put;
+  const many = Array.isArray(at?.[0]);
+  const n = Array.isArray(animal) ? animal.length : count ?? (many ? at.length : 1);
+  const kinds = Array.isArray(animal) ? animal : Array.from({ length: n }, () => animal);
   for (const k of kinds) if (!KINDS.creatures[k]) throw new Error(`level ${level.depth}: no kind of animal "${k}"`);
-  const [x, y] = at;
+  if (many && at.length < kinds.length) throw new Error(`level ${level.depth}: ${kinds.length} animals on ${at.length} squares`);
+  const [x, y] = many ? at[0] : at;
   const cluster = !!KINDS.creatures[kinds[0]].cluster;
-  const spots = cluster ? kinds.map(() => [x, y]) : [[x, y], ...nearSquares(room, x, y, kinds.length).filter(([a, b]) => a !== x || b !== y)];
+  // a den in another room: the group sleeps there (asleep, as it begins unless said), its sign
+  // (the blind animal's molehill) still where it is placed
+  const away = home && !Array.isArray(home) && placeOf(home.place) !== room.id && state.asleep !== false;
+  const homeRoom = away ? level.places[placeOf(home.place)] : null;
+  if (away && !homeRoom) throw new Error(`level ${level.depth}: no room ${home.place} for a den`);
   let first = null;
   kinds.forEach((kind, k) => {
-    const [ax, ay] = spots[k] ?? spots[spots.length - 1];
     let h;
     if (Array.isArray(home)) h = k === 0 ? { x: home[0], y: home[1] } : undefined;
     else if (home) h = { room: placeOf(home.place), x: home.at[0] + (k ? (k % 2 ? 1 : -1) : 0), y: home.at[1] };
-    const a = makeAnimal(kind, room, ax, ay, { id: `a${ctx.next++}`, home: h, ...state });
+    const where = homeRoom ?? room;
+    let spot;
+    if (homeRoom) spot = spotFor(homeRoom, [h.x, h.y], kind);
+    else if (cluster) spot = k === 0 ? spotFor(room, [x, y], kind) : [first.x, first.y];
+    else if (many) spot = spotFor(room, at[k], kind);
+    else spot = k === 0 ? spotFor(room, [x, y], kind) : nearSquares(room, first.x, first.y, 1, kind)[0] ?? [first.x, first.y];
+    const a = makeAnimal(kind, where, spot[0], spot[1], { id: `a${ctx.next++}`, home: h, ...state });
     // placed awake, it is about its day, calm, not against you
     if (state.asleep === false) a.calm = true;
     if (vigour != null) a.vigour = vigour;
@@ -155,9 +179,10 @@ definePlacer('animal', (level, room, put, ctx) => {
     if (k === 0) s.lead = true;
     if (friendly) s.friend = true;
     if (empty) s.empty = true;
+    if (stray === true || (Array.isArray(stray) && stray.includes(k))) s.stray = true;
     if (hidden ?? KINDS.creatures[kind].hidden) s.hidden = true;
     if (kind === 'twinFish') s.twin = k % 2 ? 'away' : 'toward';
-    room.animals.push(a);
+    where.animals.push(a);
     first ??= a;
   });
   // its sign where it lives (part 03 rule 23): the blind animal's molehill where it is placed (it
@@ -187,9 +212,10 @@ export function placeAt(g, depth, place, put) {
   const room = level?.places[placeOf(place)];
   if (!room) throw new Error(`no room ${place} on level ${depth}`);
   const top = g.levels.flatMap((l) => animalsOf(l)).reduce((n, a) => Math.max(n, order(a.id)), 0);
-  const before = new Set(animalsIn(room));
+  const before = new Set(animalsOf(level));
   PLACERS.animal(level, room, put, { next: top + 1 });
-  return animalsIn(room).filter((a) => !before.has(a));
+  // (in its den's room, where that is another: the merge of the levels)
+  return animalsOf(level).filter((a) => !before.has(a));
 }
 
 // ---- what an animal is now -----------------------------------------------------------------------
@@ -225,11 +251,12 @@ export function wakeAnimal(g, a) {
 // stuns it a turn; a blunt blow that takes its last hp knocks it out, alive and helpless, and it
 // comes to later with 1 hp (part 03 rule 62, part 08 E7, E11); any blow on one knocked out, or a
 // sharp one that takes its last hp, kills it, and its corpse keeps what it carried (the `kill`
-// hooks).
-export function woundAnimal(g, room, a, dmg, ev, by = 'g') {
+// hooks). `how`: the blow's kind where the caller knows it (the body's harm), else your weapon's or
+// the striking animal's (the merge of the levels: a sharp harm by you with bare hands knocked out).
+export function woundAnimal(g, room, a, dmg, ev, by = 'g', how = null) {
   const s = st(a);
   const you = by === 'g' || by === g;
-  const kind = you ? blowKind(g) : by && typeof by === 'object' ? rowOf(by).blow?.kind : null;
+  const kind = how ?? (you ? blowKind(g) : by && typeof by === 'object' ? rowOf(by).blow?.kind : null);
   a.hp -= dmg;
   if (you) {
     s.noticed ??= g.turn;
@@ -416,7 +443,9 @@ export const isDeep = (room, i) => ['deep', 'under'].includes(waterAt(room, i));
 // Thorns and brambles: "thorns are the refuge of the small" (the environment's note): a small kind
 // goes in, and a kind that lives in them or cuts them (the playful beast); no other.
 const THORNS = new Set(['thorns', 'brambles']);
-export const goesInThorns = (K) => K.size === 'small' || K.size === 'tiny' || K.nature === 'playfulBeast' || (K.home ?? []).some((h) => THORNS.has(h));
+// a home among them: thorns, brambles, or the thicket they make (the goat: the merge of the levels)
+const THORN_HOMES = new Set([...THORNS, 'thicket']);
+export const goesInThorns = (K) => K.size === 'small' || K.size === 'tiny' || K.nature === 'playfulBeast' || (K.home ?? []).some((h) => THORN_HOMES.has(h));
 // Can it fly now: a flier whose wing is not hurt (part 08's grounded: an injury on the arm).
 export const fliesNow = (g, a) => movesOf(a).includes('flies') && !injuryList(g, a).some((j) => j.place === 'arm');
 // The squares its kind of body may never go into, by its terrain alone (deep water for what neither

@@ -141,10 +141,13 @@ export function goTo(g, room, animal, to, x, y) {
   return stepToward(g, room, animal, x, y) ? 'moved' : 'stuck';
 }
 
-// Put on a square an animal is on (down a hole, by stairs, waking): it moves to the nearest free.
-on('placed', (g) => {
+// Put on a square an animal is on (down a hole, by stairs, waking, or through a gap into the next
+// room: the merge of the levels, December 7): it moves to the nearest free.
+function makeWay(g) {
   const room = currentRoom(g);
   const animal = animalAt(room, g.x, g.y);
   const spot = animal && nearestFree(g, room, g.x, g.y, animal);
   if (spot) [animal.x, animal.y] = spot;
-});
+}
+on('placed', makeWay);
+on('enterRoom', makeWay, { order: -10 });

@@ -29,7 +29,7 @@ export default {
       ],
       put: [
         // a pair, white, hidden at the ice's edge: kill one and the other follows you
-        { animal: 'doubleSerpent', count: 2, at: [1, 2] },
+        { animal: 'doubleSerpent', at: [[1, 2], [5, 4]] },
         // with the remains at (1, 5), one who came for the last stem: the shield the cutting needs
         { thing: 'steelShield', at: [2, 5], ruin: 1 },
       ],
@@ -50,10 +50,9 @@ export default {
       put: [
         // the bottom's food that never runs out, paid in madness: coiled on the shore
         { animal: 'circularSerpent', at: [1, 1] },
-        // the black birds, awake, waiting on the shore by the drowned dog; they range the dead
-        // water, the floor of bones and the luminous cave (a pair, so the second stands on the
-        // nearest free square: placed from (1, 5) it is (1, 4) on the shore, not the water)
-        { animal: 'blackBird', count: 2, at: [1, 5], asleep: false, roam: ['ne', 'e', 'se'] },
+        // the black birds, awake, roosting together on the south shore by the drowned dog; they range
+        // the dead water, the floor of bones and the luminous cave
+        { animal: 'blackBird', at: [[4, 5], [5, 5]], asleep: false, roam: ['ne', 'e', 'se'] },
         // a dark dog drowned and washed up whole, some 200 turns dead: stale
         { corpse: 'darkDog', at: [2, 5], age: 200 },
         { small: 'leeches', n: 6 },

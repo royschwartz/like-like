@@ -71,8 +71,7 @@ test('level 1, room by room: what lies where, and who lives where', () => {
   assert.deepEqual([at(ne, 3, 6), at(ne, 6, 3), at(ne, 2, 5), at(ne, 3, 5)], ['golddoor', 'stairs', 'bones', 'bones']);
   assert.deepEqual(looseAt(ne, 2, 4).map((it) => [it.key, it.ruin]), [['club', 2]]);
   assert.deepEqual(looseAt(ne, 1, 5).map((it) => [it.key, it.burnt]), [['torch', 200]]);
-  assert.deepEqual(keysOf(looseAt(ne, 4, 5)), ['belt', 'shirt'], 'a pile of clothing');
-  assert.deepEqual(keysOf(looseAt(ne, 5, 5)), ['boots']);
+  assert.deepEqual(keysOf(looseAt(ne, 4, 5)), ['belt', 'shirt', 'boots'], 'a pile of clothing');
   assert.deepEqual(keysOf(looseAt(ne, 3, 4)), ['hardHat']);
   assert.deepEqual([stockAt(ne, 'hangedSpiders').x, stockAt(ne, 'hangedSpiders').y], [5, 1]);
   // [0,1] the young river: the bird asleep at its roost in the reeds; the staff on the east bank; the
@@ -98,7 +97,6 @@ test('level 1, room by room: what lies where, and who lives where', () => {
   assert.deepEqual(signsIn(e).map((s) => [s.kind, s.x, s.y]), [['molehill', 2, 3]]);
   const mole = animalsOf(L).find((a) => a.kind === 'blindAnimal');
   assert.deepEqual(mole.home, { room: place('se'), x: 1, y: 2 });
-  act(g, { type: 'wait' });
   assert.deepEqual([mole.room, mole.x, mole.y, mole.asleep], [place('se'), 1, 2, true], 'asleep in its den');
   // [0,2] the dark mirror: the knife at the water's edge; circle worms under the bank's stones
   const sw = roomAt(L, 'sw');

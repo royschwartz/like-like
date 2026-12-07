@@ -67,6 +67,7 @@ test('his drawings where one fits, by number: the bird, bats, the urchin, the cl
 
 test('a placement: one, a group led by its first, a mixed pair, a cluster on one square, a den in another room', () => {
   const g = newGame({ seed: 3 });
+  g.levels[1].places[1].animals = []; // level 1's own hare is at its form there (a square is one animal's)
   const [hare] = placeAt(g, 1, 'n', { animal: 'hare', at: [4, 2], roam: ['c', 'w', 'nw'] });
   assert.deepEqual([hare.kind, hare.room, hare.x, hare.y, hare.asleep], ['hare', 1, 4, 2, true]);
   assert.deepEqual(hare.roam, [4, 3, 0]);

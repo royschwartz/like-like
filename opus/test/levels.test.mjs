@@ -43,7 +43,7 @@ test('every level file: rooms of 7 rows of 7, every character in the legend, eve
       for (const put of spec.put ?? []) {
         const type = putType(put);
         assert.ok(type && PLACERS[type], `${where}: a placer for ${JSON.stringify(put)}`);
-        if (type === 'animal') assert.ok(KINDS.creatures[put.animal], `${where}: creature ${put.animal}`);
+        if (type === 'animal') for (const k of [].concat(put.animal)) assert.ok(KINDS.creatures[k], `${where}: creature ${k}`); // a mixed group: each its kind (the merge of the levels)
         if (type === 'thing') assert.ok(KINDS.items[put.thing], `${where}: item ${put.thing}`);
       }
     }

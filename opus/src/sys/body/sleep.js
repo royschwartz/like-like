@@ -20,7 +20,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS } from '../../path.js';
-import { defineBump, on } from '../../core/hooks.js';
+import { defineBump, on, first } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
 import { see, awakeInSight } from '../../core/sight.js';
 import { endTurn } from '../../core/turn.js';
@@ -75,8 +75,10 @@ export function sleepIn(g, room, x, y, ev) {
   const b = g.body;
   const fx = fxAt(room, x, y);
   // fleas: in a bed that has them you rise lousy; lousy, you leave them in the bed
+  // (a bed has them by its own mark or by daily life's flea stock on it, the `bedFleas` hook: one
+  // sickness either way, the merge of the levels)
   if (b) {
-    if (fx?.fleas) catchSickness(g, g, 'fleas', {}, ev);
+    if (fx?.fleas || first('bedFleas', g, room, fx)) catchSickness(g, g, 'fleas', {}, ev);
     else if (lousy(g) && fx) fx.fleas = true;
   }
   const half = b && lousy(g);

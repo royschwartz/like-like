@@ -23,7 +23,7 @@ import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { currentRoom } from '../../core/world.js';
 import { worn } from '../items/api.js';
-import { apply } from '../body/api.js';
+import { apply, sickWith } from '../body/api.js';
 import { stockAt, addHelpings } from './stocks.js';
 import { smoky } from './hive.js';
 
@@ -62,14 +62,16 @@ on('turn.you', (g, ev, t) => {
   }
 }, { order: 31 });
 
-// Fleas, caught in a bed that has them, and given to any bed you then sleep in.
+// Fleas, caught in a bed that has them, and given to any bed you then sleep in. The sickness is the
+// body's (its sleep asks `bedFleas`, so a bed's stock and its own mark are one: the merge of the
+// levels, December 7; they were two, and a bed with both gave you both); the stock is daily life's.
+on('bedFleas', (g, room) => (has(room, 'fleas') ? true : null));
 on('afterAct', (g, a, ev) => {
   if (!ev?.some?.((e) => e.type === 'sleep') || !g.body) return;
   const room = currentRoom(g);
   const life = L(g);
   if (has(room, 'fleas')) {
     life.lousy = true;
-    apply(g, g, { line: 'lousy', does: 'sets', long: 'healed', source: 'fleas' }, { ev });
     tell(g, TEXT.life.log.itch);
-  } else if (life.lousy) addHelpings(room, 'fleas', 1, { on: ['bed'] });
+  } else if (life.lousy || sickWith(g, g, 'fleas')) addHelpings(room, 'fleas', 1, { on: ['bed'] });
 });

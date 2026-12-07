@@ -55,7 +55,7 @@ export default {
       put: [
         // a cock and a hen, awake by day, starved and drained by the Lantern; they range the echo
         // and the hole beside it
-        { animal: 'eternalBird', count: 2, at: [5, 5], asleep: false, vigour: -2, empty: true, roam: ['n', 'ne'] },
+        { animal: 'eternalBird', at: [[5, 4], [5, 5]], asleep: false, vigour: -2, empty: true, roam: ['n', 'ne'] },
       ],
     },
     // [2,0] the hole · way down: bare hole (3, 3), smooth-sided in crystal, to level 12's dead

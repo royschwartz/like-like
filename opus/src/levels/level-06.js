@@ -21,9 +21,6 @@ export default {
     // the draught goes out and a hole goes down to the sand.
     nw: {
       kind: 'hole',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 6)
-      water: { level: 1, kind: 'plain' },
       map: [
         '#######',
         '#"""""#',
@@ -50,9 +47,7 @@ export default {
       put: [
         { fx: [3, 3], size: 'plain' },
         // the seals, hauled out on the island: nothing but a blow wakes them
-        { animal: 'seal', at: [3, 1] },
-        { animal: 'seal', at: [2, 2] },
-        { animal: 'seal', at: [4, 2] },
+        { animal: 'seal', at: [[3, 1], [2, 2], [4, 2]] },
         // fish (6) and constant fish in the lake
         { small: 'fish', n: 6 },
         { small: 'constantFish', n: 2 },
@@ -63,9 +58,6 @@ export default {
     // lord away; a pack and a lantern by the stairs. The foot of the stairs stays clear.
     ne: {
       kind: 'softGrass',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 6)
-      water: { level: 1, kind: 'plain' },
       map: [
         '####<##',
         '#"g".g#',
@@ -87,9 +79,6 @@ export default {
     // for the wet, over the rift; and a hunter for the hens.
     w: {
       kind: 'hole',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 6)
-      water: { level: 1, kind: 'plain' },
       map: [
         '###+###',
         '#.....#',
@@ -127,11 +116,10 @@ export default {
         '###+###', // the south passage, where the mate sleeps
       ],
       put: [
-        // the beasts of the tower: one asleep at the reed bank, its mate asleep in the mouth of the
-        // south passage (the square inside it: an animal may not stand in the gap itself), across
-        // the one way to the stairs
-        { animal: 'beastOfTower', at: [1, 4] },
-        { animal: 'beastOfTower', at: [3, 5] },
+        // the beasts of the tower, a pair: one asleep at the reed bank, its mate asleep in the mouth
+        // of the south passage (the square inside it: an animal may not stand in the gap itself),
+        // across the one way to the stairs; coming in from the stairs, you are put beside it
+        { animal: 'beastOfTower', at: [[1, 4], [3, 5]] },
         // fish, leeches and mosquitoes in the pool; ephemeral flies over it
         { small: 'fish', n: 3 },
         { small: 'leeches', n: 4 },
@@ -196,9 +184,6 @@ export default {
     // died at the stairs; the rope ladder, a way back you set from above. The step-in stays clear.
     s: {
       kind: 'tower',
-      // dry, but its water stands at 1 (over floor, no square wet) so the deep water next door
-      // keeps its level: rule 30 would drain it into this room in a beat (NOTES.md, Level 6)
-      water: { level: 1, kind: 'plain' },
       map: [
         '###+###',
         '#.....#',

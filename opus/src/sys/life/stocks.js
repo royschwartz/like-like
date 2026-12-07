@@ -209,7 +209,8 @@ job('loose', (g, level, turns) => {
   for (const room of level.rooms) {
     const loose = looseIn(room);
     for (const it of loose.slice()) {
-      if (!KINDS.items[it.key]?.alive || soaking(room, it)) continue;
+      // (a live thing dead lies where it is: the small dead things of level 7's dead air)
+      if (!KINDS.items[it.key]?.alive || it.dead || soaking(room, it)) continue;
       const kind = stockKindOf(it.key);
       if (!kind) continue;
       it.lying = (it.lying ?? 0) + turns;
@@ -225,8 +226,10 @@ job('loose', (g, level, turns) => {
 
 // ---- placing -----------------------------------------------------------------------------------
 
-// { stock: 'worms', on: 'grass', now, holds, every, taint }: a stock under the room's ground of that
-// kind. What it leaves out is its kind's as a rule (CONFIG.life.stocks).
+// { stock: 'worms', on: 'grass', now, holds, every, taint, at: [x, y], reach }: a stock under the
+// room's ground of that kind, or on one square and as far round it as `reach` (the small lion in
+// its pit: the merge of the levels, December 7). What it leaves out is its kind's as a rule
+// (CONFIG.life.stocks).
 definePlacer('stock', (level, room, put) => {
   const rule = ruleOf(put.stock);
   const holds = put.holds ?? rule.holds ?? 1;
@@ -239,5 +242,6 @@ definePlacer('stock', (level, room, put) => {
     since: 0,
   };
   if (put.taint) s.taint = { ...put.taint };
+  if (put.at) Object.assign(s, { x: put.at[0], y: put.at[1], reach: put.reach ?? 0 });
   room.stocks.push(s);
 });
