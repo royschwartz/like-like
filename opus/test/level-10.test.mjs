@@ -12,12 +12,18 @@ import { waterAt, puffs, thick } from '../src/sys/environment/api.js';
 import { stockAt } from '../src/sys/life/api.js';
 import { animalsIn } from '../src/sys/animals/api.js';
 import { senseColor } from '../src/sys/environment/api.js';
-import { game, roomOf, at, idx, thingAt, thingsIn, animalsOfKind, economy, bodies, roomsJoined, jumpDown, longRun, place, S } from './level-10.kit.mjs';
+import { game, roomOf, at, idx, thingAt, thingsIn, animalsOfKind, economy, bodies, roomsJoined, jumpDown, longRun, place, plantOf, lordOf, S } from './level-10.kit.mjs';
 import { goToLevel } from '../src/core/ways.js';
+import { DIRS, STEP } from '../src/core/world.js';
+import { view } from '../src/game.js';
+import { placesIn } from '../src/sys/lords/api.js';
+import { openFor } from '../src/sys/lords/state.js';
+import { CONFIG } from '../src/config.js';
+import { TEXT } from '../src/text.js';
 
 const D = 10;
 
-test('level 10 [0,0] the dead water: deep foul water, a shore of bones; the great fish awake in it; the drowned\'s sword and gauntlets sunk; leeches, beetles, flies; thin fume; the bars rise from the tower only', () => {
+test('level 10 [0,0] the dead water: deep foul water, a shore of bones; the great fish awake in it; the drowned\'s sword and gauntlets sunk, the tear stone on the bottom; leeches, beetles, flies; thin fume; the bars rise from the tower only', () => {
   const g = game();
   const r = roomOf(g, D, 'nw');
   assert.equal(r.kind, 'deadWater');
@@ -30,6 +36,7 @@ test('level 10 [0,0] the dead water: deep foul water, a shore of bones; the grea
   // adrift on the dead, sunk to the bottom: you dive for them
   assert.equal(thingAt(r, 'longSword', 2, 2)?.ruin, 1);
   assert.equal(thingAt(r, 'gauntlets', 4, 1)?.ruin, 1);
+  assert.ok(thingAt(r, 'tearStone', 3, 4), 'the tear stone on the bottom');
   assert.equal(r.loose?.length ?? 0, 0, 'nothing floats');
   assert.ok(stockAt(r, 'leeches')?.now >= 6, 'leeches thick');
   assert.ok(stockAt(r, 'beetles') && stockAt(r, 'flies'), 'beetles and flies on the shore');
@@ -38,7 +45,7 @@ test('level 10 [0,0] the dead water: deep foul water, a shore of bones; the grea
   assert.equal(r.pass.e.raisesFrom, place('n'), 'raised from the tower only');
 });
 
-test('level 10 [1,0] the tower: the stairs down in its north wall; in by the flooded passage into the sump or the bars; the circular serpent coiled by the stairs; a candle by the remains', () => {
+test('level 10 [1,0] the tower: the stairs down in its north wall; in by the flooded passage into the sump or the bars; the circular serpent coiled by the stairs; the third book of divination and a candle by the remains', () => {
   const g = game();
   const r = roomOf(g, D, 'n');
   assert.equal(at(r, 3, 0), 'stairs');
@@ -51,6 +58,12 @@ test('level 10 [1,0] the tower: the stairs down in its north wall; in by the flo
   assert.equal(animalsIn(r).length, 1);
   const candle = thingAt(r, 'candle', 2, 2);
   assert.ok(candle && candle.burnt > 0, 'a candle, part burnt');
+  // the third book of divination (large), fair, in its school's cover colour; its acts as part 02
+  const book = thingAt(r, 'largeDivinationBook', 2, 1);
+  assert.equal(book?.ruin, 1, 'a step worse than it came, with the remains');
+  assert.equal(book.color, 'light-yellow', 'divination\'s cover');
+  assert.deepEqual(KINDS.items.largeDivinationBook.book.acts, ['senseOfLiving', 'truthOfShadow', 'gazeOfJustice']);
+  assert.equal(KINDS.items.largeDivinationBook.book.grade, 'third');
   assert.equal(thingAt(r, 'mace', 1, 2), null, 'the mace went to the throat (calibration)');
 });
 
@@ -71,7 +84,7 @@ test('level 10 [2,0] the stagnant mire: mud, shallows, reeds; marsh air already 
   assert.ok(!inner.asleep && at(r, inner.x, inner.y) === 'mud', 'the inner beast awake in the mud');
 });
 
-test('level 10 [0,1] the hanged tree: the root hangs to (3, 3) from level 9, and cannot be taken; great roots; dynamite and a spear by the remains', () => {
+test('level 10 [0,1] the hanged tree: the root hangs to (3, 3) from level 9, and cannot be taken; great roots; dynamite and a spear by the remains; the Lantern\'s places on its north wall and the Guide\'s crossing at the root\'s foot', () => {
   const levels = buildDungeon();
   const r = levels[D].places[place('w')];
   assert.equal(at(r, 3, 3), 'rope', 'the root\'s foot');
@@ -86,9 +99,27 @@ test('level 10 [0,1] the hanged tree: the root hangs to (3, 3) from level 9, and
   // the Lantern's place (the north wall) and the Guide's crossing (the foot of the root) stay clear
   assert.equal(animalsIn(room).length, 0);
   assert.ok(!thingsIn(room).some((it) => it.y <= 2 || (it.x === 3 && it.y === 3)));
+  // the Lantern may appear against the north wall, either side of the passage; the Guide at the
+  // root's foot, east or west of it; every spot open to it
+  const lantern = lordOf(g, 'awareLantern');
+  const guide = lordOf(g, 'impersonalGuide');
+  assert.deepEqual(placesIn(g, lantern, room), [[2, 1], [4, 1]]);
+  assert.deepEqual(placesIn(g, guide, room), [[4, 3], [2, 3]]);
+  for (const [x, y] of placesIn(g, lantern, room)) assert.ok(openFor(g, lantern, room, x, y), `the Lantern at (${x}, ${y})`);
+  for (const [x, y] of placesIn(g, guide, room)) assert.ok(openFor(g, guide, room, x, y), `the Guide at (${x}, ${y})`);
+  assert.equal(CONFIG.lords.crossings[D], place('w'), 'its crossing on this level');
 });
 
-test('level 10 [1,1] the deep water: a lake to the walls, a bank at each side passage, flooded north and south; the fish of music; constant fish, round fish, and few fish, tainted', () => {
+test('level 10: the Guide on its round comes to the foot of the root the first time you are on the level, and waits there', () => {
+  const g = game(6);
+  const guide = lordOf(g, 'impersonalGuide');
+  goToLevel(g, D, place('n'), 2, 3);
+  for (let k = 0; k < CONFIG.lords.coming + 3 && !(guide.depth === D && !guide.coming); k++) act(g, { type: 'wait' });
+  assert.deepEqual([guide.depth, guide.room], [D, place('w')], 'at the hanged tree');
+  assert.ok([[4, 3], [2, 3]].some(([x, y]) => guide.x === x && guide.y === y), `beside the root: ${guide.x}, ${guide.y}`);
+});
+
+test('level 10 [1,1] the deep water: a lake to the walls, a bank at each side passage, flooded north and south; the fish of music; constant fish, round fish, and few fish, tainted; the red branch on the bottom', () => {
   const g = game();
   const r = roomOf(g, D, 'c');
   assert.deepEqual([r.pass.n.kind, r.pass.s.kind, r.pass.e.kind, r.pass.w.kind], ['flooded', 'flooded', 'open', 'open']);
@@ -99,9 +130,11 @@ test('level 10 [1,1] the deep water: a lake to the walls, a bank at each side pa
   assert.ok(fish && !fish.asleep && waterAt(r, idx(fish.x, fish.y)) === 'deep');
   assert.ok(stockAt(r, 'constantFish') && stockAt(r, 'roundFish'));
   assert.equal(stockAt(r, 'fish').taint?.color, 'violet', 'the lake\'s fish tainted by the dead water');
+  assert.ok(thingAt(r, 'redBranch', 2, 5), 'the red branch on the bottom');
+  assert.equal(r.loose?.length ?? 0, 0, 'sunk, dived for');
 });
 
-test('level 10 [2,1] the dark mirror: a foul deep pool to land in; reeds round it; leeches and mosquitoes; the kit of one who landed before on the east bank; a bandage', () => {
+test('level 10 [2,1] the dark mirror: a foul deep pool to land in; reeds round it, the green wand in them; leeches and mosquitoes; the kit of one who landed before on the east bank; a bandage', () => {
   const g = game();
   const r = roomOf(g, D, 'e');
   for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) assert.equal(at(r, x, y), 'foulWater', `(${x}, ${y})`);
@@ -112,9 +145,13 @@ test('level 10 [2,1] the dark mirror: a foul deep pool to land in; reeds round i
   assert.equal(thingAt(r, 'gasMask', 4, 5)?.ruin, 1);
   assert.ok(thingAt(r, 'bandage', 3, 5));
   assert.equal(thingAt(r, 'gasMask', 1, 3), null, 'the west bank clear');
+  const wand = plantOf(r, 'greenWand');
+  assert.deepEqual([wand.x, wand.y], [1, 2]);
+  assert.equal(at(r, 1, 2), 'reeds', 'in the reeds');
+  assert.equal(plantOf(r, 'caspetres'), null, 'caspetres out of the level (calibration)');
 });
 
-test('level 10 [0,2] the hole over the Lantern: its hole; a plain crystal; the canister, flask and three vials beside the remains of one who came to drop them', () => {
+test('level 10 [0,2] the hole over the Lantern: its hole, and a look down at the Lantern asleep beside the landing; a plain crystal; the canister, flask and three vials beside the remains of one who came to drop them', () => {
   const g = game();
   const r = roomOf(g, D, 'sw');
   assert.deepEqual([r.hole.x, r.hole.y], [3, 3]);
@@ -124,7 +161,23 @@ test('level 10 [0,2] the hole over the Lantern: its hole; a plain crystal; the c
   assert.equal(thingAt(r, 'canister', 5, 1)?.ruin, 1);
   assert.ok(thingAt(r, 'flask', 4, 2));
   assert.deepEqual(thingsIn(r).filter((it) => it.key === 'vial').map((it) => [it.x, it.y]).sort(), [[4, 1], [4, 3], [5, 3]]);
+  // a look down: the bare rock you would land on, and the Lantern asleep beside it in its glow
+  assert.deepEqual(lookDown(game(8), 'sw'), ['bare rock', `${TEXT.lords.seen.awareLantern}, bare rock`]);
 });
+
+// The lines a look down the hole of a room shows: the square below, and the lit ones beside it;
+// null where it is not offered (nothing there to see).
+function lookDown(g, name) {
+  const room = roomOf(g, D, name);
+  const h = room.hole;
+  goToLevel(g, D, room.id, h.out.x, h.out.y);
+  act(g, { type: 'move', dir: DIRS.find((d) => h.out.x + STEP[d][0] === h.x && h.out.y + STEP[d][1] === h.y) });
+  assert.equal(g.event?.id, 'hole');
+  const k = view(g).event.options.findIndex((o) => o.label === TEXT.environment.choice.lookDown);
+  if (k < 0) return null;
+  act(g, { type: 'choose', index: k });
+  return view(g).event.lines.map((l) => l.text);
+}
 
 test('level 10 [1,2] the throat: an island of air in deep water, its one way out flooded north; three seals hauled out, asleep and weakened; a mace by the remains of one who never dived out', () => {
   const g = game();
@@ -144,16 +197,22 @@ test('level 10 [1,2] the throat: an island of air in deep water, its one way out
   assert.ok(!animalsIn(r).some((a) => a.x === 3 && a.y === 3) && !thingsIn(r).some((it) => it.x === 3 && it.y === 3), 'the landing clear');
 });
 
-test('level 10 [2,2] the hole over the crossing: the pause, its hole alone', () => {
+test('level 10 [2,2] the hole over the crossing: the pause, its hole alone; a look down shows whether the Guide is home', () => {
   const g = game();
   const r = roomOf(g, D, 'se');
   assert.deepEqual([r.hole.x, r.hole.y], [3, 3]);
   assert.equal(thingsIn(r).length, 0);
   assert.equal(animalsIn(r).length, 0);
   assert.equal(r.stocks.length, 0);
+  // at home on the first turn (it sets out on its round when you are on a level of its round)
+  assert.ok(lookDown(game(8), 'se').includes(`${TEXT.lords.seen.impersonalGuide}, ${TEXT.lords.doing.waiting}, bare rock`));
+  // away on its round, resting at the root's foot: nothing below to see, and no look down offered
+  const away = game(8);
+  Object.assign(lordOf(away, 'impersonalGuide'), { depth: D, room: place('w'), x: 4, y: 3 });
+  assert.equal(lookDown(away, 'se'), null);
 });
 
-test('level 10\'s economy (opus-levels 4.1, 4.2): nothing ready-made, no battery, rope, ladder, hook, bed, machine or key; one stick of dynamite; two plain crystals (6 love)', () => {
+test('level 10\'s economy (opus-levels 4.1, 4.2): nothing ready-made, no battery, rope, ladder, hook, bed, machine or key; one stick of dynamite; one book; two plain crystals (6 love); the large backpack the Guide\'s', () => {
   const e = economy(game().levels[D]);
   assert.equal(e.meals, 0);
   assert.equal(e.batteries, 0);
@@ -163,7 +222,15 @@ test('level 10\'s economy (opus-levels 4.1, 4.2): nothing ready-made, no battery
   assert.equal(e.love, 6);
   assert.deepEqual([e.refrigerators, e.squeezers, e.healingMachines, e.computers, e.beds], [0, 0, 0, 0, 0]);
   assert.deepEqual([e.keys, e.locks], [0, 0]);
-  assert.equal(e.books, 0, 'the third book of divination waits for wave B');
+  assert.equal(e.books, 1, 'the third book of divination');
+  // held back for the Guide: the large backpack is among its goods, not on the level
+  assert.ok(CONFIG.lords.guideGoods.some((it) => it.key === 'largeBackpack'));
+  // the things of part 07 on the level: sixteen, the book among them (the calibration's count); and
+  // the magic weapon, part 04's tear stone and red branch besides
+  const keys = game().levels[D].rooms.flatMap((r) => thingsIn(r)).map((it) => it.key);
+  assert.ok(!keys.includes('largeBackpack'));
+  assert.equal(keys.filter((k) => !['lightGreenSickle', 'tearStone', 'redBranch'].includes(k)).length, 16);
+  assert.deepEqual(['tearStone', 'redBranch'].map((k) => keys.filter((x) => x === k).length), [1, 1]);
 });
 
 test('level 10\'s bodies (calibration): 8 of 6 kinds, whole 23; no room over its points; no black birds', () => {

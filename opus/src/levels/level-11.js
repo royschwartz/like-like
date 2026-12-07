@@ -9,8 +9,10 @@
 // The kinds that live beside the lords: a pack of dark dogs (drained by the Lantern), a pair of black
 // birds, the eternal birds in the echo (starved and drained), and the little king, a living gate in
 // the corridor to the Guide's door. Four great crystals, lovers thick on each. Things only of those
-// who came before, a step worse than they came. Waiting for wave B (NOTES.md, "Level 11"): the two
-// lords, the star flower, moly, lunaria, lupana and the nightmare stone.
+// who came before, a step worse than they came. Wave B's: the Aware Lantern asleep in the room of
+// light and the Impersonal Guide at home in the crossing (its round begins at once), each off the
+// square level 10's hole above comes down on; the star flower in the echo, the nightmare stone
+// hidden among the bones, moly and lunaria in the luminous cave, lupana by the crossing's door.
 
 export default {
   depth: 11,
@@ -56,6 +58,8 @@ export default {
         // a cock and a hen, awake by day, starved and drained by the Lantern; they range the echo
         // and the hole beside it
         { animal: 'eternalBird', at: [[5, 4], [5, 5]], asleep: false, vigour: -2, empty: true, roam: ['n', 'ne'] },
+        // star flower in the dark corner: seen and gathered only where no light falls
+        { plant: 'starFlower', at: [1, 1] },
       ],
     },
     // [2,0] the hole · way down: bare hole (3, 3), smooth-sided in crystal, to level 12's dead
@@ -90,6 +94,8 @@ export default {
         { animal: 'darkDog', count: 3, at: [3, 3], empty: true },
         // among the bones
         { thing: 'mailShirt', at: [1, 1], ruin: 1 },
+        // the nightmare stone, hidden among the bones: felt for, every step to it loud
+        { thing: 'nightmareStone', at: [5, 5], hidden: true },
       ],
     },
     // [1,1] the luminous cave, over the throne room: no hole, and its floor cannot be blown. The
@@ -110,6 +116,9 @@ export default {
         { small: 'lovers', at: [3, 3], reach: 1, n: 5 },
         // the pair roosting: they follow the dogs to what they kill
         { animal: 'blackBird', count: 2, at: [4, 1] },
+        // moly, dug; lunaria, always at its new on this level
+        { plant: 'moly', at: [1, 2] },
+        { plant: 'lunaria', at: [5, 4] },
       ],
     },
     // [2,1] the narrow room: one square wide, (3, 1..5) and (1..2, 3); nothing large comes in. The
@@ -132,11 +141,13 @@ export default {
         { small: 'hangedSpiders', at: [3, 3], reach: 2, n: 2 },
         // with the remains at (3, 2), one who carried a light down the strip
         { thing: 'mace', at: [3, 1], ruin: 1 },
+        // lupana by the crossing's door, out of the little king's look; picked with covered hands
+        { plant: 'lupana', at: [3, 5] },
       ],
     },
     // [0,2] the room of light, THE AWARE LANTERN's temple · arrival: level 10's hole, over the
-    // Lantern. Bare rock and sand on high ground, dry; the one lit room of the level (its light is
-    // the Lantern's, wave B). Lantern worms thick, gathered to its light.
+    // Lantern. Bare rock and sand on high ground, dry; the one lit room of the level, by the
+    // Lantern's glow. Lantern worms thick, gathered to its light; lovers on the crystal and round it.
     sw: {
       kind: 'roomOfLight',
       heights: [
@@ -158,10 +169,16 @@ export default {
         'CCCCCCC',
       ],
       put: [
+        // THE AWARE LANTERN asleep, burning low: its crown (3, 4), its lower square (3, 5), against
+        // the south wall. The design has it at (3, 2) and (3, 3) with the landing at (3, 4); the plan
+        // lands level 10's hole on (3, 3), the square above's own, so it stands a row lower and the
+        // landing is just before it, as the lords keep it (NOTES.md, "Wave B lords").
+        { lord: 'awareLantern', at: [3, 4] },
         { fx: [5, 5], size: 'great' },
-        { small: 'lovers', at: [5, 5], reach: 1, n: 3 },
-        // gathered where the Lantern lies, its crown (3, 2) and its lower square (3, 3)
-        { small: 'lanternWorms', at: [3, 3], reach: 1, n: 5 },
+        // lovers on the crystal and round the Lantern
+        { small: 'lovers', at: [4, 4], reach: 1, n: 4 },
+        // lantern worms gathered to its light
+        { small: 'lanternWorms', at: [3, 4], reach: 1, n: 5 },
       ],
     },
     // [1,2] the hole · way down: bare hole (3, 3) onto the Shell's ash, one square south of it. The
@@ -179,7 +196,7 @@ export default {
       ],
     },
     // [2,2] the crossing, THE IMPERSONAL GUIDE's temple · arrival: level 10's hole, over its middle.
-    // Bare rock, swept, and nothing else (the Guide stands at (3, 3) when home: wave B).
+    // Bare rock, swept, and nothing else.
     se: {
       kind: 'crossing',
       map: [
@@ -192,6 +209,9 @@ export default {
         'CCCCCCC',
       ],
       put: [
+        // THE IMPERSONAL GUIDE, home: at (2, 2), beside the square level 10's hole comes down on
+        // (the design's (3, 3)); it never sleeps, and sets out on its round at once
+        { lord: 'impersonalGuide', at: [2, 2] },
         { fx: [5, 5], size: 'great' },
         { small: 'lovers', at: [5, 5], reach: 1, n: 3 },
       ],

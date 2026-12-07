@@ -6,15 +6,17 @@
 //
 // The throne room's one opening is the great door in its south wall, facing the bottom, where the
 // Shell lies before it; behind it the computer. Things only of those who came before, a step worse
-// than they came. Waiting for wave B (NOTES.md, "Level 12"): the Nameless Shell, the great door and
-// its three slots, the computer's page and the win; the last stem, the mirror cap, the black cap.
+// than they came. Wave B's: the Nameless Shell lying before the great door, its crown at (3, 1);
+// the great door (the legend's `G`, the lords' from the first turn: its three slots in the plan's
+// order, open on the third crown) and the computer behind it (the win); the last stem frozen in the
+// ice, the mirror cap on the drowned dog, the black cap on the luminous cave's remains.
 
 export default {
   depth: 12,
   tendency: ['domain', 'deadWater'],
   rooms: {
     // [1,0] the frozen lake · dead end: ice over cold water (fire melts it); the last stem frozen
-    // at (3, 3) (wave B); the double serpents at the ice's edge.
+    // at (3, 3); the double serpents at the ice's edge.
     n: {
       kind: 'frozenLake',
       water: { under: 'cold' },
@@ -32,6 +34,8 @@ export default {
         { animal: 'doubleSerpent', at: [[1, 2], [5, 4]] },
         // with the remains at (1, 5), one who came for the last stem: the shield the cutting needs
         { thing: 'steelShield', at: [2, 5], ruin: 1 },
+        // the last stem, frozen in the ice: cut out in 20 turns. One in the dungeon
+        { plant: 'lastStem', at: [3, 3] },
       ],
     },
     // [2,0] the dead water · arrival: level 11's hole lands at (3, 3), in the water. Deep foul water
@@ -55,6 +59,9 @@ export default {
         { animal: 'blackBird', at: [[4, 5], [5, 5]], asleep: false, roam: ['ne', 'e', 'se'] },
         // a dark dog drowned and washed up whole, some 200 turns dead: stale
         { corpse: 'darkDog', at: [2, 5], age: 200 },
+        // a mirror cap grown on it, the colour of the body it grew on (part 04 rule 11): a dark
+        // dog's red. Scraped
+        { plant: 'mirrorCap', at: [2, 5], color: 'red' },
         { small: 'leeches', n: 6 },
         { small: 'flies', n: 4 },
         { gas: 'fume', puffs: 2 },
@@ -80,8 +87,8 @@ export default {
         { small: 'hangedSpiders', at: [3, 5], n: 1, every: 100 },
       ],
     },
-    // [1,1] THE THRONE ROOM: shut behind the great door (3, 6) until the third crown (wave B);
-    // the computer (3, 1) against the wall across from the door.
+    // [1,1] THE THRONE ROOM: shut behind the great door (3, 6) until the third crown; the computer
+    // (3, 1) against the wall across from the door, its screen the room's only light.
     c: {
       kind: 'throneRoom',
       map: [
@@ -153,6 +160,9 @@ export default {
         'CCCCCCC',
       ],
       put: [
+        // THE NAMELESS SHELL, lying as if dead before the great door: its crown (3, 1), its lower
+        // square (3, 2); level 11's hole lands one square south of it, on the ash
+        { lord: 'namelessShell', at: [3, 1] },
         { fx: [5, 5], size: 'great' },
         // the heap (5, 1), the room's one square of bones
         { stock: 'flies', on: ['bones'], now: 4, holds: 4 },
@@ -178,6 +188,8 @@ export default {
         { small: 'lovers', at: [3, 3], reach: 1, n: 5 },
         // with the remains at (3, 5)
         { thing: 'flask', at: [2, 5] },
+        // black cap on the bones of the remains: the Shell's black grows thick beside its room
+        { plant: 'blackCap', at: [3, 5] },
       ],
     },
   },
