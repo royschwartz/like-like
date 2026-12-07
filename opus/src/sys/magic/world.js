@@ -19,7 +19,7 @@ const T = () => TEXT.magic;
 
 // ---- what comes when an act on you ends ------------------------------------------------------------
 
-function ends(g, act, s, ev) {
+function ends(g, act, s, ev, quiet = false) {
   const then = s.then;
   liftOn(g, act);
   if (!then) return;
@@ -29,7 +29,8 @@ function ends(g, act, s, ev) {
   else if (then.line === 'cold') {
     apply(g, g, { line: 'unnoticed', does: 'lifts' }, { ev });
     apply(g, g, { line: 'cold', does: 'adds', long: { dose: then.turns }, source: `magic.${act}` }, { ev });
-    if (canSay(g, T().log.rises)) say(g, T().log.rises, 'plain');
+    if (quiet) ms(g).rose = true;
+    else if (canSay(g, T().log.rises)) say(g, T().log.rises, 'plain');
   }
 }
 on('turn.after', (g, ev) => {
@@ -51,7 +52,14 @@ on('beforeAct', (g, a) => {
   const s = ms(g).on.deadFace;
   if (!s || !a || STILL.has(a.type) || g.event) return;
   if (a.type === 'ability' && a.id === 'wait') return;
-  ends(g, 'deadFace', s, []);
+  // said after the action begins, within its two lines
+  ends(g, 'deadFace', s, [], true);
+});
+on('afterAct', (g) => {
+  const m = ms(g);
+  if (!m.rose) return;
+  m.rose = false;
+  if (canSay(g, T().log.rises)) say(g, T().log.rises, 'plain');
 });
 
 // ---- the eternal moment: held as stone ------------------------------------------------------------

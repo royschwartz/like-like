@@ -91,12 +91,21 @@ function somethingFor(g, act) {
   }
   const room = currentRoom(g);
   const { size } = terrainGrid(room.t);
-  const reach = row.target === 'sight' || row.target === 'lord' ? size : 1;
-  for (let y = Math.max(0, g.y - reach); y <= Math.min(size - 1, g.y + reach); y++) {
-    for (let x = Math.max(0, g.x - reach); x <= Math.min(size - 1, g.x + reach); x++) {
-      const t = targetAt(g, act, x, y, {});
-      if (!t.none && (!work.can || work.can(g, t, {}))) return true;
-    }
+  const far = row.target === 'sight' || row.target === 'lord';
+  // what could be there: an animal or a lord, for the acts aimed at the living
+  if (far && !(room.animals?.length) && !(g.lords ?? []).some((l) => l.depth === g.depth && l.room === g.room)) return false;
+  const { vis } = sight(g);
+  const fits = (x, y) => {
+    const t = targetAt(g, act, x, y, {}, vis);
+    return !t.none && (!work.can || work.can(g, t, {}));
+  };
+  // aimed at the living far off: only where one stands
+  if (far) {
+    const at = [...(room.animals ?? []), ...(g.lords ?? []).filter((l) => l.depth === g.depth && l.room === g.room)];
+    return at.some((b) => fits(b.x, b.y));
+  }
+  for (let y = Math.max(0, g.y - 1); y <= Math.min(size - 1, g.y + 1); y++) {
+    for (let x = Math.max(0, g.x - 1); x <= Math.min(size - 1, g.x + 1); x++) if (fits(x, y)) return true;
   }
   return false;
 }
@@ -244,14 +253,14 @@ defineAim('magic.cast', {
 
 // What a tapped square holds for an act, in reach of it: { x, y, i, room, body, lord, ... }, with
 // `none: true` where it holds nothing in reach. Each act's own `find` says what it takes.
-export function targetAt(g, act, x, y, opts = {}) {
+export function targetAt(g, act, x, y, opts = {}, seen = null) {
   const row = actRow(act);
   const room = currentRoom(g);
   const { idx } = terrainGrid(room.t);
   const i = idx(x, y);
   const t = { x, y, i, room };
   const near = chebyshev(g.x, g.y, x, y) <= 1;
-  const { vis } = sight(g);
+  const vis = seen ?? sight(g).vis;
   const lord = lordAt(g, x, y);
   const animal = animalAt(room, x, y);
   if (row.target === 'touch') {
