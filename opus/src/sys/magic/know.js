@@ -83,6 +83,10 @@ on('levelBuilt', (g, level) => {
     for (const fx of Object.values(room.fx ?? {})) for (const it of fx.items ?? []) colourBook(it);
   }
 });
+// a book come by otherwise (bought, given) takes its colour as you carry it
+on('afterAct', (g) => {
+  for (const it of g.items ?? []) colourBook(it);
+});
 
 // ---- reading (rule 12) ------------------------------------------------------------------------------
 
