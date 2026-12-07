@@ -40,9 +40,9 @@ test('the kitchen: tiled, its refrigerator on a battery of 5, its table and its 
   act(g, { type: 'move', dir: 's' });
   assert.equal(view(g).event.lines[0].text, TEXT.items.fixture.table);
   act(g, { type: 'back' });
-  // held: its plain name
+  // held: its plain name, and running while its battery has charge (part 07 rule 5)
   act(g, { type: 'observe', x: 1, y: 2 });
-  assert.equal(g.log.at(-1).text, 'refrigerator');
+  assert.equal(g.log.at(-1).text, 'refrigerator, running, plain tile');
   // the refrigerator stands tall: it blocks sight, as the closet does
   assert.equal(view(g).cells[2 * 7 + 1].t, 'refrigerator');
   assert.equal(view(g).cells[2 * 7 + 1].glyph.char, 'F');

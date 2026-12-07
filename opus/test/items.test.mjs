@@ -87,12 +87,13 @@ test('every thing has a kind, and is generic or not; clothing has a place it is 
   for (const key of Object.keys(KINDS.items)) assert.ok(TEXT.items.thing[key], `${key} has a name`);
   const generic = Object.keys(KINDS.items).filter((k) => KINDS.items[k].generic);
   const own = Object.keys(KINDS.items).filter((k) => !KINDS.items[k].generic);
-  assert.deepEqual(own.sort(), ['key', 'stainedShirt'], 'his, the only one of each');
+  assert.deepEqual(own.filter((k) => !KINDS.items[k].magic).sort(), ['key', 'stainedShirt'], 'his, the only one of each');
+  assert.equal(own.filter((k) => KINDS.items[k].magic).length, 11, 'and the eleven magic weapons');
   assert.ok(['shirt', 'pants', 'dagger', 'spear', 'torch', 'rope'].every((k) => generic.includes(k)));
   const KIND = ['weapon', 'clothing', 'armor', 'pack', 'vessel', 'food', 'book', 'tool', 'light', 'battery', 'material', 'none'];
   for (const [key, it] of Object.entries(KINDS.items)) {
     assert.ok(KIND.includes(it.kind), key);
-    assert.equal(!!it.wears, ['weapon', 'clothing', 'armor'].includes(it.kind), `${key}: weapons and clothing have a condition`);
+    if (['weapon', 'clothing', 'armor'].includes(it.kind)) assert.ok(it.wears, `${key}: weapons, armour and clothing have a condition`);
     if (it.kind !== 'clothing') continue;
     assert.ok(it.on, `${key}: where it is worn`);
     assert.ok(it.gives, `${key}: what it gives`);
@@ -126,7 +127,7 @@ test('the condition a thing is in: good, fair, poor on its page; broken, or ruin
   assert.deepEqual(page(g, 1), ['pants', 'worn', '3 pockets', 'fair condition']);
   // what does not wear has no condition
   g.items = [inHand('rope'), { key: 'key', at: 'kept', inHand: false }];
-  assert.deepEqual(page(g, 0), ['rope', 'in hand', `${CONFIG.items.rope.yards} yards`]);
+  assert.deepEqual(page(g, 0), ['rope', 'in hand', `${CONFIG.items.rope.yards} yards`, words[0]], 'the rope wears by climbs (part 07 rule 35)');
   assert.ok(!page(g, 1).some((l) => /condition|broken|ruined/.test(l)));
   // in a chest's list, broken says so; the rest are their names
   for (let k = 0; k < 4 && view(g).event; k++) act(g, { type: 'back' });

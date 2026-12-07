@@ -5,7 +5,23 @@ export { nameOf, gain, canCarry, placeFor, removeItem, hasItem, held, ropeCarrie
 export { gone, brokenWord, hasCondition, wearWorn, LAST } from './condition.js';
 export { layDown, looseIn, looseAt, pickUp } from './ground.js';
 export { openInventory, openItem, openGained } from './pages.js';
-export { heldTorch } from './torch.js';
+export { heldTorch } from './light.js';
 export { throwLine } from './throw.js';
-export { batteryOf, drawCharge } from './fixtures.js';
+export { batteryOf, drawCharge } from './machines.js';
 export { variation } from './variety.js';
+// Wave A items (part 07): what the other systems read and call.
+export { everything, loadOf, isBurdened, isStuck, hasTag, tagsOf, rowOf as itemRow, weightOf, packWorn, isWearable } from './carry.js';
+export { wearStep, conditionOf } from './condition.js';
+export { coverOf, turnBlow, loudness, guards, breatheGas } from './armour.js';
+export { magicOf, isMagic, againstLord, lordHarm, wearOnLord, landPower, POWERS, BANE, KIN } from './magic.js';
+export { heldLight, isLight, standingLight, flameNear, isWater, wetAt } from './light.js';
+export { isCold, squeezeCharge, chargesOf, openMachine } from './machines.js';
+export { fillVessel, liquidIn, isVessel } from './vessels.js';
+export { isFood, mealsLeft, stageOf, soakFood } from './food.js';
+export { trapAt, isHeld, holdAnimal, freeAnimal, youHeld } from './traps.js';
+export { blast, soak } from './dynamite.js';
+export { keyFor } from './keys.js';
+export { ladderAt } from './ladders.js';
+export { climbsOf, holeOverhead } from './rope.js';
+export { crawlOut } from './live.js';
+export { wearByUse, reachTarget } from './weapons.js';

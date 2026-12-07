@@ -307,13 +307,13 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   assert.ok(!labels(g).includes(TEXT.items.item.unequip));
   act(g, { type: 'back' });
   act(g, { type: 'back' });
-  // a pack holds large things too
-  const undo = wearing(g, 'pack', { pack: 2 });
+  // a pack's straps hold large things (part 07 rule 11: inside, up to medium)
+  const undo = wearing(g, 'pack', { pack: 0, straps: 2 });
   try {
     pick('spear');
     pick('rope');
-    assert.equal(at('spear'), 'pack');
-    assert.equal(at('rope'), 'pack');
+    assert.equal(at('spear'), 'strap');
+    assert.equal(at('rope'), 'strap');
     pick('sword');
     assert.equal(at('sword'), undefined, 'the pack is full');
   } finally {
@@ -390,8 +390,8 @@ test('one thing in hand at a time; each does its own damage, bare hands the leas
   const g = risen();
   const fists = playerDamage(g);
   // in a pack, to take into your hands one at a time
-  g.items.push({ key: 'dagger', at: 'pack', inHand: false }, { key: 'spear', at: 'pack', inHand: false }, { key: 'torch', at: 'pack', inHand: false });
-  const undo = wearing(g, 'pack', { pack: 3 });
+  g.items.push({ key: 'dagger', at: 'pack', inHand: false }, { key: 'spear', at: 'strap', inHand: false }, { key: 'torch', at: 'pack', inHand: false });
+  const undo = wearing(g, 'pack', { pack: 2, straps: 1 });
   act(g, { type: 'menu', id: 'inv' });
   const hold = (i) => {
     act(g, { type: 'choose', index: i });
@@ -1066,9 +1066,9 @@ test('the rope is large: with a weapon in your hands it stays down the hole; wit
   assert.ok(!g.items.some((it) => it.key === 'rope'));
   assert.equal(g.log.at(-1).text, TEXT.items.log.handsFull);
   assert.equal(currentRoom(g).hole.rope, 'down');
-  const undo = wearing(g, 'pack', { pack: 1 });
+  const undo = wearing(g, 'pack', { pack: 1, straps: 1 });
   choose(g, TEXT.items.thing.rope);
-  assert.equal(g.items.find((it) => it.key === 'rope')?.at, 'pack');
+  assert.equal(g.items.find((it) => it.key === 'rope')?.at, 'strap', 'on its strap: large (part 07 rule 11)');
   undo();
 });
 
@@ -1350,7 +1350,7 @@ test('the stained shirt: what it is at once; its stains a choice, which say what
   // the rope says its length
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
-  assert.equal(lines().at(-1), `${CONFIG.items.rope.yards} yards`);
+  assert.equal(lines().at(-2), `${CONFIG.items.rope.yards} yards`, 'then its condition (part 07: rope wears)');
   // the generic shirts have no stains
   for (let k = 0; k < 3; k++) act(g, { type: 'back' });
   assert.equal(view(g).event, null);
