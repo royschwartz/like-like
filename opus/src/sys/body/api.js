@@ -65,3 +65,9 @@ export {
 export { madnessOf, extraWord } from './madness.js';
 export { rider } from './elements.js';
 export { addAura, aurasOf } from './rooms.js';
+
+// Wave B magic: a bed made yours without a sleep in it (part 02's the house of return): you wake
+// there until you next sleep in a bed.
+export function claimBed(g, room, x, y) {
+  g.bed = { depth: room?.depth ?? g.depth, room: room?.id ?? g.room, x, y };
+}

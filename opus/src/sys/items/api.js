@@ -34,3 +34,6 @@ export function setLit(it, on) {
   if (on) it.lit = true;
   else delete it.lit;
 }
+// Wave B magic: another system's choices on an item's page, before throw and drop (a book's read,
+// study and take by heart).
+export { addItemChoices } from './registry.js';

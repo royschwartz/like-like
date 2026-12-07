@@ -16,3 +16,14 @@ export { tendencyOf, leans, changesOf } from './rooms.js';
 export { bandOf } from './state.js';
 // The wave B creatures merge: thorns cut down on a square (the playful beast's sawing).
 export { cutThorns } from './dig.js';
+
+// Wave B magic: you and what you carry dry at once (part 02's the inner fire: "what you wear and
+// carry dries with you").
+export function dryYou(g) {
+  const Y = g.sys?.environment;
+  if (Y) Y.wetUntil = Math.min(Y.wetUntil ?? -1, g.turn);
+  for (const it of g.items ?? []) {
+    if (it.sys?.environment?.wet != null) it.sys.environment.wet = Math.min(it.sys.environment.wet, g.turn);
+    if (it.wet != null) it.wet = Math.min(it.wet, g.turn);
+  }
+}

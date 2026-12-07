@@ -28,3 +28,31 @@ export { catchAnimal } from './brain.js';
 export { movesOf } from './animal.js';
 // Let go of what held it (the items' traps, the wave B creatures merge).
 export { freeCaught } from './brain.js';
+
+// Wave B magic (part 02), one function by `what`. 'soothe': the voice of peace eases an animal's
+// push toward you for `turns` (as the amorous beast's breath does), and one you had wronged leaves
+// off as long. 'playDead': the dead face, you lie as dead at once (as lying still long enough does),
+// and the animals listed in `a` (your room's) lose you.
+export function bySpell(g, what, a = null, turns = 0) {
+  if (what === 'soothe' && a) {
+    a.sys ??= {};
+    const s = (a.sys.animals ??= {});
+    s.breathed = Math.max(s.breathed ?? 0, g.turn + turns);
+    if (s.wronged != null) s.cowed = Math.max(s.cowed ?? 0, g.turn + turns);
+    return true;
+  }
+  if (what === 'playDead') {
+    g.sys ??= {};
+    const G = (g.sys.animals ??= {});
+    G.still = true;
+    G.stillSince = g.turn - Math.max(1, turns) - 1;
+    for (const b of a ?? []) {
+      const s = b.sys?.animals;
+      if (!s) continue;
+      s.noticed = null;
+      if (s.seenAt != null) s.seenAt = Math.min(s.seenAt, G.stillSince);
+    }
+    return true;
+  }
+  return false;
+}

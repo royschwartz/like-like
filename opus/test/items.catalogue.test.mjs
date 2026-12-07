@@ -46,6 +46,9 @@ test('the sign on the ground is the kind\'s (part 07 rule 1), in an ink; magic w
     if (row.magic) {
       assert.equal(row.glyph.color, row.magic.color, `${key}: in its colour`);
       assert.ok(COLOURS.includes(row.magic.color));
+    } else if (row.book) {
+      // a book is drawn in its cover's colour (join section 6; part 02's books, wave B magic)
+      assert.equal(row.glyph.color, row.book.color, `${key}: in its cover's colour`);
     } else if (row.glyph.color) assert.fail(`${key}: an ordinary thing has no colour of the eleven`);
   }
   for (const key of ['sack', 'backpack', 'pouch']) assert.equal(KINDS.items[key].glyph.char, '(');

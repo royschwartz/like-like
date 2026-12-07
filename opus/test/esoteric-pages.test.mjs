@@ -688,8 +688,9 @@ test('every ability has a colour, one of the eleven; those side by side on the m
   for (const id of ['sense', 'wait', 'stairs', 'corpse', 'inspect', 'climb', 'light', 'push', 'pull', 'dig', 'throw']) {
     assert.ok(eleven.includes(colors[id]), `${id}: ${colors[id]}`);
   }
-  // sense and wait are always there, beside whatever else is
-  for (const id of Object.keys(colors)) {
+  // sense and wait are always there, beside whatever else is. An act of magic is in the star's
+  // list only, in the colour part 02 gives it (a prayer's is its god's): it may share theirs (wave B magic)
+  for (const id of Object.keys(colors).filter((k) => !k.startsWith('magic.'))) {
     if (id !== 'sense') assert.notEqual(colors[id], colors.sense, id);
     if (id !== 'wait') assert.notEqual(colors[id], colors.wait, id);
   }
