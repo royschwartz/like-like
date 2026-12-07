@@ -478,9 +478,48 @@ To see a placement before it is in a file: `placeAt(g, depth, place, put)` from 
 
 ## Level 10
 
+Built from spec/opus-levels.md (structure, ways, economy) as spec/opus-fill/level-10.md calibrates it. 8 bodies of 6 kinds, whole 23; crystals 2 plain (6 love); one stick of dynamite; nothing ready-made; no battery, rope, ladder, hook, bed, machine or key. About 3.4 elements a room now, 3.7 once wave B's are in.
+
+- Things lying "with remains" lie beside the picture's `;` (the bones of one who came before), a step worse than they came (`ruin: 1`), as F2 did on level 1; the remains are the bones ground, not a corpse record (a bones corpse would only read "bones, bones"). Glass (vials, the flask) stays whole. The calibration's new remains squares are drawn in the pictures: `e` (5, 4), `sw` (5, 2), `s` (4, 4).
+- The drowned's long sword and gauntlets are placed on the deep foul water, so they sink as the level is made: "adrift on the dead" read as on the bottom, dived for. Both fair.
+- The candle by the tower's remains is half burnt (`burnt: 150` of 300).
+- The great fish, the fish of music and the inner beast begin awake (`asleep: false`, calm until they notice you); the beast of tears asleep in the reeds (the inner beast waits for its gaping mouth); the circular serpent and the seals asleep.
+- The seals are placed one by one on the design's three island squares, `vigour: -1` (weakened), roaming the throat and the lake: placed as a herd the placer would put two of them in the water (see Placer problems). They lose only the herd's group mark.
+- The lake's few plain fish are a `fish` stock (2 of 3) tainted violet, slight (the dead water's colour); the throat has a stock of 1, so the seals' food runs out and comes back rather than the water giving fish for ever.
+- The mire begins with 4 puffs of marsh air (thick); the room kind seeps it to 8. The dead water's thin fume is 2 puffs placed; with no source it fades in a few dozen turns.
+- The bars between the dead water and the tower rise from the tower (`{ bars: 'w' }` in `n`).
+- Built test changed: `test/animals.many.test.mjs` asserted that levels 2 to 12 hold no animals yet; that line is deleted (the level agents fill them). The assertion about level 1 is untouched.
+- Tests: `test/level-10.test.mjs`, with the shared `test/level-10.kit.mjs` (economy, bodies, rooms joined, a way down, a long run) that levels 11 and 12 use too. The long run plays 3000 turns of the level's own clock across games (a death or a way off brings you back, an ended game is begun again, the settings menu's restart is left alone).
+- Waiting for wave B: the third book of divination (large), tower `[1,0]` (2, 1), with the remains at (1, 1); the tear stone on the bottom of the dead water `[0,0]` (3, 4); the red branch on the lake's bottom `[1,1]` (2, 5); green wand in the foul pool's reeds `[2,1]`; the Lantern's place (the north wall) and the Guide's crossing (the foot of the root, (3, 3)) in the hanged tree `[0,1]`; "look down" at the hole over the Lantern `[0,2]` (3, 3) and the hole over the crossing `[2,2]` (3, 3), and what falls on the Lantern; the large backpack the Guide holds back; the great fish's heart and liver burnt sending a lord home.
+- Placer problems: (1) a group (`count`) puts its others on the free squares nearest its first, in a fixed order, so a pair or herd cannot have each member's own square; wanted `at: [[x, y], [x, y], ...]` for a group. Here it moved level 11's eternal birds from (5, 4), (5, 5) to (5, 5), (4, 4), level 12's double serpents from (1, 2), (5, 4) to (1, 2), (1, 1), and level 12's black birds from (4, 5), (5, 5) to (1, 5), (1, 4) (from (5, 5) the second would stand on deep water); level 10's seals were placed one by one. (2) The `small` placer takes no `taint`, so tainted fish go through `stock`. (3) Flies placed with `small` take their kind's ground, the carcass, and life's carcass job removes such a stock where nothing lies dead: flies on a bare shore need `{ stock: 'flies', on: ['bones'] }`.
+- Found in play, not mine to fix: life's `makeFixture` (corpses.js) raises a hive or a hornets' nest on a carcass's square with whatever stands there, so a body can stand on a fixture it may not stand on (the inner beast, out of the beast of tears it killed; the long run's check allows it).
+
 ## Level 11
 
+Built from spec/opus-levels.md as spec/opus-fill/level-11.md calibrates it. 8 bodies of 4 kinds (dark dog, black bird, eternal bird, little king), whole 13; four great crystals (24 love), lovers on each; three things of those who came before (gas mask, mail shirt, mace), each fair; nothing else of the economy. About 2.3 elements a room now, 3.1 with wave B's lords, plants and stone.
+
+- The dark dogs' pack on the floor of bones is drained (`empty: true`), worth no love: their den is beside the room of light. The black birds and the little king are full; the eternal birds starved (`vigour: -2`) and drained, as designed.
+- The eternal birds and the black birds begin as pairs (`count: 2`), so the creatures' pair rules hold (bereft, company); see level 10's Placer problems for where their second birds stand.
+- The little king is awake in its den, the west arm's sand square (2, 3) the calibration draws; its ring of dead ground falls on the strip beside it.
+- The hanged spiders of the narrow room are one stock over the strip (`at: [3, 3], reach: 2`); lovers sit on each great crystal (`reach: 1`), five on the luminous cave's, three on the others; the lantern worms gather where the Lantern will lie, (3, 3), reach 1.
+- The frozen lake's water is `{ under: 'black' }`: its ice melts to black water. The room of light is all high ground (`heights`), its sand and bare rock as drawn.
+- The frozen dark dog lies at (3, 3) in the ice (`frozen: true`), meat that keeps, and a body to let down onto the Shell.
+- Found in play, not mine to fix: the body's fall never reads the environment's `landingOf`, so a jump down the hole into level 12's dead water (the design's soft way down, no injury) can still sprain an ankle; and core's descend line says "you descend, dirt" on every ground but grass, water and ash included.
+- Waiting for wave B: THE AWARE LANTERN in the room of light `[0,2]`, its crown at (3, 2) and its lower square (3, 3), asleep, its low light, and the landing beside it at (3, 4) for a body from level 10; THE IMPERSONAL GUIDE at the crossing `[2,2]` (3, 3) when home; star flower at the echo `[1,0]` (1, 1); the nightmare stone hidden among the bones `[0,1]` (5, 5); moly `[1,1]` (1, 2) and lunaria; lupana in the narrow room `[2,1]` (3, 5); the level barren while its lords live; the Shell's sorties to the frozen dog.
+- Placer problems: as level 10's (a group's own squares).
+
 ## Level 12
+
+Built from spec/opus-levels.md as spec/opus-fill/level-12.md calibrates it. 8 bodies of 4 kinds (dark dog, black bird, circular serpent, double serpent), whole 14; two great crystals (12 love); the computer (items' fixture); three things of those who came before (steel shield fair, whetstone fair, flask whole); nothing else of the economy. About 2.6 elements a room now (the throne room counted), 3.1 with wave B's.
+
+- The black birds wait awake on the dead water's west shore by the drowned dog, (1, 5) and (1, 4), ranging the dead water, the floor of bones and the luminous cave; the dog lies whole at (2, 5), 200 turns dead (stale), flies on it.
+- The dark dogs of the narrow room are full (not drained): half their love is the Shell's while it stands (wave B). Their web is a hanged spiders stock on the strip's last square (3, 5), one helping, spun again in 100 turns.
+- The mire's shallows are foul: `water: { kind: 'foul', level: 1 }` with `heights` low under the picture's `-`, so the environment makes them foul shallows (no legend character draws them); 8 puffs of marsh air from the start.
+- The frozen lake's water is `{ under: 'cold' }`: its ice melts to cold water.
+- The Shell's heap (5, 1) is the bottom's one square of bones: flies and worms are stocks on bones (`on: ['bones']`), beetles keep to bones by kind, so all three live in the heap only and no worms are dug from the ash.
+- The great door stands as wall until the lords make it, so the throne room has no passage yet; its computer is reached within the room from the door's inner square (3, 5) in the tests.
+- Waiting for wave B: THE NAMELESS SHELL in the bottom `[1,2]`, its crown at (3, 1) and its lower square (3, 2), lying before the great door, and what it minds (weight on its ash, its heap, a death); the great door `[1,1]` (3, 6) and its three slots, the computer's page, its light once the door is open, and the win; the last stem frozen in the frozen lake's ice `[1,0]` (3, 3); mirror cap on the drowned dog `[2,0]` (2, 5); black cap on the luminous cave's remains `[2,2]` (3, 5); the level barren while the Shell lives, and half of every death's love to it.
+- Placer problems: as level 10's (a group's own squares).
 
 ## Between stages: Roy's fixes
 
