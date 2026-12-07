@@ -54,7 +54,19 @@ test('an animal is a record of its kind in its room\'s list, with an id of its o
   assert.equal(pointsOf(toad), CONFIG.animals.points.medium);
   // ids are unique in the game, and the same in every game
   assert.equal(game(99).levels[1].places[5].animals[0].id, toad.id);
-  for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, 0, `level ${d}: no animals yet`);
+  // the other levels' animals, as their files place them: each a record of its kind where it stands,
+  // with an id no other animal in the game has (the level agents' placements; none before them)
+  const ids = new Set([toad.id]);
+  for (let d = 2; d <= 12; d++) {
+    for (const room of g.levels[d].rooms) {
+      for (const a of room.animals) {
+        assert.ok(KINDS.creatures[a.kind], `level ${d}: ${a.kind} is a kind`);
+        assert.deepEqual([a.depth, a.room], [d, room.id], `level ${d}: ${a.id} where it stands`);
+        assert.ok(!ids.has(a.id), `level ${d}: ${a.id} is its own`);
+        ids.add(a.id);
+      }
+    }
+  }
 });
 
 test('many animals to a room, up to its points: small 1, medium 2, large 4', () => {

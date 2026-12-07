@@ -1,7 +1,17 @@
-// Level 7, as spec/opus-levels.md section 3 draws it: its rooms' pictures, exactly. F2's
-// placeholder: the terrain only, with no animals or things yet; the level agent fills it.
-// A character whose terrain is not built yet stands as plain ground (or wall, in the ring)
-// until its system defines it (src/levels/legend.js).
+// Level 7, the empty lake, as spec/opus-levels.md section 3 draws it and spec/opus-fill/level-07.md
+// calibrates it: the water drunk. A crust that breathes marsh air, a rift that breathes fume, dead
+// air round the light blue bow, the little king on salt, a bed behind a locked door whose key lies in
+// the strong water, and hunters the level cannot feed (its rabbits are weakened). No stairs down:
+// a bare hole reached only through the low room and a narrow passage, and the workshop's hatch.
+//
+// The strong draught comes in at the white field's nostril (6, 4) and goes through the strong water,
+// the empty lake and the rift, out at the thirsty sand's nostril (0, 2): the tendency makes it strong.
+// The low room's dead air and the empty lake's marsh air under its crust are the room kinds' own
+// (environment). Every room's sense page takes its kind's colour; its four lines are Roy's slots.
+//
+// Waiting for wave B (NOTES.md, Level 7): the books (the pamphlets the vital force and the secret
+// taste, the second book of prayer), the plants (desert herb twice, illioris, lunaria), and the
+// lords that reach it (the Guide, with the level's loose battery and its rope).
 
 export default {
   depth: 7,
@@ -19,8 +29,19 @@ export default {
         '#sssss#',
         '###+###',
       ],
+      put: [
+        // the warren: three rabbits, weakened (there is little for them here), its mouths in three
+        // corners; the landing (3, 3) stays clear
+        { animal: 'rabbit', count: 3, at: [1, 1], mouths: [[1, 1], [5, 1], [1, 5]], vigour: -1 },
+        { small: 'fleas', at: [1, 1], n: 2 },
+        // a dance spider's hole, its last level
+        { small: 'danceSpiders', at: [5, 5], n: 1 },
+        // buried in the sand, three still turns a square to find
+        { thing: 'dynamite', at: [2, 4], hidden: true },
+        { thing: 'arrows', at: [4, 4], count: 6, hidden: true },
+      ],
     },
-    // [1,0] the low room
+    // [1,0] the low room: dead air (its kind's), the light blue bow on the lowest square
     n: {
       kind: 'lowRoom',
       map: [
@@ -32,8 +53,13 @@ export default {
         '#.....#',
         '###+###',
       ],
+      put: [
+        { thing: 'lightBlueBow', at: [3, 3] },
+        // the warning, in plain sight: a bird the air killed
+        { corpse: 'bird', at: [2, 2], age: 20 },
+      ],
     },
-    // [2,0] the hole · way down: bare hole `(3,3)` to level 8's floor of bones
+    // [2,0] the hole · way down: bare hole `(3,3)` to level 8's floor of bones (the level's cache)
     ne: {
       kind: 'hole',
       map: [
@@ -44,6 +70,21 @@ export default {
         '#.,..,#',
         '#,.,.,#',
         '###d###',
+      ],
+      put: [
+        // the beast of the face in its den, and the glutton that eats what it kills; the glutton goes
+        // out by the narrow passage after food, over the level
+        { animal: 'beastOfFace', at: [5, 5] },
+        { animal: 'glutton', at: [1, 5], roam: ['ne', 'n', 'c', 'w', 'nw', 's', 'se'] },
+        { small: 'fleas', at: [1, 5], n: 2 },
+        // the armoury of one who came before, round the remains at (2, 2) and (3, 2): a step worse
+        // than it came
+        { thing: 'crowbar', at: [4, 1], ruin: 1 },
+        { thing: 'longSword', at: [4, 2], ruin: 1 },
+        { thing: 'steelShield', at: [1, 3], ruin: 1 },
+        { thing: 'gauntlets', at: [2, 3], ruin: 1 },
+        { thing: 'boots', at: [4, 3], ruin: 2 },
+        { thing: 'wineBottle', at: [1, 2] },
       ],
     },
     // [0,1] the breathing rift · arrival: level 6's hole lands at `(3,3)`
@@ -58,8 +99,17 @@ export default {
         '#ooooo#',
         '###d###',
       ],
+      put: [
+        // the rift breathes fume, four puffs every sixty turns: cross between breaths, or stop it
+        { rift: [0, 3], air: 'fume', breath: 4, every: 60 },
+        // the hanged ox at its pasture, its head hanging; spared the fume
+        { animal: 'hangedOx', at: [4, 4] },
+        { small: 'fleas', at: [4, 4], n: 2 },
+        // the rag that stops the rift
+        { thing: 'rag', at: [1, 1] },
+      ],
     },
-    // [1,1] the empty lake
+    // [1,1] the empty lake: the level's pause, a dry basin of cracked mud over marsh air
     c: {
       kind: 'emptyLake',
       map: [
@@ -71,8 +121,12 @@ export default {
         '#kkkkk#',
         '###+###',
       ],
+      put: [
+        // the draught goes on west, to the rift, not north
+        { draught: 'w' },
+      ],
     },
-    // [2,1] the house of dream · dead end
+    // [2,1] the house of dream · dead end: a bed you earn the way into
     e: {
       kind: 'houseOfDream',
       map: [
@@ -83,6 +137,21 @@ export default {
         'H___Q_H',
         'H_____H',
         'HHHLHHH',
+      ],
+      put: [
+        // the door from the hole is locked: its key lies in the strong water; a crowbar forces it
+        { lock: [3, 0], key: 'dreamDoor7' },
+        // the closet: (the pamphlet the vital force), a vest, a candle, matches, lamp oil, a pouch
+        { thing: 'vest', in: [5, 2] },
+        { thing: 'candle', in: [5, 2] },
+        { thing: 'matches', in: [5, 2] },
+        { thing: 'lampOil', in: [5, 2] },
+        { thing: 'pouch', in: [5, 2] },
+        // the chest: (the second book of prayer), the jar of honey (2 meals), a throwing knife, a
+        // whetstone
+        { thing: 'jarOfHoney', in: [4, 4] },
+        { thing: 'throwingKnife', in: [4, 4] },
+        { thing: 'whetstone', in: [4, 4] },
       ],
     },
     // [0,2] the workshop · dead end · way down: the hatch `(3,3)` to level 8's sand
@@ -97,6 +166,17 @@ export default {
         'H_____H',
         'HHHLHHH',
       ],
+      put: [
+        // the squeezer has no battery; the hatch is shut. The chest: (the pamphlet the secret
+        // taste), a canister, a flask, two vials, a jar, work gloves, a bag of salt
+        { thing: 'canister', in: [5, 2] },
+        { thing: 'flask', in: [5, 2] },
+        { thing: 'vial', in: [5, 2] },
+        { thing: 'vial', in: [5, 2] },
+        { thing: 'jar', in: [5, 2] },
+        { thing: 'workGloves', in: [5, 2] },
+        { thing: 'salt', in: [5, 2] },
+      ],
     },
     // [1,2] the strong water · stairs up `(3,6)` from level 6
     s: {
@@ -110,8 +190,17 @@ export default {
         '#ooooo#',
         '#L#<###',
       ],
+      put: [
+        // thin fume over the pool
+        { gas: 'fume', puffs: 1 },
+        // the key to the house of dream, on the bottom of the water that eats (a key does not wear)
+        { thing: 'steelKey', at: [3, 2], opens: 'dreamDoor7' },
+        // level 7's wooden ladder: stood at the workshop's hatch, the way back up from level 8
+        { thing: 'woodenLadder', at: [1, 5] },
+        { thing: 'bucket', at: [5, 5] },
+      ],
     },
-    // [2,2] the white field
+    // [2,2] the white field: salt, a plain crystal, the little king, the thirst serpents
     se: {
       kind: 'whiteField',
       map: [
@@ -122,6 +211,15 @@ export default {
         '#aaaaa)',
         '#aaaaa#',
         '#######',
+      ],
+      put: [
+        { fx: [2, 2], size: 'plain' },
+        // the little king at its den, the ground dead round it
+        { animal: 'littleKing', at: [4, 4] },
+        // the thirst serpents, a pair, hidden at the far corners (placed one by one: the placer puts
+        // a pair side by side)
+        { animal: 'thirstSerpent', at: [1, 5] },
+        { animal: 'thirstSerpent', at: [5, 1] },
       ],
     },
   },

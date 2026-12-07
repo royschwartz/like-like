@@ -143,6 +143,7 @@ test('the draught: from the nostril farther east to the other, by the shortest w
   // where two ways are as short, north, east, south, west first; a level names its own way where it
   // means another (`{ draught: 'w' }` in a room: the side the air leaves it by): level 7's goes by
   // the rift
+  delete g.levels[7].places[P.c].sys.environment.draughtTo; // as if level 7's file named no way
   assert.deepEqual(path(7), [P.se, P.s, P.c, P.n, P.nw]);
   g.levels[7].places[P.c].sys.environment.draughtTo = 'w';
   assert.deepEqual(path(7), [P.se, P.s, P.c, P.w, P.nw]);
