@@ -8,9 +8,10 @@
 // (3, 3), its hatch on the throat's island (3, 3).
 //
 // Things lying "with remains" lie beside the bones of one who came before (the picture's `;`), a
-// step worse than they came (`ruin`). Waiting for wave B (NOTES.md, "Level 10"): the third book of
-// divination, the tear stone, the red branch, the green wand; the Lantern's place and the Guide's
-// crossing at the root; the large backpack the Guide holds back.
+// step worse than they came (`ruin`). Wave B's: the third book of divination in the tower, the tear
+// stone on the dead water's bottom, the red branch on the lake's, the green wand in the foul pool's
+// reeds; the Lantern's place on the hanged tree's north wall and the Guide's crossing at the foot of
+// its root (spec/opus-levels.md 3.13). The large backpack is the Guide's to sell (CONFIG.lords).
 
 export default {
   depth: 10,
@@ -35,6 +36,8 @@ export default {
         // what the drowned carried, sunk to the bottom (things on deep water sink): dive for them
         { thing: 'longSword', at: [2, 2], ruin: 1 },
         { thing: 'gauntlets', at: [4, 1], ruin: 1 },
+        // on the bottom, the tear stone (it sinks: dived for)
+        { thing: 'tearStone', at: [3, 4] },
         // leeches thick in the water; beetles on the shore of bones; flies on the shore
         { small: 'leeches', n: 6 },
         { small: 'beetles', n: 4 },
@@ -60,7 +63,9 @@ export default {
         { bars: 'w' },
         // the circular serpent coiled by the stairs: it does not move; it sees only light
         { animal: 'circularSerpent', at: [4, 2] },
-        // with the remains at (1, 1): a candle half burnt down (the book of divination waits)
+        // with the remains at (1, 1): the third book of divination (large: the sense of the living,
+        // the truth of the shadow, the gaze of justice), and a candle half burnt down to read it by
+        { thing: 'largeDivinationBook', at: [2, 1], ruin: 1 },
         { thing: 'candle', at: [2, 2], burnt: 150 },
       ],
     },
@@ -104,6 +109,13 @@ export default {
         // with the remains at (3, 5)
         { thing: 'dynamite', at: [2, 5] },
         { thing: 'steelSpear', at: [4, 5], ruin: 1 },
+        // where the Lantern may appear, hungry, on this level: against the north wall, either side
+        // of the passage (3.13); and the Guide's crossing, at the foot of the root (CONFIG.lords
+        // crossings 10), beside it east and west, never on the root's own square
+        { 'lords.place': 'awareLantern', at: [2, 1] },
+        { 'lords.place': 'awareLantern', at: [4, 1] },
+        { 'lords.place': 'impersonalGuide', at: [4, 3] },
+        { 'lords.place': 'impersonalGuide', at: [2, 3] },
       ],
     },
     // [1,1] the deep water: a lake to the walls, a bank at each side passage; flooded passages
@@ -126,6 +138,8 @@ export default {
         { small: 'constantFish', n: 2 },
         { small: 'roundFish', n: 2 },
         { stock: 'fish', on: ['deepWater'], now: 2, holds: 3, taint: { color: 'violet', weight: 'slight' } },
+        // the red branch on the bottom (it sinks: dived for)
+        { thing: 'redBranch', at: [2, 5] },
       ],
     },
     // [2,1] the dark mirror · arrival: level 9's hole lands at (3, 3), in the pool. A pool deep and
@@ -144,6 +158,9 @@ export default {
       put: [
         { small: 'leeches', n: 4 },
         { small: 'mosquitoes', n: 4 },
+        // the green wand in the reeds by the west bank, cut with a blade (any reed gives a length;
+        // this one is seen)
+        { plant: 'greenWand', at: [1, 2] },
         // with the remains at (5, 4)
         { thing: 'filter', at: [5, 3], ruin: 1 },
         { thing: 'steelShield', at: [5, 5], ruin: 1 },

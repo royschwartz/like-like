@@ -14,6 +14,7 @@ import { animalsIn, animalsOf, pointsOf, roomPoints } from '../src/sys/animals/a
 import { readyMealsOn } from '../src/sys/life/api.js';
 import { looseIn } from '../src/sys/items/api.js';
 import { sunkAt } from '../src/sys/environment/api.js';
+import { plantsIn } from '../src/sys/matter/api.js';
 import { TEXT } from '../src/text.js';
 import { randomAction } from './helpers.mjs';
 
@@ -31,6 +32,10 @@ export function thingsIn(room) {
 }
 export const thingAt = (room, key, x, y) => thingsIn(room).find((it) => it.key === key && it.x === x && it.y === y) ?? null;
 export const animalsOfKind = (room, kind) => animalsIn(room).filter((a) => a.kind === kind);
+// The plant of a kind growing in a room (matter's record), or null.
+export const plantOf = (room, key) => plantsIn(room).find((p) => p.key === key) ?? null;
+// The game's lord of a kind.
+export const lordOf = (g, kind) => g.lords.find((L) => L.kind === kind);
 
 // Everything of a level counted by kind: loose, sunk, in fixtures, in corpses, carried by animals.
 export function everythingOn(level) {
@@ -65,7 +70,8 @@ export function economy(level) {
     ladders: count('woodenLadder', 'ropeLadder', 'aluminiumLadder'),
     hooks: count('hook'),
     dynamite: count('dynamite'),
-    books: count('pamphlet', 'book', 'largeBook'),
+    // every book, by its row (magic's fifteen and the items' three blank bodies)
+    books: all.filter((it) => KINDS.items[it.key]?.kind === 'book').length,
     crystals,
     love: crystals.small + crystals.plain * 3 + crystals.great * 6,
     refrigerators: fixtures(level, 'refrigerator').length,
@@ -173,9 +179,6 @@ export function openSquares(room) {
   });
   return out;
 }
-// What arises where a carcass lay, under whatever stands on it (life's corpses.js).
-const AROSE = new Set(['nest', 'hive']);
-
 const KITS = [
   // a blade in the hand
   () => [{ key: 'pants', at: 'worn', inHand: false }, { key: 'shirt', at: 'worn', inHand: false }, { key: 'dagger', at: 'hand', inHand: true }],
@@ -255,9 +258,7 @@ export function longRun(depth, turns = 3000, seed = 7) {
     seen.rooms.add(g.room);
     const here = currentRoom(g);
     const t = here.t[idx(g.x, g.y)];
-    // (a hive or a hornets' nest arises on a carcass's square with whatever stands there: life's
-    // arising moves nobody off it, NOTES.md "Level 10")
-    assert.ok(KINDS.terrain[t]?.walk || AROSE.has(t), `${where}: you on ${t}`);
+    assert.ok(KINDS.terrain[t]?.walk, `${where}: you on ${t}`);
     assert.ok(g.hp >= 0 && g.hp <= g.maxHp + 10, `${where}: hp ${g.hp}`);
     for (const room of level().rooms) {
       for (const a of animalsIn(room)) {
@@ -266,7 +267,7 @@ export function longRun(depth, turns = 3000, seed = 7) {
         assert.ok(Number.isFinite(a.hp), `${where}: ${a.kind} hp ${a.hp}`);
         if (a.sys?.animals?.below) continue;
         const k = KINDS.terrain[room.t[idx(a.x, a.y)]];
-        assert.ok(k && ((k.creature ?? k.walk) || AROSE.has(room.t[idx(a.x, a.y)])), `${where}: ${a.kind} on ${room.t[idx(a.x, a.y)]}`);
+        assert.ok(k && (k.creature ?? k.walk), `${where}: ${a.kind} on ${room.t[idx(a.x, a.y)]}`);
       }
     }
   }
