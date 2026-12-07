@@ -17,7 +17,6 @@ export { magicOf, isMagic, againstLord, lordHarm, wearOnLord, landPower, POWERS,
 export { heldLight, isLight, standingLight, flameNear, isWater, wetAt } from './light.js';
 export { isCold, squeezeCharge, chargesOf, openMachine } from './machines.js';
 export { fillVessel, liquidIn, isVessel } from './vessels.js';
-export { isFood, mealsLeft, stageOf, soakFood } from './food.js';
 export { trapAt, isHeld, holdAnimal, freeAnimal, youHeld } from './traps.js';
 export { blast, soak } from './dynamite.js';
 export { keyFor } from './keys.js';
@@ -25,3 +24,5 @@ export { ladderAt } from './ladders.js';
 export { climbsOf, holeOverhead } from './rope.js';
 export { crawlOut } from './live.js';
 export { wearByUse, reachTarget } from './weapons.js';
+// Wave A merge: another system's word in a thing's brackets (life's rotten and spoiled, rule 55).
+export { addStateWords, addGroundWord } from './registry.js';

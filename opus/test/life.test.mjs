@@ -634,10 +634,12 @@ test('eaten grass comes back very slowly, a square at a time, beside grass that 
   {
     const g = grassy(6);
     const room = home(g);
-    // long waits: you are kept fed through them, or you would starve and wake at the top
+    // long waits: you are kept fed through them, or you would starve and wake at the top; and
+    // rested, or you would fall asleep where you stand, many turns a wait (body's sleep ladder)
     const fed = (n) => {
       for (let k = 0; k < n; k++) {
         Object.assign(g.body, { belly: 2, vigour: 0 });
+        g.wokeAt = g.turn;
         wait(g);
       }
       assert.equal(g.depth, 1, 'still on the level');

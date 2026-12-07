@@ -27,6 +27,7 @@
 //              from, to, ev) when one leaves its level by the stairs
 // Tracks:      tracksAt(pass), freshestTrack(g, level, room, who), leaveTrack(g, level, pass, who, bloody)
 // Fixtures:    smoky(g, room): smoke keeps the fliers off
+// Merge:       soakFood(it) (part 07 rule 21; was the items' food.js)
 
 export { corpseAt, carcassState, addCarcass } from './corpses.js';
 export { wormsIn } from './worms.js';
@@ -41,3 +42,5 @@ export { arise } from './arise.js';
 export { habitatOf, spoiledFor, fitHome } from './habitat.js';
 export { tracksAt, freshestTrack, leaveTrack } from './tracks.js';
 export { smoky } from './hive.js';
+// Wave A merge: a soaking spoils food that soaks a stage nearer spoiled (part 07 rule 21).
+export { soakFood } from './food.js';

@@ -23,6 +23,13 @@ export function addStateWords(fn) {
   STATE_WORDS.push(fn);
 }
 
+// A word before a thing's name on the ground, after broken (another system's: life's rotten and
+// spoiled, rule 55): fn(it) => word or null; the first. Wave A merge.
+export const GROUND_WORDS = [];
+export function addGroundWord(fn) {
+  GROUND_WORDS.push(fn);
+}
+
 // How far a thing has burned or been eaten, after what it is: fn(it) => words or null; the first.
 export const BURN_WORDS = [];
 export function addBurnWord(fn) {

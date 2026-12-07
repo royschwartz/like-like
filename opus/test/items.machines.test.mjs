@@ -12,7 +12,8 @@ import { CONFIG } from '../src/config.js';
 import { goToLevel } from '../src/core/ways.js';
 import { fxAt, setTerrain } from '../src/core/world.js';
 import { on } from '../src/core/hooks.js';
-import { squeezeCharge, stageOf, isCold } from '../src/sys/items/api.js';
+import { squeezeCharge, isCold } from '../src/sys/items/api.js';
+import { soakFood, stateOf } from '../src/sys/life/api.js';
 import { injure, injuriesOf, injuryWord } from '../src/sys/body/api.js';
 
 const labels = (g) => view(g).event?.options.map((o) => o.label) ?? [];
@@ -140,42 +141,28 @@ test('the computer stands on level 12, lights round it, and opens its page; the 
   assert.equal(throne.t[fx.y * 7 + fx.x], 'computer');
 });
 
-test('food: a can opened with a blade, eaten a meal at a time; half-gone; stale with age; soda off the count of waking', () => {
+// Food is daily life's since the wave A merge (life.food.test.mjs eats it); here, what the items
+// still do for it: its brackets in the inventory, and a soaking spoiling what soaks.
+test('food in the inventory: rotten or spoiled in its brackets (rule 55); a soaking spoils bread a stage', () => {
   const g = newGame({ seed: 17 });
-  g.items = [{ key: 'pants', at: 'worn', inHand: false }, { key: 'canOfBeans', tab: false, at: 'pocket', inHand: false }, { key: 'bread', at: 'hand', inHand: true }];
-  g.body.belly = 0;
-  page(g, 1);
-  assert.ok(!labels(g).includes(TEXT.items.item.eat), 'a can with no tab, no blade: shut');
-  assert.ok(!labels(g).includes(TEXT.items.item.open));
-  g.items.push({ key: 'knife', at: 'pocket', inHand: false });
-  page(g, 1);
-  choose(g, TEXT.items.item.open);
-  page(g, 1);
-  choose(g, TEXT.items.item.eat);
-  assert.ok(!g.items.some((it) => it.key === 'canOfBeans'), 'a meal, eaten');
-  assert.ok(g.body.belly >= 0.99);
-  // bread: two meals, a meal at a time; what is left is half-gone
-  g.body.belly = 0;
-  page(g, g.items.findIndex((it) => it.key === 'bread'));
-  choose(g, TEXT.items.item.eat);
-  const bread = g.items.find((it) => it.key === 'bread');
-  assert.equal(bread.meals, 1);
-  assert.equal(lines(g)[2], `${TEXT.items.slot.bread}. ${TEXT.items.burn.half}`);
-  // it goes stale with age, and says so in its brackets
-  bread.age = CONFIG.items.food.spoils.slow[0];
-  assert.equal(stageOf(bread), 'stale');
-  closeAll(g);
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }, { key: 'bread', at: 'hand', inHand: true }];
+  const bread = g.items[1];
   act(g, { type: 'menu', id: 'inv' });
-  assert.ok(view(g).event.options.some((o) => o.place?.includes(TEXT.items.state.stale)));
-  // soda takes off the count of waking
+  assert.ok(!view(g).event.options.some((o) => o.place?.includes(TEXT.life.state.spoiled)), 'fresh: nothing said');
   closeAll(g);
-  g.body.belly = 0;
-  g.items.push({ key: 'soda', at: 'pocket', inHand: false });
-  g.wokeAt = g.turn - 200;
-  const woke = g.wokeAt;
-  page(g, g.items.findIndex((it) => it.key === 'soda'));
-  choose(g, TEXT.items.item.eat);
-  assert.equal(g.wokeAt, woke + 50, '50 turns off the count of waking');
+  soakFood(bread);
+  assert.equal(stateOf(bread), 'stale');
+  soakFood(bread);
+  assert.equal(stateOf(bread), 'spoiled');
+  act(g, { type: 'menu', id: 'inv' });
+  assert.ok(view(g).event.options.some((o) => o.place?.includes(TEXT.life.state.spoiled)), 'spoiled, in its brackets');
+  // and before its name on the ground, as broken is
+  closeAll(g);
+  const room = currentRoom(g);
+  const x = g.x === 3 ? 2 : 3;
+  room.loose.push({ ...bread, x, y: g.y, inHand: false, at: null });
+  act(g, { type: 'observe', x, y: g.y });
+  assert.ok(g.log.at(-1).text.startsWith(`${TEXT.life.state.spoiled} ${TEXT.items.thing.bread}`), g.log.at(-1).text);
 });
 
 test('vessels: filled from water beside you, coated onto a weapon, poured into another, drunk; glass breaks thrown', () => {

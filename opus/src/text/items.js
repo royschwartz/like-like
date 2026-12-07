@@ -54,9 +54,7 @@ export default {
     vial: 'vial', flask: 'flask', jar: 'jar', bottle: 'bottle', wineBottle: 'wine bottle', canister: 'canister',
     tank: 'tank', pot: 'pot', alcohol: 'alcohol',
     pamphlet: 'pamphlet', book: 'book', largeBook: 'large book',
-    canOfBeans: 'can of beans', canOfFish: 'can of fish', crackers: 'crackers', chocolate: 'chocolate',
-    jarOfHoney: 'jar of honey', driedMeat: 'dried meat', soda: 'soda', bread: 'bread', cheese: 'cheese',
-    sandwich: 'sandwich', leftovers: 'leftovers', milk: 'milk',
+    // table K's food is named in text/life.js and given over at load (wave A merge)
     shovel: 'shovel', pickaxe: 'pickaxe', crowbar: 'crowbar', sickle: 'sickle', whetstone: 'whetstone',
     sewingKit: 'sewing kit', tape: 'tape', fishingLine: 'fishing line', handNet: 'hand net', bandage: 'bandage',
     rag: 'rag', pills: 'pills', ball: 'ball', steelKey: 'key', salt: 'salt', filter: 'filter', flute: 'flute',
@@ -176,19 +174,7 @@ export default {
     pamphlet: 'a few pages, stapled. a cover of its colour',
     book: 'a thin book. a cloth cover of its colour',
     largeBook: 'a thick book, bound in leather. a spine of its colour',
-    // CLAUDE'S, table K
-    canOfBeans: 'a steel can, a paper label',
-    canOfFish: 'a flat can. a key on the lid',
-    crackers: 'a paper box, sealed',
-    chocolate: 'a bar in foil',
-    jarOfHoney: 'glass, a screw lid. full',
-    driedMeat: 'dark strips, hard',
-    soda: 'a can, unopened',
-    bread: 'a round loaf',
-    cheese: 'a wedge in wax',
-    sandwich: 'two slices, wrapped in paper',
-    leftovers: 'a plastic tub, a lid',
-    milk: 'a paper carton',
+    // CLAUDE'S, table K: in text/life.js, given over at load (wave A merge)
     // CLAUDE'S, table L
     shovel: 'a steel blade on a long handle. too long for a holster',
     pickaxe: 'two steel points on a haft. too long for a holster',

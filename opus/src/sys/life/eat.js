@@ -17,9 +17,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS } from '../../path.js';
-import { float } from '../../rng.js';
 import { addChoices, defineRun, on } from '../../core/hooks.js';
-import { rngOf } from '../../core/state.js';
 import { say, makeRoom } from '../../core/log.js';
 import { currentRoom } from '../../core/world.js';
 import { prose } from '../../core/pages.js';
@@ -45,24 +43,19 @@ function worth(state) {
 }
 
 // Eat `portion` meals of a food: { taint: { color, weight }, state, cooked, also, source }. What
-// stale and rotten bring comes with it (D7). Returns the share of the portion eaten (0: no room).
+// stale and rotten bring is the body's (body.eat, part 08 D7: rotten or spoiled fills half, its taint
+// doubled, a surfeit always and the flux one time in four; stale a surfeit one time in three, unless
+// cooked, which eats as fresh). Returns the meals of the portion eaten (0: no room). Wave A merge:
+// the body does D7 itself, so this hands it the state rather than doing it twice.
 export function consume(g, portion, food, ev) {
-  const { fill, taint } = worth(food.state);
   const w = CONFIG.body.sizes.weight;
   const weight = typeof food.taint?.weight === 'number' ? food.taint.weight : w[food.taint?.weight] ?? w.slight;
-  const meals = bodyEat(g, { meals: portion * fill, color: food.taint?.color ?? null, weight: weight * taint, source: food.source }, ev);
-  if (!meals) return 0;
-  const rng = rngOf(g, 'life.eat');
-  const stale = food.state === 'stale' && !food.cooked;
   const rotten = food.state === 'rotten' || food.state === 'spoiled';
-  if ((stale && float(rng) < CONFIG.life.stale.surfeit) || rotten) {
-    apply(g, g, { line: 'surfeit', does: 'sets', long: { dose: CONFIG.life.surfeitFor }, source: 'life.food' }, { ev });
-  }
-  if (rotten && float(rng) < CONFIG.life.rotten.flux) {
-    apply(g, g, { line: 'flux', does: 'sets', long: { dose: CONFIG.life.fluxFor }, source: 'life.food' }, { ev });
-  }
+  const state = rotten ? 'rotten' : food.state === 'stale' && !food.cooked ? 'stale' : 'fresh';
+  const meals = bodyEat(g, { meals: portion, color: food.taint?.color ?? null, weight, state, source: food.source }, ev);
+  if (!meals) return 0;
   if (food.also) apply(g, g, food.also, { ev });
-  return meals / fill;
+  return meals;
 }
 
 // How long eating `portion` meals takes, at `perMeal` turns a meal; at least a turn.

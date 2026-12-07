@@ -25,7 +25,7 @@ import { terrainGrid } from '../../grid.js';
 import { KINDS, defineKinds } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
 import { currentRoom, grassOf } from '../../core/world.js';
-import { looseIn, batteryOf, drawCharge, nameOf } from '../items/api.js';
+import { looseIn, batteryOf, drawCharge, nameOf, itemRow as rowOf, addStateWords, addGroundWord } from '../items/api.js';
 import { job } from './clock.js';
 import { stockAt, addHelpings } from './stocks.js';
 
@@ -35,32 +35,33 @@ import { stockAt, addHelpings } from './stocks.js';
 // opens with a blade unless it has a tab (`tab: true` on the thing: one in two, part 07).
 const READY = { kind: 'food', generic: true, glyph: { char: '%', ink: 'chalk' } };
 const ready = (meals, keeps = null, more = {}) => ({ meals, keeps, ready: true, ...more });
-// Part 05's food from the dungeon (table 3.6): meat by its animal, eggs, honey, fish, pulp.
+// Part 05's food from the dungeon (table 3.6): meat by its animal, eggs, honey, fish, pulp. On the
+// ground in an ink, never a colour of the eleven (part 07 rule 4; the colour is the food's taint).
 const FOUND = { kind: 'food', generic: true };
 
 defineKinds('items', [
-  { key: 'canOfBeans', ...READY, size: 'small', food: ready(1, null, { opens: 'blade' }) },
+  { key: 'canOfBeans', ...READY, size: 'small', food: ready(1, null, { opens: 'blade' }), variety: { tab: [true, false] } },
   { key: 'canOfFish', ...READY, size: 'small', food: ready(1) },
-  { key: 'crackers', ...READY, size: 'small', food: ready(0.5) },
+  { key: 'crackers', ...READY, size: 'small', soaks: true, food: ready(0.5) },
   { key: 'chocolate', ...READY, size: 'tiny', food: ready(0.25) },
   // a jar of honey is honey (join ruling 12): slight, light yellow; 2 meals as 8 helpings
-  { key: 'jarOfHoney', ...READY, size: 'small', food: { meals: 2, keeps: null, color: 'light-yellow', weight: 'slight' } },
-  { key: 'driedMeat', ...READY, size: 'small', food: ready(0.5) },
+  { key: 'jarOfHoney', ...READY, size: 'small', glass: true, food: { meals: 2, keeps: null, color: 'light-yellow', weight: 'slight' } },
+  { key: 'driedMeat', ...READY, size: 'small', soaks: true, food: ready(0.5) },
   // soda takes 50 turns off the count of waking (part 07 table K): the rest line, part 08
   { key: 'soda', ...READY, size: 'small', food: ready(0.25, null, { also: { line: 'rest', does: 'takes', much: 50 } }) },
-  { key: 'bread', ...READY, size: 'medium', food: ready(2, 'slow') },
+  { key: 'bread', ...READY, size: 'medium', holster: false, soaks: true, food: ready(2, 'slow') },
   { key: 'cheese', ...READY, size: 'small', food: ready(1, 'slow') },
-  { key: 'sandwich', ...READY, size: 'small', food: ready(0.5, 'fast') },
+  { key: 'sandwich', ...READY, size: 'small', soaks: true, food: ready(0.5, 'fast') },
   { key: 'leftovers', ...READY, size: 'small', food: ready(1, 'fast') },
   { key: 'milk', ...READY, size: 'small', food: ready(0.5, 'milk') },
   // a piece of meat cut from a carcass: a meal, in its animal's taint (`of`, `taint` on the thing)
   { key: 'meat', ...FOUND, size: 'small', glyph: { char: '%', ink: 'blood-ink' }, food: { meals: 1, keeps: 'meat', meat: true } },
   { key: 'egg', ...FOUND, size: 'tiny', glyph: { char: '%', ink: 'chalk' }, food: { meals: 0.25, keeps: 'egg', weight: 'slight' } },
-  { key: 'honey', ...FOUND, size: 'small', glyph: { char: '%', color: 'light-yellow' }, food: { meals: 0.25, keeps: null, color: 'light-yellow', weight: 'slight' } },
-  { key: 'fish', ...FOUND, size: 'small', glyph: { char: '%', color: 'light-blue' }, food: { meals: 0.5, keeps: 'meat', color: 'light-blue', weight: 'slight' } },
-  { key: 'eel', ...FOUND, size: 'small', glyph: { char: '%', color: 'light-blue' }, food: { meals: 1, keeps: 'meat', color: 'light-blue', weight: 'slight' } },
+  { key: 'honey', ...FOUND, size: 'small', glyph: { char: '%', ink: 'chalk' }, food: { meals: 0.25, keeps: null, color: 'light-yellow', weight: 'slight' } },
+  { key: 'fish', ...FOUND, size: 'small', glyph: { char: '%', ink: 'chalk' }, food: { meals: 0.5, keeps: 'meat', color: 'light-blue', weight: 'slight' } },
+  { key: 'eel', ...FOUND, size: 'small', glyph: { char: '%', ink: 'chalk' }, food: { meals: 1, keeps: 'meat', color: 'light-blue', weight: 'slight' } },
   // what a squeeze leaves (part 04 rule 12): black and slight, three quarters of what went in
-  { key: 'pulp', ...FOUND, size: 'small', glyph: { char: '%', color: 'black' }, food: { meals: 0.25, keeps: 'fast', color: 'black', weight: 'slight' } },
+  { key: 'pulp', ...FOUND, size: 'small', glyph: { char: '%', ink: 'chalk' }, food: { meals: 0.25, keeps: 'fast', color: 'black', weight: 'slight' } },
 ]);
 
 // Their words are the items system's, where every item's name and description are read
@@ -106,6 +107,19 @@ export const spoilWord = (it) => {
   const s = stateOf(it);
   return s === 'rotten' || s === 'spoiled' ? TEXT.life.state[s] : null;
 };
+// In its brackets in the inventory (the items' registry of state words).
+addStateWords((it) => (isFood(it) ? spoilWord(it) : null));
+// And before its name on the ground, as broken is.
+addGroundWord((it) => (isFood(it) ? spoilWord(it) : null));
+
+// A soaking spoils what soaks (bread, crackers, dried meat, a sandwich: part 07 rule 21) one stage
+// nearer spoiled; what keeps for good is not touched. Moved here from the items' food (wave A merge).
+export function soakFood(it) {
+  const s = spoilOf(it);
+  if (!s || !rowOf(it.key)?.soaks) return;
+  const st = stateOf(it);
+  it.age = Math.max(it.age ?? 0, st === 'fresh' ? s.stale : s.rotten);
+}
 
 // How many meals are left in it: its own count (eaten in sittings), or its kind's whole.
 export const mealsIn = (it) => it.left ?? it.meals ?? foodOf(it.key)?.meals ?? 0;
@@ -214,8 +228,11 @@ job('food', (g, level, turns) => {
       }
     }
   }
-  // what you carry ages with you
+  // what you carry ages with you; what is inside a pack or a bag too, in a cooler half as fast
   const here = currentRoom(g);
+  for (const box of g.items) {
+    for (const it of box.inside ?? []) if (spoilOf(it)) age(it, turns, rowOf(box.key)?.holds?.cool ? 0.5 : 1);
+  }
   for (const it of g.items.slice()) {
     if (!spoilOf(it)) continue;
     const was = stateOf(it);
