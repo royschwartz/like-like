@@ -73,6 +73,8 @@ test('the awake toad fights with its numbers; when you die it is back where it s
 test('the toad dies; its corpse holds the golden key, which was inside it', () => {
   const { g, room, t } = atToad();
   t.hp = 1;
+  // a blade: a blunt last blow (fists) knocks it out (part 08 E7)
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
   intoToad(g, t);
   assert.equal(view(g).event.id, 'toad');
   const ev = act(g, { type: 'choose', index: labels(g).indexOf(TEXT.animals.toad.attack) }); // asleep: a sure hit

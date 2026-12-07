@@ -23,6 +23,7 @@
 //                                         and every live modifier on it (adds, takes; sets last)
 //         { apply(g, who, effect, n, { ev, by }) => took }   a store, changed at once
 //         { held: true }                  a store whose doses hold it while they last (the mood)
+//         { lift(g, who, effect) => took }   what `does: 'lifts'` does to it (a sickness cured)
 //
 // "While there" effects (armour, a room's air) are not applied: defineModifier((g, who) =>
 // [effect]) gives them, read live by statOf. Claude's, provisional.
@@ -120,8 +121,11 @@ export function takesHold(g, who, weight) {
   return float(rngOf(g, 'body.hold')) < p;
 }
 
-// Lift: a condition goes; a level line's doses (from that source, if one is named) go.
+// Lift: a line's own lifting where it has one (a sickness cured); a condition goes; a level line's
+// doses (from that source, if one is named) go.
 function lift(g, who, effect) {
+  const own = LINES[effect.line]?.lift;
+  if (own) return own(g, who, effect) !== false;
   const rec = recordOf(g, who);
   if (KINDS.conditions[effect.line]) {
     const had = !!rec.conditions?.[effect.line];

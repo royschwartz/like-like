@@ -11,7 +11,7 @@ import { newGame, act, view, currentRoom } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { KINDS } from '../src/core/hooks.js';
-import { weaknessOf, topEnergy, swingOf, tirednessWords, mindWord, eat, isHelpless } from '../src/sys/body/api.js';
+import { weaknessOf, topEnergy, swingOf, tirednessWords, mindWord, eat, isHelpless, apply } from '../src/sys/body/api.js';
 import { putToad } from './helpers.mjs';
 
 const B = CONFIG.body.belly;
@@ -95,6 +95,7 @@ test('the toad’s corpse is three meals, eaten one at a time', () => {
   const g = landed(5);
   const toad = putToad(g, g.x + 1, g.y, true);
   toad.hp = 1;
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true }); // a blade kills; fists knock out (E7)
   act(g, { type: 'move', dir: 'e' });
   act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.animals.toad.attack) });
   const corpse = currentRoom(g).corpses.at(-1);
@@ -134,7 +135,8 @@ test('a long walk without food ends in exhaustion: you collapse 50 turns, helple
 test('something lifted during the collapse: you get up', () => {
   const g = landed(7);
   g.body.vigour = -3;
-  g.afflictions.push({ id: 'broken', until: g.turn + 20 }); // 2 points: 8 in all
+  // a poison's 2 points for 20 turns: 8 in all (injuries do not mend while you are starved, G1)
+  apply(g, g, { line: 'weakness', does: 'adds', much: 2, long: { dose: 20 }, source: 'test' });
   g.energy = 0;
   assert.equal(weaknessOf(g, g), W.exhausted);
   const ev = act(g, { type: 'wait' });
@@ -159,6 +161,7 @@ test('lying collapsed you are helpless: the toad cannot miss', () => {
 
 test('the state of mind in one word from the mood, in its colour; afraid, your swing lands 15 less', () => {
   const g = landed(9);
+  g.body.belly = 0.4; // hungry, so not content (J12): calm is the mood's own word
   const words = [[0.1, 'calm'], [0.3, 'anxious'], [0.6, 'afraid'], [0.95, 'anguish']];
   for (const [mood, word] of words) assert.equal(mindWord(g, mood), word);
   g.mood = 0.1;
@@ -184,7 +187,8 @@ test('every condition word has its row and its word', () => {
   const g = landed(10);
   g.love = 0;
   const lines = page(g).map((l) => l.text);
-  assert.equal(lines[lines.indexOf(TEXT.body.condition.calm) + 1], TEXT.body.condition.empty);
+  // after the state of mind and the price of waking (O3)
+  assert.equal(lines[lines.findIndex((l) => l.startsWith(TEXT.body.waking('')))+ 1], TEXT.body.condition.empty);
 });
 
 test('rest heals gradually: 1 hp for every 10 quiet turns; not walking, not in sight of something hostile, not starved', () => {

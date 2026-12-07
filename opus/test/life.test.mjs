@@ -378,6 +378,9 @@ test('a grown toad hits more often, a weakened one less', () => {
       const before = g.hp;
       toad.sawAt = g.turn;
       toad.energy = 8; // its breath kept whole: spent, it would bite feebly (part 08 B5)
+      // a test of the toad's bite, not of your blood: nothing bleeds you out (part 08 F6)
+      g.body.injuries = {};
+      g.body.pale = 0;
       wait(g);
       if (g.hp < before) n++;
     }

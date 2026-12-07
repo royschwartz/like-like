@@ -44,6 +44,7 @@ test('killing the toad by your hand gives 2 love; killed by anything else, none'
   const room = currentRoom(g);
   const toad = putToad(g, g.x + 1, g.y, true);
   toad.hp = 1;
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true }); // a blade kills; fists knock out (E7)
   const love = g.love;
   act(g, { type: 'move', dir: 'e' }); // its page; attack it asleep: always hit
   act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.animals.toad.attack) });
@@ -74,7 +75,7 @@ test('love moves in whole points and never below 0', () => {
 
 test('dying wakes you by your bed with exactly 3 hp, a love less, at least 3 energy, and cures nothing', () => {
   const g = newGame({ seed: 4 });
-  g.afflictions.push({ id: 'sprain', until: g.turn + 300 });
+  g.body.injuries.leg = { kind: 'blunt', grade: 'plain', since: g.turn, left: 300, tended: {}, bled: 0, name: 'sprain' };
   g.body.belly = 0.3;
   g.body.vigour = -1;
   g.wokeAt = g.turn - 200;
@@ -89,7 +90,7 @@ test('dying wakes you by your bed with exactly 3 hp, a love less, at least 3 ene
   assert.equal(g.energy, B.wake.energy, 'at least 3 energy');
   assert.equal(g.body.wakings, 1);
   // nothing else is cured
-  assert.ok(g.afflictions.some((a) => a.id === 'sprain'), 'the sprain carries');
+  assert.ok(g.body.injuries.leg?.grade !== undefined, 'the sprain carries');
   assert.ok(g.body.belly < 0.31, 'hunger carries');
   assert.equal(g.body.vigour, -1, 'lost vigour carries');
   assert.ok(g.turn - g.wokeAt >= awake, 'not a sleep: the count of waking runs on');
