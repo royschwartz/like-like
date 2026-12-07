@@ -92,7 +92,8 @@ test('every kind row has its required fields and a glyph with a character; its w
 test('everything drawn on the map in a game has a glyph with a character', () => {
   for (const occ of OCCUPANTS) assert.equal(typeof occ.view, 'function', `${occ.layer}: a view`);
   const layers = OCCUPANTS.map((o) => o.layer);
-  assert.deepEqual(layers, ['you', 'animal', 'item', 'corpse'], 'in order: you, animals, items, corpses');
+  // ARCHITECTURE.md 2.8 and 3.7: the lords' layer stands between you and the animals (wave B lords)
+  assert.deepEqual(layers, ['you', 'lord', 'animal', 'item', 'corpse'], 'in order: you, lords, animals, items, corpses');
 });
 
 test('pages and runs: registered once; a page\'s choices name runs that exist', async () => {

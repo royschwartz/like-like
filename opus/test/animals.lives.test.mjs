@@ -62,6 +62,9 @@ test('a shy animal you come upon keeps away from you, and out of the room you ar
 
 test('hunger weakens an animal and never kills it; with nothing to eat, its home is spoiled and it is a stray', () => {
   const g = game(13);
+  // the lords kept out: the Guide resting at level 7's crossing beside the fox's room would haunt it
+  // (part 05 rule 27); a test of hunger alone (wave B lords)
+  g.lords = [];
   // a fox lives on carcasses and the birds it catches: a level with neither
   const [fox] = placeAt(g, 7, 'c', { animal: 'fox', at: [3, 3], asleep: false });
   goToLevel(g, 7, 0, 3, 3);
