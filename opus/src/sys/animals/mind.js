@@ -8,7 +8,7 @@ import { chebyshev } from '../../path.js';
 import { los } from '../../fov.js';
 import { currentRoom } from '../../core/world.js';
 import { heldTorch, held, kindOf as itemKind } from '../items/api.js';
-import { statOf } from '../body/api.js';
+import { statOf, isCowed } from '../body/api.js';
 import { st, gs, seeing } from './state.js';
 
 const C = () => CONFIG.animals;
@@ -183,7 +183,7 @@ export function stanceOf(g, room, a) {
   // afraid, it flees whatever frightened it, whether or not it has noticed you
   if (isAfraid(g, room, a) && !R.neverFlees) return isPanicked(g, room, a) ? 'panic' : 'flee';
   if (s.noticed == null) return null;
-  if (s.cowed > g.turn) return 'keepOff';
+  if (s.cowed > g.turn || isCowed(g, a)) return 'keepOff';
   if (isFriend(a) && !isWronged(g, a)) return 'friend';
   let stance;
   if (isWronged(g, a)) {

@@ -113,4 +113,16 @@ export default {
   onYouMost: 3,
   // a torch held, or fire in the room, keeps the fliers off
   smokeKeeps: true,
+
+  // ---- wave A's world (sys/animals/world.js: the wave B creatures merge). Claude's, provisional ----
+  // turns a body holds its breath, in deep water it cannot swim or in air that is no air, before
+  // each turn more takes a point of hp
+  breath: 3,
+  // the ash the phoenix leaves: helpings of worms in it once its fire is out
+  ashWorms: 2,
+  // grazing: helpings eaten from a room's grass before a square of it is bare (life's grass, which
+  // comes back as life says)
+  grazeBite: 4,
+  // butchering (part 03 rules 46 to 50): turns to take a hide, a bone or a part with a blade
+  butcher: { hide: 8, bone: 6, part: 4 },
 };

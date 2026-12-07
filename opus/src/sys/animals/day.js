@@ -8,8 +8,10 @@
 // frozen).
 //
 // The golden toad keeps life's day (sys/life/day.js) and life's three foods, as built. The other
-// kinds eat from this table, the animals system's own, so life's food table stays the toad's; a
-// kind may still name one of life's foods ('worms', 'grass'), which is read from life's table.
+// kinds eat by this table's five foods (graze, forage, carrion, worms, fish), which take from daily
+// life's own world through its api (its grass, stocks and carcasses: one food world, since the
+// wave B creatures merge); a kind may still name one of life's foods ('worms', 'grass'), which is
+// read from life's table.
 // Hunger's clock is life's (`stirs`). Its chances are its own stream ('animals.day'), so nothing
 // here changes the toad's luck or yours.
 
@@ -19,7 +21,8 @@ import { chance, int, pick } from '../../rng.js';
 import { rngOf } from '../../core/state.js';
 import { DIRS, standable } from '../../core/world.js';
 import { CONFIG } from '../../config.js';
-import { FOODS, stockAt, takeHelping, corpseAt } from '../life/api.js';
+import { isCowed } from '../body/api.js';
+import { FOODS, stockAt, takeHelping, corpseAt, stocksUnder, taintAnimal } from '../life/api.js';
 import { st, terrainOf } from './state.js';
 import { rowOf, roomFor, maxHpOf, isWater } from './animal.js';
 import { goTo, stepToward, roomsNear, blockedSquares } from './move.js';
@@ -39,54 +42,79 @@ export function defineAnimalFood(key, spec) {
 }
 export const foodOf = (key) => ANIMAL_FOODS[key] ?? FOODS[key] ?? null;
 
+// One food world (the wave B creatures merge): what the animals eat is daily life's, read and taken
+// through its api, so a room grazed, foraged or fished by them is grazed, foraged and fished for the
+// golden toad and for you too: life's grass (eaten bare a square at a time, and back as life says),
+// life's stocks of small things, worms and fish, and the carcasses life keeps. Where life keeps
+// no stock of a food in a room (forage on open ground, fish in water with none placed), the ground
+// or the water gives it, as before. What it eats carries its taint into its meat (life's
+// taintAnimal).
+const squareOf = (room, a) => terrainGrid(room.t).idx(a.x, a.y);
 const isGrass = (room, x, y) => room.t[terrainGrid(room.t).idx(x, y)] === 'grass';
-// A stock of that kind in the room, and empty, is food gone; none at all, the ground gives it
-// (provisional, until life keeps a stock of it in every room that has it).
-const left = (room, kind) => {
-  const s = stockAt(room, kind);
-  return !s || s.now > 0;
-};
-const take = (g, room, kind) => {
-  if (stockAt(room, kind)) takeHelping(g, room, kind);
+const starved = (a) => (a.vigour ?? 0) <= -(dayOf(a)?.steps ?? 2);
+// a stock's helping it may take: the last one only when starved (part 05 rule 19)
+const spare = (a, s) => !!s && (starved(a) ? 0 : 1) < s.now;
+const fromStock = (g, room, a, s) => {
+  if (s.taint) taintAnimal(g, a, s.taint);
+  takeHelping(g, room, s.kind);
 };
 
-// grass, on a grass square: grazing does not strip the ground (the toad's own 'grass' does: his)
+// grass, on a grass square: life's grass food decides where (the last squares of a patch are left
+// unless it is starved); every few helpings a square of it is eaten bare (life's, and it comes back
+// as life's grass does)
 defineAnimalFood('graze', {
   limit: 'fill',
-  here: (g, room, a) => isGrass(room, a.x, a.y) && left(room, 'grass'),
-  at: (g, room, a, spots) => (left(room, 'grass') ? spots.filter(([x, y]) => isGrass(room, x, y)) : []),
-  take: (g, room) => take(g, room, 'grass'),
+  here: (g, room, a) => !!FOODS.grass?.here(g, room, a),
+  at: (g, room, a, spots) => FOODS.grass?.at(g, room, a, spots) ?? [],
+  take: (g, room, a) => {
+    const R = (room.sys.animals ??= {});
+    R.grazed = (R.grazed ?? 0) + 1;
+    if (R.grazed < CONFIG.animals.grazeBite) return;
+    R.grazed = 0;
+    FOODS.grass.take(g, room, a);
+  },
 });
-// what its ground gives: seeds, roots, insects, fruit, bark (a 'forage' stock where there is one)
+// what its ground gives: a small thing of life's stocks where one lives under it (a snail, a worm,
+// a beetle), else seeds, roots and the rest that the ground gives anywhere
+const forageAt = (room, a, i) => stocksUnder(room, i).find((s) => !NOT_FORAGE.has(s.kind) && spare(a, s)) ?? null;
+const NOT_FORAGE = new Set(['fish', 'eels', 'honey', 'bees', 'hornets', 'lovers', 'scorpions']);
 defineAnimalFood('forage', {
   limit: 'fill',
-  here: (g, room) => left(room, 'forage'),
-  at: (g, room, a, spots) => (left(room, 'forage') ? spots : []),
-  take: (g, room) => take(g, room, 'forage'),
+  here: () => true,
+  at: (g, room, a, spots) => spots,
+  take: (g, room, a) => {
+    const s = forageAt(room, a, squareOf(room, a));
+    if (s) fromStock(g, room, a, s);
+  },
 });
-// a carcass, a quarter of a meal a helping, up to a gorge
+// a carcass, a quarter of a meal a helping, up to a gorge: life's carcass, eaten from as life's
+// scavengers eat it (nothing arises from it whole), in its taint
 const carcass = (room, x, y) => {
   const c = corpseAt(room, x, y);
-  return c && c.meat > 0 ? c : null;
+  return c && !c.bones && c.meat > 0 ? c : null;
 };
-const carcassBeside = (room, a) => (room.corpses ?? []).find((c) => c.meat > 0 && chebyshev(c.x, c.y, a.x, a.y) <= 1) ?? null;
+const carcassBeside = (room, a) => (room.corpses ?? []).find((c) => !c.bones && c.meat > 0 && chebyshev(c.x, c.y, a.x, a.y) <= 1) ?? null;
 defineAnimalFood('carrion', {
   limit: 'gorge',
   here: (g, room, a) => !!carcassBeside(room, a),
-  at: (g, room, a, spots) => spots.filter(([x, y]) => carcass(room, x, y) || (room.corpses ?? []).some((c) => c.meat > 0 && chebyshev(c.x, c.y, x, y) <= 1)),
+  at: (g, room, a, spots) => spots.filter(([x, y]) => carcass(room, x, y) || (room.corpses ?? []).some((c) => !c.bones && c.meat > 0 && chebyshev(c.x, c.y, x, y) <= 1)),
   take: (g, room, a) => {
     const c = carcassBeside(room, a);
-    if (c) c.meat = Math.max(0, c.meat - CONFIG.animals.helping);
+    if (!c) return;
+    c.meat = Math.max(0, c.meat - CONFIG.animals.helping);
+    c.cut = true;
+    if (c.taint) taintAnimal(g, a, c.taint);
   },
 });
-// the worms of its room's stock (the blind animal, the pig): the toad's worms, taken from it
+// the worms of its room's stock (the blind animal, the pig): life's worms, the toad's too
 defineAnimalFood('worms', {
   limit: 'fill',
-  here: (g, room) => (stockAt(room, 'worms')?.now ?? 0) > 0,
-  at: (g, room, a, spots) => ((stockAt(room, 'worms')?.now ?? 0) > 0 ? spots : []),
-  take: (g, room) => takeHelping(g, room, 'worms'),
+  here: (g, room, a) => spare(a, stockAt(room, 'worms')),
+  at: (g, room, a, spots) => (spare(a, stockAt(room, 'worms')) ? spots : []),
+  take: (g, room, a) => fromStock(g, room, a, stockAt(room, 'worms')),
 });
-// fish, on or beside water (a 'fish' stock where there is one)
+// fish, on or beside water: life's fish, or its eels, where the room keeps them; a room's water
+// with neither gives fish
 const byWater = (room, x, y) => {
   const { idx, size } = terrainGrid(room.t);
   return [[0, 0], ...NEIGHBOURS].some(([dx, dy]) => {
@@ -94,11 +122,19 @@ const byWater = (room, x, y) => {
     return nx >= 0 && ny >= 0 && nx < size && ny < size && isWater(room, idx(nx, ny));
   });
 };
+const fishOf = (room) => [stockAt(room, 'fish'), stockAt(room, 'eels')].filter(Boolean);
+const fishLeft = (room, a) => {
+  const stocks = fishOf(room);
+  return !stocks.length || stocks.some((s) => spare(a, s));
+};
 defineAnimalFood('fish', {
   limit: 'fill',
-  here: (g, room, a) => byWater(room, a.x, a.y) && left(room, 'fish'),
-  at: (g, room, a, spots) => (left(room, 'fish') ? spots.filter(([x, y]) => byWater(room, x, y)) : []),
-  take: (g, room) => take(g, room, 'fish'),
+  here: (g, room, a) => byWater(room, a.x, a.y) && fishLeft(room, a),
+  at: (g, room, a, spots) => (fishLeft(room, a) ? spots.filter(([x, y]) => byWater(room, x, y)) : []),
+  take: (g, room, a) => {
+    const s = fishOf(room).find((k) => spare(a, k));
+    if (s) fromStock(g, room, a, s);
+  },
 });
 
 // ---- the day ----------------------------------------------------------------------------------------
@@ -118,7 +154,7 @@ export function liveDay(g, room, a) {
 // The squares of a room it can get to from where it stands, nearest first, and how far each is.
 function reachable(g, room, a) {
   const { idx } = terrainGrid(room.t);
-  const blocked = blockedSquares(room);
+  const blocked = blockedSquares(room, a, g);
   const from = room.id === a.room ? [idx(a.x, a.y)] : [];
   const dist = from.length ? stepsFrom(terrainOf(room).corner, from, (i) => !blocked[i]) : null;
   const spots = standable(g, room, a).filter(([x, y]) => !dist || dist[idx(x, y)] >= 0);
@@ -218,7 +254,7 @@ function roam(g, room, a) {
   if (goTo(g, room, a, a.goal.room, a.goal.x, a.goal.y) !== 'moved') a.goal = null;
 }
 // A shy animal that has noticed you, or one cowed, keeps its roaming out of the room you are in.
-const shunsYou = (g, a) => a.depth === g.depth && st(a).noticed != null && (rowOf(a).temper === 'shy' || st(a).cowed > g.turn);
+const shunsYou = (g, a) => a.depth === g.depth && st(a).noticed != null && (rowOf(a).temper === 'shy' || st(a).cowed > g.turn || isCowed(g, a));
 function walkGoal(g, room, a) {
   const D = dayOf(a);
   const r = rng(g);

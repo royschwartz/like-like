@@ -17,7 +17,8 @@ import { say } from '../../core/log.js';
 import { endTurn, checkDeath } from '../../core/turn.js';
 import { currentRoom, mayStand, nearestFree, terrainKind, arrivalCells } from '../../core/world.js';
 import { readout, groundWord } from '../../core/observe.js';
-import { attack, modifierOf, blowKind, topHp } from '../body/api.js';
+import { attack, modifierOf, blowKind, topHp, injuryList, helplessWord, isCowed, extraWord } from '../body/api.js';
+import { waterAt, waterKindAt, isBurning } from '../environment/api.js';
 import { lives } from '../life/api.js';
 import { st, gs, rs, seeing, NATURES } from './state.js';
 import { row, fright, wrong, isFriend, isWronged, HOSTILE, sizeRank, perception } from './mind.js';
@@ -28,6 +29,8 @@ import { leaveSign } from './signs.js';
 
 // An animal's kind row, and its name.
 export const rowOf = (a) => KINDS.creatures[a?.kind] ?? KINDS.creatures.goldenToad;
+// How a kind moves, always a list (part 03's catalogue gives several; the golden toad's row walks).
+export const movesOf = (a) => [].concat(rowOf(a)?.moves ?? 'walks');
 export const nameOf = (a) => TEXT.animals.name[a?.kind] ?? TEXT.animals.name.goldenToad;
 
 // The animals of a room, and the one on a square (not one below the ground: a rabbit in its
@@ -400,10 +403,31 @@ export function groundAt(room, i) {
   const ch = room.picture?.[Math.floor(i / 7)]?.[i % 7];
   return (ch && LEGEND[ch]?.ground?.t) || t;
 }
-const WATER = new Set(['shallowWater', 'deepWater', 'runningWater', 'foulWater', 'strongWater', 'hotWater', 'burningWater']);
-const DEEP = new Set(['deepWater', 'foulWater', 'strongWater']);
-export const isWater = (room, i) => WATER.has(groundAt(room, i));
-export const isDeep = (room, i) => DEEP.has(groundAt(room, i));
+// Water is the environment's (wave B creatures merge): a square of any of its waters, and deep
+// where it is deep or the room is full ('under').
+export const isWater = (room, i) => waterAt(room, i) !== 'dry';
+export const isDeep = (room, i) => ['deep', 'under'].includes(waterAt(room, i));
+// Thorns and brambles: "thorns are the refuge of the small" (the environment's note): a small kind
+// goes in, and a kind that lives in them or cuts them (the playful beast); no other.
+const THORNS = new Set(['thorns', 'brambles']);
+export const goesInThorns = (K) => K.size === 'small' || K.size === 'tiny' || K.nature === 'playfulBeast' || (K.home ?? []).some((h) => THORNS.has(h));
+// Can it fly now: a flier whose wing is not hurt (part 08's grounded: an injury on the arm).
+export const fliesNow = (g, a) => movesOf(a).includes('flies') && !injuryList(g, a).some((j) => j.place === 'arm');
+// The squares its kind of body may never go into, by its terrain alone (deep water for what neither
+// swims nor flies, thorns for what is not small, dry ground for a fish, strong water for all): the
+// `blocks` hook below, and the paths of move.js (blockedSquares), so a walker never paths through
+// a pool.
+export function barredGround(g, room, i, who) {
+  const K = rowOf(who);
+  const moves = movesOf(who);
+  if (K.waterOnly && !isWater(room, i)) return true;
+  if (isDeep(room, i) && !moves.includes('swims') && !(g ? fliesNow(g, who) : moves.includes('flies'))) return true;
+  if (THORNS.has(room.t[i]) && !goesInThorns(K)) return true;
+  // strong water eats what touches it, and nothing lives in it (part 01 3.4): no animal goes in
+  // unless it is panicked
+  if (waterKindAt(room, i) === 'strong') return true;
+  return false;
+}
 on('blocks', (g, room, x, y, who) => {
   if (!who || who === g || !who.kind) return false;
   const K = rowOf(who);
@@ -411,10 +435,8 @@ on('blocks', (g, room, x, y, who) => {
   // panicked, it heeds nothing; a sheep behind its ram goes where the ram went (part 03 record 29)
   if (s?.panicked || (s?.act === 'following' && s.actUntil >= g.turn && who.kind === 'sheep')) return false;
   const i = terrainGrid(room.t).idx(x, y);
-  const moves = K.moves ?? ['walks'];
-  if (K.waterOnly && !isWater(room, i)) return true;
-  if (isDeep(room, i) && !moves.includes('swims') && !moves.includes('flies')) return true;
-  if (K.fire !== false && room.fire?.[i] > 0) return true;
+  if (barredGround(g, room, i, who)) return true;
+  if (K.fire !== false && isBurning(room, i)) return true;
   if ((K.avoids ?? []).includes(groundAt(room, i))) return true;
   return false;
 });
@@ -453,7 +475,11 @@ on('kill', (g, victim, by) => {
 export function doingOf(g, a) {
   const D = TEXT.animals.doing;
   const s = st(a);
-  if (s.knockedOut) return D.knockedOut;
+  // lying helpless by the body's blow (part 08 3.10: "toad, knocked out, dirt"), before asleep, which
+  // the body marks it while it lies
+  const helpless = helplessWord(g, a);
+  if (s.knockedOut || helpless === 'knockedOut') return D.knockedOut;
+  if (helpless && helpless !== 'exhausted') return D[helpless] ?? TEXT.body.condition[helpless] ?? D.stunned;
   if (a.asleep) return s.act && rowOf(a).nature === 'elk' ? TEXT.animals.act.leaning : D.asleep;
   if (s.caught) return D.caught;
   if (s.rolled > g.turn) return D.rolled;
@@ -484,7 +510,7 @@ export function wordsOf(g, room, a) {
   if (s.knockedOut) return words.filter((w) => w !== M.dying);
   if (s.panicked && !never.has('afraid')) words.push(S.panicked);
   else if (['flee', 'panic'].includes(s.stance) && !never.has('afraid')) words.push(S.afraid);
-  if (s.cowed > g.turn) words.push(S.cowed);
+  if ((s.cowed > g.turn || isCowed(g, a)) && !words.includes(S.cowed) && !words.includes(M.cowed)) words.push(S.cowed);
   if (s.jealous) words.push(S.jealous);
   if (s.soft > g.turn) words.push(S.soft);
   if (s.bereft) words.push(S.bereft);
@@ -508,7 +534,20 @@ function animalReadout(g, room, i, a) {
     return { key: a.kind, unit: null, list: [readout(`readout.${a.kind}.lying`, [TEXT.animals.corpse(shownName(g, a)), TEXT.animals.fresh, groundWord(room, i)])] };
   }
   const who = wordsOf(g, room, a).slice(0, 2).reduceRight((name, m) => r.modified(m, name), shownName(g, a));
-  return { key: a.kind, unit: null, list: [readout(`readout.${a.kind}`, [who, doingOf(g, a), groundWord(room, i)])] };
+  const parts = [who, doingOf(g, a), groundWord(room, i)];
+  // mad (part 08 J9 2): now and then one word more, half the time true and hidden from the sane
+  // (what it eats), half the time false (a food it does not eat); the same while you look
+  const extra = extraWord(g, `${a.id}`, eatsWords(a));
+  if (extra) parts.push(extra.word);
+  return { key: a.kind, unit: null, list: [readout(`readout.${a.kind}${extra ? `.extra.${extra.word}` : ''}`, parts)] };
+}
+// What it eats, as one word, and one it does not: for madness's extra word.
+function eatsWords(a) {
+  const F = TEXT.animals.foods;
+  const foods = rowOf(a).day?.foods ?? [];
+  const truth = F[foods[0]] ?? null;
+  const lie = Object.keys(F).map((k) => F[k]).find((w) => w && !foods.some((f) => F[f] === w)) ?? null;
+  return { true: truth, false: lie };
 }
 
 // The fox lying as dead fools whoever's perception is under the mark.

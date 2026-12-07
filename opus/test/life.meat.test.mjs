@@ -150,7 +150,7 @@ test('a carcass a level is made with; frozen in ice it does not age; no more tha
   PLACERS.corpse(g.level, room, { corpse: 'fox', at: [1, 1], age: 200 });
   const fox = corpseAt(room, 1, 1);
   assert.equal(carcassState(fox), 'stale', 'dead before you came');
-  assert.equal(fox.meat, CONFIG.life.meat.medium, 'a kind not built yet: a medium carcass');
+  assert.equal(fox.meat, CONFIG.life.meat[KINDS.creatures.fox.size], 'the meat of its size (the fox is built since wave B: small)');
   PLACERS.corpse(g.level, room, { corpse: 'goldenToad', at: [5, 1], frozen: true });
   const frozen = corpseAt(room, 5, 1);
   fedWait(g, 30);

@@ -15,7 +15,7 @@
 // How slow a step is, what burns and how is in CONFIG.environment (ground.slow, fire.fuels).
 
 import { TEXT } from '../../text.js';
-import { defineTerrain } from '../../core/hooks.js';
+import { defineTerrain, on, KINDS } from '../../core/hooks.js';
 import { readout, one } from '../../core/observe.js';
 import { roomEnv, idx } from './state.js';
 
@@ -36,8 +36,10 @@ ground('sand', { char: '.', drawing: 'dirt', color: 'light-yellow' }, { landing:
 ground('saltCrust', { char: '.', drawing: 'dirt', color: 'white' }, { carries: 1 });
 // thorns and brambles: no animal of the built game's paths goes into them ("thorns are the refuge
 // of the small": creatures, part 03, may let their small kinds through)
-ground('thorns', { char: '^', drawing: 40, color: 'deep-green' }, { thorny: true }, { creature: false });
-ground('brambles', { char: '^', drawing: 40, color: 'deep-green' }, { thorny: true, bramble: true }, { creature: false });
+// (wave B creatures merge: open to animals here; the creatures let in only the small, and what
+// lives in them or cuts them: animals' barredGround)
+ground('thorns', { char: '^', drawing: 40, color: 'deep-green' }, { thorny: true });
+ground('brambles', { char: '^', drawing: 40, color: 'deep-green' }, { thorny: true, bramble: true });
 ground('mud', { char: '~', color: 'deep-green' }, { landing: 'soft' });
 ground('crackedMud', { char: ':', color: 'light-yellow' }, {});
 ground('rubble', { char: ',', color: 'dim-white' }, { loud: 3, landing: 'hard' });
@@ -114,11 +116,12 @@ function waterReadout(key) {
     return plain(key, parts);
   };
 }
-// Deep water is no animal's ground but a swimmer's (rule 26): creatures (part 03) give theirs a way.
+// Deep water is no animal's ground but a swimmer's (rule 26): open here, and the creatures bar it to
+// what neither swims nor flies (animals' barredGround: the wave B creatures merge).
 for (const [key, w] of Object.entries(WATERS)) {
   defineTerrain(key, {
     ...OPEN,
-    creature: w.depth !== 'deep',
+    creature: true,
     glyph: { char: '~', drawing: 'water', color: WATER_COLOR[w.kind][w.depth] },
     env: { water: w, landing: w.depth === 'deep' ? 'water' : null, loud: w.depth === 'shallow' ? 2 : null },
     readout: waterReadout(key),
@@ -147,3 +150,17 @@ defineTerrain('nostril', { ...WALL, glyph: { char: ')', drawing: 36, color: 'whi
 defineTerrain('spring', { ...WALL, glyph: { char: ')', drawing: 35, color: 'light-blue' }, env: { wall: 'winding' }, readout: named('spring', L.spring) });
 // the hanged tree's trunk, standing in its room (level 9): nothing passes it
 defineTerrain('treeTrunk', { ...WALL, solid: false, glyph: { char: '#', color: 'deep-green' }, env: {}, readout: named('treeTrunk', L.treeTrunk) });
+
+// ---- the ground's word on another thing's readout ------------------------------------------------
+// "entity, activity, kind of terrain its on" (decision 386): what an animal, a sign, a track or a
+// thing lying here is on, when it is one of this system's grounds or waters ("hare, awake, mud";
+// "form, shallow water"). The core's grass, dirt and tile are its own. The wave B creatures merge.
+on('groundWord', (room, i) => {
+  const key = room.t[i];
+  const kind = KINDS.terrain[key];
+  if (kind?.ground && G[key]) return G[key];
+  const w = WATERS[key];
+  if (w) return w.kind === 'black' || w.kind === 'burning' ? W.kind[w.kind] : W.depth[w.depth];
+  if (key === 'spout') return W.depth.shallow;
+  return null;
+});

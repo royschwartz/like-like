@@ -233,13 +233,17 @@ export function nearestFree(g, room, x, y, self) {
   return best;
 }
 
-// The squares of a room an animal could be put on or walk to: open ground it may stand on.
+// The squares of a room an animal could be put on or walk to: open ground it may stand on. Ground
+// is the core's floor and grass, and any terrain a system defines as a ground or a water (the
+// environment's mud, sand, reeds, pools: its rows' `ground` and `env.water`; the wave B creatures
+// merge), never a way (a rope's foot, a ladder) or a fixture.
+const isGround = (c) => c === 'floor' || c === 'grass' || !!KINDS.terrain[c]?.ground || !!KINDS.terrain[c]?.env?.water;
 export function standable(g, room, self) {
   const { size } = terrainGrid(room.t);
   const out = [];
   room.t.forEach((c, i) => {
     const [x, y] = [i % size, Math.floor(i / size)];
-    if ((c === 'floor' || c === 'grass') && mayStand(g, room, x, y, self)) out.push([x, y]);
+    if (isGround(c) && mayStand(g, room, x, y, self)) out.push([x, y]);
   });
   return out;
 }

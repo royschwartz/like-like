@@ -13,8 +13,8 @@ import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom } from '../../core/world.js';
 import { openEvent, prose } from '../../core/pages.js';
-import { attack, apply, eat, weaponInHand, blowKind } from '../body/api.js';
-import { gain, canCarry, removeItem, nameOf as itemName, kindOf as itemKind } from '../items/api.js';
+import { attack, apply, eat, weaponInHand, blowKind, isKnockedOut } from '../body/api.js';
+import { gain, canCarry, removeItem, nameOf as itemName, kindOf as itemKind, freeAnimal } from '../items/api.js';
 import { st, gs, rs, NATURES } from './state.js';
 import { row, fright, trustMore, isFriend, HOSTILE } from './mind.js';
 import { makeNoise, tell, shownName } from './blows.js';
@@ -58,7 +58,7 @@ export function openAnimal(g, a, ev) {
 defineAnimalPage('animal', openAnimal);
 
 // What it carries that you may take: when it lets you (a friend, or knocked out).
-const takeable = (g, a) => (isFriend(a) || st(a).knockedOut ? a.carries ?? [] : []);
+const takeable = (g, a) => (isFriend(a) || st(a).knockedOut || isKnockedOut(g, a) ? a.carries ?? [] : []);
 
 definePage('animal', {
   fright: CONFIG.animals.pageFright,
@@ -155,6 +155,7 @@ defineRun('animals.free', (g, e, o, ev) => {
   g.event = null;
   if (!a) return;
   st(a).caught = false;
+  freeAnimal(a, g.level.places[a.room]);
   trustMore(g, a, CONFIG.animals.freed);
   say(g, T().log.freed(shownName(g, a)), 'good');
   endTurn(g, ev);

@@ -96,7 +96,8 @@ test('a room holds animals up to its points; a stock of small things in a room, 
   PLACERS.small(g.levels[2], g.levels[2].places[1], { small: 'leeches', n: 3 });
   PLACERS.small(g.levels[2], g.levels[2].places[1], { small: 'hornets', at: [5, 5], n: 5 });
   const list = smallIn(g.levels[2].places[1]);
-  assert.deepEqual(list.map((p) => [p.kind, p.x, p.n, p.found]), [['leeches', null, 3, false], ['hornets', 5, 5, false]]);
+  // daily life's stocks since the wave B creatures merge: `now` its count, x set only on a square
+  assert.deepEqual(list.map((p) => [p.kind, p.x ?? null, p.now, !!p.found]), [['leeches', null, 3, false], ['hornets', 5, 5, false]]);
   assert.throws(() => PLACERS.small(g.levels[2], g.levels[2].places[1], { small: 'dragons' }), /no small thing/);
 });
 

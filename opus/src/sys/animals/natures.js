@@ -26,6 +26,7 @@ import { currentRoom, mayStand, setTerrain, DIRS, arrivalCells } from '../../cor
 import { stockAt, takeHelping } from '../life/api.js';
 import { looseIn, layDown, heldTorch, held, isWeapon, gain, canCarry, removeItem } from '../items/api.js';
 import { apply, harm, isHelpless, topHp, weaponInHand, defineLine } from '../body/api.js';
+import { isBurning } from '../environment/api.js';
 import { st, gs, rs, seeing, forget, defineNature } from './state.js';
 import { row, fright, seesSquare, nerveOf, trustMore, isFriend, perception } from './mind.js';
 import { strikeYou, strikeAnimal, makeNoise, tell, land, litAt, shownName } from './blows.js';
@@ -93,7 +94,7 @@ export const turnsSerpent = (g) => {
 // ---- dispatch: the natures' moments that come from elsewhere ----------------------------------------
 on('animals.struck', (g, room, a, by, dmg, ev) => {
   // struck where it burns: its hide is ruined if it dies of it
-  if (room.fire?.[terrainGrid(room.t).idx(a.x, a.y)] > 0) st(a).burnt = true;
+  if (isBurning(room, terrainGrid(room.t).idx(a.x, a.y))) st(a).burnt = true;
   const N = NATURE_OF(a);
   N?.struck?.(g, room, a, by, dmg, ev);
 });
@@ -1100,7 +1101,7 @@ nature('greenLion', {
   stance: (g, room, a, stance) => (room === currentRoom(g) && heldTorch(g)?.lit && st(a).noticed != null ? 'huntLevel' : undefined),
   day: (g, room, a, ev) => {
     const s = st(a);
-    const lamp = (room.lanterns ?? []).find((l) => l.lit);
+    const lamp = (room.lanterns ?? []).find((l) => l.lit !== false);
     if (!lamp) return false;
     shows(g, room, a, 'devouring', 2);
     if (chebyshev(a.x, a.y, lamp.x, lamp.y) > 1) {

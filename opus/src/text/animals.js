@@ -292,7 +292,36 @@ export default {
     cutMeat: 'cut meat',
   },
   // Your abilities that come of animals (rule 58). PLAIN stand-ins.
-  ability: { shout: 'shout', lieStill: 'lie still', mudCoat: 'mud coat', search: 'search' },
+  ability: { shout: 'shout', lieStill: 'lie still', mudCoat: 'mud coat', search: 'search', butcher: 'butcher' },
+
+  // What animals give, as things you carry (sys/animals/things.js: the wave B creatures merge), given
+  // over to the items' words at load. Names are PLAIN nouns, part 03's and part 04's; what each is,
+  // on its page, is his to write: [...] slots, left off.
+  things: {
+    thing: {
+      pelt: 'pelt', hide: 'hide', heavyHide: 'heavy hide', longBone: 'long bone',
+      heart: 'heart', liver: 'liver', gall: 'gall', castor: 'castor', flipper: 'flipper', fat: 'fat',
+      coldBone: 'cold bone', hotBone: 'hot bone', antlers: 'antlers', eyeStone: 'eye stone', hoof: 'hoof',
+      horns: 'horns', spines: 'spines', spine: 'spine', sprig: 'sprig',
+      leeches: 'leeches', mosquitoes: 'mosquitoes', fleas: 'fleas', flies: 'flies', bees: 'bees', hornets: 'hornets',
+      beetles: 'beetles', ants: 'ants', scorpions: 'scorpions', lanternWorms: 'lantern worms',
+      hangedSpiders: 'hanged spiders', danceSpiders: 'dance spiders', circleWorms: 'circle worms',
+      nakedSnails: 'naked snails', cicadas: 'cicadas', roundFish: 'round fish', constantFish: 'constant fish',
+      coldWorms: 'cold worms', lovers: 'lovers', poorMoths: 'poor moths',
+    },
+    slot: {
+      pelt: '[PELT]', hide: '[HIDE]', heavyHide: '[HEAVY HIDE]', longBone: '[LONG BONE]',
+      heart: '[HEART]', liver: '[LIVER]', gall: '[GALL]', castor: '[CASTOR]', flipper: '[FLIPPER]', fat: '[FAT]',
+      coldBone: '[COLD BONE]', hotBone: '[HOT BONE]', antlers: '[ANTLERS]', eyeStone: '[EYE STONE]', hoof: '[HOOF]',
+      horns: '[HORNS]', spines: '[SPINES]', spine: '[SPINE]', sprig: '[SPRIG]',
+      leeches: '[LEECHES]', mosquitoes: '[MOSQUITOES]', fleas: '[FLEAS]', flies: '[FLIES]', bees: '[BEES]',
+      hornets: '[HORNETS]', beetles: '[BEETLES]', ants: '[ANTS]', scorpions: '[SCORPIONS]',
+      lanternWorms: '[LANTERN WORMS]', hangedSpiders: '[HANGED SPIDERS]', danceSpiders: '[DANCE SPIDERS]',
+      circleWorms: '[CIRCLE WORMS]', nakedSnails: '[NAKED SNAILS]', cicadas: '[CICADAS]',
+      roundFish: '[ROUND FISH]', constantFish: '[CONSTANT FISH]', coldWorms: '[COLD WORMS]', lovers: '[LOVERS]',
+      poorMoths: '[POOR MOTHS]',
+    },
+  },
 
   // The small things (sys/animals/small.js): their names, as part 04 and part 05 have them. Never
   // said by holding on a square (part 05 rule 85): only when they act on you, or are found.
@@ -337,6 +366,7 @@ export default {
     flees: (who) => `the ${who} flees`, // PLAIN stand-in
     kills: (who, what) => `the ${who} kills the ${what}`, // PLAIN stand-in
     thrown: 'you are thrown back', // PLAIN stand-in
+    dragged: 'you are dragged into the water', // PLAIN stand-in
     shout: 'you shout', // PLAIN stand-in
     lieStill: 'you lie still', // PLAIN stand-in
     mudCoat: 'you coat yourself in mud', // PLAIN stand-in

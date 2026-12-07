@@ -5,27 +5,38 @@ import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS, isStep, stepsFrom } from '../../path.js';
 import { on } from '../../core/hooks.js';
 import { DIRS, STEP, OPP, currentRoom, terrainMasks, arrivalCells, mayStand, nearestFree, canPass } from '../../core/world.js';
-import { animalAt, roomFor, moveAnimal, rowOf } from './animal.js';
+import { animalAt, roomFor, moveAnimal, rowOf, movesOf, barredGround, fliesNow, goesInThorns } from './animal.js';
 import { terrainOf } from './state.js';
 
 // Squares an animal may never stand on: what its kind of ground forbids (walls, gaps, the golden
-// door, stairs in the wall, furniture, the hole), and just inside a gap.
+// door, stairs in the wall, furniture, the hole), and just inside a gap; and, for `who`, the ground
+// its kind of body never goes into (deep water for a walker, thorns for what is not small, dry land
+// for a fish: animal.js's barredGround), kept by the kind of mover it is.
 const blockedCache = new WeakMap();
-export function blockedSquares(room) {
+const moverKey = (g, who) => {
+  if (!who?.kind) return '';
+  const K = rowOf(who);
+  const moves = movesOf(who);
+  return `${K.waterOnly ? 1 : 0}${moves.includes('swims') ? 1 : 0}${(g ? fliesNow(g, who) : moves.includes('flies')) ? 1 : 0}${goesInThorns(K) ? 1 : 0}`;
+};
+export function blockedSquares(room, who = null, g = null) {
   const m = terrainOf(room);
-  const c = blockedCache.get(room);
-  if (c?.m === m) return c.b;
+  const key = moverKey(g, who);
+  let c = blockedCache.get(room);
+  if (c?.m !== m) blockedCache.set(room, (c = { m, by: {} }));
+  if (c.by[key]) return c.by[key];
   const { idx } = terrainGrid(room.t);
   const b = m.creature.map((ok) => !ok);
   for (const [x, y] of arrivalCells(room)) b[idx(x, y)] = true;
-  blockedCache.set(room, { m, b });
+  if (key) for (let i = 0; i < b.length; i++) if (!b[i] && barredGround(g, room, i, who)) b[i] = true;
+  c.by[key] = b;
   return b;
 }
 
 // One step along the shortest path to (tx, ty), eight ways. Returns whether it moved.
 export function stepToward(g, room, animal, tx, ty) {
   const { idx } = terrainGrid(room.t);
-  const blocked = blockedSquares(room);
+  const blocked = blockedSquares(room, animal, g);
   const { corner } = terrainOf(room);
   const dist = stepsFrom(corner, [idx(tx, ty)], (i) => !blocked[i]);
   let best = null;

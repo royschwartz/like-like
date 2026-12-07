@@ -14,3 +14,5 @@ import './brain.js';
 import './natures.js';
 import './page.js';
 import './small.js';
+import './world.js';
+import './things.js';

@@ -184,7 +184,7 @@ export function modifierOf(g, who) {
   // any other reads as wounded, said once
   const worst = injuryList(g, who)[0];
   if (worst) {
-    const own = worst.place === 'leg' ? 'lame' : worst.place === 'head' ? 'halfBlind' : worst.place === 'arm' && rowOf(who)?.moves === 'flies' ? 'grounded' : null;
+    const own = worst.place === 'leg' ? 'lame' : worst.place === 'head' ? 'halfBlind' : worst.place === 'arm' && [].concat(rowOf(who)?.moves ?? []).includes('flies') ? 'grounded' : null;
     if (own) push(own);
     else if (!words.includes('dying')) push('wounded');
   }

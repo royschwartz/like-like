@@ -67,7 +67,9 @@ export function groundWord(room, i) {
   const w = TEXT.readout.ground;
   const own = (k) => {
     if (room.t[k] === 'grass') return grassOf(room, k) === 'purple' ? w.purple : w.grass;
-    if (room.t[k] !== 'floor') return null;
+    // a ground a system defines (the environment's mud, sand, water): its word through the
+    // `groundWord` hook, (room, i) => word | null (the wave B creatures merge)
+    if (room.t[k] !== 'floor') return first('groundWord', room, k) ?? null;
     return room.style === 'tiled' ? w.plainTile : w.floor;
   };
   if (!GAPS.has(room.t[i])) return own(i);

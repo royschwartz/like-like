@@ -26,7 +26,7 @@ import { CONFIG } from '../../config.js';
 import { terrainGrid } from '../../grid.js';
 import { ask, emit, on } from '../../core/hooks.js';
 import { terrainKind, ringSide, DIRS, nearestFree } from '../../core/world.js';
-import { animalsOf, animalsIn, rowOf, roomFor, roomPoints, roomsNear, wayTo } from '../animals/api.js';
+import { animalsOf, animalsIn, rowOf, roomFor, roomPoints, roomsNear, wayTo, movesOf } from '../animals/api.js';
 import { job } from './clock.js';
 import { stockAt } from './stocks.js';
 
@@ -84,7 +84,7 @@ const SLOW = ['burnt', 'fouled', 'crowded'];
 export function spoiledFor(g, room, a, which = [...ALARMS, ...SLOW]) {
   const row = rowOf(a);
   const spared = new Set(row.spared ?? []);
-  if (row.moves === 'swims') spared.add('flooded');
+  if (movesOf(a).includes('swims')) spared.add('flooded');
   const h = habitatOf(g, room);
   // a den come under water is flooded for it, whatever the rest of the room
   const den = a.home?.room === room.id ? terrainGrid(room.t).idx(a.home.x, a.home.y) : -1;
@@ -196,7 +196,7 @@ function inside(x, y) {
 // A walker takes the stairs: off this level, set down just inside the other end, where it waits,
 // frozen with that level, a stray (rule 23). Not a way you took in the last 50 turns (rule 88).
 function leaveLevel(g, level, room, a, ev) {
-  if (rowOf(a).moves && rowOf(a).moves !== 'walks' && rowOf(a).moves !== 'climbs' && rowOf(a).moves !== 'flies') return false;
+  if (!movesOf(a).some((m) => m === 'walks' || m === 'climbs' || m === 'flies')) return false;
   const took = g.sys.life?.tookWay;
   const size = rowOf(a).size;
   for (const st of level.stairs ?? []) {

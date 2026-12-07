@@ -133,12 +133,18 @@ defineAbility({
       const pass = room.pass[c.d];
       changePassage(levelOf(g, room), pass, 'open', ev);
       pass.regrow = { kind: 'thorns', at: regrow };
-    } else {
-      setTerrain(room, c.i, 'floor');
-      roomEnv(room).regrow[c.i] = { t: c.t, at: regrow };
-    }
+    } else cutThorns(g, room, c.i);
   },
 });
+// A square of thorns or brambles cut down to dirt, growing back in a day (rule 12). Returns whether
+// there was one. Yours above, and the playful beast's (animals.saw: the wave B creatures merge).
+export function cutThorns(g, room, i) {
+  const t = room.t[i];
+  if (t !== 'thorns' && t !== 'brambles') return false;
+  setTerrain(room, i, 'floor');
+  roomEnv(room).regrow[i] = { t, at: g.turn + CONFIG.environment.ground.regrow };
+  return true;
+}
 // A thorn-choked passage cut back grows back in a day.
 on('turn.world', (g, ev) => {
   for (const pass of g.level.passages) {

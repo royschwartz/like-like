@@ -259,11 +259,11 @@
   width: calc(var(--span, 1) * 100%);
   height: calc(var(--span, 1) * 100%);
 }
-/* A character's height by the size of what it is (part 03 rule 3): a medium thing as the font
-   has it (the toad's t, as built), a small one smaller, a large one larger. */
-.map .c[data-size="tiny"] { font-size: 0.55em; }
-.map .c[data-size="small"] { font-size: 0.72em; }
-.map .c[data-size="large"] { font-size: 1.32em; }
+/* A character's height by the size of what it is (part 03 rule 3) is not shown: every letter on
+   the map stays at the half size Roy set for all of them (December 7, "maybe 50% smaller for
+   everything"; the wave B creatures merge). An animal with a drawing of his is drawn by its size
+   (drawings.js); one with a letter is the letter, at that half size. `data-size` stays on the
+   square for what may read it. */
 /* A sign that flickers, the turn before its lord goes (part 06 rule 38): on and off in hard
    frames, never a fade. */
 .map .c[data-flicker] {

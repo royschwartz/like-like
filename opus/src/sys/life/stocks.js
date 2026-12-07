@@ -73,8 +73,14 @@ export function groundsAt(room, i) {
   return out;
 }
 
-// Does a stock live under square i? Its own ground, or its kind's.
+// Does a stock live under square i? Its own ground, or its kind's; a stock kept on one square (a
+// hornets' nest, a web across a corner: the creatures' small things, `x`, `y` and `reach`, since the
+// wave B creatures merge) lives within `reach` of that square and nowhere else.
 export function livesAt(room, s, i) {
+  if (s.x != null) {
+    const { size } = terrainGrid(room.t);
+    return Math.max(Math.abs(s.x - (i % size)), Math.abs(s.y - Math.floor(i / size))) <= (s.reach ?? 0);
+  }
   const on = asList(s.on ?? ruleOf(s.kind).on);
   if (!on.length) return true;
   const here = groundsAt(room, i);

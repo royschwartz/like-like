@@ -23,7 +23,7 @@ import { endTurn } from '../../core/turn.js';
 import { currentRoom, around } from '../../core/world.js';
 import { sightFrom } from '../../core/sight.js';
 import { energyOf, harm, spend, strength } from '../body/api.js';
-import { animalsIn, nameOf as animalName } from '../animals/api.js';
+import { animalsIn, nameOf as animalName, catchAnimal, freeCaught } from '../animals/api.js';
 import { canCarry, gain, nameOf, removeItem, rowOf } from './carry.js';
 import { gone, wearStep } from './condition.js';
 import { looseIn } from './ground.js';
@@ -52,8 +52,16 @@ export function isHeld(g, a) {
 export function holdAnimal(g, a, turns) {
   ((a.sys ??= {}).items ??= {}).held = { until: g.turn + turns + 1 };
 }
-export function freeAnimal(a) {
+// Let it go: the hold, its trap's record of it (the trap stays sprung, empty), and the animals' own
+// `caught` (the wave B creatures merge).
+export function freeAnimal(a, room = null) {
+  const h = heldRec(a);
+  if (h?.trap && room) {
+    const t = trapAt(room, h.x, h.y);
+    if (t?.holding === a.id) t.holding = null;
+  }
   if (a?.sys?.items) delete a.sys.items.held;
+  freeCaught(a);
 }
 // The held step nowhere.
 on('blocks', (g, room, x, y, who) => {
@@ -216,6 +224,8 @@ on('turn.animals', (g, ev) => {
       t.sprung = true;
       t.holding = a.id;
       ((a.sys ??= {}).items ??= {}).held = { trap: true, x: a.x, y: a.y, hold: tr.hold };
+      // the creatures' brain knows it is caught: it cries, and does nothing else (wave B merge)
+      catchAnimal(g, a, tr.hold, { trap: true });
       const vis = room === here ? sightFrom(g, room) : null;
       const line = TEXT.items.log.caught(animalName(a));
       if (vis?.[terrainGrid(room.t).idx(a.x, a.y)] && canSay(g, line)) say(g, line, 'plain');

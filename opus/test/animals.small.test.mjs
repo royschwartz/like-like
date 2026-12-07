@@ -44,24 +44,37 @@ test('leeches in their water fasten on you that wade there; never drawn, never n
     act(g, { type: 'wait' });
   }
   assert.ok(onYou(g).some((o) => o.kind === 'leeches'), 'one fastened');
-  assert.ok(smallIn(room)[0].n < 3, 'from the patch');
+  assert.ok(smallIn(room)[0].now < 3, 'from the patch');
   assert.ok(view(g).cells.every((c) => c.thing?.kind !== 'small'), 'never drawn');
 });
 
-test('search is offered by the ground, once for each ground of a room, whether or not anything is there; it finds what is', () => {
+test('the small things are daily life\'s stocks: one count a kind a room, on its ground or on one square', async () => {
+  const { stockAt, livesAt } = await import('../src/sys/life/api.js');
   const g = game(32);
-  const room = g.levels[2].places[1];
-  goToLevel(g, 2, 1, 3, 2);
-  assert.ok(abilityIds(g).includes('animals.search'), 'offered in the water, though nothing is placed there');
-  act(g, { type: 'ability', id: 'animals.search' });
-  assert.ok(!abilityIds(g).includes('animals.search'), 'not again on this ground of this room');
-  // a patch on the square beside you, in another room's water: found by searching
   const pool = g.levels[2].places[4];
-  PLACERS.small(g.levels[2], pool, { small: 'nakedSnails', at: [1, 1], n: 2 });
+  PLACERS.small(g.levels[2], pool, { small: 'hornets', at: [5, 5], n: 6 });
+  PLACERS.small(g.levels[2], pool, { small: 'leeches', n: 2 });
+  const nest = stockAt(pool, 'hornets');
+  assert.equal(nest.now, 6);
+  const { idx } = terrainGrid(pool.t);
+  assert.ok(livesAt(pool, nest, idx(5, 5)) && !livesAt(pool, nest, idx(4, 4)), 'on its square alone');
+  assert.equal(stockAt(pool, 'leeches').now, 2);
+  assert.deepEqual(smallIn(pool).map((p) => p.kind).sort(), ['hornets', 'leeches']);
+  // every kind's helping is a thing you can carry, alive, so a search can take it
+  for (const row of Object.values(KINDS.small)) assert.ok(KINDS.items[row.item], `${row.key}: ${row.item}`);
+});
+
+test('a found small thing comes with you by the items\' rules: a scorpion turned up stings the hand', async () => {
+  const { searchToLearn, stockAt } = await import('../src/sys/life/api.js');
+  const g = game(33);
+  const room = g.levels[2].places[4];
+  PLACERS.small(g.levels[2], room, { small: 'scorpions', at: [2, 2], n: 2 });
   goToLevel(g, 2, 4, 2, 2);
-  const here = groundAt(pool, terrainGrid(pool.t).idx(2, 2));
-  if (here !== 'floor' && here !== 'grass') {
-    act(g, { type: 'ability', id: 'animals.search' });
-    assert.ok(smallIn(pool)[0].found, 'found');
-  }
+  keep(g);
+  const before = g.hp;
+  const { emit } = await import('../src/core/hooks.js');
+  emit('life.found', g, 'scorpions', room, terrainGrid(room.t).idx(2, 2), []);
+  assert.ok(stockAt(room, 'scorpions').found, 'known to be there');
+  assert.ok(g.hp < before || g.body?.conditions?.poisoned, 'stung');
+  assert.equal(typeof searchToLearn, 'function');
 });

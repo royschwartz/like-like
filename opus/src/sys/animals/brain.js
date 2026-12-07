@@ -20,8 +20,9 @@ import { KINDS } from '../../core/hooks.js';
 import { currentRoom, mayStand, DIRS, canPass } from '../../core/world.js';
 import { lives, stirs } from '../life/api.js';
 import { liveDay } from './day.js';
-import { looseIn, kindOf as itemKind } from '../items/api.js';
+import { looseIn, kindOf as itemKind, isHeld } from '../items/api.js';
 import { lags } from '../body/api.js';
+import { isBurning } from '../environment/api.js';
 import { st, gs, seeing, NATURES } from './state.js';
 import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore, isAfraid } from './mind.js';
 import { strikeYou, strikeAnimal, makeNoise } from './blows.js';
@@ -153,7 +154,7 @@ function dangers(g, room, a) {
     const { idx } = terrainGrid(room.t);
     for (const [dx, dy] of [[0, 0], ...NEIGHBOURS]) {
       const i = idx(a.x + dx, a.y + dy);
-      if (room.fire[i] > 0) {
+      if (isBurning(room, i)) {
         fright(g, a, C().fear.fright, { x: a.x + dx, y: a.y + dy });
         return;
       }
@@ -592,11 +593,13 @@ defineBrain('beast', (g, room, a, ev) => {
     if (typeof s.caught === 'object') {
       if ((g.turn - s.caught.since) % 5 === 0) makeNoise(g, room, a.x, a.y, 3, ev);
       const strength = R.stats?.strength ?? 10;
-      if (chance(rng(g), (strength / (strength + (s.caught.hold ?? 10))) * C().breakFree)) s.caught = false;
+      if (!s.caught.trap && chance(rng(g), (strength / (strength + (s.caught.hold ?? 10))) * C().breakFree)) s.caught = false;
     }
     return false;
   }
-  if (s.held > g.turn) return false;
+  // held: the crayfish's pinch, a magic weapon's power (the items' hold), lying helpless (the body's
+  // stunned, knocked out, fainted, still: its lieDown, the wave B creatures merge)
+  if (s.held > g.turn || isHeld(g, a) || a.body?.out) return false;
   // its speed: a step budget a turn (rule 5); spent, every other turn nothing
   s.steps = Math.min(2, (s.steps ?? 0) + (C().speed[R.speed] ?? 1));
   if (lags(g, a)) s.steps = 0;
@@ -719,10 +722,15 @@ function rehome(g, a) {
 export { hunt, flee, approach, keepOff, seesSquare };
 
 // Caught (part 03 rule 34; part 07's traps call it through the animals' api): held where it is
-// until it breaks free, is freed (`> free` on its page) or is killed. `hold`: the trap's hold.
-export function catchAnimal(g, a, hold = 10) {
+// until it breaks free, is freed (`> free` on its page) or is killed. `hold`: the trap's hold. A
+// trap of the items' (`trap: true`) is the items' to break free of (its wear, its springing): the
+// animal cries in it and does nothing else, and the items let it go (freeCaught).
+export function catchAnimal(g, a, hold = 10, { trap = false } = {}) {
   const s = st(a);
-  s.caught = { hold, since: g.turn };
+  s.caught = { hold, since: g.turn, ...(trap && { trap: true }) };
   a.asleep = false;
   fright(g, a, C().fear.fright, a);
+}
+export function freeCaught(a) {
+  if (a?.sys?.animals?.caught) a.sys.animals.caught = false;
 }

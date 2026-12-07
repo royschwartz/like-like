@@ -232,7 +232,7 @@ defineKinds('creatures', [
     hp: 3, blow: { much: 1, lands: 0.7 }, temper: 'bold', senses: { hearing: 'keen', smell: 'keen' }, moves: ['walks', 'climbs'], speed: 'quick',
     levels: [2, 9], home: ['moss', 'scree', 'thicket', 'roots'], niche: 'hunter', friend: 'help', fears: ['eagle'],
     prey: ['thirstSerpent', 'sleepSerpent', 'bloodSerpent', 'doubleSerpent', 'littleKing'], preyMuch: 3, remedy: 'rue',
-    nature: 'ermine', avoids: ['mud', 'bones', 'foulWater'], day: { foods: ['carrion', 'forage'] },
+    nature: 'ermine', avoids: ['mud', 'bones', 'foulWater', 'shallowFoul'], day: { foods: ['carrion', 'forage'] },
   }),
   beast('thief', 9, 'small', 'black', 'e', {
     hp: 2, blow: { much: 1, lands: 0.6 }, temper: 'curious', senses: { sight: 'dull', hearing: 'keen', smell: 'keen' }, moves: ['walks', 'burrows'], speed: 'quick',

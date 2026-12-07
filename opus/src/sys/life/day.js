@@ -206,7 +206,7 @@ function feed(g, room, a) {
   if (room !== home) return went(goTo(g, room, a, home.id) === 'moved');
   const { idx } = terrainGrid(home.t);
   // the squares of its home it can get to now, nearest first
-  const blocked = blockedSquares(home);
+  const blocked = blockedSquares(home, a, g);
   const dist = stepsFrom(terrainMasks(home.t).corner, [idx(a.x, a.y)], (i) => !blocked[i]);
   const spots = standable(g, home, a).filter(([x, y]) => dist[idx(x, y)] >= 0);
   const nearest = (list) => list.reduce((best, s) => (!best || dist[idx(...s)] < dist[idx(...best)] ? s : best), null);

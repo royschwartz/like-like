@@ -34,10 +34,17 @@ import { rngOf } from '../../core/state.js';
 import { float } from '../../rng.js';
 import { maxHpOf, rowOf } from '../animals/api.js';
 
-export const LINES = {};
+// The lines live on a hoisted function, so a system may define its own while this file is still
+// waiting on its imports (the animals' natures define theirs at load, and the import graph reaches
+// them through animals/api.js before this file has run: the wave B creatures merge).
+function lineTable() {
+  return (lineTable.all ??= {});
+}
+export const LINES = lineTable();
 export function defineLine(line, spec) {
-  if (Object.prototype.hasOwnProperty.call(LINES, line)) throw new Error(`line "${line}" is defined twice`);
-  LINES[line] = spec;
+  const lines = lineTable();
+  if (Object.prototype.hasOwnProperty.call(lines, line)) throw new Error(`line "${line}" is defined twice`);
+  lines[line] = spec;
 }
 
 export const MODIFIERS = [];

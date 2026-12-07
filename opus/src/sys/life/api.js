@@ -44,3 +44,6 @@ export { tracksAt, freshestTrack, leaveTrack } from './tracks.js';
 export { smoky } from './hive.js';
 // Wave A merge: a soaking spoils food that soaks a stage nearer spoiled (part 07 rule 21).
 export { soakFood } from './food.js';
+// Work of several turns that stops when something awake comes into sight (the creatures' butchering:
+// the wave B creatures merge).
+export { quietTurns } from './busy.js';

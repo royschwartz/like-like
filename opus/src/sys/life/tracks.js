@@ -16,7 +16,7 @@ import { terrainGrid } from '../../grid.js';
 import { on } from '../../core/hooks.js';
 import { DIRS, ringSide } from '../../core/world.js';
 import { readout, one, groundWord } from '../../core/observe.js';
-import { animalsOf, rowOf } from '../animals/api.js';
+import { animalsOf, movesOf } from '../animals/api.js';
 import { statOf } from '../body/api.js';
 import { job, timeOf } from './clock.js';
 
@@ -77,7 +77,7 @@ job('tracks', (g, level) => {
     const L = (a.sys.life ??= {});
     const was = L.lastRoom;
     L.lastRoom = a.room;
-    if (was == null || was === a.room || NO_TRACKS.has(rowOf(a).moves)) continue;
+    if (was == null || was === a.room || movesOf(a).every((m) => NO_TRACKS.has(m))) continue;
     const room = level.places[was];
     const dir = DIRS.find((d) => room?.nb?.[d] === a.room);
     if (dir) leaveTrack(g, level, room.pass[dir], a.kind, !!a.body?.conditions?.bleeding);

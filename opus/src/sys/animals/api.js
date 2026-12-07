@@ -23,3 +23,8 @@ export const isMute = (g) => (g.sys?.animals?.mute ?? 0) > g.turn;
 export { signsIn, signAt, leaveSign } from './signs.js';
 // A trap holds an animal (part 07's snare, jaw trap, pit call it).
 export { catchAnimal } from './brain.js';
+// How a kind moves, always a list ('walks', 'climbs', 'flies', 'swims', 'burrows', 'crawls',
+// 'rooted'): the wave B creatures merge, for life's habitats and tracks and the body's injuries.
+export { movesOf } from './animal.js';
+// Let go of what held it (the items' traps, the wave B creatures merge).
+export { freeCaught } from './brain.js';

@@ -14,3 +14,5 @@ export { explode } from './dynamite.js';
 export { waterTerrain, WATERS } from './terrain.js';
 export { tendencyOf, leans, changesOf } from './rooms.js';
 export { bandOf } from './state.js';
+// The wave B creatures merge: thorns cut down on a square (the playful beast's sawing).
+export { cutThorns } from './dig.js';
