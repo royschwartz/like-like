@@ -240,14 +240,15 @@ function livingWords(list) {
   return (list ?? []).map((b) => `${b.lord ? TEXT.lords?.name?.[b.kind] ?? b.kind : TEXT.animals.name?.[b.kind] ?? b.kind} ${b.asleep ? P.asleep : P.awake}`);
 }
 
-// A grid line: three glyphs, one for each room of a row of the level.
+// A level's grid: one passage of three lines of the font's characters, one for each room of a row
+// (rule 32.5), with the cells kept on each line as `cells` for whoever wants their colours.
 function gridLines(g, level, cell) {
   const lines = [];
   for (let gy = 0; gy < 3; gy++) {
-    const glyph = [0, 1, 2].map((gx) => cell(gy * 3 + gx, level.places[gy * 3 + gx]));
-    lines.push([{ text: ' ', song: false, glyph }]);
+    const cells = [0, 1, 2].map((gx) => cell(gy * 3 + gx, level.places[gy * 3 + gx]));
+    lines.push({ text: cells.map((c) => c.char).join(' '), song: false, cells });
   }
-  return lines;
+  return [lines];
 }
 
 export function planPassages(g) {
@@ -274,7 +275,7 @@ export function planPassages(g) {
     }
     return { char: C.room, ink: 'chalk' };
   };
-  const passages = [[prose(P.title)]];
+  const passages = [];
   // the levels above and below, as the vertical gaze saw them
   const snapGrid = (d) => {
     const snap = vert.empty === d ? {} : vert.snap?.[d] ?? {};
@@ -309,7 +310,7 @@ export function planPassages(g) {
 }
 
 export function openPlan(g, ev) {
-  openPage(g, { id: 'magic.plan', passages: planPassages(g) }, ev);
+  openPage(g, { id: 'magic.plan', title: T().plan.title, color: 'deep-blue', passages: planPassages(g) }, ev);
 }
 definePage('magic.plan', { closes: 'act' });
 

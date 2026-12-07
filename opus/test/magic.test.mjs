@@ -476,10 +476,10 @@ test('the plan: a grid of the level\'s rooms, you in yours; the sense of the liv
   assert.ok(magic.canDo(g, 'planOfGround') || true);
   act(g, { type: 'menu', id: 'act' });
   choose(g, TEXT.magic.choice.plan);
-  const ls = view(g).event.lines;
-  const grid = ls.filter((l) => Array.isArray(l.glyph) && l.glyph.length === 3);
+  const grid = planPassages(g).flat().filter((l) => Array.isArray(l.cells) && l.cells.length === 3);
   assert.equal(grid.length, 3);
-  assert.ok(grid.flatMap((l) => l.glyph).some((gl) => gl.char === '@'));
+  assert.ok(grid.some((l) => l.text.includes('@')), 'you, in your room');
+  assert.equal(view(g).event.id, 'magic.plan');
   closeAll(g);
   knows(g, 'senseOfLiving');
   cast(g, 'senseOfLiving');
@@ -532,4 +532,38 @@ test('every act can be done once without error, aimed at the toad where it is ai
     for (let k = 0; k < 3; k++) act(g, { type: 'wait' });
     assert.ok(g.love <= 20, key);
   }
+});
+
+test('luck turns a blow that would land on you: what it took is given back, a point spent', () => {
+  const { g, toad } = besideToad();
+  toad.asleep = false;
+  toad.calm = false;
+  magic.addLuck(g, 3);
+  let bitten = 0;
+  for (let k = 0; k < 12 && magic.luckOf(g) > 0; k++) {
+    const ev = act(g, { type: 'wait' });
+    if (ev.some((e) => e.type === 'attack' && e.by === 'toad' && e.hit)) bitten++;
+  }
+  assert.ok(bitten > 0, 'the toad bit');
+  assert.equal(g.hp, 10, 'and every bite was turned while luck lasted');
+  assert.ok(g.log.some((l) => l.text === TEXT.magic.log.luck));
+});
+
+test('the gaze of justice: blows on what it marked land at the swing\'s top and do 1 more', () => {
+  const { g, toad } = besideToad();
+  steady(g);
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
+  knows(g, 'gazeOfJustice');
+  cast(g, 'gazeOfJustice', { at: [toad.x, toad.y] });
+  assert.ok(toad.sys.magic.marked > g.turn);
+  // awake, it is struck when walked into
+  toad.asleep = false;
+  toad.calm = false;
+  const hp = toad.hp;
+  const ev = act(g, { type: 'move', dir: 'e' });
+  const blow = ev.find((e) => e.type === 'attack' && e.by === 'player');
+  assert.ok(blow, 'a blow');
+  if (blow.hit) assert.ok(hp - Math.max(0, toad.hp) >= blow.dmg + 1 || toad.hp <= 0, `${hp} -> ${toad.hp}, dealt ${blow.dmg}`);
+  // the speed taken for the blow is given back
+  assert.ok(!(toad.body?.doses ?? []).some((d) => d.source === 'magic.justice'));
 });

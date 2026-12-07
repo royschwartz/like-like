@@ -125,7 +125,7 @@ export default {
     },
     line: (place, parts) => `${place}: ${parts.join(', ')}`,
     // the characters of the grid
-    char: { rock: ' ', room: '.', you: '@', lord: 'L', animal: 'a', water: '~', fire: '^', gas: '*', down: '>', up: '<', hole: 'O', bed: 'B', machine: 'M', coming: '!' },
+    char: { rock: '\u00a0', room: '.', you: '@', lord: 'L', animal: 'a', water: '~', fire: '^', gas: '*', down: '>', up: '<', hole: 'O', bed: 'B', machine: 'M', coming: '!' },
   },
 
   // ---- the attributes page (rule 32.4) -----------------------------------------------------------

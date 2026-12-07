@@ -139,10 +139,9 @@ on('enterLevel', (g, level, how) => {
 
 // ---- the solid water: it gives way when its time is up (that level's time) -----------------------------
 
+// While it holds its squares are the environment's ice (his tile, in white): the water drawing in
+// white filled each square solid. Holding on one reads "water, solid".
 on('readout', (g, room, i) => (isSolid(room, i) ? one('magic.solidWater', readout('readout.magic.solidWater', [T().word.water, T().word.solid])) : null));
-on('cell', (g, room, i, cell) => {
-  if (isSolid(room, i)) (cell.over ??= []).push({ char: '~', drawing: 'water', cut: 'deep', color: 'white' });
-});
 on('turn.world', (g) => {
   for (const room of g.level.rooms ?? []) {
     const s = room.sys?.magic?.solid;
