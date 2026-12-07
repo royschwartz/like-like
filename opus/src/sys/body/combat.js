@@ -13,7 +13,7 @@ import { TEXT } from '../../text.js';
 import { chance, float } from '../../rng.js';
 import { KINDS, first } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
-import { say, canSay } from '../../core/log.js';
+import { say, canSay, markBlow } from '../../core/log.js';
 import { checkDeath } from '../../core/turn.js';
 import { NEIGHBOURS } from '../../path.js';
 import { isWeapon, gone, wearWorn } from '../items/api.js';
@@ -174,21 +174,23 @@ export function attack(g, room, animal, ev) {
   }
   if (!target) {
     ev.push({ type: 'attack', by: 'player', x: animal.x, y: animal.y, hit: false, dmg: 0 });
-    say(g, TEXT.body.log.youMiss(nameOf(animal)), 'plain');
+    markBlow(say(g, TEXT.body.log.youMiss(nameOf(animal)), 'plain'), animal.id ?? animal.kind);
     return;
   }
   wakeAnimal(g, target);
   const dmg = hit ? (feeble ? Math.min(playerDamage(g), CONFIG.body.swing.spentHarm) : playerDamage(g)) : 0;
   ev.push({ type: 'attack', by: 'player', x: target.x, y: target.y, hit, dmg });
+  // your blow at it: its answer in the same action calls it "it" (log.js sayAnswer)
+  const about = target.id ?? target.kind;
   if (!hit) {
-    say(g, TEXT.body.log.youMiss(nameOf(target)), 'plain');
+    markBlow(say(g, TEXT.body.log.youMiss(nameOf(target)), 'plain'), about);
     return;
   }
   if (turned(g, target, { by: g })) {
-    say(g, TEXT.body.log.youMiss(nameOf(target)), 'plain');
+    markBlow(say(g, TEXT.body.log.youMiss(nameOf(target)), 'plain'), about);
     return;
   }
-  say(g, TEXT.body.log.youHit(nameOf(target), dmg), 'plain');
+  markBlow(say(g, TEXT.body.log.youHit(nameOf(target), dmg), 'plain'), about);
   const element = KINDS.items[weaponInHand(g)?.key]?.element ?? null;
   harm(g, target, { much: dmg, kind: blowKind(g), by: g, cover: false, ...(element && { element }) }, ev);
 }

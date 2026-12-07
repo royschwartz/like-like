@@ -151,7 +151,7 @@ function throwAt(g, tx, ty, ev) {
     if (lying) delete lying.lit;
   }
   // what wore where you can see it is said; down the hole, you find out when you get there
-  if (ruin > was && !line.down) sayWorn(g, landed);
+  if (ruin > was && !line.down) sayWorn(g, landed, !line.animal);
   ev.push({ type: 'throw', x: lies.x, y: lies.y });
   endTurn(g, ev);
 }

@@ -152,9 +152,11 @@ export default {
   // The ant heap (3.4): every `every` turns the ants carry off a helping of food left on the ground
   // in its room or the next; dug, it gives back `back` of what they took.
   ants: { every: 20, back: 0.25, dig: 3 },
-  // The hornets' nest (3.4): what comes within one square takes 1 hp `chance` of the turns there,
-  // unless smoke keeps them off; and a fright.
-  hornets: { chance: 0.6, harm: 1, fright: 0.15 },
+  // The hornets' nest (3.4): its hornets are a stock of the creatures' small things on its square,
+  // `helpings` of them, which sting what comes within one square unless smoke keeps them off (their
+  // chance and sting are the creatures' row, KINDS.small.hornets: one owner since the polish of the
+  // log); and a fright.
+  hornets: { helpings: 6, fright: 0.15 },
 
   // Standing dangers (part 05 table 3.4), each turn in their room: a mosquito bites `bite` of the
   // turns, and one bite in `ague` gives the ague; a leech fastens `fasten` of the turns you stand

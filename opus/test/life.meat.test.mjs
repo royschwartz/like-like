@@ -178,6 +178,9 @@ test('what comes of a whole carcass: a grazer\'s killed without blood, a hive; a
   assert.equal(room.t[2 * 7 + 1], 'hive', 'a hive where the grazer lay');
   assert.ok(corpseAt(room, 1, 2).bones, 'only bones left of it');
   assert.equal(room.t[2 * 7 + 5], 'nest', 'a nest where the hunter lay');
+  // its hornets: the creatures' stock on its square, the nest's one sting (the polish of the log)
+  const hornets = stockAt(room, 'hornets');
+  assert.deepEqual([hornets.x, hornets.y, hornets.now > 0], [5, 2, true]);
   assert.ok(room.fx[2 * 7 + 1].honey >= 0);
   // a carcass cut or eaten from gives rise to nothing whole
   const h = newGame({ seed: 2 });

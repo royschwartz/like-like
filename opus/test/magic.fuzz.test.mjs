@@ -88,7 +88,7 @@ test('random play with every act known breaks no rule', () => {
         assert.ok(Array.isArray(ev), where);
         const said = g.log.filter((l) => l.id >= from);
         const wrapped = said.reduce((n, l) => n + logLines(l.text), 0);
-        const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained);
+        const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained || l.text.startsWith('gained new ability'));
         assert.ok(gained || wrapped <= CONFIG.saysAtMost, `${where} said ${wrapped} wrapped lines: ${said.map((l) => l.text).join(' | ')}`);
         const w = view(g);
         assert.ok(w.stats.hp <= w.stats.maxHp && (w.stats.hp > 0 || g.over === 'lost'), `${where}: hp ${w.stats.hp}/${w.stats.maxHp}`);

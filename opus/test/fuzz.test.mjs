@@ -136,7 +136,7 @@ test('fuzz: random play never breaks the rules', () => {
       const statuses = said;
       const wrapped = statuses.reduce((sum, l) => sum + logLines(l.text), 0);
       // (an ability gained is said with what gained it, though the two run past two lines: as built)
-      const gained = statuses.some((l) => l.text === TEXT.life.inspect.purple.gained);
+      const gained = statuses.some((l) => l.text === TEXT.life.inspect.purple.gained || l.text.startsWith('gained new ability'));
       assert.ok(gained || wrapped <= CONFIG.saysAtMost, `${JSON.stringify(action)} said ${wrapped} wrapped lines: ${statuses.map((l) => l.text).join(' | ')}`);
       if (said.length > mostSaid) mostSaid = said.length;
       for (const l of said) assert.ok(logLines(l.text) <= 2, `too long for the log: ${l.text}`);

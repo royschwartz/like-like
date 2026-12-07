@@ -107,7 +107,7 @@ test('a serpent lies hidden until you are beside it; its bite lands its rider th
       g.energy = 8;
       const from = g.log.length;
       act(g, { type: 'wait' });
-      bit = g.log.slice(from).some((l) => l.text.includes('strikes you'));
+      bit = g.log.slice(from).some((l) => l.text.includes('hits you'));
     }
     assert.ok(bit, 'it struck');
     assert.ok(st(snake).found, 'found once beside you');

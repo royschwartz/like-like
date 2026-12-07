@@ -213,10 +213,11 @@ export default {
     youDie: 'you die',
     // [YOU WAKE, LESS LOVE] (part 08 3.14): the line on waking after a death, his to write
     woke: '[you wake, less love]',
-    // PLAIN, on the pattern of his line "you strike the goblin for x damage".
-    youHit: (who, n) => `you strike the ${one(who)} for ${n} damage`,
+    // PLAIN, on the pattern of his line "you strike the goblin for x damage", cut so a blow and its
+    // answer fit the log's two rows (31 letters a row on his phone: the polish of the log)
+    youHit: (who, n) => `you hit the ${one(who)} for ${n}`,
     youMiss: (who) => `you miss the ${one(who)}`, // PLAIN stand-in
-    youHitToad: (n) => `you strike the toad for ${n} damage`,
+    youHitToad: (n) => `you hit the toad for ${n}`,
     youMissToad: 'you miss the toad',
     // Breath (part 08 B4, O7), as it comes, in a fight too. PLAIN stand-ins for his
     // [YOU ARE WINDED] and [YOU ARE SPENT].

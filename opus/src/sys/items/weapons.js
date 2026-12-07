@@ -148,7 +148,9 @@ function shootAt(g, tx, ty, ev) {
   const line = throwLine(g, tx, ty);
   const breaks = rowOf(one.key)?.missile === 'arrow' && float(rngOf(g, 'items.shoot')) < CONFIG.items.shoot.arrowBreaks;
   let lies = line.land;
-  say(g, TEXT.items.log.shoots, 'plain');
+  // at an animal, the shot's line says it (the polish of the log: "you shoot" and the shot's line
+  // took the action's two rows, and the animal's answer went unsaid)
+  if (!line.animal) say(g, TEXT.items.log.shoots, 'plain');
   if (line.animal) {
     const t = line.animal;
     lies = { x: t.x, y: t.y };

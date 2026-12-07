@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom } from '../src/game.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
-import { KINDS, defineTerrain, LEGEND } from '../src/core/hooks.js';
+import { KINDS, defineTerrain, LEGEND, PLACERS } from '../src/core/hooks.js';
 import { setTerrain } from '../src/core/world.js';
-import { addHelpings } from '../src/sys/life/api.js';
-import { sickWith } from '../src/sys/body/api.js';
+import { addHelpings, stockAt } from '../src/sys/life/api.js';
+import { sickWith, cure, hasCondition } from '../src/sys/body/api.js';
 
 const OPEN = { walk: true, sight: true, corner: false, solid: false, lie: true, fly: true, bump: false, creature: true };
 if (!KINDS.terrain.shallowWater) defineTerrain('shallowWater', { ...OPEN });
@@ -75,25 +75,31 @@ test('the hive: walked into, its page; take honey; with no smoke the bees sting;
 });
 
 test('the hornets\' nest stings what comes within a square of it; smoke keeps them off', () => {
+  // its hornets are the creatures' stock on its square, the one sting (the polish of the log: the
+  // nest stung too, twice a turn with its stock)
+  const nest = (g) => {
+    const room = currentRoom(g);
+    const i = 1 * 7 + 1;
+    setTerrain(room, i, 'nest');
+    room.fx[i] = { kind: 'nest', x: 1, y: 1, under: 'grass' };
+    PLACERS.small(g.level, room, { small: 'hornets', at: [1, 1], n: 6 });
+    [g.x, g.y] = [2, 2];
+    return room;
+  };
   const g = newGame({ seed: 3 });
-  const room = currentRoom(g);
-  const i = 1 * 7 + 1;
-  setTerrain(room, i, 'nest');
-  room.fx[i] = { kind: 'nest', x: 1, y: 1, under: 'grass' };
-  [g.x, g.y] = [2, 2];
-  const hp = g.hp;
-  for (let k = 0; k < 6 && g.hp === hp; k++) fedWait(g);
-  assert.ok(g.hp < hp, 'stung');
-  assert.ok(g.log.some((l) => l.text === TEXT.life.log.hornetsSting));
+  nest(g);
+  const stung = () => g.log.filter((l) => l.text === TEXT.animals.log.stings.hornets);
+  for (let k = 0; k < 30 && !stung().length; k++) fedWait(g);
+  assert.ok(stung().length, 'stung');
+  assert.ok(hasCondition(g, g, 'poisoned'), 'the creatures\' sting');
+  for (let k = 0; k < 40; k++) fedWait(g);
+  const turns = stung().map((l) => l.turn);
+  assert.equal(new Set(turns).size, turns.length, 'one sting a turn');
   const h = newGame({ seed: 3 });
-  const r2 = currentRoom(h);
-  setTerrain(r2, i, 'nest');
-  r2.fx[i] = { kind: 'nest', x: 1, y: 1, under: 'grass' };
-  [h.x, h.y] = [2, 2];
+  nest(h);
   h.items.push({ key: 'torch', at: 'hand', inHand: true, lit: true });
-  const hp2 = h.hp;
-  fedWait(h, 6);
-  assert.equal(h.hp, hp2, 'smoke');
+  fedWait(h, 30);
+  assert.ok(!h.log.some((l) => l.text === TEXT.animals.log.stings.hornets), 'smoke');
 });
 
 test('the ants carry off food left lying in their room and the next; the heap dug gives back a quarter', () => {
@@ -140,8 +146,17 @@ test('mosquitoes bite in their room; a leech fastens in its water and lets go fu
   Object.assign(g, { level: g.levels[0], depth: 0, room: 4, x: bed.x, y: bed.y + 1 });
   g.wokeAt = g.turn - CONFIG.body.sleep.tiredAfter;
   act(g, { type: 'move', dir: 'n' });
-  // one sickness, the body's (the merge of the levels): its line says it, and the action's two lines
-  // leave the itch unsaid
+  // one sickness, the body's (the merge of the levels), and one line, the body's as it comes (the
+  // polish of the log: life said "[you itch]" too, and kept a mark of its own for good)
   assert.ok(sickWith(g, g, 'fleas'), 'lousy');
-  assert.equal(g.sys.life.lousy, true);
+  assert.equal(g.sys.life.lousy, undefined);
+  assert.ok(!g.log.some((l) => l.text === TEXT.life.log.itch));
+  // drowned in water, you give the next bed none
+  cure(g, g, 'fleas');
+  top.stocks = top.stocks.filter((s) => s.kind !== 'fleas');
+  for (const fx of Object.values(top.fx)) delete fx.fleas;
+  g.wokeAt = g.turn - CONFIG.body.sleep.tiredAfter;
+  Object.assign(g, { x: bed.x, y: bed.y + 1 });
+  act(g, { type: 'move', dir: 'n' });
+  assert.ok(!stockAt(top, 'fleas'), 'no fleas given');
 });

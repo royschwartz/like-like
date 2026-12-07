@@ -136,11 +136,14 @@ export default {
     loveGone: (who) => `[what the ${who} says as your love is gone]`,
     crown: '[a crown goes to its place]', // part 06 3.10: [LOG: A CROWN GOES TO ITS PLACE]
     doorOpens: '[the great door opens]', // PLAIN stand-in in his slot form: part 01's opening
-    youHit: (who, n) => `you strike the ${who} for ${n} damage`, // PLAIN stand-in, as an animal's
+    youHit: (who, n) => `you hit the ${who} for ${n}`, // PLAIN stand-in, as an animal's
     youMiss: (who) => `you miss the ${who}`, // PLAIN stand-in
     noHarm: (who) => `the ${who} takes no harm`, // PLAIN stand-in
-    hits: (who, n) => `the ${who} strikes you for ${n} damage`, // PLAIN stand-in
+    hits: (who, n) => `the ${who} hits you for ${n}`, // PLAIN stand-in
     misses: (who) => `the ${who} misses you`, // PLAIN stand-in
+    // the same, said right after your blow at it (an animal's)
+    itHits: (n) => `it hits you for ${n}`, // PLAIN stand-in
+    itMisses: 'it misses you', // PLAIN stand-in
     takes: (who) => `the ${who} takes love from you`, // PLAIN stand-in
     takesFrom: (who, what) => `the ${who} drains the ${what}`, // PLAIN stand-in
     thrown: (what, who) => `the ${what} strikes the ${who}`, // PLAIN stand-in

@@ -16,8 +16,12 @@ export default {
   light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5 },
 
   // The log is this many characters wide. A status may run to two lines of it, no more.
-  // (A look number the rules need: the log's width over the width of one character.)
-  logWidth: 41,
+  // (A look number the rules need: the log's width over the width of one character.) Measured in
+  // headless Chrome at his phone's 412x783 (x2.625) and at 1440x900: 379 and 373 px over 12.11 and
+  // 11.90 px a letter of Crooked Hand, 31 a row on both (the type and the margins go by the
+  // screen's width, so every size holds the same). It was 41, which let two counted lines show as
+  // three rows (the polish of the log, December 7).
+  logWidth: 31,
   // An action says this many wrapped lines in all, across its statuses.
   saysAtMost: 2,
 

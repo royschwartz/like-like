@@ -8,30 +8,18 @@
 //   leeches     each turn you stand in their water, one fastens one turn in six (half that with your
 //               legs covered), three at most; each takes blood (pale) while it holds, 150 turns,
 //               then lets go, full
-//   fleas       caught by sleeping in a bed that has them (lousy); you give them to any bed you then
-//               sleep in
+//   fleas       caught by sleeping in a bed that has them (the body's sickness, and its line as it
+//               comes); you give them to any bed you then sleep in
 //
 // Hornets at their nest and the ants at their heap are hive.js's. Scorpions sting the hand that turns
 // their stone, a found thing's own doing (searches.js's `life.found`).
 
-import { CONFIG } from '../../config.js';
-import { TEXT } from '../../text.js';
-import { terrainGrid } from '../../grid.js';
-import { float } from '../../rng.js';
 import { on } from '../../core/hooks.js';
-import { rngOf } from '../../core/state.js';
-import { say, canSay } from '../../core/log.js';
 import { currentRoom } from '../../core/world.js';
-import { worn } from '../items/api.js';
-import { apply, sickWith } from '../body/api.js';
+import { sickWith } from '../body/api.js';
 import { stockAt, addHelpings } from './stocks.js';
-import { smoky } from './hive.js';
 
-const L = (g) => (g.sys.life ??= { knows: {}, told: {}, tookWay: null });
 const has = (room, kind) => (stockAt(room, kind)?.now ?? 0) > 0;
-const tell = (g, line) => {
-  if (canSay(g, line)) say(g, line, 'bad');
-};
 
 // Mosquitoes and leeches are the creatures' small things (sys/animals/small.js: `swarm` and
 // `fasten`), which say and do what each does; this file did it too, so a turn could say a leech
@@ -39,14 +27,13 @@ const tell = (g, line) => {
 
 // Fleas, caught in a bed that has them, and given to any bed you then sleep in. The sickness is the
 // body's (its sleep asks `bedFleas`, so a bed's stock and its own mark are one: the merge of the
-// levels, December 7; they were two, and a bed with both gave you both); the stock is daily life's.
+// levels, December 7; they were two, and a bed with both gave you both), and so is its telling (the
+// body's "[lousy]" as it comes); the stock is daily life's. Life kept a mark of its own, lousy for
+// good after the water had drowned them, and said "[you itch]" over the body's line: one record and
+// one line now (the polish of the log).
 on('bedFleas', (g, room) => (has(room, 'fleas') ? true : null));
 on('afterAct', (g, a, ev) => {
   if (!ev?.some?.((e) => e.type === 'sleep') || !g.body) return;
   const room = currentRoom(g);
-  const life = L(g);
-  if (has(room, 'fleas')) {
-    life.lousy = true;
-    tell(g, TEXT.life.log.itch);
-  } else if (life.lousy || sickWith(g, g, 'fleas')) addHelpings(room, 'fleas', 1, { on: ['bed'] });
+  if (!has(room, 'fleas') && sickWith(g, g, 'fleas')) addHelpings(room, 'fleas', 1, { on: ['bed'] });
 });
