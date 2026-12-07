@@ -15,6 +15,7 @@ import { stockAt } from './stocks.js';
 import { awakeInSight } from '../../core/sight.js';
 import { sayings, sayObserved } from '../../core/observe.js';
 import { canCarry, gain, looseIn } from '../items/api.js';
+import { exert } from '../body/api.js';
 
 // How many helpings of worms a room's ground holds now (0 where it keeps none).
 export const wormsIn = (room) => stockAt(room, 'worms')?.now ?? 0;
@@ -119,6 +120,8 @@ function dig(g, ev) {
   // action says two lines at most, so then the digging itself goes unsaid.
   const cantTake = !canCarry(g, 'worms') && !(ground && ground.now <= 0);
   if (!cantTake) say(g, TEXT.life.log.dig, 'plain');
+  // a dig is a slight effort (part 08 B2)
+  if (!awakeInSight(g)) exert(g, g, 'dig');
   if (!quietTurns(g, CONFIG.life.digTurns, TEXT.life.log.digStopped, ev)) return;
   // what you learn of the ground, so you aren't offered to dig it again while it is empty
   currentRoom(g).toldWorms = wormsNow(currentRoom(g));

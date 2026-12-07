@@ -40,6 +40,22 @@ export function say(g, text, kind) {
 // Has the action under way room for another line? For lines that can wait or go unsaid.
 export const canSay = (g, text) => g.said + statusLines(text) <= CONFIG.saysAtMost;
 
+// A line that must be said, within the two (dying; collapsing): if the action under way has no room
+// left for it, the lines it said last are let go until there is (the player never saw them), but
+// never another that had to be said.
+export function sayAnyway(g, text, kind) {
+  while (!canSay(g, text)) {
+    let k = g.log.length - 1;
+    while (k >= 0 && g.log[k].actionId === g.fresh && g.log[k].kept) k--;
+    if (k < 0 || g.log[k].actionId !== g.fresh) break;
+    const [gone] = g.log.splice(k, 1);
+    g.said = Math.max(0, g.said - statusLines(gone.text));
+  }
+  const line = say(g, text, kind);
+  line.kept = true;
+  return line;
+}
+
 // A line that comes by itself, unasked (entering a room, say), is said once a game and
 // never again: "as a principle you shouldn't get messages like this repeatedly"
 // (decision 375). What you ask for, by holding on something, can still be said again.
@@ -78,6 +94,7 @@ export function logView(g) {
     const link = row.item ? first('logLink', g, row.item) : null;
     if (link) row.link = link;
     delete row.item;
+    delete row.kept;
   }
   return rows;
 }

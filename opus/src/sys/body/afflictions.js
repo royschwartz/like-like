@@ -3,7 +3,8 @@
 // else sprain your ankle; with nothing on your feet, a step onto bare ground may cut them
 // (December 3). Each heals after its own number of turns, through sleep and death alike; one you
 // have again before it heals starts over. Each slows your steps; a broken bone also weakens your
-// blows (CONFIG.body.afflictions). And energy comes back with time. Claude's, provisional.
+// blows; each counts its weakness (CONFIG.body.afflictions; sheet.js). Claude's, provisional. Wave
+// A's injuries (part 08 F) take their place.
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
@@ -64,18 +65,6 @@ on('turn.you', (g) => {
   }
 }, { order: 10 });
 
-// Energy comes back with time: one every CONFIG.body.energy.back turns (December 3). Hidden.
-on('turn.you', (g) => {
-  const { max, back } = CONFIG.body.energy;
-  if (g.energy != null && g.energy < max && g.turn % back === 0) g.energy++;
-}, { order: 20 });
-
 // What ails you, by name, on the attributes page under hp ("sprains or breaking bones
-// (afflictions)").
-defineAttribute({ order: 40, lines: (g) => (g.afflictions ?? []).map((a) => ({ text: TEXT.body.affliction[a.id] })) });
-
-// Energy: how much a body has, and spending it. Hidden (December 3).
-export const energyOf = (g, who) => who.energy ?? CONFIG.body.energy.max;
-export function spend(g, who, n) {
-  who.energy = Math.max(0, energyOf(g, who) - n);
-}
+// (afflictions)"), after the needs (part 08 O2: injuries after hunger).
+defineAttribute({ order: 50, lines: (g) => (g.afflictions ?? []).map((a) => ({ text: TEXT.body.affliction[a.id] })) });

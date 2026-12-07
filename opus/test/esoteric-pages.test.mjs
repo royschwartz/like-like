@@ -34,10 +34,13 @@ test('the esoteric attributes page shows the same masked or perceived stats as t
     const wanted = (stat) => sensed ? g[stat] : TEXT.stat.unknown;
     // the stats on the stat row; titled attributes (December 4: "change psyche to attributes")
     assert.equal(TEXT.button.psyche, 'attributes');
+    // then how tired you are and your state of mind, in words (part 08 B12, J11)
     assert.deepEqual(lines(g), [
       TEXT.button.psyche,
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
+      TEXT.body.condition.rested,
+      TEXT.body.condition.calm,
     ]);
     // more only while there is more to see: str and will, once you perceive yourself
     assert.deepEqual(labels(g), sensed ? [TEXT.menu.more, TEXT.menu.back] : [TEXT.menu.back]);
@@ -52,6 +55,8 @@ test('the esoteric attributes page shows the same masked or perceived stats as t
         `${TEXT.stat.will} ${wanted('will')}`,
         `${TEXT.stat.love} ${wanted('love')}`,
         `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
+        TEXT.body.condition.rested,
+        TEXT.body.condition.calm,
       ]);
       back(g);
       assert.equal(g.event.id, 'psyche');

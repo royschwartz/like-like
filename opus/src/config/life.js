@@ -17,6 +17,8 @@ export default {
 
   // Digging for worms takes this many turns.
   digTurns: 3,
-  // Eating a corpse, once, gives back this much hp (provisional).
-  eatHeals: 1,
+  // The meat on a corpse, in meals, by the animal's size (part 05; the join's section 5): small 1,
+  // medium 3 (the golden toad), large 8. Eaten a meal at a time, as the belly has room (part 08
+  // D5); it gives no hp (Roy, December 6: "eating only relieves hunger").
+  meat: { small: 1, medium: 3, large: 8 },
 };

@@ -15,7 +15,7 @@ import { endTurn, checkDeath } from '../../core/turn.js';
 import { currentRoom, mayStand, nearestFree } from '../../core/world.js';
 import { sightFrom } from '../../core/sight.js';
 import { readout, groundWord } from '../../core/observe.js';
-import { attack } from '../body/api.js';
+import { attack, modifierOf } from '../body/api.js';
 import { lives } from '../life/api.js';
 
 // ---- the records ---------------------------------------------------------------------------------
@@ -66,6 +66,7 @@ export function makeAnimal(kind, room, x, y, { id, home, ...state } = {}) {
     y,
     home: { room: home?.room ?? room.id, x: home?.x ?? x, y: home?.y ?? y },
     hp: row.hp,
+    energy: row.energy ?? CONFIG.body.energy.max, // its breath (part 08 B1, B11)
     asleep: true,
     calm: false,
     stirred: false,
@@ -103,12 +104,13 @@ export function wakeAnimal(g, a) {
   a.sawAt = g.turn;
 }
 
-// It takes dmg; at none left it dies, and its corpse keeps what it carried (the `kill` hooks).
-export function woundAnimal(g, room, a, dmg, ev) {
+// It takes dmg; at none left it dies, and its corpse keeps what it carried (the `kill` hooks). `by`
+// is who killed it: 'g' for you (the love it gives is the body's), an animal, or 'world'.
+export function woundAnimal(g, room, a, dmg, ev, by = 'g') {
   a.hp -= dmg;
   if (a.hp > 0) return;
   removeAnimal(room, a);
-  emit('kill', g, { kind: a.kind, record: a, room, x: a.x, y: a.y }, 'g', ev);
+  emit('kill', g, { kind: a.kind, record: a, room, x: a.x, y: a.y }, by, ev);
   say(g, a.kind === 'goldenToad' ? TEXT.animals.log.toadDies : TEXT.animals.log.dies(nameOf(a)), 'good');
   ev.push({ type: 'kill', x: a.x, y: a.y });
 }
@@ -174,15 +176,14 @@ on('heard', (g) => {
 
 // ---- on the map ------------------------------------------------------------------------------------
 
-// Holding on it: its name, "wounded" once it has lost any hp, "weakened" or "grown" by what it has
-// found to eat; sleeping, hostile, or, woken by itself, "awake" or "eating"; its ground. Never what
-// it carries ("you only see the locket on the toad when you walk into it, never through
-// observation").
+// Holding on it: its name, after the body's first two words for it (part 08 table 3.10): "dying" at
+// a third of its hp or less, else "wounded" once it has lost any; "spent" with no breath left;
+// "weakened" or "grown" by what it has found to eat; sleeping, hostile, or, woken by itself, "awake"
+// or "eating"; its ground. Never what it carries ("you only see the locket on the toad when you walk
+// into it, never through observation").
 function animalReadout(g, room, i, a) {
   const r = TEXT.readout;
-  let who = nameOf(a);
-  if (a.vigour) who = r.modified(a.vigour < 0 ? r.modifier.weakened : r.modifier.grown, who);
-  if (a.hp < maxHpOf(a)) who = r.modified(r.modifier.wounded, who);
+  const who = modifierOf(g, a).slice(0, 2).reduceRight((name, m) => r.modified(r.modifier[m], name), nameOf(a));
   const doing = a.asleep ? r.doing.asleep : !a.calm ? r.doing.hostile : a.eating ? r.doing.eating : r.doing.awake;
   const key = a.kind === 'goldenToad' ? 'toad' : a.kind;
   return { key, unit: null, list: [readout(`readout.${key}`, [who, doing, groundWord(room, i)])] };

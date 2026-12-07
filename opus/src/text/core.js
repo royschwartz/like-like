@@ -70,7 +70,9 @@ export default {
     },
     // PLAIN, from his words (December 2: "if that ground is affected it will change, grow
     // weaken etc."): weakened and grown, an animal a step or more weaker or larger than it began.
-    modifier: { wounded: 'wounded', weakened: 'weakened', grown: 'grown' },
+    // PLAIN, part 08's words (its table 3.10): dying, at a third of its hp or less, in place of
+    // wounded; spent, with no breath left.
+    modifier: { wounded: 'wounded', weakened: 'weakened', grown: 'grown', dying: 'dying', spent: 'spent' },
     // PLAIN, from his words (December 2: "it eats worms there"): eating. An animal that woke by
     // itself is "awake", his neutral word; one you woke or struck is "hostile".
     doing: { asleep: 'sleeping', awake: 'awake', hostile: 'hostile', eating: 'eating' },

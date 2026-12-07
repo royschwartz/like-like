@@ -382,8 +382,10 @@ test('every level walked down to 12, each arrival where the way above said, and 
       act(g, { type: 'choose', index: down });
       assert.deepEqual([g.depth, g.room, g.x, g.y], [w.from + 1, p, w.at[0], w.at[1]], `way ${w.n}: on the same place and square below`);
       if (room.hole.rope === 'down') {
-        // a rope hanging: climb back up it, out beside the hole
+        // a rope hanging: climb back up it, out beside the hole (with the breath for it: a test of
+        // the way, not of stamina)
         assert.equal(currentRoom(g).t[g.y * S + g.x], 'rope', `way ${w.n}: the rope hangs here`);
+        g.energy = 8;
         act(g, { type: 'ability', id: 'climb' });
         assert.deepEqual([g.depth, g.room, g.x, g.y], [w.from, p, room.hole.out.x, room.hole.out.y], `way ${w.n}: back up the rope`);
       }

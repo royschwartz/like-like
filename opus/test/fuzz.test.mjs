@@ -18,7 +18,8 @@ function check(g, v, lastId) {
   const c = room.t[idx(g.x, g.y)];
   assert.ok(c !== 'wall' && c !== 'door' && c !== 'void' && c !== 'golddoor', `player on ${c}`);
   assert.ok(g.x > 0 && g.y > 0 && g.x < S - 1 && g.y < S - 1, 'player inside the room');
-  assert.ok(v.stats.hp > 0 && v.stats.hp <= v.stats.maxHp, `hp ${v.stats.hp}`);
+  // (a game lost ends at no hp, on its last page)
+  assert.ok((v.stats.hp > 0 || (g.over === 'lost' && v.event?.id === 'end')) && v.stats.hp <= v.stats.maxHp, `hp ${v.stats.hp}`);
   assert.equal(v.cells.filter((cell) => cell.thing && cell.thing.kind === 'player').length, 1);
   assert.equal(v.cells[idx(v.player.x, v.player.y)].thing.kind, 'player');
   // everything drawn on the map has a character to fall back on (ARCHITECTURE.md 5.1)
@@ -47,9 +48,9 @@ function check(g, v, lastId) {
   if (v.event) {
     const opts = v.event.options;
     assert.ok(opts.every((o) => o && typeof o.label === 'string' && o.label.length > 0), 'event options: a plain list');
-    // the way back last, once; only the waking has none
+    // the way back last, once; only the waking and the last page have none
     const backs = opts.filter((o) => o.kind === 'back').length;
-    if (v.event.id === 'waking') assert.equal(backs, 0);
+    if (['waking', 'end'].includes(v.event.id)) assert.equal(backs, 0);
     else {
       assert.equal(opts[opts.length - 1].kind, 'back', `${v.event.id}: the way back last`);
       assert.equal(backs, 1);

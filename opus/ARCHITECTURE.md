@@ -1288,3 +1288,98 @@ slots in `TEXT.environment.sense.room` (a sight still a slot gives way to his li
 `life.stocks.test.mjs`. The built tests were moved to level 1 as made by hand; tests of what gen.js
 made by chance (room shapes, random furniture and closets, the mirrored stairs) went, and
 `test/helpers.mjs` has `TOP_FLOOR`, `setFurniture`, `darkRoom`, `TOAD`, `toadIn`, `toadOn`.
+
+---
+
+## 13. Changes made in F3
+
+F3 built the body's first five steps (part 08 build order 1 to 5) with these changes and additions.
+Where this section and the sections above differ, this section holds (sections 11 and 12 still
+hold over the rest).
+
+**The body system's files.** `sys/body/`: `sheet.js` (your body record, weakness, the tops of hp
+and energy, spent and winded, helpless, the words), `effects.js` (the effect form, lines, doses,
+modifiers, the residues), `combat.js` (your blows, `harm`, `treat`), `energy.js` (spending,
+breath, efforts, winded and spent, the animals' breath), `belly.js` (hunger, `eat`), `clock.js` (the
+body's turn), `love.js`, `death.js` (dying, waking, the collapse, the end), `sleep.js` (beds),
+`afflictions.js` (built), `mood.js` (built, extended), `conditions.js` (`KINDS.conditions` and the
+attributes page's lines).
+
+**The body api** (`sys/body/api.js`), the entry points every system calls:
+
+| Function | What it does |
+|---|---|
+| `harm(g, who, blow, ev)` | `blow { much, kind, by }`; off hp (yours never below 0); at none you die (`checkDeath`), an animal dies by `by` (you: `'g'`, the default). Returns `{ dealt, died }` |
+| `spend(g, who, n, why)` | energy spent, never below 0; returns what it had to give. For you it marks the action not still and counts toward work's hunger |
+| `exert(g, who, what)` | `spend` by name from `CONFIG.body.effort` (`blow`, `throw`, `climbUp`, `climbDown`, `dig`, `up`) |
+| `breathe(g, who, still, hostile)` | one turn of breath for a body; returns its energy |
+| `lags(g, who)` | a spent body steps every other turn: true on the turn it must stand |
+| `gainLove(g, n, why, ev)`, `loseLove(...)` | the ledger, whole points, never below 0; each returns what moved |
+| `wakingPrice(g)` | 1 (and later 1 for each grave thing) |
+| `eat(g, food, ev)` | `food { meals, color, weight, source }`; as much as the belly has room for (it needs room for a helping); a whole meal lifts a step of vigour; the taint lands; returns the meals eaten |
+| `hasRoom(g)` | room in the belly for a helping |
+| `treat(g, choice, ev)` | a treatment: hp refilled; `choice` an affliction id mended |
+| `endGame(g, 'lost' \| 'won', ev)` | the last page (`id: 'end'`); `g.over` set; a press restarts at the title |
+| `apply(g, who, effect, { ev, by })` | the one form (2.14); returns `{ took }` |
+| `defineLine(line, spec)`, `defineModifier(fn)`, `statOf(g, who, line)`, `amountOf(effect)`, `takesHold(g, who, weight)`, `shares(color, weight, residue)` | the effect form's parts |
+| `topHp`, `topEnergy`, `energyOf`, `weaknessOf`, `modifierOf`, `isHelpless`, `isSpent`, `isWinded`, `isExhausted`, `swingOf`, `hungerWord`, `vigourWord`, `tirednessWords`, `mindWord`, `isAfraid` | readings of a body |
+| `playerDamage`, `weaponDamage`, `strength`, `attack`, `weaponInHand`, `blowKind`, `feebly`, `afflict`, `tired`, `wakeInBed` | as built, `strength` now read through `statOf` |
+
+**The effect form** (2.14) as built. `effect = { line, does, much, long, kind, place, color, source,
+hold }`. Lines now defined: the level lines `strength`, `will`, `speed`, `perception`, `topHp`,
+`weakness` (read through `statOf`: base, then every live dose and modifier, adds and takes, then
+sets; any `long` on a level line is a dose, `once`/`good`/`healed` with no end); the stores `hp`
+(combat.js), `energy` (energy.js), `belly` and `taint` (belly.js, effects.js), `love` (love.js),
+`mood` (mood.js; `held`: as a dose, `adds` is added to what it stands toward and `sets` is a floor),
+`rest` (sleep.js: the count of waking); and every `KINDS.conditions` key (`body.conditions[key] =
+{ since, until }`). `does: 'lifts'` ends a condition, or a level line's doses (from `source` if
+named). `hold` (1 to 20) makes the effect take hold only against will (A9). A dose from the same
+source on the same line renews and does not add (A10). An unknown line does nothing (`took: false`).
+Sizes are read per line: `CONFIG.body.sizes`.
+
+**State.** `g.body` (made by body's `newGame` hook at order -100) as 3.6 has it, and: `at` (the turn
+the clocks last ran to), `emptyFor`, `fed`, `breath`, `rest`, `worked`, `held`, `heldFor`,
+`leftDepth`, `told { breath, hungry, starving, vigour }`, `lag`. `collapsed` is `{ due: true }` as
+exhaustion comes and `{ since, until }` while you lie. `g.hp`, `g.maxHp` (10), `g.energy`, `g.love`
+stay on `g`. An animal record has `energy` (made by `makeAnimal`), and `body.actedAt`, `body.breath`,
+`body.lag`, `body.doses`, `body.conditions`, `body.taint`. A corpse has `meat` (meals).
+
+**Hooks.** New: `refuse` `(g, what) => line | null`, asked with `first` before an effort that may be
+refused (`'climbUp'` from `core/ways.js`; body answers). Body listens to `stepped`, `enterRoom`,
+`leaveLevel`, `enterLevel` (steps and climbs), `beforeAct` (id `breath`: the action starts still),
+`afterAct` at order -10 (the collapse), `turn.you` at order 20 (the clock), `turn.after` (winded and
+spent at 10, hunger at 20), `turn.animals` at order 10 (the animals' breath and doses), `kill`
+(love), `died` (waking or the end), `stepTurns` (spent: 2).
+
+**Core.** `core/log.js` has `sayAnyway(g, text, kind)`: a line that must be said within the two
+lines an action (dying, collapsing, getting up), letting go of the action's later lines that were
+not themselves said anyway. `core/ways.js` asks `refuse` before a climb up a rope.
+
+**Pages and the attributes page.** `definePage('end', { back: false, next })`. Attribute orders:
+10 how tired you are (B12, plain), 20 the state of mind (J11, its colour), 40 `empty`, 42 the needs
+(hungry or starving, then weakened, starved or wasted), 50 the built afflictions.
+
+**Kinds.** `KINDS.conditions` rows `{ key, color (one of the eleven or null for plain), family,
+weakness, order }` for the words F3 uses: rested, tired, winded, spent, weak, failing, exhausted,
+anguish, afraid, anxious, calm, full, hungry, starving, weakened, starved, wasted, empty, dying.
+Their words are `TEXT.body.condition[key]`.
+
+**Words.** `TEXT.body.condition`, `TEXT.body.words` (a line of words, "tired, winded"),
+`TEXT.body.log` `woke`, `winded`, `spent`, `tooSpent`, `hungry`, `starving`, `weaker(word)`, `full`,
+`collapse`, `getUp`; `TEXT.body.end.lost`, `.won` (slots, left off the page);
+`TEXT.readout.modifier.dying`, `.spent`.
+
+**Numbers.** `CONFIG.body`: `player.hp` 10, `swing`, `energy { max, still, watched, winded, held,
+animal }` (the built `back` is gone), `effort`, `work`, `rest`, `belly`, `weakness`, `love`, `wake`,
+`mind`, `sizes`, `hold`, `residue`, `sleep.vapour`, `afflictions[id].weakness`, `mood.hungry`,
+`mood.starving`, `mood.ailingAtMost`, `mood.hurt` 0.1. `CONFIG.life.meat` (by size); the built
+`CONFIG.life.eatHeals` is gone.
+
+**Built behaviour changed.** Dying no longer makes you whole or counts as a sleep; energy comes back
+only while still; eating a corpse gives no hp and takes a meal at a time; the toad tires; your swing
+lands less when weak or afraid. The built tests that checked the old behaviour were changed to the
+new (top, mood, esoteric-abilities, esoteric-pages, life's hit rates, levels' climbs, fuzz's last
+page).
+
+**Tests.** `body.love.test.mjs`, `body.stamina.test.mjs`, `body.belly.test.mjs`,
+`body.effects.test.mjs`.

@@ -12,31 +12,44 @@ import { NEIGHBOURS, isStep } from '../../path.js';
 import { chance, pick } from '../../rng.js';
 import { definePage, defineRun } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
-import { say } from '../../core/log.js';
+import { say, canSay } from '../../core/log.js';
 import { los } from '../../fov.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom, masks, mayStand } from '../../core/world.js';
 import { openEvent, prose, paragraphs } from '../../core/pages.js';
-import { attack } from '../body/api.js';
+import { attack, harm, spend, isSpent, isHelpless, lags } from '../body/api.js';
 import { wearWorn } from '../items/api.js';
 import { lives, stirs, calmDown, liveOn } from '../life/api.js';
 import { stepToward } from './move.js';
 import { rowOf, nameOf, hitChance, wakeAnimal, defineBrain, defineAnimalPage, animalsIn } from './animal.js';
 
-// Its bite: it lands with its chance, for its blow's harm.
+// Its bite: it lands with its chance, for its blow's harm, and costs it a breath (part 08 B2).
+// Spent (after eight bites), it is feeble: the bite costs nothing, lands half as often and does 1
+// (B5). You lying helpless, it always lands (A11).
 function bites(g, a, ev) {
-  const hit = chance(g.rng, hitChance(a));
-  const dmg = hit ? rowOf(a).blow.much : 0;
+  const feeble = isSpent(g, a);
+  const roll = chance(g.rng, feeble ? hitChance(a) * CONFIG.body.swing.spent : hitChance(a));
+  const hit = roll || isHelpless(g, g);
+  if (!feeble) spend(g, a, CONFIG.body.effort.blow, 'blow');
+  else (a.body ??= {}).actedAt = g.turn;
+  const dmg = hit ? (feeble ? Math.min(rowOf(a).blow.much, CONFIG.body.swing.spentHarm) : rowOf(a).blow.much) : 0;
   ev.push({ type: 'attack', by: a.kind === 'goldenToad' ? 'toad' : a.kind, x: g.x, y: g.y, hit, dmg });
   const toad = a.kind === 'goldenToad';
+  // Two lines an action at most (decision 83): a bite in an action that has said them goes unsaid
+  // (a slow step's second turn), and so does every bite while you lie collapsed.
+  const speak = (line, kind) => {
+    if (!isHelpless(g, g) && canSay(g, line)) say(g, line, kind);
+  };
   if (!hit) {
-    say(g, toad ? TEXT.animals.log.toadMisses : TEXT.animals.log.misses(nameOf(a)), 'plain');
+    speak(toad ? TEXT.animals.log.toadMisses : TEXT.animals.log.misses(nameOf(a)), 'plain');
     return false;
   }
-  g.hp -= dmg;
   // The blow that kills you says only that you die: two statuses at most.
-  if (g.hp > 0) say(g, toad ? TEXT.animals.log.toadHits(dmg) : TEXT.animals.log.hits(nameOf(a), dmg), 'bad');
-  if (g.hp > 0) wearWorn(g, CONFIG.items.wears.struck);
+  if (g.hp - dmg > 0) {
+    speak(toad ? TEXT.animals.log.toadHits(dmg) : TEXT.animals.log.hits(nameOf(a), dmg), 'bad');
+    wearWorn(g, CONFIG.items.wears.struck);
+  }
+  harm(g, g, { much: dmg, kind: rowOf(a).blow.kind, by: a }, ev);
   return true;
 }
 
@@ -65,9 +78,11 @@ defineBrain('toad', (g, room, a, ev) => {
     a.lastSeen = { x: g.x, y: g.y };
     a.sawAt = g.turn;
     if (isStep(m.corner, a.x, a.y, g.x, g.y)) return bites(g, a, ev);
-    stepToward(g, room, a, g.x, g.y);
+    // spent, it takes two turns to a step (B5)
+    if (!lags(g, a)) stepToward(g, room, a, g.x, g.y);
     return false;
   }
+  if (lags(g, a)) return false;
   if (a.lastSeen) {
     const moved = stepToward(g, room, a, a.lastSeen.x, a.lastSeen.y);
     if (!moved || (a.x === a.lastSeen.x && a.y === a.lastSeen.y)) a.lastSeen = null;

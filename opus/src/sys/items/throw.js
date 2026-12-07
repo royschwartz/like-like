@@ -9,14 +9,14 @@
 
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
-import { defineAbility, defineAim, definePage, defineRun } from '../../core/hooks.js';
+import { KINDS, defineAbility, defineAim, definePage, defineRun } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom, terrainKind, blockerAt } from '../../core/world.js';
 import { openEvent, paragraphs } from '../../core/pages.js';
 import { holeBelow } from '../../core/ways.js';
-import { weaponDamage } from '../body/api.js';
-import { wakeAnimal, woundAnimal } from '../animals/api.js';
+import { weaponDamage, exert, feebly, harm, isSpent } from '../body/api.js';
+import { wakeAnimal } from '../animals/api.js';
 import { atOf, isWeapon, nameOf } from './carry.js';
 import { LAST, wearing, sayWorn } from './condition.js';
 import { layDown } from './ground.js';
@@ -74,6 +74,9 @@ function throwAt(g, tx, ty, ev) {
   g.aiming = null;
   const it = g.items[i];
   if (!it || (tx === g.x && ty === g.y)) return;
+  // a throw costs a breath; spent, it costs nothing and does at most 1 (part 08 B2, B5)
+  const feeble = isSpent(g, g);
+  if (!feeble) exert(g, g, 'throw');
   const room = currentRoom(g);
   const name = nameOf(it);
   const { inHand, at, lit, ...rest } = it;
@@ -86,11 +89,11 @@ function throwAt(g, tx, ty, ev) {
   if (line.animal) {
     const t = line.animal;
     lies = layDown(room, landed, t.x, t.y);
-    const dmg = isWeapon(it.key) ? weaponDamage(g, it) : 0;
+    const dmg = isWeapon(it.key) ? (feeble ? feebly(g, g, weaponDamage(g, it)) : weaponDamage(g, it)) : 0;
     wakeAnimal(g, t);
     ev.push({ type: 'attack', by: 'player', x: t.x, y: t.y, hit: true, dmg });
     say(g, TEXT.items.log.thrownHits(name, dmg), 'plain');
-    if (dmg) woundAnimal(g, room, t, dmg, ev);
+    if (dmg) harm(g, t, { much: dmg, kind: KINDS.items[it.key]?.blow?.kind ?? 'blunt', by: g }, ev);
   } else if (line.down) {
     const b = holeBelow(g, room.hole);
     if (b) layDown(b.room, landed, room.hole.below.x, room.hole.below.y);

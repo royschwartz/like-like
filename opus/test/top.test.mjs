@@ -467,7 +467,7 @@ test('down the hole to the first room, where you land on its floor under the hol
   assert.equal(g.log.at(-1).text, TEXT.log.descend.dirt);
 });
 
-test('when you die you wake up on the last bed you slept in, whole, on its floor', () => {
+test('when you die you wake up on the last bed you slept in, on its floor, with 3 hp and a love less, and it is no sleep', () => {
   const g = risen();
   const h = TOP_FLOOR.hole;
   [g.x, g.y] = [h.out.x, h.out.y];
@@ -480,6 +480,9 @@ test('when you die you wake up on the last bed you slept in, whole, on its floor
     TOAD().blow.lands = 1;
     putToad(g, g.x + 1, g.y, false);
     g.hp = 1;
+    g.wokeAt = g.turn - 120; // awake a while: dying is no sleep (part 08 M4)
+    var love = g.love;
+    var awake = g.turn - g.wokeAt;
     let events = [];
     for (let k = 0; k < 5 && !events.some((e) => e.type === 'death'); k++) events = act(g, { type: 'wait' });
     assert.ok(events.some((e) => e.type === 'death'));
@@ -489,8 +492,10 @@ test('when you die you wake up on the last bed you slept in, whole, on its floor
   assert.equal(g.depth, 0);
   assert.equal(currentRoom(g).style, 'tiled');
   assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.wake.x, TOP_FLOOR.bed.wake.y], 'beside the bed');
-  assert.equal(g.hp, g.maxHp);
-  assert.ok(g.turn - g.wokeAt <= 1, "just woken");
+  // "waking cures nothing" (Roy, December 6): exactly 3 hp, a love less, still as long awake
+  assert.equal(g.hp, CONFIG.body.wake.hp);
+  assert.equal(g.love, love - CONFIG.body.wake.price);
+  assert.ok(g.turn - g.wokeAt >= awake, 'not a sleep');
   assert.ok(texts(g).includes(TEXT.body.log.youDie));
   // the floor below is kept as it was
   assert.ok(g.levels[1]);
@@ -964,10 +969,10 @@ test('what you can do keeps its place on the row: a push that comes takes the se
   assert.deepEqual(listed().filter((label) => label.endsWith(name)), [TEXT.items.ability.pull(name), TEXT.items.ability.push(name)]);
 });
 
-test('pushing and pulling take energy, hidden: spent, it won’t move; it comes back with time and sleep', () => {
+test('pushing and pulling take energy, hidden: spent, it won’t move; it comes back keeping still, and sleep', () => {
   const g = risen();
   const room = currentRoom(g);
-  const { max, back } = CONFIG.body.energy;
+  const { max, still: back } = CONFIG.body.energy;
   const { shove } = CONFIG.items;
   assert.equal(g.energy, max);
   assert.ok(!JSON.stringify(view(g)).includes('energy'), 'never shown');
@@ -986,16 +991,25 @@ test('pushing and pulling take energy, hidden: spent, it won’t move; it comes 
   act(g, { type: 'ability', id: 'push:chest' });
   assert.equal(g.log.at(-1).text, TEXT.items.log.spent);
   assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y, g.turn], was, 'nothing moves, no turn');
-  // it comes back, one every `back` turns
+  // it comes back while you keep still, one every `still` turns (part 08 B3)
   for (let k = 0; k < back * shove; k++) act(g, { type: 'wait' });
   assert.ok(g.energy >= shove);
+  const from = g.nextLogId;
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.equal(g.log.at(-1).text, TEXT.items.log.push(TEXT.readout.who.chest));
-  // all of it, when you die and wake
+  // (and, its breath gone with it, you are spent)
+  assert.deepEqual(g.log.filter((l) => l.id >= from).map((l) => l.text), [TEXT.items.log.push(TEXT.readout.who.chest), TEXT.body.log.spent]);
+  // at least 3, when you die and wake (M3)
   g.energy = 0;
   putToad(g, g.x - 1, g.y);
   g.hp = 0;
   act(g, { type: 'wait' });
+  assert.equal(g.energy, CONFIG.body.wake.energy);
+  // all of it, in a bed
+  g.wokeAt = g.turn - CONFIG.body.sleep.tiredAfter;
+  currentRoom(g).animals = [];
+  const bed = fxOf(currentRoom(g), 'bed');
+  [g.x, g.y] = [bed.x, bed.y + 1];
+  act(g, { type: 'move', dir: 'n' });
   assert.equal(g.energy, max);
 });
 
@@ -1161,7 +1175,8 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
   assert.ok(g.afflictions.some((a) => a.id === 'broken'));
   // it heals in time
   const until = g.afflictions.find((a) => a.id === 'broken').until;
-  while (g.turn < until) act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
+  // (fed all the while: a test of the bone, not of hunger)
+  while (g.turn < until) (g.body.belly = 1), act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
   assert.ok(!g.afflictions.some((a) => a.id === 'broken'));
   assert.ok(g.log.some((l) => l.text === TEXT.body.affliction.heals(TEXT.body.affliction.broken)));
 });

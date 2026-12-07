@@ -74,7 +74,7 @@ test('sense is first in the list; the first place is what is here, and wait is a
 test('a corpse: eat, take items or back, and stepping off closes it too; the stairs are walked into', () => {
   const g = start(); // on the dirt under the chamber's hole
   assert.deepEqual(shortcuts(g), []);
-  currentRoom(g).corpses.push({ x: g.x, y: g.y, items: [{ key: 'key' }] });
+  currentRoom(g).corpses.push({ kind: 'goldenToad', x: g.x, y: g.y, items: [{ key: 'key' }], meat: 3 });
   assert.deepEqual(shortcuts(g), ['corpse']);
   assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.corpse, TEXT.button.waitName, TEXT.menu.back]);
   act(g, { type: 'choose', index: 1 });
@@ -103,14 +103,23 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event, null);
   assert.equal(view(g).menu.id, 'corpse', 'back to the corpse');
-  // eat: once, a turn, and some hp back
+  // eat: a meal of its meat, a turn, and no hp ("eating only relieves hunger", December 6); the
+  // corpse keeps the rest, and it can be eaten while the belly has room
   g.hp = 1;
+  g.body.belly = 0;
   const turn = g.turn;
   act(g, { type: 'choose', index: 0 });
-  assert.equal(g.hp, 1 + CONFIG.life.eatHeals);
+  assert.equal(g.hp, 1, 'no hp from eating');
+  assert.ok(Math.abs(g.body.belly - 1) < 0.01, `a meal in the belly: ${g.body.belly}`);
   assert.equal(g.turn, turn + 1);
-  assert.equal(view(g).menu.options[0].disabled, true);
   assert.equal(g.log.at(-1).text, TEXT.life.log.eat);
+  assert.equal(view(g).menu.options[0].disabled, false, 'more meat on it');
+  act(g, { type: 'choose', index: 0 });
+  assert.ok(g.body.belly > 1.9, 'two meals: full');
+  const was = g.turn;
+  act(g, { type: 'choose', index: 0 });
+  assert.equal(g.turn, was, 'no room: nothing eaten, no turn');
+  assert.equal(g.log.at(-1).text, TEXT.body.log.full);
   // stepping off closes it
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).menu, null);

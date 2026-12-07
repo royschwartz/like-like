@@ -91,13 +91,18 @@ test('a blow raises it, and being wounded keeps it from settling all the way', (
   assert.ok(g.hp < g.maxHp, 'the toad never landed a blow');
   if (turns > 1) assert.ok(view(g).mood > was, `${view(g).mood} after the blow, ${was} before it`);
   assert.ok(view(g).mood > before + M.turned + M.hurt * 0.5, `${view(g).mood} after the blow`);
-  // the toad gone, it settles, but not to calm while you are hurt
+  // the toad gone, it settles, but not to calm while you are hurt (kept hurt: rest would heal
+  // you, part 08 A3)
   g.level.places[g.room].animals = [];
-  wait(g, 120);
+  const hurt = g.hp;
+  for (let k = 0; k < 120; k++) {
+    wait(g);
+    g.hp = hurt;
+  }
   const settled = view(g).mood;
   const wounded = M.wounded * (1 - g.hp / g.maxHp) + M.ailing * g.afflictions.length;
   assert.ok(Math.abs(settled - wounded) < 0.02, `settled at ${settled}, wounded ${wounded}`);
-  assert.ok(settled > 0.1);
+  assert.ok(settled > 0.05, 'not calm while hurt');
 });
 
 test('dying, you wake stirred', () => {

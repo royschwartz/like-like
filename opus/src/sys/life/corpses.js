@@ -7,7 +7,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
-import { defineAbility, defineMenu, defineOccupant, definePage, defineRun, on } from '../../core/hooks.js';
+import { KINDS, defineAbility, defineMenu, defineOccupant, definePage, defineRun, on } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom } from '../../core/world.js';
@@ -15,6 +15,7 @@ import { openEvent, prose, eventOptions } from '../../core/pages.js';
 import { openMenu } from '../../core/menu.js';
 import { readout, one, groundWord } from '../../core/observe.js';
 import { canCarry, gain, nameOf, brokenWord } from '../items/api.js';
+import { eat } from '../body/api.js';
 
 // The newest corpse on a square is the one on top.
 export function corpseAt(room, x, y) {
@@ -43,10 +44,11 @@ on('saw', (g, room, vis) => {
 });
 
 // An animal dies: its corpse, where it fell, of its kind, with what it carried (the golden toad its
-// golden key).
+// golden key) and its meat, by its size.
 on('kill', (g, victim) => {
   const items = (victim.carries ?? victim.record?.carries ?? []).map((it) => ({ ...it }));
-  victim.room.corpses.push({ kind: victim.kind ?? null, x: victim.x, y: victim.y, items });
+  const meat = CONFIG.life.meat[KINDS.creatures[victim.kind]?.size] ?? 0;
+  victim.room.corpses.push({ kind: victim.kind ?? null, x: victim.x, y: victim.y, items, meat });
 });
 
 // The corpse's menu (esoteric, decision 264): eat it, or take what it has on a page of its own.
@@ -54,7 +56,7 @@ defineMenu('corpse', {
   overMap: true,
   title: () => TEXT.context.corpse,
   entries: (g) => [
-    { label: TEXT.menu.eat, kind: 'action', disabled: !!corpseHere(g)?.eaten, run: 'eat' },
+    { label: TEXT.menu.eat, kind: 'action', disabled: !(corpseHere(g)?.meat > 0), run: 'eat' },
     { label: TEXT.menu.takeItems, kind: 'action', disabled: false, run: 'loot' },
   ],
 });
@@ -68,12 +70,17 @@ defineAbility({
   run: (g) => openMenu(g, 'corpse'),
 });
 
-// Eating it takes a turn and does you good, once; it stays, with whatever it has.
+// Eating it: a meal of its meat at a time, or what the belly has room for, and a turn (part 08
+// D5). It relieves hunger and nothing else: no hp (Roy, December 6). Its meat carries the animal's
+// own colour as a slight taint (part 05 rule 15). It stays, with whatever is left of it. With no
+// room in the belly, nothing, and no turn.
 defineRun('eat', (g, e, o, ev) => {
   const corpse = corpseHere(g);
-  if (!corpse || corpse.eaten) return;
-  corpse.eaten = true;
-  g.hp = Math.min(g.maxHp, g.hp + CONFIG.life.eatHeals);
+  if (!corpse || !(corpse.meat > 0)) return;
+  const color = KINDS.creatures[corpse.kind]?.color ?? null;
+  const ate = eat(g, { meals: Math.min(1, corpse.meat), color, weight: 'slight', source: `meat:${corpse.kind}` }, ev);
+  if (!ate) return say(g, TEXT.body.log.full, 'plain');
+  corpse.meat = Math.max(0, corpse.meat - ate);
   say(g, TEXT.life.log.eat, 'good');
   ev.push({ type: 'eat', x: g.x, y: g.y });
   endTurn(g, ev);

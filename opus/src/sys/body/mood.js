@@ -12,6 +12,8 @@ import { CONFIG } from '../../config.js';
 import { PAGES, on } from '../../core/hooks.js';
 import { currentRoom } from '../../core/world.js';
 import { hostileIn } from '../animals/api.js';
+import { defineLine, moodHeld } from './effects.js';
+import { hungerWord } from './sheet.js';
 
 // Is something awake in the room and against you?
 const threatened = (g) => hostileIn(g, currentRoom(g));
@@ -27,13 +29,20 @@ function feeling(g) {
   };
 }
 
-// How things stand: what the mood goes toward as turns pass.
+// How things stand: what the mood goes toward as turns pass. Each thing that ails you adds a
+// little, the first three only (part 08 J2); hungry and starving add theirs; and so do the mood's
+// doses (effects.js).
 function standing(g) {
   const M = CONFIG.body.mood;
   let to = 0;
   if (threatened(g)) to += M.threat;
   to += M.wounded * (1 - g.hp / g.maxHp);
-  to += M.ailing * g.afflictions.length;
+  to += M.ailing * Math.min(M.ailingAtMost, g.afflictions.length);
+  if (g.body) {
+    const hunger = hungerWord(g);
+    if (hunger) to += M[hunger];
+    to += moodHeld(g, g).adds;
+  }
   return Math.min(1, to);
 }
 
@@ -61,10 +70,30 @@ function feel(g, was, ev) {
     const to = standing(g);
     mood = to + (mood - to) * (1 - (mood < to ? M.rises : M.settles)) ** turns;
   }
+  // a dose that holds the mood holds it at least there while it lasts (J3)
+  if (g.body) mood = Math.max(mood, moodHeld(g, g).floor);
   g.mood = Math.max(0, Math.min(1, mood));
 }
 
 on('beforeAct', (g) => feeling(g), { id: 'mood' });
 on('afterAct', (g, a, ev, before) => {
   if (before.mood) feel(g, before.mood, ev);
+});
+
+// The mood line (5.4): a fright adds at once, sets puts it there; as a dose, adds is how things
+// stand and sets the least it is held at, while the dose lasts (J3). On an animal, its one bit:
+// stirred, or calm again.
+defineLine('mood', {
+  held: true,
+  apply: (g, who, effect, n) => {
+    if (who !== g) {
+      who.stirred = effect.does !== 'takes';
+      return true;
+    }
+    const was = g.mood ?? 0;
+    if (effect.does === 'adds') g.mood = Math.min(1, was + n);
+    else if (effect.does === 'takes') g.mood = Math.max(0, was - n);
+    else if (effect.does === 'sets') g.mood = Math.max(0, Math.min(1, n));
+    return true;
+  },
 });

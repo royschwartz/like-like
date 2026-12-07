@@ -377,6 +377,7 @@ test('a grown toad hits more often, a weakened one less', () => {
     for (let k = 0; k < 600; k++) {
       const before = g.hp;
       toad.sawAt = g.turn;
+      toad.energy = 8; // its breath kept whole: spent, it would bite feebly (part 08 B5)
       wait(g);
       if (g.hp < before) n++;
     }

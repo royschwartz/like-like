@@ -19,7 +19,7 @@ import { CONFIG } from '../config.js';
 import { TEXT } from '../text.js';
 import { terrainGrid } from '../grid.js';
 import { chebyshev } from '../path.js';
-import { defineAbility, defineBump, definePage, defineRun, emit, ask, on } from './hooks.js';
+import { defineAbility, defineBump, definePage, defineRun, emit, ask, first, on } from './hooks.js';
 import { currentRoom, setTerrain, STEP } from './world.js';
 import { say, sayDescend, descendLine, statusLines } from './log.js';
 import { see } from './sight.js';
@@ -205,10 +205,13 @@ function climbDown(g, ev) {
   jumpDown(g, ev, true);
 }
 
-// Up the rope, out beside the hole.
+// Up the rope, out beside the hole. A body too spent for it says so (the `refuse` hooks), and
+// nothing moves.
 export function climbRope(g, ev) {
   const up = currentRoom(g).ropeUp;
   if (!up || !levelAt(g, up.depth)) return;
+  const no = first('refuse', g, 'climbUp');
+  if (no) return say(g, no, 'plain');
   emit('leaveLevel', g, g.level, 'rope', ev);
   goToLevel(g, up.depth, up.room, up.x, up.y);
   say(g, TEXT.log.ascend, 'story');
