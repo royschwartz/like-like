@@ -41,7 +41,8 @@ const kitchen = () => {
 test('the refrigerator: its lights, what it holds, its battery taken out and put back, each a turn', () => {
   const g = kitchen();
   const fridge = fxAt(currentRoom(g), 1, 2);
-  fridge.items.push({ key: 'milk' }, { key: 'sandwich' });
+  // a milk and a sandwich alone (level 1's file stocks it, December 7)
+  fridge.items = [{ key: 'milk' }, { key: 'sandwich' }];
   act(g, { type: 'move', dir: 'w' });
   assert.deepEqual(lines(g), [TEXT.items.fixture.refrigerator, TEXT.items.lights(5, 8)]);
   assert.deepEqual(labels(g), ['milk', 'sandwich', TEXT.items.item.batteryOut, TEXT.menu.back]);

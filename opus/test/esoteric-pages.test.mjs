@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import { newGame, act, view, currentRoom, senseColor } from '../src/game.js';
 import { ABILITIES, KINDS } from '../src/core/hooks.js';
 import { buildDungeon } from '../src/levels/load.js';
-import { TOP_FLOOR, setFurniture, putToad, toadIn, fxOf } from './helpers.mjs';
+import { TOP_FLOOR, setFurniture, putToad, toadIn, fxOf, bareLevelOne } from './helpers.mjs';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
 
-const start = () => newGame({ seed: 7, edition: 'esoteric' });
+// level 1 as these tests were written on: the toad alone, nothing lying where you land
+const start = () => bareLevelOne(newGame({ seed: 7, edition: 'esoteric' }));
 // You wake with nothing (November 28); these take the chest's dagger, in hand.
 const armed = (g) => {
   g.items.unshift({ key: 'dagger', inHand: true });
@@ -441,7 +442,7 @@ function unbreakable(fn) {
 
 test('a thrown item lands where you tap, takes the turn, closes the pages, and is picked up by stepping on it', () => unbreakable(() => {
   for (const seed of [7, 19, 39]) {
-    const g = armed(newGame({ seed, edition: 'esoteric' }));
+    const g = armed(bareLevelOne(newGame({ seed, edition: 'esoteric' })));
     const turn = g.turn;
     throwIt(g, 0, g.x, g.y - 2);
     assert.equal(view(g).event, null);
@@ -551,7 +552,7 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it, ambient;
 });
 
 test('sense: the room below, his lines, ambient; the slash changes with the room; the unwritten rooms show what is written', () => {
-  const g = newGame({ seed: 7, edition: 'esoteric' });
+  const g = bareLevelOne(newGame({ seed: 7, edition: 'esoteric' }));
   const first = [
     'the room seems blasted out of rock. the walls and floor are uninteresting',
     'to the west you hear an undulating rumble',
@@ -620,7 +621,7 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   [top.x, top.y] = [3, 3];
   assert.equal(paged(top), 'flesh');
   // the room you land in, its grass glowing; the room of the hole to the north, a way down
-  const g = newGame({ seed: 7, edition: 'esoteric' });
+  const g = bareLevelOne(newGame({ seed: 7, edition: 'esoteric' }));
   [g.x, g.y] = [3, 3];
   assert.equal(paged(g), 'light-green');
   g.room = 1;

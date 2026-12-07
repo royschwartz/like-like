@@ -10,6 +10,7 @@ import { newGame, act, view, currentRoom } from '../src/game.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
 import { loadOf, isBurdened, isStuck, coverOf } from '../src/sys/items/api.js';
+import { bareLevelOne } from './helpers.mjs';
 
 const labels = (g) => view(g).event?.options.map((o) => o.label) ?? [];
 const lines = (g) => view(g).event?.lines.map((l) => l.text) ?? [];
@@ -33,7 +34,7 @@ const lay = (g, ...keys) => {
 };
 // on level 1, where the chamber's hole comes down, with nothing
 const fresh = (seed = 11) => {
-  const g = newGame({ seed });
+  const g = bareLevelOne(newGame({ seed })); // level 1 as written on: nothing lying where you land
   g.items = [];
   return g;
 };

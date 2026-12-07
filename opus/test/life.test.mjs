@@ -13,14 +13,15 @@ import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
 import { arrivalCells, terrainKind } from '../src/core/world.js';
 import { animalsIn } from '../src/sys/animals/api.js';
-import { inTheLight, randomAction, TOP_FLOOR, TOAD, toadIn, toadOn } from './helpers.mjs';
+import { inTheLight, randomAction, TOP_FLOOR, TOAD, toadIn, toadOn, bareLevelOne } from './helpers.mjs';
 
 const SIZE = 7;
 const HOME = 5; // the toad's room on level 1: the worm ground, east of where you land (4)
 const FIRST = 4;
 const L = TOAD().day;
 
-const game = (seed = 7) => newGame({ edition: 'esoteric', seed });
+// level 1 as these tests were written on: the golden toad alone at its worms (December 7)
+const game = (seed = 7) => bareLevelOne(newGame({ edition: 'esoteric', seed }));
 const home = (g) => g.level.places[HOME];
 const toadOf = (g) => toadOn(g);
 const roomOf = (g) => g.level.rooms.find((r) => toadIn(r)) ?? null;

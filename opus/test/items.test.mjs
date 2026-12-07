@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, nameOf } from '../src/game.js';
 import { variation } from '../src/sys/items/api.js';
-import { TOP_FLOOR, fxOf, putToad } from './helpers.mjs';
+import { TOP_FLOOR, fxOf, putToad, bareLevelOne } from './helpers.mjs';
 import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { CONFIG } from '../src/config.js';
@@ -22,7 +22,7 @@ function risen(seed = 7) {
   act(g, { type: 'choose', index: 0 }); // rise from your bed
   act(g, { type: 'choose', index: 0 }); // rise!
   assert.equal(view(g).event, null);
-  return g;
+  return bareLevelOne(g); // level 1 below as these tests were written on: the toad alone, nothing where you land
 }
 const labels = (g) => view(g).event.options.map((o) => o.label);
 const choose = (g, label) => {

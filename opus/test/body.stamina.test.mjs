@@ -13,7 +13,7 @@ import { TEXT } from '../src/text.js';
 import { KINDS } from '../src/core/hooks.js';
 import { goToLevel } from '../src/core/ways.js';
 import { spend, breathe, swingOf, isSpent, energyOf } from '../src/sys/body/api.js';
-import { putToad, TOP_FLOOR } from './helpers.mjs';
+import { putToad, TOP_FLOOR, bareLevelOne } from './helpers.mjs';
 
 const E = CONFIG.body.energy;
 const F = CONFIG.body.effort;
@@ -22,9 +22,9 @@ const wait = (g, n = 1) => {
   for (let k = 0; k < n; k++) act(g, { type: 'wait' });
 };
 
-// A game on level 1's landing room, nothing else in it.
+// A game on level 1's landing room, nothing else in it (nor on the level but the golden toad).
 function landed(seed = 1) {
-  const g = newGame({ seed });
+  const g = bareLevelOne(newGame({ seed }));
   currentRoom(g).animals = [];
   return g;
 }

@@ -203,3 +203,15 @@ export const saidSince = (g, from) => g.log.filter((l) => l.id >= from).map((l) 
 export const masksOf = (t) => terrainMasks(t);
 
 export { STEP, DIRS, OPP, arrivalCells, fxAt, fxOf };
+
+// Level 1 as the system tests were written on, before the level agents filled it (December 7):
+// the golden toad alone on its worm ground, and nothing lying in the room you land in. A test of a
+// system that uses level 1 as a quiet bed calls it; a test of the level itself does not.
+// Its whole is then the toad's alone, so the level is as healthy as it was.
+export function bareLevelOne(g) {
+  const level = g.levels[1];
+  for (const room of level.rooms) room.animals = animalsIn(room).filter((a) => a.kind === 'goldenToad');
+  level.places[4].loose = [];
+  level.whole = animalsOf(level).reduce((n, a) => n + (CONFIG.animals.points[KINDS.creatures[a.kind].size] ?? 2), 0);
+  return g;
+}

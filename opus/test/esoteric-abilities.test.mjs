@@ -4,10 +4,11 @@ import { act, currentRoom, newGame, view } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { terrainGrid } from '../src/grid.js';
-import { putToad, inTheLight } from './helpers.mjs';
+import { putToad, inTheLight, bareLevelOne } from './helpers.mjs';
 import { chromeLift } from '../esoteric/center.js';
 
-const start = () => newGame({ seed: 7, edition: 'esoteric' });
+// level 1 as these tests were written on: the toad alone (the level agents' animals out)
+const start = () => bareLevelOne(newGame({ seed: 7, edition: 'esoteric' }));
 const shortcuts = (g) => view(g).abilities.map(({ id }) => id);
 const openList = (g) => {
   act(g, { type: 'menu', id: 'act' });

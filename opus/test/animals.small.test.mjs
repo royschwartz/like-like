@@ -37,6 +37,7 @@ test('leeches in their water fasten on you that wade there; never drawn, never n
   const room = g.levels[2].places[1]; // the falls: deep water in the middle
   const { idx } = terrainGrid(room.t);
   assert.equal(groundAt(room, idx(3, 2)), 'deepWater');
+  room.stocks = []; // the falls' own fish and leeches out (level 2's file): these alone
   PLACERS.small(g.levels[2], room, { small: 'leeches', n: 3 });
   goToLevel(g, 2, 1, 3, 2);
   for (let k = 0; k < 80 && !onYou(g).length; k++) {
@@ -52,6 +53,7 @@ test('the small things are daily life\'s stocks: one count a kind a room, on its
   const { stockAt, livesAt } = await import('../src/sys/life/api.js');
   const g = game(32);
   const pool = g.levels[2].places[4];
+  pool.stocks = []; // the pool's own fish, mosquitoes and flies out (level 2's file): these alone
   PLACERS.small(g.levels[2], pool, { small: 'hornets', at: [5, 5], n: 6 });
   PLACERS.small(g.levels[2], pool, { small: 'leeches', n: 2 });
   const nest = stockAt(pool, 'hornets');
