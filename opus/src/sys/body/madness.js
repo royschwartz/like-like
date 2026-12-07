@@ -81,14 +81,17 @@ on('turn.you', (g, ev, t) => {
   frighten(g, CONFIG.body.mood.phantom, null);
 }, { order: 40 });
 
-// A phantom is drawn over the ground of its square while you see it, as the sign it is.
+// A phantom is drawn on its square while you see it, as the thing it seems: the sign of an animal,
+// or your own. Only the drawing: nothing stands there for the simulation, and holding on it is the
+// `readout` below. (`phantom` marks the cell, should the screen ever want to know.)
 on('cell', (g, room, i, cell) => {
   if (!g.body?.phantoms?.length || room !== currentRoom(g) || cell.thing || cell.state !== 'visible') return;
   const { idx } = terrainGrid(room.t);
   const p = phantomsHere(g).find((q) => idx(q.x, q.y) === i);
   if (!p) return;
-  const glyph = p.kind === 'you' ? { char: '@', drawing: 'player', ink: 'chalk' } : { ...KINDS.creatures[p.kind].glyph, size: KINDS.creatures[p.kind].size };
-  cell.over = [...(cell.over ?? []), glyph];
+  cell.thing = p.kind === 'you'
+    ? { layer: 'phantom', kind: 'player', glyph: { char: '@', drawing: 'player', ink: 'chalk' } }
+    : { layer: 'phantom', kind: 'animal', key: p.kind, name: TEXT.animals.name[p.kind] ?? p.kind, asleep: false, glyph: { ...KINDS.creatures[p.kind].glyph, size: KINDS.creatures[p.kind].size } };
   cell.phantom = true;
 });
 

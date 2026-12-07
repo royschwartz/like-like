@@ -77,16 +77,17 @@ export function mindWords(g, mood = g.mood ?? 0) {
   add((mood >= M().afraid && hot) || on('enraged'), 'enraged');
   add((mood >= M().afraid && !hot) || on('afraid'), 'afraid');
   for (const k of ['ruled', 'dependent', 'repressed', 'confused']) add(on(k), k);
-  add(gall >= 4, 'unloved');
-  add(vapour >= 3, 'demented');
-  add(gall >= 3, 'bitter');
-  add(vapour >= 2, 'lunatic');
-  add(gall >= 2, 'depressed');
+  // each seat shows one word, its grade's (I5)
+  add(gall === 4, 'unloved');
+  add(vapour === 3, 'demented');
+  add(gall === 3, 'bitter');
+  add(vapour === 2, 'lunatic');
+  add(gall === 2, 'depressed');
   add(isIndifferent(g), 'indifferent');
   add(isNarcissistic(g), 'narcissistic');
   add(isMourning(g), 'mourning');
-  add(vapour >= 1, 'visionary');
-  add(gall >= 1, 'unsatisfied');
+  add(vapour === 1, 'visionary');
+  add(gall === 1, 'unsatisfied');
   add(mood >= M().anxious && mood < M().afraid, 'anxious');
   add(on('aware'), 'aware');
   add(isTriumphant(g), 'triumphant');

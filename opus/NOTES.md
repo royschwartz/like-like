@@ -113,6 +113,64 @@ and not repeated here.
 
 ## Wave A body
 
+Part 08's build order 6 to 23, on F3's five. Every condition goes through the one effect form (`apply`); the words are part 08's (the mind's from The Way of Tarot, table 3.8), all stand-ins in `text/body.js`; every line Roy writes is a `[slot]`.
+
+- The built afflictions are injuries now (`g.body.injuries`, one a place, F3's mounting); `g.afflictions` stays in core's state, always empty. `afflictions.js` is gone into `injuries.js`; `afflict(g, id)` still makes the built three.
+- The built names stay for what the built causes make (F4): a fall's plain blunt leg is "sprain", a fall's break "broken bone", bare dirt's slight sharp leg "bleeding feet"; once an injury mounts or changes it takes the ladder's word ("broken leg").
+- A fall's place is a leg 70 in a hundred, else an arm (F9); a broken leg is now a step of 3 turns (F5), and bleeding feet limp one step in three (a counter, not a roll), where the built ones slowed every step 2.
+- A wound leaves an injury by one roll against part 08's F2 table (`CONFIG.body.injury.leaves`); a harm with no kind (poison, no air, putrid) leaves none; the killing blow always leaves one, plain at least, before you wake (M5).
+- Injuries mend only while fed (vigour above starved) and not under part 04's dry, sick or repressed; twice as fast asleep in a bed (the sleep's turns counted again) and with `healing`; half festering.
+- F5's "no climbing a rope" for a heavy arm or leg is a climb that costs double (4 energy): the frozen levels test climbs back up after many falls, and a hurt body is never stuck below. "No jumping" cannot be refused (core's hole page asks no hook), so a heavy or lame leg doubles a fall's chances instead (F9), and lame always lands badly.
+- "Nothing large in your hands" (a heavy arm) is `hurtsOf(g, g).noLarge`, for items' carrying to read; not enforced here.
+- Cold that comes only from starving counts no weakness of its own (D3's table already counts it); cold from water, ice, blood lost or the ague counts 1 (B6).
+- Bleeding: one count of turns a body, a step of pale every 40 bleeding turns; each bleeding injury counts its steps, a plain one stanched after 2. A magic weapon's blood is a `bleeding` condition for 40 turns.
+- Festering rolls every 150 untended turns of an open injury; a clean bandage or a wash prevents it, a rag does not; festering brings the wound-fever on that place.
+- Tending is three acts and a pill, offered on the item page of the thing (`addChoices('item')`) when it would do something; each takes 5 quiet turns, stops if something hostile comes in sight, halves the time left once per act, and takes a point of weakness (once, however many acts). What tends is a list of item keys in `CONFIG.body.tend` (bandage, rag, tape, staff, club, torch, spear, alcohol, salve, water, pills); the bandage, rag, tape, salve, alcohol and the stick of a splint are used up, one of a count at a time.
+- Knocked out you lie at 1 hp, not 0, because core's `checkDeath` counts 0 as death; any blow as you lie kills you, and you come to where you fell with 1 hp, nothing paid (E7, question 3's default).
+- A helpless animal (stunned, knocked out, fainted) is marked asleep while it lies, so the built toad brain does nothing; `body.out` keeps how it was and puts it back. Walking into a knocked-out toad opens its page (attack kills it); its readout says "sleeping" until creatures read `helplessWord`.
+- A knocked-out animal comes to after 50 turns with 1 hp, cowed for a day, and calm: it goes about its day if it has one, or sleeps where it lay.
+- Fists knock out: killing the toad takes a blade, or its bleeding out. The built tests that killed it with fists were given a dagger (animals.toad, body.belly, body.love, log).
+- Cover is read from item rows: `cover` (in a hundred, worn) and `coverInHand` (held); an animal's from its creature row's `cover`; at most 60; a turned blow wears a worn piece a quarter of the time. The world's harm (`by: 'world'`) is never turned.
+- Strain climbs 3 more only for a fright of a plain size (0.25) or more landing at the top: a toad's bite of 2 is a slight fright ("a short fight does not strain you much"), burning or a wound of 3 is not. 12 strain is a crisis.
+- What broke you is the last fright's source: an animal's attack event, the page you walked into (the toad's page the toad, the hole's heights), or what the skin said (fire, gas).
+- A plain dread rolls will against 12 as its thing comes in sight; lost, steps toward it and striking it are barred 20 turns. A heavy dread bars the first blow only (you may strike back once it has turned on you), steps toward it within two squares, steps beside a fire, steps out of the light into the unlit.
+- Bars on stepping use the `blocks` hook, so a barred step is silently no step; striking says "you cannot".
+- Content (calm, fed, rested, nothing worse than slight) is the word a quiet game begins with, before calm (table 3.8): the attributes page reads "rested / content" as you rise.
+- Each seat shows one word, its grade's; the rest of the mind's true words are listed with what ails you, only the heart's and head's words, narcissistic, mourning, indifferent, crisis and anguish (O2).
+- At fool the mind reads calm and nothing is listed under the price of waking; the tiredness line still tells the truth.
+- Demented lies on your page one look in five (a false mind word, a line dropped and a false one added), the same while you look; madness's choices and lies come from a hash of the seed, the page and the turn, so they draw no chance and look the same while the page is open.
+- Phantoms (lunatic, about 1 in 60 turns; fool, 1 in 20) are drawn by the `cell` hook as the view's `thing` of an empty visible square (an animal's sign, or your own once the gall is at plain), read by the `readout` hook, and gone when you come beside them or leave; nothing stands there for the simulation. They never harm.
+- A false choice is added to every page (but the waking, the end and the options) by registering on the first `newGame`, when every system has defined its pages; its choices are the hole's and the toad's own labels; taking one costs a turn and says `[nothing is there]`.
+- The visionary's extra word is `extraWord(g, key, { true, false })` for the creatures' readouts to ask; nothing here changes an animal's readout but `modifierOf`.
+- The heart's tax is applied in `gainLove` unless `why` is `'raw'`; repressed lets no love in; a lord's taking (`loseLove(g, n, 'lord')`) loads the gall 1 and frightens 0.3.
+- The price of waking is shown under the state of mind (order 30), "waking 1" when you can read your love and "waking ??" when not, as love itself is.
+- Words that come and go are said in his slots as `[word]` and `[no longer word]` (one form for nouns and adjectives until he writes them), where the action has room: the skin, sicknesses, weary and sleepless, the seats' words, anguish and the traumas. Hunger, breath, tiredness and injuries keep their own lines.
+- An animal knocked out or stunned is said in a plain stand-in ("the toad is knocked out").
+- The readout's modifier words for animals (bleeding, lame, cowed...) are added to core's `TEXT.readout.modifier` at load, from `TEXT.body.condition`, so core's readout can put them before a name (core text is frozen).
+- A sleep collapse (sleepless) wakes you tired with your breath back, at 95 in a hundred at its first weight for will 0; a blow wakes you.
+- Lousy you sleep half (half the hp back, half the injuries' double time, half the vapour off, no pale lifted) and leave fleas in the bed; five turns soaked drown them.
+- A nightmare holds the mood at 0.4 for 2 turns as you rise (a mood dose), since a sleep's hundred turns would settle it at once.
+- The dance: a still turn is a step to a free square by chance, and no breath comes back; music (`emit('body.music', g)`) or 300 turns end it.
+- The cough counts its 600 turns only out of bad air: the environment answers the hook `body.badAir` (g, who) while you breathe smoke.
+- The sacred fire is caught by eating: a food's `catches: [{ key: 'sacredFire' }]`, three meals of it to show.
+- A treatment page (`openTreatment`, page `body.treatment`) draws 3 charges from the fixture's battery on its square through items' `drawCharge`, then you lie 50 turns helpless; it does not start short of charges.
+- The confused stumble happens after the step's other `stepped` hooks (order 100): you step, then stumble beside it.
+- Rooms that hurt: a placement type `body.aura` (prefixed, as new ids are), effects in the one form held while you are in the room (stats, mood) or landing each turn or `every` turns (hp, conditions, a sickness, no air, soaking, a festering risk).
+- Built tests changed for behaviour this part owns: top (the falls and bare feet as injuries; energy after the killing bite's mark), body.belly, body.love, body.effects (content's will), body.mood (injuries as ailments), body.stamina and life (no bleeding out in the long bite counts), esoteric-pages (content, the waking line), log and animals.toad (a dagger to kill).
+
+### Hooks and lines this part answers or asks (for the other systems)
+- Asks: `body.badAir` (g, who) => true in smoke; `body.hardStep` (g, room, x, y) => true on a hard square (or a terrain row's `hard: true`); `burdened` (g) => true (items); `body.lordAwake` (g) => true; `body.lordInSight` (g, kind) => true (lords). Listens: `body.music` (g).
+- Lines of the one form added: the three seats (`tartar`, `gall`, `vapour`: adds loads, takes eases to the floor), every sickness key (adds catches, lifts cures), and every `KINDS.conditions` word (a dose or until lifted).
+- `apply` lets a line define `lift(g, who, effect)` (effects.js).
+
+### For the level agents:
+- Beds: `B` in a picture, `{ bed: [x, y], wake: [x, y] }` (core). Sleeping in one when tired makes it where you wake. A bed with fleas: `{ fx: [x, y], fleas: true }` on its square; you rise lousy.
+- A healing machine: `M` in a picture (items' fixture), `{ fx: [x, y], battery: { charges: 4 } }` (core). Its page is the body's `openTreatment(g, room, x, y, ev)`: the items agent's machine bump should call it; 3 charges a treatment.
+- A room that works on you: `{ 'body.aura': effect }` in a room's `put`, as many as you like. Examples: `{ 'body.aura': { line: 'mood', does: 'adds', much: 0.2 } }` (an uneasy room), `{ 'body.aura': { line: 'perception', does: 'takes', much: 2 } }`, `{ 'body.aura': { line: 'hp', does: 'takes', much: 1, kind: 'sharp', low: true, every: 30 } }` (something underfoot cuts now and then), `{ 'body.aura': { line: 'cold', does: 'adds', long: { dose: 60 } } }` (a cold room), `{ 'body.aura': { sickness: 'cough', hold: 8, every: 10 } }` (spores), `{ 'body.aura': { sickness: 'ague', hold: 10, every: 100 } }` (mosquitoes over still water), `{ 'body.aura': { air: false } }` (dead air: breath, then hp), `{ 'body.aura': { soak: true } }`, `{ 'body.aura': { festers: 0.5, every: 20 } }` (flies). Add `animals: true` to have the room's animals take it too.
+- An animal placed already marked: the animal placer copies its fields, so `{ animal: 'goldenToad', at: [x, y], body: { taint: { color: 'light-blue', weight: 3 } } }` is a lunatic toad, `body: { injuries: { leg: { kind: 'sharp', grade: 'plain', since: 0, left: 300, tended: {}, bled: 0 } } }` a lame one, `vigour: -1` a weakened one.
+- Crystals are the environment's; breaking one gives love through `breakCrystal(g, 'small' | 'plain' | 'great')` (1, 3, 6).
+- Thorns, fire, water and gas are the environment's: they call `harm` (with `place` or `low`), `ignite`, `soak`, `breathless`, `catchSickness` from the body's api.
+
 ## Wave A items
 
 ## Wave A environment

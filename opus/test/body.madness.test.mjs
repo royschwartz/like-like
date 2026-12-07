@@ -26,7 +26,7 @@ test('lunatic: a phantom comes now and then at the edge of your sight; held on, 
   assert.ok(p, 'one came');
   const i = p.y * 7 + p.x;
   const cell = view(g).cells[i];
-  assert.ok(cell.over?.length && cell.phantom, 'drawn over the ground');
+  assert.ok(cell.thing && cell.phantom, 'drawn as the thing it seems');
   if (p.kind !== 'you') {
     act(g, { type: 'observe', x: p.x, y: p.y });
     assert.match(g.log.at(-1).text, new RegExp(`^${TEXT.animals.name[p.kind]}, (sleeping|awake), `));
