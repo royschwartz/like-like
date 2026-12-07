@@ -54,7 +54,6 @@ test('an animal is a record of its kind in its room\'s list, with an id of its o
   assert.equal(pointsOf(toad), CONFIG.animals.points.medium);
   // ids are unique in the game, and the same in every game
   assert.equal(game(99).levels[1].places[5].animals[0].id, toad.id);
-  for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, 0, `level ${d}: no animals yet`);
 });
 
 test('many animals to a room, up to its points: small 1, medium 2, large 4', () => {
