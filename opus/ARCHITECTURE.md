@@ -104,7 +104,7 @@ opus/
 | Built section of `game.js` | Goes to |
 |---|---|
 | makeState, newGame, restart | `core/state.js` |
-| say, canSay, sayUnbidden, statusLines, logView, sayDescend | `core/log.js` |
+| say, canSay, sayUnbidden, statusLines, logView, sayDescend (and sayAnswer, markBlow, makeRoom since) | `core/log.js` |
 | roomLight, glowing, roomTint, sightFrom, see, sight | `core/sight.js` (sources from `lights`) |
 | creatureBlocked, mayStand, nearestFree, standable | `core/world.js` (masks), `sys/animals` |
 | endTurn | `core/turn.js` |
@@ -404,6 +404,14 @@ The hole's page gets ways' choices through `addChoices('hole', ...)`.
 (`CONFIG.saysAtMost`), counted repeats (×2..×9, ×?), as built. A mechanic's stand-in line is
 plain, lower case, a few words, in its system's text file under a key with a `// PLAIN stand-in`
 comment; a line that is Roy's to write is a `[slot]`.
+
+Since the polish of the log (December 7) a row is `CONFIG.logWidth` = 31 letters, measured on his
+phone and on a computer; a line is counted as the screen shows it (a slot's brackets gone, a repeat
+with its " ×2"), and keeps its `rows`. Your blow at a thing is marked with `markBlow(line, who)`;
+its answer goes through `sayAnswer(g, who, named, it, kind, hurts)`: "it" right after your blow at
+the same one, and a blow that hurts you said in place of your blow where the two do not fit.
+`makeRoom(g, text | [texts])` makes room for lines that follow one another (an inspect and the
+ability it teaches); a line let go that was the action's first hands `fresh` to the next.
 
 ### 2.13 Noise
 

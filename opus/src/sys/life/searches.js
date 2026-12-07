@@ -88,11 +88,15 @@ export function inspectForSearch(g, ev) {
   ev.push({ type: 'inspect', x: g.x, y: g.y });
   endTurn(g, ev, () => {
     const line = TEXT.life.inspect.ground[id];
+    const gained = TEXT.life.inspect.gained(TEXT.life.search[id]);
+    // asked for: said over what came by itself in the turn, with the ability it teaches (worms.js)
+    makeRoom(g, [line, gained]);
     if (!canSay(g, line)) return;
     say(g, line, 'observe');
     L(g).knows[id] = true;
-    const gained = TEXT.life.inspect.gained(TEXT.life.search[id]);
-    if (canSay(g, gained)) say(g, gained, 'good');
+    // an ability gained is said with what gained it, past two rows if it must, as his worm ground's
+    // two lines are (worms.js; the polish of the log: at 31 letters a row it went unsaid)
+    say(g, gained, 'good', true);
   }, false);
 }
 

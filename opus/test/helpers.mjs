@@ -176,11 +176,12 @@ export function openRoom(g) {
 }
 
 // How many lines of the log a status takes: words wrap at spaces, as the page wraps them,
-// and a word longer than a line is broken.
+// and a word longer than a line is broken; its words as the screen shows them (a slot's brackets
+// gone).
 export function logLines(text, width = CONFIG.logWidth) {
   let lines = 1;
   let used = 0;
-  for (const word of String(text).split(' ')) {
+  for (const word of String(text).replace(/[[\]]/g, '').split(' ')) {
     let w = word.length;
     if (used > 0 && used + 1 + w <= width) {
       used += 1 + w;

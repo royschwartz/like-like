@@ -6,12 +6,14 @@ import { TEXT, isSlot } from '../text.js';
 import { first } from './hooks.js';
 import { groundWord } from './observe.js';
 
-// The log is monospaced and wraps at spaces. Count the actual lines a status uses
-// so a two-line observation leaves no room for a second status in the same action.
+// The log is monospaced and wraps at spaces. Count the rows a status takes on the screen, so a
+// two-row line leaves no room for a second in the same action: its words as the screen shows them,
+// a slot's brackets gone (render.js `words`), CONFIG.logWidth to a row (measured: 31 of Crooked
+// Hand's letters on his phone and on a computer alike, the polish of the log).
 export function statusLines(text) {
   let lines = 1;
   let used = 0;
-  for (const word of text.split(' ')) {
+  for (const word of String(text).replace(/[[\]]/g, '').split(' ')) {
     let width = word.length;
     if (used > 0 && used + 1 + width <= CONFIG.logWidth) {
       used += 1 + width;
@@ -27,6 +29,12 @@ export function statusLines(text) {
   return lines;
 }
 
+// The rows a line will take where it goes in: a line that says again the one before it shares that
+// line's row, counted, so it is counted with its " ×2" (logView, decisions 351, 352).
+function rowsOf(g, text) {
+  return statusLines(g.log.at(-1)?.text === text ? TEXT.repeated(text, 2) : text);
+}
+
 // At most two wrapped lines per action ("2 lines at a time"). The first status an action says
 // is `fresh`. kind: plain good bad observe story slot. In an action (act), a line with no room left
 // for it goes unsaid, whatever system says it: the log keeps the two lines itself (the merge of the
@@ -38,14 +46,39 @@ export function say(g, text, kind, force = false) {
   }
   const id = g.nextLogId++;
   if (g.said === 0) g.fresh = id;
-  g.said += statusLines(text);
-  const line = { id, actionId: g.fresh, turn: g.turn, text, kind: isSlot(text) ? 'slot' : kind };
+  const rows = rowsOf(g, text);
+  g.said += rows;
+  const line = { id, actionId: g.fresh, turn: g.turn, text, kind: isSlot(text) ? 'slot' : kind, rows };
   g.log.push(line);
   return line;
 }
 
 // Has the action under way room for another line? For lines that can wait or go unsaid.
-export const canSay = (g, text) => g.said + statusLines(text) <= CONFIG.saysAtMost;
+export const canSay = (g, text) => g.said + rowsOf(g, text) <= CONFIG.saysAtMost;
+
+// An answer to a blow of yours (an animal's or a lord's blow at you, or its miss), said so a blow
+// and its answer fit the log's two rows (the polish of the log: 31 letters a row): right after your
+// blow at the same one (`who`: its id), as "it" (`it`: "it hits you for 1"), else by its name
+// (`named`). `hurts` (its blow does you harm): with no room even so (a long name's blow runs to two
+// rows), it is said in place of your blow, named: being hurt is told over your own blow, never over
+// another line. Returns the line said, or null.
+export function sayAnswer(g, who, named, it, kind, hurts = false) {
+  const last = g.log.at(-1);
+  const blow = g.said > 0 && last?.actionId === g.fresh && last.blow != null && !last.kept ? last : null;
+  let text = blow && it && who != null && blow.blow === who ? it : named;
+  if (hurts && blow && !canSay(g, text)) {
+    letGo(g, g.log.length - 1);
+    text = named;
+  }
+  if (g.said > 0 && !canSay(g, text)) return null;
+  return say(g, text, kind);
+}
+
+// Mark the line just said as your blow at one (`who`: its id), for sayAnswer.
+export function markBlow(line, who) {
+  if (line && line.id != null && who != null) line.blow = who;
+  return line;
+}
 
 // A line that must be said, within the two (dying; collapsing): if the action under way has no room
 // left for it, the lines it said last are let go until there is (the player never saw them), but
@@ -60,15 +93,30 @@ export function sayAnyway(g, text, kind) {
 // Room for a line that matters more than what the action said after it began (dying; what a dig
 // found, over a "you are spent" that came in its turns): the action's latest lines are let go,
 // never one that had to be said (nor, with `keepFirst`, the first it said), until the line fits or
-// nothing more can go.
+// nothing more can go. `text` may be a list of lines that are to follow one another (what an
+// inspect shows and the ability it teaches).
 export function makeRoom(g, text, keepFirst = false) {
-  while (!canSay(g, text)) {
+  const lines = [].concat(text);
+  const fits = () => g.said + lines.reduce((n, t, k) => n + (k ? statusLines(t) : rowsOf(g, t)), 0) <= CONFIG.saysAtMost;
+  // nothing said yet in this action: nothing of it to let go (the lines before are another's)
+  while (g.said > 0 && !fits()) {
     let k = g.log.length - 1;
     while (k >= 0 && g.log[k].actionId === g.fresh && g.log[k].kept) k--;
     if (k < 0 || g.log[k].actionId !== g.fresh || (keepFirst && g.log[k].id === g.fresh)) break;
-    const [gone] = g.log.splice(k, 1);
-    g.said = Math.max(0, g.said - statusLines(gone.text));
+    letGo(g, k);
   }
+}
+
+// Line k of the action under way let go (the player never saw it): its rows are free again, and
+// where it was the action's first line, the next is (`fresh`, and the action's lines' `actionId`).
+function letGo(g, k) {
+  const [gone] = g.log.splice(k, 1);
+  g.said = Math.max(0, g.said - (gone.rows ?? statusLines(gone.text)));
+  if (gone.id !== g.fresh) return;
+  const next = g.log.find((l) => l.actionId === gone.id);
+  if (!next) return;
+  for (const l of g.log) if (l.actionId === gone.id) l.actionId = next.id;
+  g.fresh = next.id;
 }
 
 // A line that comes by itself, unasked (entering a room, say), is said once a game and
@@ -122,6 +170,8 @@ export function logView(g) {
     if (link) row.link = link;
     delete row.item;
     delete row.kept;
+    delete row.rows;
+    delete row.blow;
   }
   return rows;
 }

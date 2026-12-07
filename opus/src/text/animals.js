@@ -357,12 +357,15 @@ export default {
   // Lines in the log, for any animal by its name. PLAIN stand-ins unless marked; [...]: his to
   // write. The toad's are the same lines with its name.
   log: {
-    hits: (who, n) => `the ${one(who)} strikes you for ${n} damage`, // PLAIN stand-in
+    hits: (who, n) => `the ${one(who)} hits you for ${n}`, // PLAIN stand-in
     misses: (who) => `the ${one(who)} misses you`, // PLAIN stand-in
+    // the same, said right after your blow at it, so the two fit the log's two rows
+    itHits: (n) => `it hits you for ${n}`, // PLAIN stand-in
+    itMisses: 'it misses you', // PLAIN stand-in
     dies: (who) => `the ${one(who)} dies`, // PLAIN stand-in
     // an animal woken by noise
     wakes: (who) => `[the ${one(who)} wakes]`,
-    toadHits: (n) => `the toad strikes you for ${n} damage`,
+    toadHits: (n) => `the toad hits you for ${n}`,
     toadMisses: 'the toad misses you',
     toadDies: 'the toad dies',
     toadWakes: '[the toad wakes]',
@@ -384,7 +387,7 @@ export default {
     cutMeat: 'you cut a meal from it', // PLAIN stand-in
     seized: (who) => `you drag the ${one(who)} onto the bank`, // PLAIN stand-in
     took: (thing) => `you take the ${thing}`, // PLAIN stand-in
-    spine: (n) => `a spine strikes you for ${n} damage`, // PLAIN stand-in
+    spine: (n) => `a spine hits you for ${n}`, // PLAIN stand-in
     look: (n) => `its look takes ${n}`, // PLAIN stand-in
     // his to write (3.13): things that happen to you, each once
     mute: '[your voice is gone]',

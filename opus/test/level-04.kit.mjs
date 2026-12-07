@@ -283,7 +283,7 @@ export function longRun(depth, seed, turns = 3000, { kit = [] } = {}) {
     }
     actions++;
     const said = g.log.filter((l) => l.id >= fromLog);
-    const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained);
+    const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained || l.text.startsWith('gained new ability'));
     // (a pile picked up is one line since the merge of the levels: no exception for it)
     assert.ok(gained || said.length <= CONFIG.saysAtMost, `${where} said ${said.length}: ${said.map((l) => l.text).join(' | ')}`);
     if (g.depth === depth) {

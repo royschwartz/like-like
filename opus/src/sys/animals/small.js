@@ -33,7 +33,7 @@ import { rngOf } from '../../core/state.js';
 import { sayUnbidden } from '../../core/log.js';
 import { currentRoom } from '../../core/world.js';
 import { heldTorch, looseIn, kindOf as itemKind, worn, atOf } from '../items/api.js';
-import { apply } from '../body/api.js';
+import { apply, sickWith } from '../body/api.js';
 import { addHelpings, livesAt } from '../life/api.js';
 import { isBurning } from '../environment/api.js';
 import { gs } from './state.js';
@@ -50,8 +50,10 @@ defineKinds('small', [
     effect: { line: 'pale', does: 'adds', much: 1, long: { dose: 250 }, else: { line: 'strength', does: 'takes', much: 1, long: { dose: 250 } } } },
   { key: 'mosquitoes', color: 'white', rule: 'swarm', on: ['shallowWater', 'deepWater', 'foulWater', 'mud', 'reeds'], chance: 1 / 10, rider: 1 / 10, item: 'mosquitoes', flier: true,
     effect: { line: 'ague', does: 'sets', much: 'plain', long: 'healed', hold: 8, source: 'mosquitoes', else: { line: 'weakness', does: 'adds', much: 1, long: 'healed', source: 'ague' } } },
+  // fleas: the body's sickness of that name (lousy until water drowns them), the one record of them
+  // on you (the polish of the log: a condition of its own, for good, stood beside it)
   { key: 'fleas', color: 'flesh', rule: 'fleas', on: ['straw', 'bed'], chance: 1 / 4, item: 'fleas', flier: true,
-    effect: { line: 'lousy', does: 'sets', much: 'slight', long: 'healed', source: 'fleas', else: { line: 'rest', does: 'takes', much: 'slight' } } },
+    effect: { line: 'fleas', does: 'adds', source: 'fleas' } },
   { key: 'flies', color: 'violet', rule: 'flies', on: [], item: 'flies', flier: true },
   { key: 'bees', color: 'light-yellow', rule: 'nest', on: ['hive', 'gardenPlants'], chance: 0.15, item: 'bees', flier: true,
     effect: { line: 'hp', does: 'takes', much: 1 } },
@@ -149,15 +151,14 @@ const RULES = {
     sayUnbidden(g, 'animals.mosquito', T().log.mosquito);
     if (chance(rng(g), rowOf(p).rider)) land(g, g, rowOf(p).effect, ev, null);
   },
-  // fleas: standing or sleeping in their den, they pass to you
+  // fleas: standing in their den, they pass to you (a bed's are the body's, caught as you sleep in
+  // it: its `bedFleas`); you have them until water drowns them, the body's sickness
   fleas(g, room, p, ev) {
     const { i } = here(g);
-    if (!covers(room, p, i) || p.now <= 0 || gs(g).on.some((o) => o.kind === 'fleas')) return;
+    if (!covers(room, p, i) || p.now <= 0 || sickWith(g, g, 'fleas')) return;
     if (!chance(rng(g), rowOf(p).chance)) return;
     p.found = true;
-    gs(g).on.push({ kind: 'fleas', since: g.turn, until: Infinity, room: room.id, depth: room.depth });
-    land(g, g, rowOf(p).effect, ev, null);
-    sayUnbidden(g, 'animals.itch', T().log.itch);
+    if (land(g, g, rowOf(p).effect, ev, null)) sayUnbidden(g, 'animals.itch', T().log.itch);
   },
   // hornets, bees: whatever comes within a square of their nest is stung; smoke quiets them
   nest(g, room, p, ev) {

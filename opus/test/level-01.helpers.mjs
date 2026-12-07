@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { makeRng, float, pick } from '../src/rng.js';
 import { act, view } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
+import { TEXT } from '../src/text.js';
 import { KINDS } from '../src/core/hooks.js';
 import { goToLevel } from '../src/core/ways.js';
 import { terrainKind, DIRS, STEP, OPP } from '../src/core/world.js';
@@ -206,7 +207,9 @@ export function longRun(g, depth, start, turns = 3000, seed = depth) {
     assert.ok(Array.isArray(ev));
     const said = g.log.filter((l) => l.id >= from);
     const wrapped = said.reduce((n, l) => n + logLines(l.text), 0);
-    assert.ok(said.length <= CONFIG.saysAtMost && wrapped <= CONFIG.saysAtMost + 1, `level ${depth}: ${JSON.stringify(action)} said ${said.map((l) => l.text).join(' | ')}`);
+    // his two lines of the worm ground run past two rows, as built (an ability gained, as levels.fuzz)
+    const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained || l.text.startsWith('gained new ability'));
+    assert.ok(gained || (said.length <= CONFIG.saysAtMost && wrapped <= CONFIG.saysAtMost + 1), `level ${depth}: ${JSON.stringify(action)} said ${said.map((l) => l.text).join(' | ')}`);
     for (const room of g.level.rooms) {
       let points = 0;
       for (const a of animalsIn(room)) {

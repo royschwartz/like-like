@@ -331,8 +331,8 @@ export default {
     takeOff: (name) => `${name}, taken off`,
     // PLAIN. Throwing an item, and picking one up off the floor. {who}: what it hits.
     throws: (name) => `you throw the ${name}`,
-    thrownHits: (name, n, who = 'toad') => (n ? `the ${name} hits the ${who} for ${n} damage` : `the ${name} hits the ${who}`),
-    shotHits: (name, n, who) => `the ${name} hits the ${who} for ${n} damage`,
+    thrownHits: (name, n, who = 'toad') => (n ? `the ${name} hits the ${who} for ${n}` : `the ${name} hits the ${who}`),
+    shotHits: (name, n, who) => `the ${name} hits the ${who} for ${n}`,
     shotMisses: (who) => `the shot misses the ${who}`,
     shoots: 'you shoot',
     pickUp: (name) => `you pick up the ${name}`,

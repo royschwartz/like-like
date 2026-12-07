@@ -124,7 +124,7 @@ test('random play on every level, with the new systems in hand, breaks no rule',
         // two wrapped lines an action at most (an ability gained runs past, as built)
         const said = g.log.filter((l) => l.id >= from);
         const wrapped = said.reduce((n, l) => n + logLines(l.text), 0);
-        const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained);
+        const gained = said.some((l) => l.text === TEXT.life.inspect.purple.gained || l.text.startsWith('gained new ability'));
         assert.ok(gained || said.length <= CONFIG.saysAtMost, `${where} said ${said.length}: ${said.map((l) => l.text).join(' | ')}`);
         assert.ok(gained || wrapped <= CONFIG.saysAtMost, `${where} said ${wrapped} wrapped lines: ${said.map((l) => l.text).join(' | ')}`);
         // where you stand, your hp, what is drawn, the pages

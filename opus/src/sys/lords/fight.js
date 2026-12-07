@@ -21,7 +21,7 @@ import { terrainGrid } from '../../grid.js';
 import { light, los } from '../../fov.js';
 import { emit } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
-import { say, canSay, makeRoom, sayAnyway } from '../../core/log.js';
+import { say, canSay, makeRoom, sayAnyway, sayAnswer, markBlow } from '../../core/log.js';
 import { endTurn, checkDeath } from '../../core/turn.js';
 import { currentRoom, masks } from '../../core/world.js';
 import {
@@ -38,6 +38,8 @@ const C = () => CONFIG.lords;
 const T = () => TEXT.lords;
 const rng = (g) => rngOf(g, 'lords');
 const sayIf = (g, text, kind = 'plain') => (canSay(g, text) ? say(g, text, kind) : null);
+// Who your blow at a lord was at, for its answer (log.js sayAnswer).
+const aboutLord = (L) => `lord:${L.id ?? L.kind}`;
 
 // ---- helpless (rule 26) --------------------------------------------------------------------------
 
@@ -241,10 +243,11 @@ export function strikeLord(g, L, ev) {
   if (n && marked) n += 1;
   if (feeble && n) n = Math.min(n, CONFIG.body.swing.spentHarm);
   ev.push({ type: 'attack', by: 'player', x, y, hit: lands, dmg: n, done: true, lord: L.id });
-  if (!lands) say(g, T().log.youMiss(callOf(L)), 'plain');
-  else if (!n) say(g, T().log.noHarm(callOf(L)), 'plain');
+  // your blow at the lord: its answer in the same action calls it "it" (log.js sayAnswer)
+  if (!lands) markBlow(say(g, T().log.youMiss(callOf(L)), 'plain'), aboutLord(L));
+  else if (!n) markBlow(say(g, T().log.noHarm(callOf(L)), 'plain'), aboutLord(L));
   else {
-    say(g, T().log.youHit(callOf(L), n), 'plain');
+    markBlow(say(g, T().log.youHit(callOf(L), n), 'plain'), aboutLord(L));
     wearOnLord(g, w);
   }
   rouse(g, L, ev);
@@ -275,7 +278,7 @@ export function lordStrikes(g, L, ev) {
   const [x, y] = squaresOf(L)[0];
   if (!lands) {
     ev.push({ type: 'attack', by: L.id, x, y, hit: false, dmg: 0 });
-    sayIf(g, T().log.misses(callOf(L)));
+    sayAnswer(g, aboutLord(L), T().log.misses(callOf(L)), T().log.itMisses, 'plain');
     return true;
   }
   const friend = standsBetween(g);
@@ -289,7 +292,7 @@ export function lordStrikes(g, L, ev) {
     L.hp += took;
   }
   ev.push({ type: 'attack', by: L.id, x, y, hit: true, dmg: b.much });
-  sayIf(g, T().log.hits(callOf(L), b.much), 'bad');
+  sayAnswer(g, aboutLord(L), T().log.hits(callOf(L), b.much), T().log.itHits(b.much), 'bad', true);
   const r = harm(g, g, { much: b.much, kind: b.kind, by: L }, ev);
   if (r.died || r.turned || g.hp <= 0) return true;
   const source = `lords.${L.kind}`;

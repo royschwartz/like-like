@@ -8,7 +8,7 @@ import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { chance } from '../../rng.js';
 import { rngOf } from '../../core/state.js';
-import { say, canSay } from '../../core/log.js';
+import { say, canSay, sayAnswer } from '../../core/log.js';
 import { noise, currentRoom, terrainKind, mayStand, blockerAt } from '../../core/world.js';
 import { apply, harm, spend, isSpent, isHelpless } from '../body/api.js';
 import { wearWorn } from '../items/api.js';
@@ -29,6 +29,14 @@ export function tell(g, line, kind = 'plain') {
   if (!line || isHelpless(g, g) || !canSay(g, line)) return false;
   say(g, line, kind);
   return true;
+}
+
+// An animal's blow at you, or its miss (log.js sayAnswer): "it" right after your blow at it, so the
+// two fit the log's two rows; one that hurts you is said over your blow where they do not. Not while
+// you lie helpless.
+export function answer(g, a, named, it, kind) {
+  if (isHelpless(g, g)) return null;
+  return sayAnswer(g, a.id ?? a.kind, named, it, kind, kind === 'bad');
 }
 
 // An effect lands, and where it does not take (a line part 08 has not defined yet), its `else`.
@@ -96,10 +104,10 @@ export function strikeYou(g, room, a, ev, blow = row(a).blow) {
   ev.push({ type: 'attack', by: a.kind, x: g.x, y: g.y, hit, dmg });
   st(a).struckAt = g.turn;
   if (!hit) {
-    if (!blow.unfelt) tell(g, TEXT.animals.log.misses(name));
+    if (!blow.unfelt) answer(g, a, TEXT.animals.log.misses(name), TEXT.animals.log.itMisses, 'plain');
     return false;
   }
-  if (dmg > 0 && g.hp - dmg > 0 && !blow.unfelt) tell(g, TEXT.animals.log.hits(name, dmg), 'bad');
+  if (dmg > 0 && g.hp - dmg > 0 && !blow.unfelt) answer(g, a, TEXT.animals.log.hits(name, dmg), TEXT.animals.log.itHits(dmg), 'bad');
   if (dmg > 0) wearWorn(g, CONFIG.items.wears.struck);
   if (dmg > 0) harm(g, g, { much: dmg, kind: blow.kind, by: a }, ev);
   if (g.hp <= 0) return true;

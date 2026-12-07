@@ -32,10 +32,14 @@ export const conditionOf = (it) => (gone(it) ? goneWord(it) : TEXT.items.conditi
 export const brokenWord = (it) => ((hasCondition(it.key) || rowOf(it.key)?.glass) && gone(it) ? goneWord(it) : null);
 
 // The log's line for a thing that has just worn a step: the condition it is in now, or that it
-// is broken (ruined, of clothing).
-export function sayWorn(g, it) {
+// is broken (ruined, of clothing). `over`: said in place of what the action said before it where
+// the two do not fit (a throw: "you throw the wooden spear" and its wear ran to three rows at 31
+// letters a row, the polish of the log).
+export function sayWorn(g, it, over = false) {
   const name = TEXT.items.thing[it.key];
-  say(g, gone(it) ? TEXT.items.log.breaks(name, goneWord(it)) : TEXT.items.log.wears(name, conditionOf(it)), 'plain');
+  const line = gone(it) ? TEXT.items.log.breaks(name, goneWord(it)) : TEXT.items.log.wears(name, conditionOf(it));
+  if (over) makeRoom(g, line);
+  say(g, line, 'plain');
 }
 
 // A thing worn `steps` steps (never past broken). A magic weapon that breaks is the ordinary

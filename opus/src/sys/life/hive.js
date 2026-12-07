@@ -7,9 +7,11 @@
 // level. Taken with no smoke (a lit torch in your hand, fire in the room), the bees sting the hand
 // that takes it: 1 hp.
 //
-// The hornets' nest (arisen from a hunter's carcass left whole): it stays where it is. Whatever comes
-// within one square takes 1 hp six turns in ten, unless smoke keeps them off. Its room is fouled for
-// the animals (habitat.js).
+// The hornets' nest (arisen from a hunter's carcass left whole): it stays where it is, its hornets a
+// stock of the creatures' small things on its square, which sting whatever comes within one square
+// unless smoke keeps them off (sys/animals/small.js `nest`; this file stung too, so a nest with its
+// stock stung twice a turn: one owner since the polish of the log). Its room is fouled for the
+// animals (habitat.js).
 //
 // The ant heap (`I`): every 20 turns the ants carry off a thing of food left lying in its room or
 // the next (food gone from the floor is the sign of them); dug (3 turns), the heap gives back a
@@ -17,10 +19,7 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { chebyshev } from '../../path.js';
-import { chance } from '../../rng.js';
-import { defineBump, defineKinds, definePage, defineRun, on } from '../../core/hooks.js';
-import { rngOf } from '../../core/state.js';
+import { defineBump, defineKinds, definePage, defineRun } from '../../core/hooks.js';
 import { say, canSay, makeRoom } from '../../core/log.js';
 import { currentRoom, fxAt, DIRS } from '../../core/world.js';
 import { readout, one } from '../../core/observe.js';
@@ -112,18 +111,6 @@ job('hives', (g, level, turns) => {
 
 defineBump('nest', (g, room, x, y, ev) => openEvent(g, { id: 'nest', title: TEXT.life.fixture.nest, passages: [], at: { x, y } }, ev));
 definePage('nest', {});
-
-// You within one square of a nest, with no smoke: stung, six turns in ten.
-on('turn.you', (g, ev, t) => {
-  if (t.died) return;
-  const room = currentRoom(g);
-  const nests = Object.values(room.fx ?? {}).filter((fx) => fx.kind === 'nest' && chebyshev(fx.x, fx.y, g.x, g.y) <= 1);
-  if (!nests.length || smoky(g, room)) return;
-  const N = CONFIG.life.hornets;
-  if (!chance(rngOf(g, 'life.hornets'), N.chance)) return;
-  if (canSay(g, TEXT.life.log.hornetsSting)) say(g, TEXT.life.log.hornetsSting, 'bad');
-  harm(g, g, { much: N.harm, kind: 'sharp', by: 'world' }, ev);
-}, { order: 30 });
 
 // ---- the ant heap --------------------------------------------------------------------------------
 

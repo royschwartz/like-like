@@ -12,7 +12,6 @@ import { NEIGHBOURS, isStep } from '../../path.js';
 import { chance, pick } from '../../rng.js';
 import { definePage, defineRun } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
-import { say, canSay } from '../../core/log.js';
 import { los } from '../../fov.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom, masks, mayStand } from '../../core/world.js';
@@ -22,6 +21,7 @@ import { wearWorn } from '../items/api.js';
 import { lives, stirs, calmDown, liveOn } from '../life/api.js';
 import { stepToward } from './move.js';
 import { rowOf, nameOf, hitChance, wakeAnimal, defineBrain, defineAnimalPage, animalsIn } from './animal.js';
+import { answer } from './blows.js';
 
 // Its bite: it lands with its chance, for its blow's harm, and costs it a breath (part 08 B2).
 // Spent (after eight bites), it is feeble: the bite costs nothing, lands half as often and does 1
@@ -37,16 +37,14 @@ function bites(g, a, ev) {
   const toad = a.kind === 'goldenToad';
   // Two lines an action at most (decision 83): a bite in an action that has said them goes unsaid
   // (a slow step's second turn), and so does every bite while you lie collapsed.
-  const speak = (line, kind) => {
-    if (!isHelpless(g, g) && canSay(g, line)) say(g, line, kind);
-  };
+  // Said as a line about it: "it" right after your blow at it (blows.js answer).
   if (!hit) {
-    speak(toad ? TEXT.animals.log.toadMisses : TEXT.animals.log.misses(nameOf(a)), 'plain');
+    answer(g, a, toad ? TEXT.animals.log.toadMisses : TEXT.animals.log.misses(nameOf(a)), TEXT.animals.log.itMisses, 'plain');
     return false;
   }
   // The blow that kills you says only that you die: two statuses at most.
   if (g.hp - dmg > 0) {
-    speak(toad ? TEXT.animals.log.toadHits(dmg) : TEXT.animals.log.hits(nameOf(a), dmg), 'bad');
+    answer(g, a, toad ? TEXT.animals.log.toadHits(dmg) : TEXT.animals.log.hits(nameOf(a), dmg), TEXT.animals.log.itHits(dmg), 'bad');
     wearWorn(g, CONFIG.items.wears.struck);
   }
   harm(g, g, { much: dmg, kind: rowOf(a).blow.kind, by: a }, ev);

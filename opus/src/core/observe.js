@@ -11,7 +11,7 @@ import { CONFIG } from '../config.js';
 import { TEXT, isSlot } from '../text.js';
 import { terrainGrid } from '../grid.js';
 import { KINDS, OCCUPANTS, defineOccupant, first } from './hooks.js';
-import { say, canSay } from './log.js';
+import { say, canSay, makeRoom } from './log.js';
 import { grassOf } from './world.js';
 import { sight } from './sight.js';
 import { endTurn } from './turn.js';
@@ -125,6 +125,9 @@ export function observe(g, x, y, ev) {
   // Look at the thing under the finger before it gets its turn to move.
   ev.push({ type: 'observe', x, y });
   endTurn(g, ev, () => {
+    // what you asked to see is said over what came by itself in the turn (an animal's miss, say), as
+    // a dig's find is (the polish of the log: a readout of two rows went unread beside a blow)
+    makeRoom(g, o.text);
     if (!sayObserved(g, key, o)) return;
     // looking at yourself lets you see your numbers for a while
     if (key === 'you') g.selfUntil = g.turn + CONFIG.selfTurns;

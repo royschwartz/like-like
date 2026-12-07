@@ -107,7 +107,7 @@ test('two animals in a room each act; each draws, says its own line, and is stru
   // walked into asleep, a kind with no page is struck at once
   g.items.unshift({ key: 'dagger', inHand: true });
   act(g, { type: 'move', dir: 'w' });
-  assert.ok(g.log.some((l) => /^you strike the mite for \d+ damage$/.test(l.text)));
+  assert.ok(g.log.some((l) => /^you hit the mite for \d+$/.test(l.text)));
   assert.equal(a.asleep, false);
 }));
 

@@ -67,6 +67,9 @@ function inspectGround(g, ev) {
       const lines = TEXT.life.inspect.purple;
       const told = wormsNow(g, room);
       const line = lines[told];
+      // what you asked to see is said over what came by itself in the turn, with the ability it
+      // teaches (the polish of the log: his line, two rows, went unsaid beside a toad's miss)
+      makeRoom(g, g.known.worms ? line : [line, lines.gained]);
       if (!canSay(g, line)) return;
       say(g, line, 'observe');
       room.toldWorms = told;
@@ -80,7 +83,9 @@ function inspectGround(g, ev) {
     }
     const { name, list } = grassLines(kind);
     const last = list.findIndex((it) => it.id === g.lastObserved[name]);
-    sayObserved(g, name, list.find((it) => !g.observed[it.id]) ?? list[(last + 1) % list.length]);
+    const o = list.find((it) => !g.observed[it.id]) ?? list[(last + 1) % list.length];
+    makeRoom(g, o.text);
+    sayObserved(g, name, o);
   }, false);
 }
 
@@ -114,10 +119,11 @@ function dig(g, ev) {
   if (!quietTurns(g, CONFIG.life.digTurns, TEXT.life.log.digStopped, ev)) return;
   // what you learn of the ground, so you aren't offered to dig it again while it is empty
   currentRoom(g).toldWorms = wormsNow(g, currentRoom(g));
-  // what the dig found is said over what came by itself in its turns (two lines an action); none
-  // on a barren level, that the ground has gone still
+  // what the dig found is said over what came by itself in its turns (two lines an action), and
+  // over the digging itself where it needs both rows; none on a barren level, that the ground has
+  // gone still (the polish of the log: at 31 letters a row that went unsaid beside "[you dig]")
   const nothing = currentRoom(g).toldWorms === 'barren' ? TEXT.life.inspect.purple.barren : TEXT.life.log.digNothing;
-  makeRoom(g, none() ? nothing : TEXT.life.log.digFound, true);
+  makeRoom(g, none() ? nothing : TEXT.life.log.digFound);
   if (none()) say(g, nothing, 'plain');
   else {
     ground.now--;

@@ -162,8 +162,9 @@ test('a fight: your strike, then the toad answer, in order, with damage numbers'
   const texts = saidSince(g, from);
   assert.equal(texts.length, 2);
   assert.deepEqual(view(g).log.slice(-2).map((l) => l.actionId), [from, from]);
-  assert.equal(texts[0], `you strike the toad for ${1000 - toad.hp} damage`);
-  assert.ok([`the toad strikes you for ${TOAD().blow.much} damage`, TEXT.animals.log.toadMisses].includes(texts[1]), texts[1]);
+  // the toad's answer right after your blow calls it "it", so the two fit two rows (the polish of the log)
+  assert.equal(texts[0], `you hit the toad for ${1000 - toad.hp}`);
+  assert.ok([`it hits you for ${TOAD().blow.much}`, TEXT.animals.log.itMisses].includes(texts[1]), texts[1]);
   assert.equal(view(g).fresh, from);
 
   // Then a kill: the strike and the death, and no answer.
@@ -192,8 +193,10 @@ test('the blow that kills you says only that you die, so a fight never says thre
       assert.ok(texts.length <= CONFIG.saysAtMost, texts.join(' | '));
       if (ev.some((e) => e.type === 'death')) {
         died++;
-        assert.equal(texts[texts.length - 1], TEXT.body.log.youDie);
-        assert.ok(!texts.some((t) => t === TEXT.animals.log.toadHits(TOAD().blow.much)), 'no strike line with the death');
+        // you die, and you wake (the polish of the log: the waking is said with the death)
+        assert.deepEqual(texts.slice(-2), [TEXT.body.log.youDie, TEXT.body.log.woke]);
+        const strikes = [TEXT.animals.log.toadHits(TOAD().blow.much), TEXT.animals.log.itHits(TOAD().blow.much)];
+        assert.ok(!texts.some((t) => strikes.includes(t)), 'no strike line with the death');
         break;
       }
     }
@@ -217,7 +220,7 @@ function statuses() {
   add(TEXT.log);
   for (const system of ['items', 'body', 'animals', 'life']) add(TEXT[system].log);
   add(TEXT.observe);
-  add(TEXT.items.slot);
+  // (a thing's description, TEXT.items.slot, is on its page, never in the log: design principle 18)
   add(TEXT.life.inspect);
   add(TEXT.body.affliction);
   // a readout, the longest it can be: a modified name, a doing, a ground
@@ -236,10 +239,12 @@ test('no status runs past two lines of the log', () => {
 });
 
 test('logLines wraps as the page does', () => {
-  assert.equal(logLines('a'.repeat(41)), 1);
-  assert.equal(logLines('a'.repeat(42)), 2);
+  // 31 of Crooked Hand's letters a row, measured on his phone and on a computer (the polish of the log)
+  assert.equal(CONFIG.logWidth, 31);
+  assert.equal(logLines('a'.repeat(31)), 1);
+  assert.equal(logLines('a'.repeat(32)), 2);
   assert.equal(logLines('you descend and find yourself in low, soft grass'), 2);
-  assert.equal(logLines('the worms look normal, but you cannot help but imagine them as limbless people'), 2);
+  assert.equal(logLines('the worms look normal, but you cannot help but imagine them as limbless people'), 3);
   assert.equal(logLines('aaaa bbbb', 4), 2);
   assert.equal(logLines('aaaa bbbb cc', 7), 2);
 });

@@ -199,6 +199,10 @@ function arise(g, room, c, i) {
     makeFixture(g, room, i, 'hive');
   } else if (niche === 'hunter' && bigEnough(c.kind) && KINDS.terrain.nest && !WATER.has(room.t[i])) {
     makeFixture(g, room, i, 'nest');
+    // its hornets: the creatures' small things, a stock on its square that stings what comes within
+    // one (sys/animals/small.js `nest`), the one sting of a nest (the polish of the log)
+    const s = addHelpings(room, 'hornets', C().hornets.helpings, { holds: C().hornets.helpings });
+    if (s.x == null) Object.assign(s, { x: room.fx[i].x, y: room.fx[i].y, reach: 0 });
   } else addHelpings(room, 'beetles', 4, { on: ['bones', 'carcass'] });
 }
 

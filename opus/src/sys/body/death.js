@@ -20,7 +20,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT, isSlot } from '../../text.js';
 import { definePage, emit, on } from '../../core/hooks.js';
-import { say, canSay, sayAnyway } from '../../core/log.js';
+import { say, canSay, sayAnyway, makeRoom } from '../../core/log.js';
 import { endTurn, checkDeath } from '../../core/turn.js';
 import { restart } from '../../core/state.js';
 import { openEvent, paragraphs } from '../../core/pages.js';
@@ -92,6 +92,10 @@ on('died', (g, ev) => {
   wakeInBed(g);
   emit('enterLevel', g, g.level, 'wake', ev);
   emit('woke', g, ev);
+  // that you wake, less love, is said with that you died, over the blow or the blast that brought
+  // it, never over a line that had to be said (a collapse, a faint) (the polish of the log: a blow
+  // and "you die" took the two rows, and the waking went unsaid)
+  makeRoom(g, TEXT.body.log.woke);
   if (canSay(g, TEXT.body.log.woke)) say(g, TEXT.body.log.woke, 'story');
 });
 
