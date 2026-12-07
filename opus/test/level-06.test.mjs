@@ -9,7 +9,11 @@ import { act } from '../src/game.js';
 import { goToLevel } from '../src/core/ways.js';
 import { waterAt } from '../src/sys/environment/api.js';
 import { idx } from './helpers.mjs';
-import { game, roomOf, checkRoom, economy, census, checkJoined, downStairs, downHole, longRun, holdings, PLACES } from './level-04.kit.mjs';
+import { game, roomOf, checkRoom, economy, census, checkJoined, downStairs, downHole, longRun, holdings, lordPlaces, guideComes, checkBooks, takeFrom, keep, PLACES } from './level-04.kit.mjs';
+import { view } from '../src/game.js';
+import { TEXT } from '../src/text.js';
+import { abilityIds } from '../src/core/abilities.js';
+import * as magic from '../src/sys/magic/api.js';
 
 test('level 6: every room as designed and calibrated', () => {
   const g = game();
@@ -22,9 +26,11 @@ test('level 6: every room as designed and calibrated', () => {
     fx: [['crystal', 3, 3, { size: 'plain' }]],
     animals: [['seal', 3, 1, { asleep: true }], ['seal', 2, 2, { asleep: true }], ['seal', 4, 2, { asleep: true }]],
     bodies: 3,
-    things: [['lifeVest', 5, 3]],
+    things: [['lifeVest', 5, 3], ['redBranch', 5, 4]],
     stocks: ['fish', 'constantFish'],
+    plants: [],
   });
+  assert.equal(holdings(lake).find((it) => it.key === 'redBranch').where, 'sunk', 'dive for the red branch');
   assert.ok(!lake.animals.some((a) => a.x === 3 && a.y === 2), 'the landing on the island clear');
   // the soft grass: the stairs up, glowing grass, the lantern, the cock and two hens, the pack
   const grass = checkRoom(g, 6, 'ne', {
@@ -38,6 +44,7 @@ test('level 6: every room as designed and calibrated', () => {
   assert.deepEqual(grass.lanterns.map((l) => [l.x, l.y]), [[6, 4]]);
   assert.ok(!holdings(grass).some((it) => it.x === 4 && it.y === 1) && !grass.animals.some((a) => a.x === 4 && a.y === 1), 'the foot of the stairs clear');
   assert.ok(grass.animals.every((a) => a.kind === 'solarBird' && a.sys.animals.group === grass.animals[0].id), 'one flock: a cock and two hens');
+  assert.deepEqual(lordPlaces(grass, 'impersonalGuide'), [[5, 1], [3, 1], [4, 2], [5, 2], [3, 2]], 'the Guide beside the foot of the stairs');
   // the hole over the rift: the fox, remains dressed for the wet, the box with its stick
   const hole = checkRoom(g, 6, 'w', {
     kind: 'hole',
@@ -56,6 +63,7 @@ test('level 6: every room as designed and calibrated', () => {
     bodies: 2,
     things: [['fishingLine', 1, 2], ['handNet', 5, 2]],
     stocks: ['fish', 'leeches', 'mosquitoes', 'ephemeralFlies'],
+    plants: [['caspetres', 5, 4]],
   });
   assert.deepEqual(pool.lanterns.map((l) => [l.x, l.y]), [[2, 0]]);
   // the fertile ground, the rich room: the hive, the flesh flower, the pool, its small things
@@ -67,6 +75,7 @@ test('level 6: every room as designed and calibrated', () => {
     bodies: 1,
     things: [['sickle', 2, 1]],
     stocks: ['bees', 'amorousBeetles', 'leafWorms', 'cicadas'],
+    plants: [['redGrass', 2, 4], ['birdFlower', 3, 3], ['kingHerb', 5, 5], ['fortuneHerb', 5, 3]],
   });
   assert.equal(garden.pass.s.kind, 'door');
   // the kitchen: the refrigerator on 3 with cheese and leftovers, the table, the chest, the pot
@@ -77,7 +86,7 @@ test('level 6: every room as designed and calibrated', () => {
     bodies: 0,
   });
   assert.deepEqual(kitchen.fx[idx(1, 2)].items.map((it) => it.key), ['cheese', 'leftovers']);
-  assert.deepEqual(kitchen.fx[idx(5, 2)].items.map((it) => it.key).sort(), ['cooler', 'knife', 'matches', 'plasticBag', 'vial']);
+  assert.deepEqual(kitchen.fx[idx(5, 2)].items.map((it) => it.key), ['pamphletAwareGaze', 'firstPrayerBook', 'cooler', 'knife', 'matches', 'vial', 'plasticBag']);
   // the tower: the stairs down, one who got past the sleeper, the rope ladder; the step-in clear
   const tower = checkRoom(g, 6, 's', {
     kind: 'tower',
@@ -95,7 +104,7 @@ test('level 6: every room as designed and calibrated', () => {
     bodies: 0,
   });
   const cures = health.fx[idx(4, 4)].items;
-  assert.deepEqual(cures.map((it) => it.key).sort(), ['bandage', 'candle', 'flask', 'jar', 'pills', 'sewingKit', 'vial']);
+  assert.deepEqual(cures.map((it) => it.key), ['secondVitalBook', 'bandage', 'pills', 'sewingKit', 'jar', 'flask', 'candle', 'vial']);
   assert.ok(cures.find((it) => it.key === 'jar').holes, 'a jar with holes in its lid');
 });
 
@@ -114,6 +123,10 @@ test('level 6: the economy of opus-levels 4.1 and 4.2, and the animals of the ca
   assert.deepEqual(e.machines, ['healingMachine', 'refrigerator']);
   assert.equal(e.beds, 0);
   assert.equal(e.keys, 0);
+  assert.deepEqual(e.books, ['firstPrayerBook', 'pamphletAwareGaze', 'secondVitalBook'], 'the aware gaze, the first of prayer, the second of vital magic');
+  assert.deepEqual(e.stones, ['redBranch']);
+  assert.deepEqual(e.plants, ['birdFlower', 'caspetres', 'fortuneHerb', 'kingHerb', 'redGrass']);
+  checkBooks(level);
   // lanterns in the soft grass, the pool, the garden, the tower and the two built rooms
   assert.deepEqual(level.rooms.filter((r) => r.lanterns.length).map((r) => PLACES[r.id]).sort(), ['c', 'e', 'ne', 's', 'se', 'sw']);
   assert.deepEqual(census(level), { bodies: 10, kinds: 5, whole: 20 });
@@ -166,4 +179,46 @@ test('level 6: every room joined: from every passage and arrival, every room, wa
 test('level 6: three thousand turns of play break nothing', () => {
   const { turns } = longRun(6, 1, 3000, { kit: [{ key: 'shirt', at: 'worn', inHand: false }, { key: 'knife', at: 'hand', inHand: true }] });
   assert.ok(turns >= 3000, `${turns} turns`);
+});
+
+test('level 6: the books read where they lie: the aware gaze at the kitchen table, the second book of vital magic in its school\'s red', () => {
+  const g = game();
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  takeFrom(g, 6, 'sw', [5, 2], [4, 2], 'pamphletAwareGaze');
+  goToLevel(g, 6, PLACES.indexOf('sw'), 3, 2);
+  g.event = null;
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.items.thing.pamphletAwareGaze) });
+  const t0 = g.turn;
+  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === 'read') });
+  assert.equal(magic.knownOf(g, 'awareGaze'), 'dim', 'its act read');
+  assert.ok(g.turn > t0, 'a night (half at the table) gone');
+  const g2 = game();
+  g2.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  const book = takeFrom(g2, 6, 'se', [4, 4], [4, 3], 'secondVitalBook');
+  assert.equal(book.color, 'red');
+});
+
+test('level 6: the Guide comes to the foot of the stairs up; the fortune herb picked whole only with the garden\'s lantern out', () => {
+  const { L, room } = guideComes(6, 'ne', [1, 3]);
+  assert.equal(L.depth, 6);
+  assert.equal(L.room, room.id);
+  assert.deepEqual([L.x, L.y], [5, 1], 'beside the foot of the stairs');
+  // the fortune herb, picked in the lantern's light: dry
+  const g = game();
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  goToLevel(g, 6, PLACES.indexOf('e'), 5, 3);
+  assert.ok(abilityIds(g).includes('matter.pick'));
+  act(g, { type: 'ability', id: 'matter.pick' });
+  assert.ok(g.items.find((it) => it.key === 'fortuneHerb')?.dry, 'picked in the light, it comes up dry');
+  // with the lantern beside it put out, a fresh one (the other picked plant has not borne again)
+  const g2 = game();
+  g2.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  goToLevel(g2, 6, PLACES.indexOf('e'), 5, 3);
+  keep(g2);
+  act(g2, { type: 'ability', id: 'environment.lantern' });
+  assert.equal(roomOf(g2, 6, 'e').lanterns[0].lit, false, 'the lantern put out');
+  act(g2, { type: 'ability', id: 'matter.pick' });
+  const herb = g2.items.find((it) => it.key === 'fortuneHerb');
+  assert.ok(herb && !herb.dry, 'picked in the dark, it is whole');
 });

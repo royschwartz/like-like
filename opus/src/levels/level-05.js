@@ -10,8 +10,10 @@
 // cluster of 4 bats in the tower. Economy: bread (2 meals) in the kitchen's refrigerator on a
 // battery of 2; the squeezer's battery of 3; the good rope in the workshop's locked chest, its key on
 // the bath's bottom; the wooden ladder; the flesh mace in the bath's hot end; the bed (fleas);
-// crystals plain and small (4 love).
-// Left for wave B (NOTES.md, Level 5): the books, the stones, the lion herb.
+// crystals plain and small (4 love). Magic's: the pamphlet "the small fortune" in the bed's closet,
+// the first book of vital magic in the kitchen's chest. Part 04's: the fire stone in the hidden
+// fire's rubble, the lion herb and the perpetual stone on the lake's warm rock. The Guide's crossing
+// is the hole's edge, beside the sleeping great beast (lords).
 
 export default {
   depth: 5,
@@ -31,10 +33,14 @@ export default {
         '###+###',
       ],
       put: [
-        { small: 'coldWorms', n: 2 },
+        // cold worms (2) in the ash of the corner: they crawl to a fire, a square in 5 turns, and
+        // put out each burning square they come to (part 04, record 60: they need a square)
+        { small: 'coldWorms', at: [1, 5], n: 2 },
         { stock: 'livingSparks', on: ['embers'], now: 3 },
         // still; thin smoke
         { gas: 'smoke', puffs: 1 },
+        // the fire stone in the rubble beside the slope's foot: felt for
+        { thing: 'fireStone', at: [4, 3], hidden: true },
       ],
     },
     // [1,0] the workshop · dead end · way down: the hatch `(3,2)` to level 6's lake. The squeezer, the
@@ -156,6 +162,14 @@ export default {
         '###d###',
       ],
       put: [
+        // the Guide's crossing on this level (opus-levels 3.13): the edge of the hole, beside the
+        // sleeping great beast; never north of the hole (its sign would rise over it) nor west
+        // (where you come up a rope)
+        { 'lords.place': 'impersonalGuide', at: [4, 4] },
+        { 'lords.place': 'impersonalGuide', at: [2, 4] },
+        { 'lords.place': 'impersonalGuide', at: [4, 3] },
+        { 'lords.place': 'impersonalGuide', at: [4, 2] },
+        { 'lords.place': 'impersonalGuide', at: [2, 2] },
         // the rift beside the north passage feeds the wall of fire; a rag stuffed in stops it
         { rift: [2, 0], air: 'marshAir', feeds: 'n' },
         // the great beast, a deep sleeper, keeper of the stairs and the hole
@@ -185,6 +199,9 @@ export default {
         { thing: 'wineBottle', at: [2, 1] },
         { thing: 'axe', at: [1, 3], ruin: 2 },
         { thing: 'sword', at: [2, 3], ruin: 1 },
+        // on the warm rock: lion herb in the corner, the perpetual stone by the north wall
+        { plant: 'lionHerb', at: [1, 1] },
+        { thing: 'perpetualStone', at: [5, 1] },
       ],
     },
     // [1,2] the kitchen · dead end. Two days of cold left: eat it here, or take the battery.
@@ -203,6 +220,9 @@ export default {
         // the refrigerator, running low on a battery of 2: bread, 2 meals that spoil slowly
         { fx: [1, 2], battery: { charges: 2 } },
         { thing: 'bread', in: [1, 2] },
+        // the chest: the first book of vital magic (the animal step, the long breath, the stable
+        // bone) first, then a pot, a jar, a vial, a candle, a plastic bag, a pouch
+        { thing: 'firstVitalBook', in: [5, 2] },
         { thing: 'pot', in: [5, 2] },
         { thing: 'jar', in: [5, 2] },
         { thing: 'vial', in: [5, 2] },
@@ -228,6 +248,9 @@ export default {
         // fleas in the bed (the body's, as you sleep), and found by searching it (daily life's)
         { fx: [2, 2], fleas: true },
         { stock: 'fleas', on: ['bed'], now: 4 },
+        // the closet: the pamphlet "the small fortune" (prayer: OPHIEL), a backpack, a helmet, a
+        // shirt, sneakers, a blanket
+        { thing: 'pamphletSmallFortune', in: [4, 2] },
         { thing: 'backpack', in: [4, 2] },
         { thing: 'helmet', in: [4, 2] },
         { thing: 'shirt', in: [4, 2] },

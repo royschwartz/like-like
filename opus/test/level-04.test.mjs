@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import { act, view } from '../src/game.js';
 import { TEXT } from '../src/text.js';
 import { goToLevel } from '../src/core/ways.js';
-import { game, roomOf, checkRoom, economy, census, checkJoined, downStairs, downHole, downSlope, longRun, holdings, PLACES } from './level-04.kit.mjs';
+import { game, roomOf, checkRoom, economy, census, checkJoined, downStairs, downHole, downSlope, longRun, holdings, lordPlaces, guideComes, PLACES } from './level-04.kit.mjs';
+import { abilityIds } from '../src/core/abilities.js';
+import { plantAt } from '../src/sys/matter/plants.js';
 
 test('level 4: every room as designed and calibrated', () => {
   const g = game();
@@ -18,8 +20,12 @@ test('level 4: every room as designed and calibrated', () => {
     animals: [['jealousCat', 5, 1, { asleep: true }]],
     bodies: 1,
     remains: [[1, 3]],
-    things: [['jawTrap', 1, 2, { ruin: 1 }], ['hardHat', 2, 2, { ruin: 1 }], ['pickaxe', 1, 4, { ruin: 1 }]],
+    things: [
+      ['jawTrap', 1, 2, { ruin: 1 }], ['hardHat', 2, 2, { ruin: 1 }], ['pickaxe', 1, 4, { ruin: 1 }],
+      ['moonStone', 1, 5, { hidden: true }], ['magneticStone', 5, 5, { hidden: true }],
+    ],
     stocks: ['scorpions'],
+    plants: [],
   });
   // the floor of bones, the cache: the pack, the battery, two sets of remains and their kit
   const bones = checkRoom(g, 4, 'n', {
@@ -33,6 +39,7 @@ test('level 4: every room as designed and calibrated', () => {
       ['filter', 2, 2], ['gasMask', 2, 3, { ruin: 1 }],
     ],
     stocks: ['beetles', 'fleas'],
+    plants: [['deadFlower', 5, 4], ['blackCap', 1, 1]],
   });
   assert.ok(bones.animals.every((a) => a.kind === 'darkDog' && a.sys.animals.group === bones.animals[0].id), 'one pack');
   assert.equal(bones.pass.s.kind, 'secret', 'the thin wall to the snare');
@@ -46,6 +53,7 @@ test('level 4: every room as designed and calibrated', () => {
     fx: [['crystal', 1, 5, { size: 'plain' }]],
     remains: [[5, 2]],
     things: [['torch', 4, 1, { burnt: 200, ruin: 1 }], ['boots', 5, 3, { ruin: 1 }], ['lampOil', 5, 1]],
+    plants: [['illioris', 1, 4]],
     bodies: 0,
   });
   // the snare: webs, and what they hold
@@ -65,6 +73,7 @@ test('level 4: every room as designed and calibrated', () => {
     bodies: 2,
     things: [['lid', 4, 2, { hidden: true }], ['matches', 2, 4, { hidden: true }]],
     stocks: ['danceSpiders'],
+    plants: [['fullRoot', 1, 1]],
   });
   // the hole: the short rope hanging, the pigs, the ant heap and its small lion, the hook
   const hole = checkRoom(g, 4, 'sw', {
@@ -74,7 +83,9 @@ test('level 4: every room as designed and calibrated', () => {
     bodies: 2,
     things: [['hook', 4, 1]],
     stocks: ['ants', 'smallLions'],
+    plants: [],
   });
+  assert.deepEqual(lordPlaces(hole, 'impersonalGuide'), [[3, 2], [2, 1], [3, 3], [3, 1], [1, 1]], 'the Guide at the edge of the hole');
   assert.equal(hole.hole.rope, 'down');
   assert.deepEqual([hole.hole.tiedTo.yards, hole.hole.tiedTo.ruin], [3, 1], 'the short rope, fair');
   // the white field: salt, the remains it kept, their food in a sack, vessels to carry salt in
@@ -83,6 +94,7 @@ test('level 4: every room as designed and calibrated', () => {
     ground: [['saltCrust', 1, 1], ['bones', 3, 3]],
     remains: [[3, 3]],
     things: [['sack', 3, 4], ['bottle', 2, 2], ['pants', 4, 3], ['rag', 2, 4], ['plasticBag', 3, 2], ['jar', 4, 2], ['vial', 2, 3]],
+    plants: [['desertHerb', 1, 5]],
     bodies: 0,
   });
   const sack = holdings(salt).find((it) => it.key === 'sack');
@@ -96,7 +108,10 @@ test('level 4: every room as designed and calibrated', () => {
     animals: [['dormouse', 5, 1, { asleep: true }]],
     bodies: 1,
     things: [['bow', 1, 1], ['arrows', 2, 1, { count: 6 }]],
+    plants: [],
   });
+  // no room of the level holds a book: no square of it is lit (part 02's rule)
+  assert.deepEqual(economy(g.levels[4]).books, []);
 });
 
 test('level 4: the economy of opus-levels 4.1 and 4.2, and the animals of the calibration', () => {
@@ -114,6 +129,9 @@ test('level 4: the economy of opus-levels 4.1 and 4.2, and the animals of the ca
   assert.deepEqual(e.machines, []);
   assert.equal(e.beds, 0);
   assert.equal(e.keys, 0);
+  assert.deepEqual(e.books, [], 'no book: no lit square');
+  assert.deepEqual(e.stones, ['magneticStone', 'moonStone'], 'the cat\'s two');
+  assert.deepEqual(e.plants, ['blackCap', 'deadFlower', 'desertHerb', 'fullRoot', 'illioris']);
   // no lantern, no glowing plant, no water, no draught, no stairs down
   for (const room of level.rooms) {
     assert.equal(room.lanterns.length, 0, `${PLACES[room.id]}: no lantern`);
@@ -179,4 +197,36 @@ test('level 4: every room joined: from every passage and arrival, every room, wa
 test('level 4: three thousand turns of play break nothing', () => {
   const { turns } = longRun(4, 1, 3000, { kit: [{ key: 'torch', at: 'hand', inHand: true, lit: true }, { key: 'pants', at: 'worn', inHand: false }] });
   assert.ok(turns >= 3000, `${turns} turns`);
+});
+
+test('level 4: part 04\'s things where they lie: the cat\'s stones felt for in the rubble, the full root dug, villi by the handful', () => {
+  const g = game();
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  // the moon stone, buried at the ruin's (1, 5): three turns standing on it bring it up
+  goToLevel(g, 4, PLACES.indexOf('nw'), 1, 5);
+  for (let k = 0; k < 3; k++) act(g, { type: 'wait' });
+  assert.ok(g.items.some((it) => it.key === 'moonStone') || holdings(roomOf(g, 4, 'nw')).some((it) => it.key === 'moonStone' && !it.hidden), 'the moon stone found');
+  // the full root, dug where it grows in the sand
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  goToLevel(g, 4, PLACES.indexOf('e'), 1, 1);
+  assert.ok(abilityIds(g).includes('matter.dig'), 'dig is offered on the full root');
+  g.energy = 8;
+  act(g, { type: 'ability', id: 'matter.dig' });
+  for (let k = 0; k < 10 && !g.items.some((it) => it.key === 'fullRoot'); k++) act(g, { type: 'wait' });
+  assert.ok(g.items.some((it) => it.key === 'fullRoot'), 'the full root in hand');
+  assert.ok(!plantAt(roomOf(g, 4, 'e'), 1, 1), 'dug: gone until it comes up again');
+  // the villi give a handful (violet, slight)
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  goToLevel(g, 4, PLACES.indexOf('se'), 3, 3);
+  assert.ok(abilityIds(g).includes('matter.handful'), 'a handful of villi offered');
+  act(g, { type: 'ability', id: 'matter.handful' });
+  assert.ok(g.items.some((it) => it.key === 'villi' && it.color === 'violet'));
+});
+
+test('level 4: the Guide comes to its crossing, the edge of the rope hole, and stands where the file says', () => {
+  const { L, room } = guideComes(4, 'sw', [5, 4]);
+  assert.equal(L.depth, 4);
+  assert.equal(L.room, room.id);
+  assert.deepEqual([L.x, L.y], [3, 2], 'east of the hole');
+  assert.equal(Math.max(Math.abs(L.x - room.hole.x), Math.abs(L.y - room.hole.y)), 1, 'at its edge');
 });
