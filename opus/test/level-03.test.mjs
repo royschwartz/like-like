@@ -13,7 +13,10 @@ import { readyMealsOn, stockAt } from '../src/sys/life/api.js';
 import { keyFor } from '../src/sys/items/api.js';
 import { animalsIn, animalsOf } from '../src/sys/animals/api.js';
 import { idx } from './helpers.mjs';
-import { roomAt, at, thingsOn, countOf, fixturesOf, assertConnected, downHole, longRun, place } from './level-01.helpers.mjs';
+import { freshOf } from '../src/sys/matter/plants.js';
+import { sunkAt } from '../src/sys/environment/api.js';
+import { knownOf } from '../src/sys/magic/api.js';
+import { roomAt, at, thingsOn, countOf, fixturesOf, assertConnected, downHole, longRun, place, booksOn, matterOn, partSevenOn, plantsOn, assertBooksPlaced, assertNoLords } from './level-01.helpers.mjs';
 
 const game = (seed = 1) => newGame({ seed });
 const level3 = (g) => g.levels[3];
@@ -62,6 +65,8 @@ test('level 3, room by room: what lies where, and who lives where', () => {
   assert.deepEqual(blue.roam, [place('w'), place('sw')]);
   assert.deepEqual(['leeches', 'mosquitoes', 'nakedSnails'].map((k) => !!stockAt(nw, k)), [true, true, true]);
   assert.deepEqual(looseAt(nw, 5, 4).map((it) => [it.key, it.hidden, at(nw, 5, 4)]), [['bottle', true, 'mud']]);
+  // zinziana at the mire's edge, the solar drop in the south-west mud
+  assert.deepEqual(nw.sys.matter.plants.map((p) => [p.key, p.x, p.y, at(nw, p.x, p.y)]), [['zinziana', 5, 1, 'mud'], ['solarDrop', 1, 5, 'mud']]);
   // [1,0] the kitchen: the refrigerator on 6 charges with bread and two sandwiches; the empty cooler;
   // the table; the chest, locked, its key on the island
   const n = roomAt(L, 'n');
@@ -71,7 +76,8 @@ test('level 3, room by room: what lies where, and who lives where', () => {
   assert.equal(at(n, 3, 3), 'table');
   const chest = n.fx[idx(5, 5)];
   assert.equal(chest.locked, 'kitchenChest3');
-  assert.deepEqual(keysOf(chest.items), ['dynamite', 'matches', 'candle', 'lampOil', 'salt', 'whetstone', 'clothMask']);
+  assert.deepEqual(keysOf(chest.items), ['pamphletOpenEarth', 'dynamite', 'matches', 'candle', 'lampOil', 'salt', 'whetstone', 'clothMask']);
+  assert.equal(chest.items[0].color, 'light-blue', 'the pamphlet in its cover\'s colour, prayer\'s');
   // [2,0] the tower, the cache: the ant heap and a small lion in the loose ground; by the bones at
   // the stairs, one who went down armed and laden
   const ne = roomAt(L, 'ne');
@@ -95,6 +101,8 @@ test('level 3, room by room: what lies where, and who lives where', () => {
   assert.deepEqual(keysOf(looseAt(c, 1, 4)), ['woodenLadder']);
   assert.deepEqual(keysOf(looseAt(c, 3, 5)), ['jacket', 'shirt', 'toolBelt', 'sneakers'], 'one pile');
   assert.equal(at(c, 1, 1), 'crystal');
+  // ditimo on the east side, where the wounded grazers go
+  assert.deepEqual(c.sys.matter.plants.map((p) => [p.key, p.x, p.y, at(c, p.x, p.y)]), [['ditimo', 5, 2, 'grass']]);
   // [2,1] the hole, the pause: the hole and nothing else
   const e = roomAt(L, 'e');
   assert.equal(at(e, 3, 3), 'hole');
@@ -109,11 +117,15 @@ test('level 3, room by room: what lies where, and who lives where', () => {
   assert.deepEqual(looseAt(sw, 4, 4).map((it) => [it.key, it.opens]), [['steelKey', 'kitchenChest3']]);
   assert.deepEqual(keysOf(looseAt(sw, 5, 4)), ['lantern']);
   assert.deepEqual(looseAt(sw, 4, 5).map((it) => [it.key, it.ruin]), [['machete', 2]]);
+  // the red branch sunk on the bottom by the south wall, dived for
+  assert.deepEqual(sunkAt(sw, idx(2, 5)).map((it) => it.key), ['redBranch']);
+  assert.equal(at(sw, 2, 5), 'foulWater');
   // [1,2] the house of health: the healing machine with no battery; the chest; the white bird
   // awake under the lantern
   const s = roomAt(L, 's');
   assert.deepEqual([s.fx[idx(2, 2)].kind, s.fx[idx(2, 2)].battery], ['healingMachine', null]);
-  assert.deepEqual(keysOf(s.fx[idx(4, 4)].items), ['bandage', 'bandage', 'alcohol', 'pills', 'sewingKit', 'jar', 'vial']);
+  assert.deepEqual(keysOf(s.fx[idx(4, 4)].items), ['firstDivinationBook', 'bandage', 'bandage', 'alcohol', 'pills', 'sewingKit', 'jar', 'vial']);
+  assert.equal(s.fx[idx(4, 4)].items[0].color, 'light-yellow', 'the book in its cover\'s colour, divination\'s');
   assert.deepEqual(animalsIn(s).map((a) => [a.kind, a.x, a.y, a.asleep]), [['whiteBird', 3, 5, false]]);
   // [2,2] the hole: the puddle round it; a shovel, a torch, a crystal
   const se = roomAt(L, 'se');
@@ -136,12 +148,69 @@ test('level 3\'s economy, as opus-levels 4.1 and 4.2 deal it', () => {
   assert.deepEqual(['refrigerator', 'squeezer', 'healingMachine', 'bed'].map((k) => fixturesOf(L, k).length), [1, 0, 1, 0]);
   // one key, the kitchen chest's
   assert.deepEqual(thingsOn(L).filter((it) => it.key === 'steelKey' || it.key === 'key').map((it) => it.opens), ['kitchenChest3']);
-  // part 07's things: the design's 45 but the two books (magic's, wave B)
-  assert.equal(thingsOn(L).length, 43);
+  // part 07's things: the design's 45 are its 43 and the two books (magic's)
+  assert.equal(partSevenOn(L).length, 43);
+  assert.deepEqual(booksOn(L).map((b) => [b.key, b.where.room, b.where.fixture]), [['pamphletOpenEarth', place('n'), 'chest'], ['firstDivinationBook', place('s'), 'chest']]);
+  assertBooksPlaced(L);
+  // matter's: the red branch on the lake's bottom; four plants (the green wand is every reed, cut;
+  // king cap, hidden fruit and fortune herb taken out: calibration)
+  assert.deepEqual(matterOn(L).map((it) => [it.key, it.where.room, !!it.where.sunk]), [['redBranch', place('sw'), true]]);
+  assert.deepEqual(plantsOn(L), [['nw', 'zinziana', 5, 1], ['nw', 'solarDrop', 1, 5], ['c', 'ditimo', 5, 2]]);
+  assert.equal(thingsOn(L).length, 43 + 2 + 1);
   // animals: 8 of 4 kinds (the moon's pair one kind of two); whole 13
   assert.equal(animalsOf(L).length, 8);
   assert.deepEqual([...new Set(animalsOf(L).map((a) => a.kind))].sort(), ['blueDog', 'fleshDog', 'sheep', 'sleepSerpent', 'whiteBird']);
   assert.equal(L.whole, 13);
+});
+
+test('level 3: no lord can reach it: none sleeps, stands or comes here, no crossing, no lord\'s things', () => {
+  assertNoLords(game(), 3);
+});
+
+test('level 3: zinziana dug and the solar drop picked in the dark mire, ditimo picked by the sleeping flock, the red branch dived for in the foul lake', () => {
+  const g = game(4);
+  const gather = (p, x, y, how, key) => {
+    goToLevel(g, 3, place(p), x, y);
+    g.event = null;
+    g.items = [{ key: 'pants', at: 'worn', inHand: false, pockets: 3 }];
+    Object.assign(g.body, { belly: 1, vigour: 0 });
+    g.energy = 8;
+    g.wokeAt = g.turn;
+    assert.ok(view(g).abilities.some((a) => a.id === `matter.${how}`), `${key}: ${how} offered`);
+    act(g, { type: 'ability', id: `matter.${how}` });
+    const it = g.items.find((t) => t.key === key);
+    assert.ok(it, `${key} gathered`);
+    return [it.color, freshOf(it)];
+  };
+  assert.deepEqual(gather('nw', 5, 1, 'dig', 'zinziana'), ['light-yellow', 'fresh']);
+  assert.deepEqual(gather('nw', 1, 5, 'pick', 'solarDrop'), ['red', 'fresh']);
+  assert.deepEqual(gather('c', 5, 2, 'pick', 'ditimo'), ['flesh', 'fresh']);
+  // the red branch: a turn under the foul water, and up with it
+  goToLevel(g, 3, place('sw'), 2, 5);
+  g.event = null;
+  g.items = [{ key: 'pants', at: 'worn', inHand: false, pockets: 3 }];
+  assert.ok(view(g).abilities.some((a) => a.id === 'environment.dive'), 'dive offered over it');
+  act(g, { type: 'ability', id: 'environment.dive' });
+  assert.ok(g.items.some((it) => it.key === 'redBranch'), 'the red branch brought up');
+  assert.deepEqual(sunkAt(roomAt(level3(g), 'sw'), idx(2, 5)), []);
+});
+
+test('level 3: the first book of divination taken from the house of health\'s chest and read there by its lantern', () => {
+  const g = game(4);
+  goToLevel(g, 3, place('s'), 4, 3);
+  g.event = null;
+  g.items = [{ key: 'pants', at: 'worn', inHand: false, pockets: 3 }];
+  act(g, { type: 'move', dir: 's' });
+  assert.equal(g.event?.id, 'chest');
+  act(g, { type: 'choose', index: 0 });
+  assert.ok(g.items.some((it) => it.key === 'firstDivinationBook'), 'the book taken');
+  while (g.event) act(g, { type: 'back' });
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: g.items.findIndex((it) => it.key === 'firstDivinationBook') });
+  const k = view(g).event.options.findIndex((o) => o.label === TEXT.magic.choice.read);
+  assert.ok(k >= 0, 'read on its page');
+  act(g, { type: 'choose', index: k });
+  assert.equal(knownOf(g, 'meaningOfLetter'), 'dim', 'its first act read');
 });
 
 test('level 3: from every passage of every room, every way and every fixture can be reached', () => {
@@ -170,7 +239,7 @@ test('level 3\'s ways: the stairs down and up, the two holes onto level 4', () =
   assert.ok(view(g));
 });
 
-test('level 3: the key on the island opens the kitchen\'s chest', () => {
+test('level 3: the key on the island opens the kitchen\'s chest, and the pamphlet of the open earth is in it', () => {
   const g = game(3);
   const L = level3(g);
   const n = roomAt(L, 'n');
@@ -190,10 +259,17 @@ test('level 3: the key on the island opens the kitchen\'s chest', () => {
     act(g, { type: 'choose', index: i });
   }
   assert.ok(!n.fx[idx(5, 5)].locked, 'unlocked');
+  // open, the pamphlet of the open earth is the first thing in it
+  g.event = null;
+  act(g, { type: 'move', dir: 'e' });
+  assert.equal(g.event?.id, 'chest');
+  act(g, { type: 'choose', index: 0 });
+  assert.ok(g.items.some((it) => it.key === 'pamphletOpenEarth'), 'the pamphlet taken');
 });
 
 test('level 3: 3000 turns of play from the stairs up, nothing breaks', () => {
   const g = game(33);
   longRun(g, 3, { place: place('w'), x: 1, y: 3 }, 3000);
   assert.ok(g.levels[3].clock >= 3000);
+  assertNoLords(g, 3);
 });

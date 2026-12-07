@@ -12,10 +12,10 @@
 // the draught, the crystals (small), the lanterns and the sense page's colour follow from the
 // pictures and kinds.
 //
-// Waiting for wave B (NOTES.md, Level 3): the pamphlet "the open earth" in the kitchen's chest; the
-// first book of divination in the house of health's chest; zinziana and the solar drop in the
-// mire; green wand in the dark mirror's reeds; ditimo in the soft grass; the red branch on the
-// lake's bottom.
+// Wave B, second pass (December 7): magic's pamphlet "the open earth" in the kitchen's locked chest
+// and the first book of divination in the house of health's chest; matter's zinziana and the solar
+// drop in the mire, ditimo in the soft grass, the red branch on the lake's bottom. The green wand
+// needs no placement: every reed square gives one, cut with a blade (matter's handful).
 
 export default {
   depth: 3,
@@ -44,6 +44,10 @@ export default {
         { small: 'nakedSnails', n: 2 },
         // a bottle sunk in the mud (three still turns to feel for it)
         { thing: 'bottle', at: [5, 4], hidden: true },
+        // zinziana at the mire's edge, the ague's cure beside the leeches and mosquitoes that bring
+        // it; the solar drop in the south-west mud
+        { plant: 'zinziana', at: [5, 1] },
+        { plant: 'solarDrop', at: [1, 5] },
       ],
     },
     // [1,0] the kitchen · flesh · dead end, reached only through the mire
@@ -66,10 +70,11 @@ export default {
         { thing: 'sandwich', in: [1, 1] },
         // the cooler beside it, empty (calibration, from the dark mirror)
         { thing: 'cooler', at: [2, 1] },
-        // the chest, locked: its key is on the lake's island; a crowbar opens it, loudly. A stick of
-        // dynamite, matches, a candle, lamp oil, a bag of salt, a whetstone, a cloth mask (the
-        // pamphlet "the open earth" is magic's, wave B)
+        // the chest, locked: its key is on the lake's island; a crowbar opens it, loudly. The
+        // pamphlet "the open earth" (prayer, light blue: ARATRON), a stick of dynamite, matches, a
+        // candle, lamp oil, a bag of salt, a whetstone, a cloth mask
         { lock: [5, 5], key: 'kitchenChest3' },
+        { thing: 'pamphletOpenEarth', in: [5, 5] },
         { thing: 'dynamite', in: [5, 5] },
         { thing: 'matches', in: [5, 5] },
         { thing: 'candle', in: [5, 5] },
@@ -151,6 +156,9 @@ export default {
         { animal: 'sheep', count: 3, at: [2, 2], roam: ['w'] },
         // the wooden ladder (level 3's)
         { thing: 'woodenLadder', at: [1, 4] },
+        // ditimo on the east side, where the wounded grazers go to have a cut lifted (the fortune
+        // herb taken out: calibration)
+        { plant: 'ditimo', at: [5, 2] },
         // the clothing: a jacket and a shirt, the tool belt and the sneakers (calibration), one pile
         // (picked up, one line: the merge of the levels)
         { thing: 'jacket', at: [3, 5] },
@@ -193,6 +201,9 @@ export default {
         // round fish shine faintly in it; fish
         { small: 'roundFish', n: 2 },
         { small: 'fish', n: 3 },
+        // the red branch on the bottom by the south wall: dived for, cut soft under water with a
+        // blade, red stone in the air (matter's; a stone in deep water lies sunk)
+        { thing: 'redBranch', at: [2, 5] },
         // the sleep serpents, a pair, asleep on the island's roots, a square each
         { animal: 'sleepSerpent', at: [[5, 4], [4, 5]] },
         // with the remains, a step worse: the key to the kitchen's chest, the lantern (the first of
@@ -215,8 +226,10 @@ export default {
         'HHHLHHH',
       ],
       put: [
-        // the healing machine (2,2), with no battery. The chest: two bandages, alcohol, pills, a
-        // sewing kit, a jar, a vial (the first book of divination is magic's, wave B)
+        // the healing machine (2,2), with no battery. The chest: the first book of divination
+        // (light yellow: the meaning of the letter, the mirror of the self, the result of the
+        // union), two bandages, alcohol, pills, a sewing kit, a jar, a vial
+        { thing: 'firstDivinationBook', in: [4, 4] },
         { thing: 'bandage', in: [4, 4] },
         { thing: 'bandage', in: [4, 4] },
         { thing: 'alcohol', in: [4, 4] },

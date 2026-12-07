@@ -10,9 +10,10 @@
 // the draught, the crystals (small), the lanterns, the dark of the three rooms with none, and the
 // sense page's colour follow from the pictures and kinds.
 //
-// Waiting for wave B (NOTES.md, Level 2): the pamphlet "the inner fire" in the house of dream's
-// closet; breath moss and moon milk in the falls; green wand and the solar drop in the dark mirror;
-// fortune herb and bird flower in the fertile ground; the sling's pebbles.
+// Wave B, second pass (December 7): magic's pamphlet "the inner fire" in the house of dream's
+// closet; matter's breath moss and moon milk in the falls, the solar drop in the dark mirror,
+// fortune herb and bird flower in the fertile ground, the sling's pebbles. The green wand needs no
+// placement: every reed square gives one, cut with a blade (matter's handful).
 
 export default {
   depth: 2,
@@ -62,6 +63,10 @@ export default {
         // fish (3) and a few leeches (one helping) in the pool
         { small: 'fish', n: 3 },
         { small: 'leeches', n: 1, holds: 1 },
+        // breath moss on the wet rock of the west bank; moon milk on the wall by the east bank,
+        // scraped from the bank's square beside it
+        { plant: 'breathMoss', at: [1, 1] },
+        { plant: 'moonMilk', at: [5, 1] },
       ],
     },
     // [2,0] the soft grass · light green · stairs up (6,3) from level 1. The pause: the stairs
@@ -93,8 +98,10 @@ export default {
       ],
       put: [
         { bars: 's' },
-        // a sling (its pebbles are matter's, wave B)
+        // a sling, with pebbles for it (matter's stones) on the squares beside it
         { thing: 'sling', at: [2, 5] },
+        { thing: 'pebble', at: [1, 5] },
+        { thing: 'pebble', at: [2, 4] },
       ],
     },
     // [1,1] the dark mirror · light blue: the falls' stream ends in a pool, deep in the middle; the
@@ -116,6 +123,9 @@ export default {
         { small: 'fish', n: 3 },
         { small: 'mosquitoes', n: 4 },
         { stock: 'ephemeralFlies' },
+        // the solar drop in the reeds of the south-east bank, where it catches the mosquitoes (the
+        // green wand is any reed, cut)
+        { plant: 'solarDrop', at: [5, 4] },
         // the life vest that makes a stroke free, and the line for the fish
         { thing: 'lifeVest', at: [5, 1] },
         { thing: 'fishingLine', at: [2, 5] },
@@ -137,8 +147,9 @@ export default {
       put: [
         // the bed, no fleas; you wake below it
         { bed: [1, 2], wake: [1, 3] },
-        // the closet: the rope (6 yards, fair: 5 climbs), a raincoat, a coat, a shirt, pants, a
-        // candle, a jar (the pamphlet "the inner fire" is magic's, wave B)
+        // the closet: the pamphlet "the inner fire" (vital magic, red: the level's book), the rope
+        // (6 yards, fair: 5 climbs), a raincoat, a coat, a shirt, pants, a candle, a jar
+        { thing: 'pamphletInnerFire', in: [5, 2] },
         { thing: 'rope', in: [5, 2], ruin: 1, climbs: 5 },
         { thing: 'raincoat', in: [5, 2] },
         { thing: 'coat', in: [5, 2] },
@@ -216,6 +227,10 @@ export default {
         // leaf worms on the garden plants; cicadas sing here while it is lit and nothing hunts
         { stock: 'leafWorms' },
         { small: 'cicadas', n: 2 },
+        // fortune herb in the grass (picked in the lantern's light it comes up dry: put the light
+        // out first), bird flower among the garden plants (the king herb taken out: calibration)
+        { plant: 'fortuneHerb', at: [2, 2] },
+        { plant: 'birdFlower', at: [3, 4] },
         // the snare on the warren's far mouth
         { thing: 'snare', at: [5, 1] },
       ],

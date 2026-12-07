@@ -10,8 +10,10 @@
 // the draught (in at the nostril farther east), the crystals (small), the lanterns and the sense
 // page's colour (by the room's kind) all follow from the pictures and kinds.
 //
-// Waiting for wave B (NOTES.md, Level 1): the pebbles over the circle worms on the dark mirror's
-// bank; the golden toad's hot and cold bones and its toad stone.
+// Wave B's matter, second pass (December 7): the pebbles over the circle worms on the dark mirror's
+// bank. Not placeable from here: the golden toad's hot and cold bones and its toad stone (the
+// creatures' parts give the golden toad none, and the frozen levels test holds what it carries to
+// the golden key: NOTES.md, Level 1).
 
 export default {
   depth: 1,
@@ -171,8 +173,11 @@ export default {
       put: [
         // naked snails in the reeds
         { small: 'nakedSnails', n: 2 },
-        // circle worms under the pebbles on the bank (calibration, from the first hole); the pebbles
-        // are matter's, wave B
+        // pebbles on the bank (matter's stones), with circle worms under the first of them, hidden:
+        // found by turning the stones (calibration, from the first hole). A stone lies a square of
+        // its own, so the second is beside it on the bank
+        { thing: 'pebble', at: [5, 5] },
+        { thing: 'pebble', at: [4, 5] },
         { small: 'circleWorms', at: [5, 5], n: 2 },
         // a knife at the water's edge
         { thing: 'knife', at: [5, 1] },
