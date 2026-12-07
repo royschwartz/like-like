@@ -64,9 +64,21 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const cells = buildMap(map, size);
   const lastPaint = new Array(size * size).fill(null);
   // One bit on the screen: how many screen pixels a square is across, and a drawing as the
-  // picture for that (or the drawing itself, without the edition's pixels).
+  // picture for that (or the drawing itself, without the edition's pixels). On the map a picture
+  // has a clear margin round it (`mapMargin` screen pixels, the edition's), and its box is grown
+  // by as many screen pixels (--mg on the map, edition.css): the browser greys any ink a box's edge
+  // cuts where it falls between the screen's pixels, so it cuts none (the polish round, "keep it
+  // 1 bit"); and where the browser puts a box's edges on whole pixels, the grown box's are the
+  // square's own, moved out by the margin, so the picture lies on the screen's pixels one to one.
   let cellPx = 0;
+  const mapMargin = pixels ? pixels.margin ?? 0 : 0;
   const picture = (svg, px = cellPx) => (pixels && svg && px > 0 ? pixels(svg, px) : svg);
+  const mapPicture = (svg, px = cellPx) => (pixels && svg && px > 0 ? pixels(svg, px, mapMargin) : svg);
+  // A letter on the map as a picture, one bit, as the drawings are (pixels.letter), in the font
+  // and at the size the css gives the map's letters; null without the edition's pixels or while
+  // the font is still coming, and the letter is then drawn as text.
+  let letterFont = '';
+  const letterPicture = (ch, bold) => (pixels?.letter && letterFont && cellPx > 0 && ch && ch.trim() ? pixels.letter(ch, letterFont, cellPx, mapMargin, bold) : null);
   const mores = new WeakMap(); // a listed item -> its square's drawing
   const ratio = () => screen.ownerDocument.defaultView?.devicePixelRatio || 1;
   // a drawing set with the type, `ems` of its line's type across: the square that means more
@@ -124,7 +136,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   let logBlink = null; // the lines blinking in: { els, t0, timer }
   let logUnseen = []; // lines that went in under an event page, to blink when it closes
   // going up and down stairs, if the edition has its own way (decision 346)
-  const stairs = makeStairs ? makeStairs({ host: mapHost, size, num, paint: cellPainter, pixels: (svg) => picture(svg) }) : null;
+  const stairs = makeStairs ? makeStairs({ host: mapHost, size, num, paint: cellPainter, pixels: (svg) => mapPicture(svg) }) : null;
   // the marks round the square under a finger (--mark-* in style.css)
   const marks = withMarks ? createMarks(mapHost, { size, frameMs, num, dragCorners: !mapField }) : null;
   // The blink: about every two seconds, all in step. An item in the inventory goes white for
@@ -230,8 +242,14 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     const across = map.getBoundingClientRect().width / size;
     if (!(across > 0)) return false;
     const px = Math.round(across * ratio());
-    if (px === cellPx) return false;
+    // the map's letters: the cells' own font, at its size on the screen, in screen pixels
+    const look = win.getComputedStyle(cells[0]);
+    const font = `${look.fontStyle} ${look.fontWeight} ${Math.round(parseFloat(look.fontSize) * ratio() * 100) / 100}px ${look.fontFamily}`;
+    if (px === cellPx && font === letterFont) return false;
     cellPx = px;
+    letterFont = font;
+    map.style.setProperty('--mg', String(mapMargin));
+    map.toggleAttribute('data-px', true);
     lastPaint.fill(null);
     return true;
   }
@@ -257,6 +275,12 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       remeasure();
     }
     watchRatio();
+    // a letter drawn before its font came is drawn again once it has (letterPicture)
+    const fonts = screen.ownerDocument.fonts;
+    fonts?.addEventListener?.('loadingdone', () => {
+      lastPaint.fill(null);
+      if (shown) drawMap(shown);
+    });
   }
 
   function drawMap(view) {
@@ -276,15 +300,20 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         else delete el.dataset.passage;
       }
       const spanSig = paint.span ? `${paint.span}|${paint.spanAt}` : '';
-      if (last?.mask !== paint.mask || (last?.spanSig ?? '') !== spanSig) {
+      // a letter with no drawing of his is drawn as a picture of the letter, one bit (the polish
+      // round); its text is left empty. Without the edition's pixels it stays text.
+      const letter = !paint.mask ? letterPicture(paint.ch, !!paint.bold) : null;
+      paint.letter = letter;
+      if (last?.mask !== paint.mask || last?.letter !== letter || (last?.spanSig ?? '') !== spanSig) {
         // a drawing wider than its square (the closet) is on a square `wide` times as big,
         // centred on its own, over the squares beside it (edition.css); a thing that fills
         // several squares (a lord) on a square as big as the most it fills, from its anchor
         // (`spanAt`: how far this square is from it), over the squares it fills
         const side = paint.span ? Math.max(...paint.span) : paint.wide ?? 1;
-        if (paint.mask) el.style.setProperty('--drawing', picture(paint.mask, cellPx * side));
+        if (paint.mask) el.style.setProperty('--drawing', mapPicture(paint.mask, cellPx * side));
+        else if (letter) el.style.setProperty('--drawing', letter);
         else el.style.removeProperty('--drawing');
-        el.toggleAttribute('data-drawing', !!paint.mask);
+        el.toggleAttribute('data-drawing', !!(paint.mask || letter));
         el.toggleAttribute('data-wide', !!paint.wide);
         el.toggleAttribute('data-span', !!paint.span);
         if (paint.span) {
@@ -306,7 +335,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       if (last?.glints !== paint.glints) {
         // a second drawing that stands over its square's edge (a lantern beside its wall) is on
         // a square `glintsWide` times as big, as a wide drawing is
-        if (paint.glints) el.style.setProperty('--glints', picture(paint.glints, cellPx * (paint.glintsWide ?? 1)));
+        if (paint.glints) el.style.setProperty('--glints', mapPicture(paint.glints, cellPx * (paint.glintsWide ?? 1)));
         else el.style.removeProperty('--glints');
         el.toggleAttribute('data-glints', !!paint.glints);
         el.toggleAttribute('data-glints-wide', !!paint.glintsWide);
@@ -324,7 +353,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
           el.removeAttribute('aria-label');
         }
       }
-      if (!last || last.ch !== paint.ch) charOf(el).nodeValue = paint.ch;
+      const text = letter ? '' : paint.ch;
+      if (!last || (last.letter ? '' : last.ch) !== text) charOf(el).nodeValue = text;
       if (!last || last.fg !== paint.fg) el.style.setProperty('--fg', paint.fg);
       if (!last || last.bg !== paint.bg) el.style.setProperty('--bg', paint.bg);
       if (!last || last.bold !== paint.bold) el.classList.toggle('b', !!paint.bold);
@@ -339,6 +369,8 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     if (!a || !b || a.length !== b.length) return false;
     return a.every((l, i) => l.mask === b[i].mask && l.char === b[i].char && l.ink === b[i].ink && !!l.fill === !!b[i].fill);
   }
+  // a layer that is a letter is drawn as a picture of it, one bit, as the square's own letter is
+  const layerPicture = (l) => (l.mask ? mapPicture(l.mask) : letterPicture(l.char ?? '', false));
   function drawLayers(el, layers, below) {
     const have = [...el.children].filter((c) => c.classList.contains('ly'));
     while (have.length > layers.length) have.pop().remove();
@@ -353,8 +385,13 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       const ly = have[i];
       ly.style.setProperty('--ly-ink', l.ink);
       ly.toggleAttribute('data-fill', !!l.fill);
-      if (l.mask) {
-        ly.style.setProperty('--ly', picture(l.mask, cellPx));
+      const drawn = layerPicture(l);
+      if (drawn && drawn !== l.mask) {
+        ly.style.setProperty('--ly', drawn);
+        ly.textContent = '';
+        ly.classList.remove('ch');
+      } else if (l.mask) {
+        ly.style.setProperty('--ly', l.mask);
         ly.textContent = '';
         ly.classList.remove('ch');
       } else {

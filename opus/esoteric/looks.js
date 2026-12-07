@@ -13,7 +13,7 @@
 // overLayer(glyph, x, y, env): an over glyph as { mask } or null (water, fire, gas, thorns...).
 
 import { drawingMask, drawingId, drawingGrid, windowGrid, arrangedMask, squareMask, turnGrid, DRAWN } from './drawings.js';
-import { terrainMask, grassMasks } from './terrain.js';
+import { terrainMask, grassMasks, PIPS } from './terrain.js';
 import { coarseDrawing, rowsOf } from './coarse.js';
 import { stamp, inkMask } from './ink.js';
 
@@ -109,24 +109,57 @@ export function variantWallMask(kind, x, y, cells, size, key) {
 }
 
 // ---- water (35, and his water file, the same drawing) -----------------------------------------------
-// Deep water fills its square: a window of the inside of his pool, where it is fullest, shown two
-// of his pixels to one (as the closet and the lantern are),
-// so his pool's specks still show here and there; turned and flipped by the square, so a pool is
-// one mass with his specks in it. Running water's window moves on with the turn: its specks go by.
+// Deep water fills its square with the inside of his pool, shown two of his pixels to one (as the
+// closet and the lantern are), so his pool's specks still show here and there. The polish round:
+// a square of it was a window of its own, turned and flipped by the square, and wherever a speck
+// or the pool's own edge met a side it bit into the square, with nothing across the line to meet
+// it ("pools show black bites where squares meet"). Now the water is one sheet laid over the
+// room: the largest stretch of his pool with no edge of it inside (31 of the shown pixels square,
+// his 58 to 119 across and 42 to 103 down), laid again flipped on every side of itself as far as
+// the room goes (his pixels flipped, put in order), and each square of water shows the part of
+// the sheet it lies under. Squares of a pool run on into one another as one mass, a speck on a
+// line between two is whole across it, and no side bites. Where the sheet starts is the room's
+// own; running water's sheet moves on with the turn, so its specks go by.
 // Shallow water is his whole pool, small in its square, turned and flipped by the square: puddles.
-// (At three to one his specks close up and the pool's edge bites into every square: tried, and
-// it drew a pool as a jigsaw.)
 const POOL_K = 2;
-// the windows whose sides break least (no gap in the ink along a side longer than 5 of the 32), so
-// squares of a pool run into one another; each is turned and flipped eight ways by the square
-const POOL_WINDOWS = [[56, 42], [54, 44], [58, 40], [54, 48], [56, 46], [60, 42], [54, 50], [56, 50]];
-function deepWater(h, turn = 0) {
-  const [x, y] = POOL_WINDOWS[(h + turn) % POOL_WINDOWS.length];
-  return squareMask(spun(windowGrid(35, x, y, { k: POOL_K }), (h >>> 4) & 3, !!((h >>> 6) & 1)));
+const POOL_INSIDE = { x: 58, y: 42, w: 31, h: 31 }; // his pixels from the top left; shown pixels across
+const POOL_FLOW = 3; // shown pixels running water moves on a turn
+let poolInside = null;
+const sheetAt = (u, n) => {
+  const t = ((u % (2 * n)) + 2 * n) % (2 * n);
+  return t < n ? t : 2 * n - 1 - t;
+};
+const sheets = new Map();
+// The 32 shown pixels square of the sheet from (u, v), as rows of true and false.
+export function poolSheetGrid(u, v) {
+  const { w, h } = POOL_INSIDE;
+  [u, v] = [((u % (2 * w)) + 2 * w) % (2 * w), ((v % (2 * h)) + 2 * h) % (2 * h)];
+  const memo = `${u}|${v}`;
+  if (sheets.has(memo)) return sheets.get(memo);
+  poolInside ??= windowGrid(35, POOL_INSIDE.x, POOL_INSIDE.y, { k: POOL_K, w: w * POOL_K, h: h * POOL_K });
+  const grid = Array.from({ length: 32 }, (_, r) => Array.from({ length: 32 }, (_, c) => poolInside[sheetAt(v + r, h)][sheetAt(u + c, w)]));
+  sheets.set(memo, grid);
+  return grid;
+}
+// Where the room's sheet starts, and so what a square at (x, y) shows of it.
+function poolStart(key) {
+  const k = Math.imul((key | 0) + 7, 0x9e3779b1) >>> 0;
+  return [k % (2 * POOL_INSIDE.w), (k >>> 8) % (2 * POOL_INSIDE.h)];
+}
+const poolMasks = new Map();
+function deepWater(x, y, key, turn = 0) {
+  const [u0, v0] = poolStart(key);
+  const u = x * 32 + u0 + turn * POOL_FLOW;
+  const v = y * 32 + v0;
+  const [pu, pv] = [2 * POOL_INSIDE.w, 2 * POOL_INSIDE.h];
+  const memo = `${((u % pu) + pu) % pu}|${((v % pv) + pv) % pv}`;
+  if (!poolMasks.has(memo)) poolMasks.set(memo, squareMask(poolSheetGrid(u, v)));
+  return poolMasks.get(memo);
 }
 function shallowWater(h) {
   return drawingMask(35, null, ((h >>> 4) & 3) * 90, !!((h >>> 6) & 1), { size: 'medium' });
 }
+// deep(x, y, key, turn): the square at (x, y) of a room with that key; shallow(h): by the square's hash.
 export const WATER_LOOK = { deep: deepWater, shallow: shallowWater };
 
 // ---- fire (29), put in order: three of his flames on a burning square, flipped each turn -----------
@@ -157,6 +190,31 @@ const SCATTER = {
 function scatter(key, h) {
   const { id, spots } = SCATTER[key];
   return arrangedMask(pick(spots, h).map(([x, y], i) => ({ id, x, y, flip: !!((h >>> (i + 2)) & 1) })));
+}
+
+// ---- the ant heap: the cave floor's dots, his, put in order as a mound ------------------------------
+// The polish round: two lays of the cave's one dot to a square read as one tiny dot. Now his dots
+// are piled five, four, three, two and one from the ground up, each touching the ones beside it and
+// under it (joined dots, never redrawn), which of his four by the square; the mound stands on the
+// lower part of its square.
+const HEAP_ROWS = [5, 4, 3, 2, 1];
+const HEAP_STEP = 3; // a dot's width and height on the 32, so the dots meet
+const HEAP_FOOT = 25; // the row of the square the mound stands on
+const heaps = new Map();
+function heapMask(h) {
+  const memo = h & 0x3fff; // every bit the dots are chosen by
+  if (heaps.has(memo)) return heaps.get(memo);
+  let path = '';
+  HEAP_ROWS.forEach((n, r) => {
+    for (let i = 0; i < n; i++) {
+      const rows = PIPS[(h >>> (r * 3 + i)) & 3][2];
+      const left = Math.round(16 - (n * HEAP_STEP) / 2 - 0.5) + i * HEAP_STEP;
+      const top = HEAP_FOOT - r * HEAP_STEP - rows.split('\n').length + 1;
+      path += stamp(left, top, rows);
+    }
+  });
+  heaps.set(memo, inkMask(32, path));
+  return heaps.get(memo);
 }
 
 // ---- the looks by terrain key ------------------------------------------------------------------------
@@ -252,10 +310,8 @@ export function paintLook(look, cell, x, y, env) {
   const out = { color, ink };
   switch (look.kind) {
     case 'dots': {
-      const dots = terrainMask('floor', x, y, env.cells, env.size, env.key, null);
-      out.mask = dots;
-      // heaped: a second lay of dots over the first, put in order a step along
-      if (look.heaped) out.glints = terrainMask('floor', x + 1, y + 2, env.cells, env.size, env.key, null);
+      // heaped: the cave's dots piled into a mound (the ant heap)
+      out.mask = look.heaped ? heapMask(h) : terrainMask('floor', x, y, env.cells, env.size, env.key, null);
       break;
     }
     case 'sprigs': {
@@ -280,7 +336,7 @@ export function paintLook(look, cell, x, y, env) {
       out.mask = scatter(look.key, h);
       break;
     case 'water':
-      out.mask = WATER_LOOK[look.depth](h, look.flows ? env.turn ?? 0 : 0);
+      out.mask = look.depth === 'deep' ? deepWater(x, y, env.key, look.flows ? env.turn ?? 0 : 0) : shallowWater(h);
       out.fill = look.depth === 'deep';
       if (look.over) out.over = look.over;
       break;
@@ -348,7 +404,7 @@ export function overLayer(glyph, x, y, env) {
   const turn = env.turn ?? 0;
   if (id === '35') {
     const deep = glyph.cut === 'deep' || glyph.cut === 'under' || glyph.cut === 'running' || (glyph.cut !== 'shallow' && glyph.color === 'deep-blue');
-    return { mask: WATER_LOOK[deep ? 'deep' : 'shallow'](h, glyph.cut === 'running' ? turn : 0), fill: deep };
+    return { mask: deep ? deepWater(x, y, env.key, glyph.cut === 'running' ? turn : 0) : shallowWater(h), fill: deep };
   }
   if (id === '29') return { mask: fire(h, turn) };
   if (id === '22' || id === '26' || id === '27') return { mask: gas(h, turn, glyph.cut === 'thick' || glyph.much === 'thick') };

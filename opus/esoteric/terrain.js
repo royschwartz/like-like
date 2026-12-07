@@ -206,21 +206,23 @@ const pillar = stamp(5, 3, `.........####.
 ........###.
 .........#`);
 
-const pips = [
-  stamp(14, 14, `.##
+// The cave floor's dots, his, each where it stands in its square: [left, top, its pixels].
+export const PIPS = [
+  [14, 14, `.##
 ####
-.##`),
-  stamp(15, 14, `.#.
+.##`],
+  [15, 14, `.#.
 ###
-###`),
-  stamp(14, 15, `..#.
+###`],
+  [14, 15, `..#.
 .###
 ###.
-.##`),
-  stamp(15, 15, `.##
+.##`],
+  [15, 15, `.##
 ###
-.##`),
+.##`],
 ];
+const pips = PIPS.map(([left, top, rows]) => stamp(left, top, rows));
 
 // The grass has its own 48-pixel grid. One unit is two pixels in the
 // drawing: green (#), white (+), and open space between the two tips.
