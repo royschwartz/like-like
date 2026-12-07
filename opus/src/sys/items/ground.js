@@ -16,7 +16,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS } from '../../path.js';
-import { defineOccupant, on } from '../../core/hooks.js';
+import { defineOccupant, emit, on } from '../../core/hooks.js';
 import { say, canSay, makeRoom, statusLines } from '../../core/log.js';
 import { currentRoom, terrainKind } from '../../core/world.js';
 import { readout, one, groundWord } from '../../core/observe.js';
@@ -159,7 +159,7 @@ defineOccupant({
 // them where you stand: three turns of standing still on the square (one with a shovel in your
 // hands) bring them up, to lie there and be taken. Claude's reading of the design's numbers.
 const DIG = { turns: 3, shovel: 1 };
-on('turn.you', (g) => {
+on('turn.you', (g, ev) => {
   const room = currentRoom(g);
   const hidden = looseIn(room).filter((it) => it.hidden && it.x === g.x && it.y === g.y);
   const S = (g.sys.items ??= {});
@@ -177,6 +177,8 @@ on('turn.you', (g) => {
   for (const it of hidden) delete it.hidden;
   S.feeling = null;
   pickUp(g, room);
+  // what was buried, taken up before the eyes of the room (the jealous cat is wronged: animals)
+  emit('items.unburied', g, { room, x: g.x, y: g.y, things: hidden }, ev);
 });
 
 // Fire (part 07 rule 20: a turn in fire wears every thing that burns a step, but a magic weapon):

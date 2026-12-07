@@ -17,14 +17,14 @@ import { chebyshev, NEIGHBOURS } from '../../path.js';
 import { on, emit } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
-import { currentRoom, noise, DIRS } from '../../core/world.js';
+import { currentRoom, noise, DIRS, nearestFree } from '../../core/world.js';
 import { frighten, hasCondition, isNarcissistic } from '../body/api.js';
 import { heldLight, itemRow, trapAt, wearStep } from '../items/api.js';
 import { animalsOf, kindOf as animalKind, alarm } from '../animals/api.js';
 import { roomsHearing } from '../environment/api.js';
 import {
   row, roomOf, inDomain, living, squaresOf, distTo, here, inYourRoom, callOf, atHome, openFor, placesIn, placeNearYou,
-  lordAt,
+  lordAt, fills,
 } from './state.js';
 import {
   helplessWhy, isHelpless, isHeld, inItsLight, giveDose, takeLove, lordStrikes, rouse, sleep, sated, drain,
@@ -171,6 +171,12 @@ function place(L, at) {
 // its depth for two days.
 function arriveHome(g, L) {
   place(L, L.home);
+  // you standing where its home is (the Shell's is the square before the great door): it comes
+  // home all the same, and you are put on the nearest square free of it. Claude's.
+  if (g.depth === L.depth && g.room === L.room && fills(L, g.x, g.y)) {
+    const to = nearestFree(g, currentRoom(g), g.x, g.y, null);
+    if (to) [g.x, g.y] = to;
+  }
   L.coming = null;
   L.fading = null;
   if (L.roused) L.halfUntil = g.turn + C().depth.afterRoused;

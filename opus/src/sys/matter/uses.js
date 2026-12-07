@@ -20,7 +20,7 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { KINDS, addChoices, definePage, defineRun, on } from '../../core/hooks.js';
+import { KINDS, addChoices, definePage, defineRun, emit, on } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { openEvent, paragraphs, prose } from '../../core/pages.js';
@@ -92,6 +92,10 @@ addChoices('item', (g, e) => {
     if (it.key === 'cocoon') out.push(choice(CH().unwind, 'matter.unwind'));
     if (it.key === 'leeches' && !it.drank) out.push(choice(CH().putOn, 'matter.putOn'));
   }
+  // the great fish's medicines (part 03's record 54): its gall laid on the eyes; its heart and liver
+  // burnt on a fire (the lords answer `matter.burnt`)
+  if (it.key === 'gall' && it.of === 'greatFish') out.push(choice(CH().eyes, 'matter.eyes'));
+  if (['heart', 'liver'].includes(it.key) && it.of === 'greatFish' && (fireBeside(g) || heldTorch(g)?.lit)) out.push(choice(CH().burn, 'matter.burnPart'));
   // honey and salt are another's things: added to a vessel all the same (rule 16)
   if (['honey', 'salt'].includes(it.key) && g.items.some((v) => canAdd(v))) out.push(choice(CH().add, 'matter.which', 'add'));
   // a vessel's page: its stone out; thin with water
@@ -191,6 +195,15 @@ defineRun('matter.burn', (g, e, o, ev) => {
       learn(g, 'thing', it.key, 'vapour', v.color, ev);
     }
   }
+  endTurn(g, ev);
+  after(g, null, ev);
+});
+defineRun('matter.burnPart', (g, e, o, ev) => {
+  const it = g.items[e.item];
+  if (!it) return;
+  removeItem(g, it);
+  say(g, T().log.burns(nameOf(it)), 'plain');
+  emit('matter.burnt', g, { room: currentRoom(g), thing: it }, ev);
   endTurn(g, ev);
   after(g, null, ev);
 });

@@ -22,16 +22,17 @@ import { float } from '../../rng.js';
 import { terrainGrid } from '../../grid.js';
 import { chebyshev } from '../../path.js';
 import { defineAim, on } from '../../core/hooks.js';
+import { holeBelow } from '../../core/ways.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom, terrainKind, blockerAt, DIRS } from '../../core/world.js';
 import { sightFrom } from '../../core/sight.js';
 import { loseLove, exert, isSpent, strength } from '../body/api.js';
-import { throwLine, removeItem, layDown, itemRow, held, atOf, againstLord, lordHarm, nameOf as itemName, isMagic } from '../items/api.js';
+import { throwLine, removeItem, layDown, looseIn, itemRow, held, atOf, againstLord, lordHarm, nameOf as itemName, isMagic } from '../items/api.js';
 import { kindOf as animalKind } from '../animals/api.js';
-import { projectedBy } from '../environment/api.js';
-import { row, roomOf, living, squaresOf, lordAt, comingAt, lordById, isLord, here, inYourRoom, callOf, atHome } from './state.js';
+import { projectedBy, isBurning } from '../environment/api.js';
+import { row, roomOf, living, squaresOf, lordAt, comingAt, lordById, isLord, here, inYourRoom, callOf, atHome, distTo } from './state.js';
 import { rouse, hurtLord, isHelpless } from './fight.js';
 import { goHome, wake, depthNow, sleepsOn } from './turn.js';
 
@@ -78,6 +79,23 @@ function sendHome(g, room, ev) {
   }
 }
 on('animals.crow', (g, room, a, ev) => sendHome(g, room, ev));
+const fishPart = (it) => ['heart', 'liver'].includes(it?.key) && it.of === 'greatFish';
+on('matter.burnt', (g, { room, thing }, ev) => {
+  if (fishPart(thing)) sendHome(g, room, ev);
+});
+// The great fish's heart or liver burnt on a fire (part 03's record 54, part 06 rule 46): it burns
+// away, and an awake lord in the room (or the next) goes home and stays the day. Thrown or laid on
+// a burning square of the level you are on.
+on('turn.world', (g, ev) => {
+  for (const room of g.level?.rooms ?? []) {
+    if (!room.fire || !room.loose?.length) continue;
+    const { idx } = terrainGrid(room.t);
+    const burnt = looseIn(room).filter((it) => fishPart(it) && isBurning(room, idx(it.x, it.y)));
+    if (!burnt.length) continue;
+    room.loose = room.loose.filter((it) => !burnt.includes(it));
+    sendHome(g, room, ev);
+  }
+});
 on('animals.breath', (g, room, a, ev) => sendHome(g, room, ev));
 on('animals.scream', (g, room, a, ev) => {
   for (const L of living(g)) {
@@ -194,15 +212,35 @@ on('beforeAct', (g, a) => {
   return null;
 }, { id: 'lords.aim' });
 
+// A throw down a hole onto a lord below (opus-levels: level 10's two holes lie over the Lantern and
+// over the Guide at home): the lord on the square it comes down on, or on one beside it (the
+// Lantern stands a row lower than designed, the Guide beside the landing; NOTES.md, level 11).
+on('beforeAct', (g, a) => {
+  if (!g.aiming || g.event || a?.type !== 'travel' || g.aiming.by !== 'throw') return null;
+  const room = currentRoom(g);
+  if (!room.hole?.below || !Number.isInteger(a.x) || !Number.isInteger(a.y)) return null;
+  if (!throwLine(g, a.x, a.y).down) return null;
+  const L = lordBelow(g, room.hole);
+  if (L) g.aiming = { ...g.aiming, by: 'lords.throwDown', lord: L.id };
+  return null;
+}, { id: 'lords.aimDown' });
+function lordBelow(g, hole) {
+  const b = holeBelow(g, hole);
+  if (!b) return null;
+  const { x, y } = hole.below;
+  return living(g).find((L) => !L.coming && roomOf(g, L) === b.room && distTo(L, x, y) <= 1) ?? null;
+}
+
 // What a thing lands on a lord with: a magic weapon its harm (rule 58); a liquid douses the Lantern,
 // and two doses of its bane's colour hold any lord (rule 45); anything else nothing. It is roused.
-function struck(g, L, it, n, ev) {
+// From above (`quiet`), nothing is said of it: you find out when you get there.
+function struck(g, L, it, n, ev, { quiet = false } = {}) {
   const R = row(L);
   const liquid = it.liquid?.doses > 0 ? it.liquid : null;
   if (liquid) {
     if (L.kind === 'awareLantern') {
       L.helpless.doused = g.turn + C().doused;
-      sayIf(g, T().log.doused(callOf(L)));
+      if (!quiet) sayIf(g, T().log.doused(callOf(L)));
     }
     if (liquid.color === R.bane && liquid.doses >= 2) L.helpless.bane = g.turn + C().baneFor;
   }
@@ -234,6 +272,25 @@ defineAim('lords.throw', {
     say(g, n ? T().log.youHit(callOf(L), n) : T().log.thrown(itemName(it), callOf(L)), 'plain');
     struck(g, L, it, n, ev);
     ev.push({ type: 'throw', x: lx, y: ly });
+    endTurn(g, ev);
+  },
+});
+defineAim('lords.throwDown', {
+  path: (g, x, y) => throwLine(g, x, y).path,
+  at: (g, x, y, ev) => {
+    const { item, lord } = g.aiming;
+    g.aiming = null;
+    const it = g.items[item];
+    const L = lordById(g, lord);
+    if (!it || !L || L.dead) return;
+    if (!isSpent(g, g)) exert(g, g, 'throw');
+    removeItem(g, it);
+    const { inHand, at, lit, ...rest } = it;
+    const n = isMagic(it) ? lordHarm(g, it, row(L).color, row(L).resists) : 0;
+    lieBeside(g, L, rest.liquid?.doses > 0 ? { ...rest, liquid: null } : rest);
+    say(g, TEXT.items.log.throwsDown(itemName(it)), 'plain');
+    struck(g, L, it, n, ev, { quiet: true });
+    ev.push({ type: 'throw', x, y });
     endTurn(g, ev);
   },
 });

@@ -29,6 +29,7 @@ on('magic.bear', (g, o) => {
   const it = { key: p.key, age: 0, ...(essence.color && { color: essence.color }) };
   if (p.key === 'lunaria') it.moon = essence.moon;
   if (p.color) it.color = p.color;
+  if (p.strength) it.strength = p.strength;
   if (o.taint) it.taint = o.taint;
   delete p.pickedAt;
   p.dugAt = (g.levels?.[o.room.depth] ?? g.level)?.clock ?? g.turn;

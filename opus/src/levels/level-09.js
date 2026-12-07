@@ -124,9 +124,9 @@ export default {
         // the garden's plants: fortune herb in the dark corner the lantern and the passages leave,
         // tedorixe by the east passage, the high branch up in the tree beside the trunk (cut from a
         // ladder carried there; seen from the room, where over the trunk the trunk would hide it), the guardian stone buried among the roots (dig)
-        { plant: 'fortuneHerb', at: [1, 2] },
-        { plant: 'tedorixe', at: [5, 3] },
-        { plant: 'highBranch', at: [2, 2] },
+        { plant: 'fortuneHerb', at: [1, 2], strength: 'heavy' },
+        { plant: 'tedorixe', at: [5, 3], strength: 'heavy' },
+        { plant: 'highBranch', at: [2, 2], strength: 'heavy' },
         { thing: 'guardianStone', at: [2, 3], hidden: true },
         // the flesh animal asleep in the garden: once a day it drinks at the pool and cleans it
         { animal: 'fleshAnimal', at: [4, 4] },

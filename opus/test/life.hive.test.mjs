@@ -65,7 +65,12 @@ test('the hive: walked into, its page; take honey; with no smoke the bees sting;
   // a helping back in 60 turns with flowers near (the garden's plants), on a healthy level
   g.items.find((it) => it.key === 'torch').lit = false;
   fx.since = 0;
-  fedWait(g, CONFIG.life.hive.every * CONFIG.life.hive.noFlowers);
+  // the bees still about you: a test of the honey's clock, not of their stings
+  for (let k = 0; k < CONFIG.life.hive.every * CONFIG.life.hive.noFlowers && !(fx.honey >= 1); k++) {
+    g.hp = Math.max(g.hp, 8);
+    fedWait(g);
+  }
+  assert.equal(g.depth, 6, 'still by the hive');
   assert.ok(fx.honey >= 1);
 });
 

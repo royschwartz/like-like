@@ -52,7 +52,7 @@ export default {
   guideGoods: [
     { key: 'battery', charges: 6 }, { key: 'rope', ruin: 1 }, { key: 'largeBackpack' }, { key: 'snare' },
     { key: 'canOfBeans' }, { key: 'driedMeat' }, { key: 'chocolate' }, { key: 'soda' },
-    { key: 'book', color: 'light-yellow' }, { key: 'bandage' },
+    { key: 'secondDivinationBook' }, { key: 'bandage' },
   ],
   // ---- giving and taking (rules 2, 15, 16) --------------------------------------------------------
   dose: { every: 20, faceFor: 200 }, // a giving every 20 turns; its face holds 200 turns

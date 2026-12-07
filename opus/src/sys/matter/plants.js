@@ -46,6 +46,8 @@ definePlacer('plant', (level, room, put) => {
   const rec = { key: put.plant, x, y };
   if (put.moon) rec.moon = put.moon;
   if (put.color) rec.color = put.color;
+  // a strength of its own (opus-levels' tree garden on level 9: "all heavy")
+  if (put.strength) rec.strength = put.strength;
   mr(room).plants.push(rec);
 });
 // Things of matter a level is made with are drawn in their colours from the first.
@@ -75,7 +77,7 @@ export function plantEssence(g, room, p) {
     const moon = moonOf(g, room, p);
     return { color: ['new', 'waning'].includes(moon) ? 'black' : 'white', strength: ['full', 'new'].includes(moon) ? 'plain' : 'slight', moon };
   }
-  return { color: p.color ?? row.color ?? 'deep-green', strength: row.strength };
+  return { color: p.color ?? row.color ?? 'deep-green', strength: p.strength ?? row.strength };
 }
 
 // Is a square lit now (the dark plants, rule 32)?
@@ -226,6 +228,7 @@ function gather(g, ev, how) {
   const it = { key: p.key, age: 0, ...(essence.color && { color: essence.color }) };
   if (p.key === 'lunaria') it.moon = essence.moon;
   if (p.color) it.color = p.color;
+  if (p.strength) it.strength = p.strength;
   // in the dark: gathered where light falls, it comes up dry; unseen: an animal awake in the room,
   // a step weaker (rule 32)
   if (row.needs?.includes('dark') && lit(g, room, g.x, g.y)) it.dry = true;
@@ -286,8 +289,11 @@ function handfulHere(g) {
     const grass = grassOf(room, i);
     return grass === 'glowing' && Object.keys(g.observed ?? {}).some((id) => id.startsWith('inspect.glowing')) ? 'glowingGrass' : null;
   }
-  return { straw: 'straw', villi: 'villi', brambles: 'brambleShoots', seedlings: 'seedlings', reeds: carriesBlade(g) ? 'greenWand' : null }[t] ?? null;
+  return { straw: 'straw', villi: 'villi', brambles: 'brambleShoots', seedlings: 'seedlings', reeds: carriesBlade(g) ? 'greenWand' : null, saltCrust: 'salt' }[t] ?? null;
 }
+// Salt by the handful (3.3; opus-levels' white field): into a bag you carry that is not full,
+// else a bag of one handful. Claude's.
+const saltBag = (g) => g.items.find((it) => it.key === 'salt' && (it.count ?? KINDS.items.salt.count) < KINDS.items.salt.count);
 defineAbility({
   id: 'matter.handful',
   color: 'light-green',
@@ -297,14 +303,24 @@ defineAbility({
   offered: (g) => {
     if (!g.level || awakeInSight(g)) return false;
     const key = handfulHere(g);
-    return !!key && !!KINDS.items[key] && canCarry(g, key);
+    return !!key && !!KINDS.items[key] && (canCarry(g, key) || (key === 'salt' && !!saltBag(g)));
   },
   label: (g) => T().ability.handful(name(handfulHere(g) ?? '')),
   run: (g, ev) => {
     const key = handfulHere(g);
-    if (!key || !canCarry(g, key)) return;
+    const bag = key === 'salt' ? saltBag(g) : null;
+    if (!key || (!bag && !canCarry(g, key))) return;
     const { room, i } = here(g);
     (mr(room).taken ??= {})[i] = g.level.clock;
+    if (bag || key === 'salt') {
+      const line = T().log.pick(name(key));
+      makeRoom(g, line);
+      if (bag) {
+        bag.count = (bag.count ?? KINDS.items.salt.count) + 1;
+        say(g, line, 'plain');
+      } else gain(g, { key, count: 1 }, line, 'plain');
+      return endTurn(g, ev);
+    }
     const it = { key, age: 0 };
     if (key === 'brambleShoots') it.color = room.sys?.environment?.bramble ?? 'deep-green';
     colourThing(it);

@@ -236,6 +236,7 @@ const PRICES = { rope: 5, battery: 6, bandage: 2, book: 8, largeBook: 8, largeBa
 function priceOf(it) {
   if (PRICES[it.key] != null) return PRICES[it.key];
   const r = itemRow(it.key);
+  if (r?.book) return PRICES[r.book.body] ?? PRICES.book; // magic's books, by their body
   if (r?.kind === 'food') return 2;
   return { tiny: 1, small: 2, medium: 3, large: 4 }[r?.size] ?? 2;
 }

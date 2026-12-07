@@ -61,9 +61,11 @@ const HIDE = { small: 'pelt', medium: 'hide', large: 'heavyHide' };
 const GRADE = { good: 0, fair: 1, poor: 2, ruined: 3 };
 
 // What is left to take from a carcass, first first: [{ what: 'hide' | 'bone' | 'part', thing }].
-function yieldsLeft(c) {
+function yieldsLeft(c, g) {
   const y = c?.yields;
   if (!y || c.bones) return [];
+  // the toad stone is cut out within its time, or not at all
+  if (y.stoneUntil != null && g && g.turn > y.stoneUntil) y.parts = (y.parts ?? []).filter((p) => p !== 'toadStone');
   const out = [];
   if (y.hide && KINDS.items[HIDE[y.hide.size]]) out.push({ what: 'hide', thing: { key: HIDE[y.hide.size], of: y.hide.of, ruin: GRADE[y.hide.grade] ?? 0 } });
   if (y.bone && KINDS.items.longBone) out.push({ what: 'bone', thing: { key: 'longBone', of: c.kind } });
@@ -76,11 +78,11 @@ defineAbility({
   id: 'animals.butcher',
   color: 'flesh', // the body opened
   order: 22,
-  offered: (g) => !!g.level && yieldsLeft(carcassHere(g)).length > 0 && carriesBlade(g) && !awakeInSight(g),
+  offered: (g) => !!g.level && yieldsLeft(carcassHere(g), g).length > 0 && carriesBlade(g) && !awakeInSight(g),
   label: () => TEXT.animals.ability.butcher,
   run: (g, ev) => {
     const c = carcassHere(g);
-    const [next] = yieldsLeft(c);
+    const [next] = yieldsLeft(c, g);
     if (!next || !carriesBlade(g)) return;
     if (!quietTurns(g, CONFIG.animals.butcher[next.what] ?? 4, TEXT.life.log.cutStopped, ev)) return;
     if (carcassHere(g) !== c) return;

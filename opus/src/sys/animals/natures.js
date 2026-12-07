@@ -117,7 +117,7 @@ on('kill', (g, victim, by, ev) => {
 const PELT = new Set(['hare', 'rabbit', 'ermine', 'fox', 'thief', 'dormouse']);
 const PARTS = {
   blindAnimal: ['heart'], beaver: ['castor'], greatFish: ['heart', 'liver', 'gall'], seal: ['flipper', 'fat'],
-  smallToad: ['coldBone', 'hotBone'], hiddenStag: ['antlers'], beastOfVoice: ['eyeStone'], elk: ['hoof'],
+  smallToad: ['coldBone', 'hotBone'], goldenToad: ['coldBone', 'hotBone'], hiddenStag: ['antlers'], beastOfVoice: ['eyeStone'], elk: ['hoof'],
   playfulBeast: ['horns'], uselessBull: ['dung'], beastOfFace: ['spines'], goat: ['blood'],
 };
 function yieldsOf(R, rec, by, g) {
@@ -129,6 +129,12 @@ function yieldsOf(R, rec, by, g) {
   else if ((s.hits ?? 0) > 6) grade = 'poor';
   else if ((s.hits ?? 0) > 3) grade = 'fair';
   const out = { parts: (PARTS[R.key] ?? []).filter((p) => !(p === 'castor' && s.castor)) };
+  // the golden toad grown (its vigour 1 or more: "grown" before its name) has a toad stone in its
+  // head, cut out within 150 turns of its death (part 04's table, part 03's golden toad)
+  if (R.key === 'goldenToad' && (rec?.vigour ?? 0) >= 1) {
+    out.parts.push('toadStone');
+    out.stoneUntil = (g?.turn ?? 0) + 150;
+  }
   if (R.size !== 'small' && !R.fish && R.nature !== 'serpent') out.hide = { size: R.size, grade, of: R.key };
   else if (PELT.has(R.key)) out.hide = { size: 'small', grade, of: R.key };
   if (R.size === 'large' && !R.fish) out.bone = true;
@@ -1032,6 +1038,11 @@ nature('jealousCat', {});
 export function stoneTaken(g, room) {
   for (const b of animalsIn(room)) if (b.kind === 'jealousCat' && !b.asleep) st(b).wronged = g.turn;
 }
+// a stone dug up where it is awake (items' `items.unburied`; it sees through a wall, so its own room
+// is enough). Any stone: it cannot tell its own from another's. Claude's.
+on('items.unburied', (g, { room, things }) => {
+  if ((things ?? []).some((it) => KINDS.items[it.key]?.stone)) stoneTaken(g, room);
+});
 
 // The mirror cat: hunting, it stops over still water or a bright thing lying on the ground and
 // tends its own image 10 turns, unwary; each image holds it once.
@@ -1412,6 +1423,9 @@ export function alarm(g, room, x, y, ev) {
       }
       if (b.kind === 'solarBird' && isFriend(b)) crow(g, r, b, ev);
       if (R.brave && isFriend(b)) continue;
+      // a deep sleeper sleeps through a dim sign (opus-levels: the Guide's crossing on level 5 is
+      // beside the sleeping great beast). Claude's.
+      if (b.asleep && ['deep', 'deepest'].includes(R.sleeper)) continue;
       b.asleep = false;
       b.calm = true;
       fright(g, b, 5, { x, y });
