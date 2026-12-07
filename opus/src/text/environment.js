@@ -95,7 +95,69 @@ export default {
       crossing: { sight: '[crossing, its sight]', silence: '[crossing, its sounds]', smell: '[crossing, its smell]', feel: '[crossing, its feel]' },
       throneRoom: { sight: '[throne room, its sight]', silence: '[throne room, its sounds]', smell: '[throne room, its smell]', feel: '[throne room, its feel]' },
       bottom: { sight: '[bottom, its sight]', silence: '[bottom, its sounds]', smell: '[bottom, its smell]', feel: '[bottom, its feel]' },
+      // Part 01's kinds no level holds yet (wave A environment): four slots each, his to write.
+      strawField: { sight: '[straw field, its sight]', silence: '[straw field, its sounds]', smell: '[straw field, its smell]', feel: '[straw field, its feel]' },
+      home: { sight: '[home, its sight]', silence: '[home, its sounds]', smell: '[home, its smell]', feel: '[home, its feel]' },
+      constantSource: { sight: '[constant source, its sight]', silence: '[constant source, its sounds]', smell: '[constant source, its smell]', feel: '[constant source, its feel]' },
+      greatVessel: { sight: '[great vessel, its sight]', silence: '[great vessel, its sounds]', smell: '[great vessel, its smell]', feel: '[great vessel, its feel]' },
+      roomOfWind: { sight: '[room of wind, its sight]', silence: '[room of wind, its sounds]', smell: '[room of wind, its smell]', feel: '[room of wind, its feel]' },
+      athanor: { sight: '[athanor, its sight]', silence: '[athanor, its sounds]', smell: '[athanor, its smell]', feel: '[athanor, its feel]' },
+      blackWater: { sight: '[black water, its sight]', silence: '[black water, its sounds]', smell: '[black water, its smell]', feel: '[black water, its feel]' },
+      wallOfFire: { sight: '[wall of fire, its sight]', silence: '[wall of fire, its sounds]', smell: '[wall of fire, its smell]', feel: '[wall of fire, its feel]' },
+      cage: { sight: '[cage, its sight]', silence: '[cage, its sounds]', smell: '[cage, its smell]', feel: '[cage, its feel]' },
+      wheel: { sight: '[wheel, its sight]', silence: '[wheel, its sounds]', smell: '[wheel, its smell]', feel: '[wheel, its feel]' },
+      temple: { sight: '[temple, its sight]', silence: '[temple, its sounds]', smell: '[temple, its smell]', feel: '[temple, its feel]' },
     },
+    // Part 01 rule 74: the slots are layered, and the page shows the first written. Under a room's
+    // kind's own four lines lie its level's first tendency's four (twelve tendencies, 48 lines, which
+    // give every room in the dungeon a page once written). His to write, all of them.
+    tendency: {
+      softGrass: { sight: '[the soft grass, a level’s sight]', silence: '[the soft grass, a level’s sounds]', smell: '[the soft grass, a level’s smell]', feel: '[the soft grass, a level’s feel]' },
+      youngRiver: { sight: '[the young river, a level’s sight]', silence: '[the young river, a level’s sounds]', smell: '[the young river, a level’s smell]', feel: '[the young river, a level’s feel]' },
+      darkMirror: { sight: '[the dark mirror, a level’s sight]', silence: '[the dark mirror, a level’s sounds]', smell: '[the dark mirror, a level’s smell]', feel: '[the dark mirror, a level’s feel]' },
+      blackSand: { sight: '[the black sand, a level’s sight]', silence: '[the black sand, a level’s sounds]', smell: '[the black sand, a level’s smell]', feel: '[the black sand, a level’s feel]' },
+      lakeOfFire: { sight: '[the lake of fire, a level’s sight]', silence: '[the lake of fire, a level’s sounds]', smell: '[the lake of fire, a level’s smell]', feel: '[the lake of fire, a level’s feel]' },
+      emptyLake: { sight: '[the empty lake, a level’s sight]', silence: '[the empty lake, a level’s sounds]', smell: '[the empty lake, a level’s smell]', feel: '[the empty lake, a level’s feel]' },
+      goldenGarden: { sight: '[the golden garden, a level’s sight]', silence: '[the golden garden, a level’s sounds]', smell: '[the golden garden, a level’s smell]', feel: '[the golden garden, a level’s feel]' },
+      deepWater: { sight: '[the deep water, a level’s sight]', silence: '[the deep water, a level’s sounds]', smell: '[the deep water, a level’s smell]', feel: '[the deep water, a level’s feel]' },
+      sealedCavern: { sight: '[the sealed cavern, a level’s sight]', silence: '[the sealed cavern, a level’s sounds]', smell: '[the sealed cavern, a level’s smell]', feel: '[the sealed cavern, a level’s feel]' },
+      deadWater: { sight: '[the dead water, a level’s sight]', silence: '[the dead water, a level’s sounds]', smell: '[the dead water, a level’s smell]', feel: '[the dead water, a level’s feel]' },
+      luminousCave: { sight: '[the luminous cave, a level’s sight]', silence: '[the luminous cave, a level’s sounds]', smell: '[the luminous cave, a level’s smell]', feel: '[the luminous cave, a level’s feel]' },
+      domain: { sight: '[the domain, a level’s sight]', silence: '[the domain, a level’s sounds]', smell: '[the domain, a level’s smell]', feel: '[the domain, a level’s feel]' },
+    },
+    // Part 01 rule 74 and table 3.11: what is in the room now takes one line while it is there, in
+    // place of the kind's: fire the sight line, smoke and fume the smell, steam and dust the feel,
+    // dead air the feel (the only warning in words: the air is wrong, never a smell), marsh air
+    // the sight where it is dark (the pale lights), a flood the sound. His to write.
+    now: {
+      fire: { sight: '[fire in the room, its sight]' },
+      smoke: { smell: '[smoke, its smell]' },
+      fume: { smell: '[fume, its smell]' },
+      steam: { feel: '[steam, its feel]' },
+      dust: { feel: '[dust, its feel]' },
+      deadAir: { feel: '[dead air, its feel]' },
+      marshAir: { sight: '[marsh air in the dark, its sight]' },
+      flood: { silence: '[water moving in the room]' },
+    },
+    // What is heard from the room next door, with its side (3.11 sense.heard.<thing>). The young
+    // river's is his rumble, above, written for the stream west of the first room.
+    heard: {
+      falls: (side) => `[the falls, heard to the ${side}]`,
+      rift: (side) => `[a rift breathing, heard to the ${side}]`,
+      athanor: (side) => `[the athanor, heard to the ${side}]`,
+      echo: (side) => `[the echo, heard to the ${side}]`,
+      machine: (side) => `[a machine running, heard to the ${side}]`,
+      asleep: (side) => `[something asleep, heard to the ${side}]`,
+    },
+    // A smell carried on the draught, with no side (3.11 sense.carried.<smell>).
+    carried: {
+      smoke: '[smoke, carried]',
+      fume: '[fume, carried]',
+      deadWater: '[the dead water, carried]',
+      garden: '[a garden, carried]',
+    },
+    // A room with an open hole: what is heard from below (3.11 sense.below.sound).
+    below: '[what is heard from below]',
     // HIS, not used since the page became ambient: the first form's lines of what a room holds
     // and how it is lit. Kept for him to place.
     was: {
@@ -106,4 +168,100 @@ export default {
       where: { corner: 'corner', center: 'center' },
     },
   },
+  // ---- names and plain readouts (part 01 rule 77: all stand-ins) -----------------------------------
+  // PLAIN. The grounds, walls, waters and fixtures of part 01, by terrain key: what holding on a
+  // square says ("entity, activity, terrain"), and the label of what is drawn. Names, never prose.
+  ground: {
+    straw: 'straw', villi: 'villi', sand: 'sand', saltCrust: 'salt', thorns: 'thorns', brambles: 'brambles',
+    mud: 'mud', crackedMud: 'cracked mud', rubble: 'rubble', bones: 'bones', ash: 'ash', embers: 'embers',
+    shards: 'shards', ice: 'ice', reeds: 'reeds', roots: 'roots', web: 'web', bareRock: 'bare rock',
+    hotGround: 'hot ground', seedlings: 'seedlings', gardenPlants: 'plants', hollow: 'hollow',
+  },
+  wall: {
+    windingWall: 'winding wall', thornyWall: 'thorny wall', crystalWall: 'crystalline wall',
+    rift: 'rift', nostril: 'rift', spring: 'spring', treeTrunk: 'tree', charred: 'wall',
+  },
+  // the readout's middle words for a wall, a fixture or a passage (rule 77: "hatch, shut",
+  // "rift, breathing", "lantern, cold", "bars, shut", "great door, shut")
+  state: {
+    breathing: 'breathing', stopped: 'stopped', draught: 'draught', cold: 'cold', shut: 'shut', open: 'open',
+    locked: 'locked', raised: 'raised', burning: 'burning', cracked: 'cracked',
+  },
+  // PLAIN. Water, as rule 24 has it: "shallow water" or "deep water", then how it moves.
+  water: {
+    depth: { shallow: 'shallow water', deep: 'deep water', under: 'deep water' },
+    kind: { foul: 'foul', strong: 'strong', hot: 'hot', cold: 'cold', black: 'black water', burning: 'burning water' },
+    motion: { still: 'still', running: 'running', rising: 'rising', falling: 'falling' },
+    spout: 'spout',
+  },
+  // PLAIN. The six airs of table 3.3, and how thick: "a gas with thin or thick" (rule 77).
+  gas: {
+    smoke: 'smoke', steam: 'steam', deadAir: 'dead air', marshAir: 'marsh air', fume: 'fume', dust: 'dust',
+    thin: 'thin', thick: 'thick',
+  },
+  fixture: {
+    crystal: 'crystal', hatch: 'hatch', abyss: 'hole', slope: 'slope', fire: 'fire', bars: 'bars', door: 'door',
+    rubble: 'rubble', thornGap: 'thorns', floodedGap: 'deep water', fireGap: 'fire',
+  },
+  // Crystal sizes, shown on nothing but kept for the readout's modifier when one is struck.
+  crystalSize: { small: 'small', plain: 'plain', great: 'great' },
+
+  // ---- pages: titles (the plain name of what you walk into) and choices ---------------------------
+  title: { door: 'door', bars: 'bars', rubble: 'rubble', crystal: 'crystal' },
+  // PLAIN stand-ins (part 01 3.11 [CHOICES: HATCH, SLUICE, DRAIN, BARS, LANTERN]: "open, shut;
+  // raise; light, put out"), his to change.
+  choice: {
+    open: 'open', shut: 'shut', unlock: 'unlock', raise: 'raise', clear: 'clear',
+    strike: 'strike', lookDown: 'look down', shutHatch: 'shut the hatch',
+  },
+
+  // ---- abilities ---------------------------------------------------------------------------------
+  // PLAIN stand-ins. "burn" is part 01's own stand-in (rule 50); "dive" (rule 77).
+  ability: {
+    burn: 'burn', dive: 'dive', smother: 'put out the flames', lightLantern: 'light the lantern',
+    putOut: 'put out the lantern', stop: 'stop the rift', dig: 'dig through', fuse: 'light the fuse',
+    slope: 'take the slope', kindle: 'light the torch', cut: 'cut back the thorns',
+  },
+
+  // ---- the log -----------------------------------------------------------------------------------
+  // [...]: his to write (part 01 3.11). The rest are PLAIN stand-ins for mechanics, a few words.
+  log: {
+    flameOut: '[your flame goes out]',
+    flash: '[the air takes fire]',
+    blast: '[the blast]',
+    waterComes: '[water is coming]',
+    waterGoes: '[the water is going]',
+    pocketDied: '[something in your pocket has died]',
+    scratched: 'you are scratched', // PLAIN stand-in
+    burned: 'you are burned', // PLAIN stand-in
+    onFire: 'you are on fire', // PLAIN stand-in
+    fireOut: 'the flames go out', // PLAIN stand-in
+    noAir: 'you cannot breathe', // PLAIN stand-in
+    stuck: 'you are stuck', // PLAIN stand-in
+    slide: 'you slide', // PLAIN stand-in
+    locked: 'locked', // PLAIN stand-in
+    opened: 'it opens', // PLAIN stand-in
+    shut: 'it shuts', // PLAIN stand-in
+    raised: 'the bars go up', // PLAIN stand-in
+    cleared: 'you clear the rubble', // PLAIN stand-in
+    dugThrough: 'you break through', // PLAIN stand-in
+    rings: 'it rings', // PLAIN stand-in
+    breaks: 'the crystal breaks', // PLAIN stand-in
+    lit: 'it catches', // PLAIN stand-in
+    lanternLit: 'the lantern is lit', // PLAIN stand-in
+    lanternOut: 'the lantern goes out', // PLAIN stand-in
+    stopped: 'the rift is stopped', // PLAIN stand-in
+    fuse: 'the fuse burns', // PLAIN stand-in
+    fuseOut: 'the fuse goes out', // PLAIN stand-in
+    wet: 'it is wet', // PLAIN stand-in
+    hatchUp: 'you lift the hatch', // PLAIN stand-in
+    hatchDown: 'you shut the hatch', // PLAIN stand-in
+    noPickaxe: 'too hard by hand', // PLAIN stand-in
+  },
+
+  // ---- dynamite, a thing this part makes (join 6.2) ------------------------------------------------
+  // PLAIN. Its name; and what it is, on its page, a stand-in to design principle 18 (a generic
+  // item, a few plain words), his to change.
+  thing: { dynamite: 'dynamite' },
+  slot: { dynamite: 'a paper stick, a short fuse' },
 };

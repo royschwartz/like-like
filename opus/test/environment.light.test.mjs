@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, roomLight, roomTint } from '../src/game.js';
 import { buildDungeon } from '../src/levels/load.js';
-import { fxOf } from '../src/core/world.js';
+import { fxOf, terrainKind } from '../src/core/world.js';
 import { light, litFov, fov, frame } from '../src/fov.js';
 import { makeRng } from '../src/rng.js';
 import { CONFIG } from '../src/config.js';
@@ -205,7 +205,11 @@ test('lanterns hang where the level files set them, in a wall over open ground; 
         lanterns++;
         assert.equal(room.t[at(x, y)], 'wall', `level ${level.depth}: a lantern on a wall`);
         assert.equal(lit, true);
-        const beside = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => ['floor', 'grass'].includes(room.t[at(x + dx, y + dy)]));
+        // open ground: any you may stand on that is not a way or a thing (sand, bones, water...)
+        const beside = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+          const k = terrainKind(room.t[at(x + dx, y + dy)] ?? 'void');
+          return k.walk && !k.bump && !k.passage;
+        });
         assert.ok(beside, `level ${level.depth} ${room.id}: over open ground at ${x},${y}`);
       }
     }

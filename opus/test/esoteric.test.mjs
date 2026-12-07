@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { newGame, act, view, playerDamage, currentRoom } from '../src/game.js';
 import { levelDistances } from '../src/levels/load.js';
+import { terrainKind } from '../src/core/world.js';
 import { los } from '../src/fov.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
@@ -399,7 +400,10 @@ test('the stairs are always at the edge of the map, facing out of it, walls eith
       const at = (cx, cy) => (cx < 0 || cy < 0 || cx >= 7 || cy >= 7 ? null : t[cy * 7 + cx]);
       const [dx, dy] = STEPS[s.side];
       assert.equal(at(s.x, s.y), s.way === 'down' ? 'stairs' : 'upstairs');
-      assert.ok(OPEN.includes(at(s.x - dx, s.y - dy)), `level ${level.depth}: open ground inside`);
+      // open ground: any terrain you may stand on that is not a way or a thing (wave A environment's
+      // grounds: bones, sand, water...)
+      const inside = terrainKind(at(s.x - dx, s.y - dy));
+      assert.ok(OPEN.includes(at(s.x - dx, s.y - dy)) || (inside.walk && !inside.bump && !inside.passage), `level ${level.depth}: open ground inside`);
       assert.equal(at(s.x + dx, s.y + dy), null, 'at the edge of the map, facing out of it');
       const [gx, gy] = [level.places[s.place].gx + dx, level.places[s.place].gy + dy];
       assert.ok(gx < 0 || gy < 0 || gx > 2 || gy > 2, 'on the dungeon\'s edge');

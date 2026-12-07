@@ -9,3 +9,11 @@ export { heldTorch } from './torch.js';
 export { throwLine } from './throw.js';
 export { batteryOf, drawCharge } from './fixtures.js';
 export { variation } from './variety.js';
+
+// A thing lit or put out (wave A environment: water and dead air put a flame out; a fire or embers
+// light a torch).
+export function setLit(it, on) {
+  if (!it) return;
+  if (on) it.lit = true;
+  else delete it.lit;
+}
