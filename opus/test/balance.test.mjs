@@ -38,10 +38,14 @@ test('balance: hard but fair, by bots', { skip: !N && 'set BALANCE=<games> to ru
   for (const r of [...careful, ...reckless]) assert.ok(['won', 'lost', 'timeout'].includes(r.outcome), `seed ${r.seed}: ${r.outcome}`);
   // the careful bot gets through the middle of the dungeon nearly always
   assert.ok(reached(careful, 7) >= 0.85, `careful reach level 7: ${reached(careful, 7)}`);
-  // no level is a wall: every level up to the domain is passed by some careful game
+  // the two walls measured in the polish round (NOTES.md): level 7's beast of the face and the
+  // starving deep. Neither may close: most careful games pass 7, some pass 8, and every level up
+  // to the domain is reached by some careful game
+  assert.ok(reached(careful, 8) >= 0.5, `careful reach level 8: ${reached(careful, 8)}`);
+  assert.ok(reached(careful, 9) >= 0.1, `careful reach level 9: ${reached(careful, 9)}`);
   for (let d = 2; d <= 11; d++) assert.ok(reached(careful, d) > 0, `careful reach level ${d}`);
-  // reckless play dies more and gets less far than careful play
-  const deaths = (rs) => rs.reduce((n, r) => n + r.deaths.length, 0) / rs.length;
+  // reckless play gets no farther than careful play, on the mean, and wins no more often (it dies
+  // sooner: the careful bot lives longer and so dies more often in all, in the deep's chains)
   const depth = (rs) => rs.reduce((n, r) => n + r.maxDepth, 0) / rs.length;
   assert.ok(depth(careful) >= depth(reckless), `careful ${depth(careful)} deeper than reckless ${depth(reckless)}`);
   assert.ok(share(reckless, (r) => r.outcome === 'won') <= share(careful, (r) => r.outcome === 'won'), 'reckless wins no more often');
@@ -51,5 +55,4 @@ test('balance: hard but fair, by bots', { skip: !N && 'set BALANCE=<games> to ru
     const mid = love.sort((a, b) => a - b)[Math.floor(love.length / 2)];
     assert.ok(mid >= 30 && mid <= 80, `love at level 11: ${mid}`);
   }
-  void deaths;
 });
