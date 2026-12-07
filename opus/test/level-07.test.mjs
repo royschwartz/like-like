@@ -1,7 +1,9 @@
 // Level 7, the empty lake (spec/opus-levels.md section 3, calibrated by spec/opus-fill/level-07.md):
 // every room as designed, the economy of opus-levels 4.1 and 4.2, every way landing where it should,
 // every room joined from each passage to every way and fixture, the bed's locked door opened by the
-// key in the strong water (or forced by the crowbar of the dead), and 3000 turns of the level.
+// key in the strong water (or forced by the crowbar of the dead), and 3000 turns of the level. Since
+// wave B: the three books, the four plants, the desert herb that lowers the strong water, and the
+// Guide's crossing and goods.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,9 +11,11 @@ import { act, view } from '../src/game.js';
 import { TEXT } from '../src/text.js';
 import { goToLevel } from '../src/core/ways.js';
 import { draughtOf } from '../src/sys/environment/api.js';
+import { roomLight } from '../src/core/sight.js';
+import { placesIn } from '../src/sys/lords/api.js';
 import { WEAPONS } from '../src/levels/plan.js';
 import {
-  P, at, levelOf, roomOf, thingAt, fxItems, animalAt, kindsIn, economy, life, assertConnected, walkable, takeWay, longRun, ascend,
+  P, at, levelOf, roomOf, thingAt, fxItems, animalAt, kindsIn, economy, life, assertConnected, walkable, takeWay, longRun, ascend, plantsOf,
 } from './level-07.helpers.mjs';
 
 test('level 7: every room as the design draws and the calibration fills it', () => {
@@ -55,8 +59,8 @@ test('level 7: every room as the design draws and the calibration fills it', () 
   const dream = r('e');
   assert.equal(at(dream, 2, 2), 'bed');
   assert.ok(!dream.fx[2 * 7 + 2].fleas, 'no fleas');
-  assert.deepEqual(fxItems(dream, 5, 2), ['vest', 'candle', 'matches', 'lampOil', 'pouch']);
-  assert.deepEqual(fxItems(dream, 4, 4), ['jarOfHoney', 'throwingKnife', 'whetstone']);
+  assert.deepEqual(fxItems(dream, 5, 2), ['pamphletVitalForce', 'vest', 'candle', 'matches', 'lampOil', 'pouch']);
+  assert.deepEqual(fxItems(dream, 4, 4), ['secondPrayerBook', 'jarOfHoney', 'throwingKnife', 'whetstone']);
   assert.equal(at(dream, 3, 0), 'lockedDoor');
   assert.equal(at(hole, 3, 6), 'lockedDoor', 'drawn in both rooms');
   // [0,2] the workshop: the squeezer with no battery, the hatch, the chest
@@ -64,7 +68,7 @@ test('level 7: every room as the design draws and the calibration fills it', () 
   assert.equal(at(shop, 2, 1), 'squeezer');
   assert.equal(shop.fx[1 * 7 + 2].battery, null);
   assert.equal(at(shop, 3, 3), 'hatch');
-  assert.deepEqual(fxItems(shop, 5, 2), ['canister', 'flask', 'vial', 'vial', 'jar', 'workGloves', 'salt']);
+  assert.deepEqual(fxItems(shop, 5, 2), ['pamphletSecretTaste', 'canister', 'flask', 'vial', 'vial', 'jar', 'workGloves', 'salt']);
   // [1,2] the strong water: the key on its bottom, the ladder, the bucket; stairs up
   const strong = r('s');
   assert.equal(at(strong, 3, 2), 'strongWater');
@@ -86,6 +90,18 @@ test('level 7: every room as the design draws and the calibration fills it', () 
   assert.ok(thingAt(roomOf(level, bow.place), bow.weapon, ...bow.at));
   // lanterns in the sand, the strong water and the two built rooms
   assert.deepEqual(level.rooms.filter((room) => room.lanterns.length).map((room) => room.kind), ['thirstySand', 'houseOfDream', 'workshop', 'strongWater']);
+  // the plants: desert herb on the sand and on the salt, illioris and lunaria at the ox's pasture
+  assert.deepEqual(plantsOf(level), [['nw', 'desertHerb', 2, 2], ['w', 'illioris', 5, 5], ['w', 'lunaria', 1, 5], ['se', 'desertHerb', 1, 1]]);
+  for (const [place, , x, y] of plantsOf(level)) assert.ok(!['wall', 'strongWater'].includes(at(r(place), x, y)), `${place} (${x}, ${y}) on open ground`);
+  // each book in its school's cover colour, each pamphlet within a square of a lit one (part 02)
+  const books = [[dream, 5, 2, 'pamphletVitalForce', 'red'], [dream, 4, 4, 'secondPrayerBook', 'light-blue'], [shop, 5, 2, 'pamphletSecretTaste', 'light-yellow']];
+  for (const [room, x, y, key, color] of books) {
+    assert.equal(room.fx[y * 7 + x].items.find((it) => it.key === key).color, color, key);
+    const lit = roomLight(room);
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near ||= !!lit[(y + dy) * 7 + x + dx];
+    assert.ok(near, `${key}: read by the room's light beside its fixture`);
+  }
 });
 
 test('level 7: the economy of opus-levels 4.1 and 4.2, and its animals', () => {
@@ -104,6 +120,16 @@ test('level 7: the economy of opus-levels 4.1 and 4.2, and its animals', () => {
   assert.equal(e.beds, 1);
   assert.deepEqual(e.keys, ['dreamDoor7']);
   assert.deepEqual(e.locks, ['dreamDoor7']);
+  // wave B: three books of three schools, four plants, no stone, no lord's place pinned
+  assert.deepEqual(e.books, ['pamphletSecretTaste', 'pamphletVitalForce', 'secondPrayerBook']);
+  assert.deepEqual(e.plants, ['desertHerb', 'desertHerb', 'illioris', 'lunaria']);
+  assert.deepEqual(e.stones, []);
+  assert.deepEqual(e.lordPlaces, []);
+  // held back for the Guide: the level's loose battery of 6 and its fair rope are among its goods
+  const g7 = levelOf(7).g;
+  const guide = g7.lords.find((L) => L.kind === 'impersonalGuide');
+  assert.ok(guide.goods.some((it) => it.key === 'battery' && it.charges === 6), 'the battery of 6');
+  assert.ok(guide.goods.some((it) => it.key === 'rope' && it.ruin === 1), 'the fair rope');
   const l = life(level);
   assert.equal(l.bodies, 9);
   assert.deepEqual(l.kinds, ['beastOfFace', 'glutton', 'hangedOx', 'littleKing', 'rabbit', 'thirstSerpent']);
@@ -163,6 +189,36 @@ test('level 7: the key from the strong water opens the house of dream; the crowb
   assert.ok(force >= 0);
   act(h, { type: 'choose', index: force });
   assert.notEqual(at(roomOf(h.levels[7], 'e'), 3, 0), 'lockedDoor');
+});
+
+test('level 7: the desert herb, picked on the sand and thrown into the strong water, lowers it a step', () => {
+  const { g } = levelOf(7, 3);
+  goToLevel(g, 7, P.nw, 2, 3);
+  g.items = [];
+  act(g, { type: 'move', dir: 'n' });
+  act(g, { type: 'ability', id: 'matter.pick' });
+  assert.ok(g.items.some((it) => it.key === 'desertHerb'), 'picked');
+  goToLevel(g, 7, P.s, 3, 4);
+  const strong = roomOf(g.levels[7], 's');
+  assert.equal(strong.water.level, 1);
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: g.items.findIndex((it) => it.key === 'desertHerb') });
+  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.items.item.throw) });
+  act(g, { type: 'travel', x: 3, y: 2 });
+  act(g, { type: 'wait' });
+  assert.equal(strong.water.level, 0, 'a step lower');
+  assert.notEqual(at(strong, 3, 2), 'strongWater', 'the key\'s square no longer eats');
+});
+
+test('level 7: the Guide\'s crossing is the foot of the stairs in the strong water', () => {
+  const { g, level } = levelOf(7);
+  const guide = g.lords.find((L) => L.kind === 'impersonalGuide');
+  goToLevel(g, 7, P.s, 3, 5);
+  const spots = placesIn(g, guide, roomOf(level, 's'));
+  assert.ok(spots.length > 0);
+  assert.ok(spots.every(([x, y]) => Math.abs(x - 3) + Math.abs(y - 5) === 1), `beside the stairs' foot: ${JSON.stringify(spots)}`);
+  assert.ok(!spots.some(([x, y]) => x === 3 && y === 5), 'never where you come up');
+  assert.deepEqual(placesIn(g, guide, roomOf(level, 'nw')), [], 'no crossing in the sand');
 });
 
 test('level 7: 3000 turns of the level, nothing throws', () => {
