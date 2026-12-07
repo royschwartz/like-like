@@ -23,6 +23,7 @@ import { animalsOf, animalState, kindOf, fright, wrong } from '../animals/api.js
 import { BANE, undoes, weightOf } from './colours.js';
 import { ms, facesOf } from './state.js';
 import { learn } from './record.js';
+import { later } from './tell.js';
 
 const C = () => CONFIG.matter;
 const T = () => TEXT.matter;
@@ -210,7 +211,13 @@ export function dose(g, who, { color, strength, stone = null, quiet = false, thi
   faces.push(f);
   if (who === g) {
     const line = good ? T().log.measure(T().color[color]) : T().log.excess(T().color[color]);
-    if (!quiet && canSay(g, line)) say(g, line, good ? 'good' : 'bad');
+    // one face said an action, however many doses land in it, after the action's own lines
+    const M = ms(g);
+    M.said ??= [];
+    if (!quiet && !M.said.length) {
+      later(g, line, good ? 'good' : 'bad');
+      M.said.push(line);
+    }
     learn(g, 'colour', color, good ? 'measure' : 'excess', f.key ?? color, ev);
   }
   if (thing) learn(g, 'thing', thing, 'strength', strength, ev, who === g);
@@ -231,6 +238,11 @@ function whole(g, who, ev) {
   }
   return { face: 'good' };
 }
+
+// What this part said in the action under way (a face once an action).
+on('beforeAct', (g) => {
+  if (g.sys?.matter) g.sys.matter.said = [];
+});
 
 // The doses at work on a body now, for the record and the attributes page.
 export const facesNow = (g, who) => facesOf(g, who).filter((f) => f.until > g.turn);

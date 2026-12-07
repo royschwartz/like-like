@@ -184,3 +184,15 @@ export function colourThing(it) {
   if (row && row.sort !== 'creature' && row.color) it.color = row.color;
   return it;
 }
+
+// The small creatures this part adds as stocks (3.1 B) are rows of the creatures' table of small
+// things too (KINDS.small), so a level places them as any other (`{ small: 'treeWorms', n: 2 }`)
+// and they are found by daily life's searches. They do nothing to you but be found.
+defineKinds('small', [
+  { key: 'livingSparks', color: 'red', rule: 'stay', on: ['embers', 'hotGround'], item: 'livingSparks' },
+  { key: 'amorousBeetles', color: 'flesh', rule: 'stay', on: ['gardenPlants'], item: 'amorousBeetles' },
+  { key: 'leafWorms', color: 'light-green', rule: 'stay', on: ['gardenPlants', 'roots'], item: 'leafWorms' },
+  { key: 'ephemeralFlies', color: 'white', rule: 'stay', on: ['shallowWater', 'deepWater', 'runningWater'], item: 'ephemeralFlies', flier: true },
+  { key: 'treeWorms', color: 'deep-green', rule: 'stay', on: ['roots'], item: 'treeWorms' },
+  { key: 'smallLions', color: 'red', rule: 'stay', on: ['sand'], item: 'smallLions' },
+]);

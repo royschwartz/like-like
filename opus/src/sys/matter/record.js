@@ -14,10 +14,12 @@ import { say, canSay } from '../../core/log.js';
 import { keep } from '../../core/state.js';
 import { openEvent, prose } from '../../core/pages.js';
 import { ms } from './state.js';
+import { later } from './tell.js';
 import { COLOURS } from './colours.js';
 
 const T = () => TEXT.matter;
-const nameOf = (key) => TEXT.items.thing[key] ?? T().name[key] ?? key;
+// a thing's name, without the brackets of a name still his to write (the built worms' "[worms]")
+const nameOf = (key) => String(TEXT.items.thing[key] ?? T().name[key] ?? key).replace(/^\[(.*)\]$/, '$1');
 const condWord = (key) => TEXT.body.condition[key] ?? key;
 
 // What a recorded value reads as: a colour by name, a strength, a state word.
@@ -46,8 +48,8 @@ export function learn(g, kind, key, line, value, ev = [], say_ = true) {
   keep(g, 'matter', { colours: K.colours, things: K.things }, ev);
   if (say_ && kind === 'thing') {
     const l = T().log.learn(nameOf(key));
-    if (!ms(g).toldLearn?.[key] && canSay(g, l)) {
-      say(g, l, 'plain');
+    if (!ms(g).toldLearn?.[key]) {
+      later(g, l, 'plain');
       (ms(g).toldLearn ??= {})[key] = true;
     }
   }

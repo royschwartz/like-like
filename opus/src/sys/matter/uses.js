@@ -35,6 +35,7 @@ import { isEssence, partsOf, liquidOf, dosesOf } from './potions.js';
 import { letOut } from './gas.js';
 import { dose, facesNow } from './dose.js';
 import { learn, thingLines } from './record.js';
+import { tell, maybe } from './tell.js';
 import { weaker, stronger } from './colours.js';
 import { mr, idx, ms } from './state.js';
 
@@ -179,7 +180,8 @@ defineRun('matter.burn', (g, e, o, ev) => {
   const v = gatheredEssence({ ...it, dry: false }, true) ?? (row.vapour ? { color: row.vapour, strength: row.strength } : null);
   const dry = freshOf(it) === 'dry';
   removeItem(g, it);
-  say(g, T().log.burns(nameOf(it)), 'plain');
+  if (canCarry(g, 'ash')) gain(g, { key: 'ash', of: it.key }, T().log.burns(nameOf(it)));
+  else say(g, T().log.burns(nameOf(it)), 'plain');
   if (v) {
     const strength = dry ? v.strength : weaker(v.strength);
     if (strength) {
@@ -187,7 +189,6 @@ defineRun('matter.burn', (g, e, o, ev) => {
       learn(g, 'thing', it.key, 'vapour', v.color, ev);
     }
   }
-  if (canCarry(g, 'ash')) gain(g, { key: 'ash', of: it.key }, T().log.burns(nameOf(it)));
   endTurn(g, ev);
   after(g, null, ev);
 });
@@ -199,7 +200,7 @@ defineRun('matter.boil', (g, e, o, ev) => {
   if (!quietTurns(g, C().boilTurns, T().log.stopped, ev)) return;
   const v = gatheredEssence({ ...it, dry: false });
   removeItem(g, it);
-  say(g, T().log.boiled, 'plain');
+  tell(g, T().log.boiled);
   const strength = v ? (material(it.key).strength === 'slight' ? 'slight' : weaker(v.strength)) : null;
   if (v && strength) {
     const water = liquidIn(pot);
@@ -269,7 +270,7 @@ const DO = {
     const words = parts.length
       ? parts.map((p) => `${T().color[p.color]} ${T().strength[p.strength]}`).join(', ')
       : food?.color ? `${T().color[food.color]} ${T().strength[food.weight] ?? ''}`.trim() : T().log.nothingIn;
-    say(g, T().log.holds(words), 'plain');
+    tell(g, T().log.holds(words));
     endTurn(g, ev);
     after(g, stone, ev);
   },

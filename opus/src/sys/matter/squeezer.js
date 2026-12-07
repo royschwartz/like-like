@@ -23,6 +23,7 @@ import { gatheredEssence } from './plants.js';
 import { essenceLiquid, pour } from './potions.js';
 import { letOut } from './gas.js';
 import { learn } from './record.js';
+import { tell } from './tell.js';
 import { idx } from './state.js';
 import { weaker } from './colours.js';
 
@@ -84,7 +85,7 @@ defineRun('matter.squeeze', (g, e, o, ev) => {
   const e2 = squeezes(it, gas);
   if (!e2) {
     // a wasted squeeze: nothing comes out; the thing comes out as it went in
-    say(g, T().log.nothing, 'bad');
+    tell(g, T().log.nothing, 'bad');
     return reopen(g, ev, x, y);
   }
   // pulp is left: three quarters of the food that was in it
@@ -97,10 +98,10 @@ defineRun('matter.squeeze', (g, e, o, ev) => {
   const v = vesselFor(g, gas, liquid);
   if (v) fillVessel(g, v, liquid, 1, ev);
   else if (gas) {
-    say(g, T().log.fills, 'plain');
+    tell(g, T().log.fills);
     letOut(g, room, e2.color, e2.strength, 1, ev);
   } else {
-    say(g, T().log.pools, 'plain');
+    tell(g, T().log.pools);
     pour(g, room, g.x, g.y, liquid, ev);
   }
   reopen(g, ev, x, y);

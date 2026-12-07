@@ -30,6 +30,7 @@ import { isHealthy, carriesBlade, quietTurns } from '../life/api.js';
 import { hurt } from '../environment/api.js';
 import { material, SHAPE, colourThing } from './catalogue.js';
 import { mr, idx } from './state.js';
+import { tell } from './tell.js';
 import { dose } from './dose.js';
 
 const C = () => CONFIG.matter;
@@ -127,7 +128,7 @@ export function gatheredEssence(it, gas = false) {
   if (f === 'rotten') return { color: 'black', strength: 'slight' };
   let color = gas ? row.vapour : row.color;
   let strength = gas && row.vapourStrength ? row.vapourStrength : row.strength;
-  if (it.color) color = it.color;
+  if (it.color && (!gas || row.mirror || row.ground === 'brambles')) color = it.color;
   if (it.moon) {
     color = ['new', 'waning'].includes(it.moon) ? 'black' : 'white';
     strength = ['full', 'new'].includes(it.moon) ? 'plain' : 'slight';
@@ -246,8 +247,7 @@ function gather(g, ev, how) {
 // fright; the one who pulled takes more, and a blow to the head.
 function shriek(g, room, ev) {
   const S = C().shriek;
-  makeRoom(g, T().log.shriek);
-  say(g, T().log.shriek, 'bad');
+  tell(g, T().log.shriek, 'bad');
   for (const a of animalsIn(room)) {
     if (a.asleep) wakeAnimal(g, a);
     fright(g, a, 3);

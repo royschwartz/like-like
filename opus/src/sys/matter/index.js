@@ -13,4 +13,5 @@ import './water.js';
 import './gas.js';
 import './squeezer.js';
 import './uses.js';
+import './world.js';
 import './api.js';
