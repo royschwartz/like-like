@@ -174,6 +174,9 @@ test('the toad: each bite costs it 1; after eight it is spent, feeble, and reads
   let hits = 0;
   for (let k = 0; k < 400; k++) {
     toad.sawAt = g.turn;
+    // a test of the feeble bite, not of your blood: nothing bleeds you out (part 08 F6)
+    g.body.injuries = {};
+    g.body.pale = 0;
     const before = g.hp;
     wait(g);
     if (g.hp < before) {

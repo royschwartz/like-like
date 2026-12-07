@@ -14,6 +14,7 @@ import { CONFIG } from '../src/config.js';
 import { KINDS } from '../src/core/hooks.js';
 import { TEXT } from '../src/text.js';
 import { putToad, TOP_FLOOR, setFurniture, fxOf, TOAD } from './helpers.mjs';
+import { topEnergy } from '../src/sys/body/api.js';
 
 // A game in bed at the top, risen. The chest and the closet stand by the top wall, where the
 // chamber's file puts them (F2: nothing in a level is by chance).
@@ -578,7 +579,7 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   choose(g, TEXT.hole.tie);
   choose(g, TEXT.hole.climb);
   assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 4, h.x, h.y]);
-  assert.deepEqual(g.afflictions, [], 'down a rope, nothing to land on');
+  assert.deepEqual(g.body.injuries, {}, 'down a rope, nothing to land on');
   // from below, the hole in the ceiling is solid, with its rope hanging from it ("this should
   // apply for both holes with ropes and regular holes. no black inside the hole", December 3)
   const under = view(g);
@@ -608,7 +609,7 @@ test('climb down with a rope you carry: it is not tied, it goes with you, and th
     // "climb down should not tie the rope. if you have a rope you carry it with you"
     choose(g, TEXT.hole.climb);
     assert.deepEqual([g.depth, g.x, g.y], [1, h.x, h.y]);
-    assert.deepEqual(g.afflictions, [], 'never hurt climbing down');
+    assert.deepEqual(g.body.injuries, {}, 'never hurt climbing down');
     assert.deepEqual(g.items.map((it) => it.key), ['rope'], 'carried down');
     assert.equal(g.levels[0].places[4].hole.rope, null, 'nothing hangs from it');
     assert.ok(!g.log.some((l) => l.text === TEXT.log.tiedAtHole));
@@ -1010,7 +1011,9 @@ test('pushing and pulling take energy, hidden: spent, it won’t move; it comes 
   const bed = fxOf(currentRoom(g), 'bed');
   [g.x, g.y] = [bed.x, bed.y + 1];
   act(g, { type: 'move', dir: 'n' });
-  assert.equal(g.energy, max);
+  // (the bite that killed you marked you, part 08 M5: an injury's weakness lowers the top)
+  assert.equal(g.energy, topEnergy(g, g));
+  assert.ok(g.energy >= max - 2);
 });
 
 test('throw: from the abilities, choose a thing, then where; down the hole it shows up below', () => unbreakable(() => {
@@ -1132,6 +1135,8 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
   assert.deepEqual(lines.slice(-2), [TEXT.items.slot.spear, TEXT.items.inCondition(TEXT.items.condition.poor)]);
 });
 
+// Part 08 F9: the built afflictions are injuries now, on a leg (70 in a hundred) or an arm; the
+// built names stay for what a fall makes (F4).
 test('jumping down the hole: a sprain or a broken bone, now and then; they slow you, carry on past death, and heal', () => {
   let sprains = 0;
   let broken = 0;
@@ -1141,22 +1146,20 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
     atHole(g);
     choose(g, TEXT.hole.jump);
     assert.equal(g.depth, 1);
-    const ids = g.afflictions.map((a) => a.id);
-    if (ids.includes('sprain')) sprains++;
-    if (ids.includes('broken')) broken++;
-    if (!found && ids.includes('broken')) found = g;
+    const grades = Object.values(g.body.injuries).filter((i) => i.kind === 'blunt').map((i) => i.grade);
+    if (grades.includes('plain')) sprains++;
+    if (grades.includes('heavy')) broken++;
+    if (!found && g.body.injuries.leg?.name === 'broken') found = g;
   }
   assert.ok(Math.abs(sprains / 200 - CONFIG.body.fall.sprain) < 0.1, `sprains ${sprains}`);
   assert.ok(Math.abs(broken / 200 - CONFIG.body.fall.broken) < 0.06, `broken ${broken}`);
   const g = found;
   assert.equal(g.log.some((l) => l.text === TEXT.body.affliction.gotBroken), true);
-  // on the psyche, under hp
+  // on the psyche, under hp, by its built name
   act(g, { type: 'menu', id: 'psy' });
   assert.ok(view(g).event.lines.some((l) => l.text === TEXT.body.affliction.broken));
   act(g, { type: 'back' });
-  // half strength in a blow
-  assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.body.afflictions.broken.strength * CONFIG.body.fistDamagePerStr)));
-  // a step takes two turns
+  // a broken leg: a step takes three turns (part 08 F5)
   const room = currentRoom(g);
   const open = ['n', 'e', 's', 'w'].find((dir) => {
     const [dx, dy] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[dir];
@@ -1164,7 +1167,7 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
   });
   const turn = g.turn;
   act(g, { type: 'move', dir: open });
-  assert.equal(g.turn, turn + CONFIG.body.afflictions.broken.slow);
+  assert.equal(g.turn, turn + CONFIG.body.injury.hurts.leg.heavy.step);
   // dying keeps it ("afflictions carry on past death")
   const size = Math.sqrt(room.t.length);
   const spot = room.t.findIndex((c, i) => c === 'floor' && i !== g.y * size + g.x);
@@ -1172,12 +1175,10 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
   g.hp = 0;
   act(g, { type: 'wait' });
   assert.equal(g.depth, 0, 'woke on the bed');
-  assert.ok(g.afflictions.some((a) => a.id === 'broken'));
-  // it heals in time
-  const until = g.afflictions.find((a) => a.id === 'broken').until;
-  // (fed all the while: a test of the bone, not of hunger)
-  while (g.turn < until) (g.body.belly = 1), act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
-  assert.ok(!g.afflictions.some((a) => a.id === 'broken'));
+  assert.equal(g.body.injuries.leg?.name, 'broken');
+  // it heals in time, while you are fed
+  for (let k = 0; k < 2000 && g.body.injuries.leg?.name === 'broken'; k++) (g.body.belly = 1), act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
+  assert.notEqual(g.body.injuries.leg?.name, 'broken');
   assert.ok(g.log.some((l) => l.text === TEXT.body.affliction.heals(TEXT.body.affliction.broken)));
 });
 
@@ -1219,7 +1220,7 @@ test('sneakers do not soften a fall (December 3): the same landing, shod or not'
       if (way === 'shod') g.items.push({ key: 'sneakers', at: 'worn', inHand: false });
       atHole(g);
       choose(g, TEXT.hole.jump);
-      was[way] = g.afflictions.map((a) => a.id).filter((id) => id !== 'feet').join();
+      was[way] = Object.entries(g.body.injuries).filter(([, i]) => i.name !== 'feet').map(([p, i]) => `${p}:${i.grade}`).join();
     }
     assert.equal(was.shod, was.bare);
   }
@@ -1235,7 +1236,7 @@ test('with nothing on your feet, bare ground may cut them; never in sneakers, on
     if (ground !== 'tiles') {
       atHole(g);
       choose(g, TEXT.hole.jump);
-      g.afflictions = [];
+      g.body.injuries = {};
     }
     const room = currentRoom(g);
     const size = Math.sqrt(room.t.length);
@@ -1253,8 +1254,8 @@ test('with nothing on your feet, bare ground may cut them; never in sneakers, on
     room.animals = [];
     const from = g.x;
     let steps = 0;
-    for (; steps < 400 && !g.afflictions.length; steps++) act(g, { type: 'move', dir: g.x === from ? 'e' : 'w' });
-    return { g, steps, cut: g.afflictions.some((a) => a.id === 'feet') };
+    for (; steps < 400 && !Object.keys(g.body.injuries).length; steps++) act(g, { type: 'move', dir: g.x === from ? 'e' : 'w' });
+    return { g, steps, cut: g.body.injuries.leg?.name === 'feet' };
   };
   let cuts = 0;
   let steps = 0;
@@ -1269,7 +1270,7 @@ test('with nothing on your feet, bare ground may cut them; never in sneakers, on
   assert.ok(Math.abs(cuts / steps - CONFIG.body.feet.cut) < 0.006, `${cuts} cuts in ${steps} steps`);
   assert.equal(walk(3, false, 'grass').cut, false, 'never on grass');
   assert.equal(walk(3, false, 'tiles').cut, false, 'never on the top room’s tiles');
-  // the log says so, in his words; it is under hp on the psyche, slows you, and heals
+  // the log says so, in his words; it is under hp on the psyche, slows you now and then, and heals
   const g = found;
   assert.equal(g.log.filter((l) => l.text === TEXT.body.affliction.gotFeet).length, 1);
   act(g, { type: 'menu', id: 'psy' });
@@ -1277,10 +1278,12 @@ test('with nothing on your feet, bare ground may cut them; never in sneakers, on
   act(g, { type: 'back' });
   const turn = g.turn;
   g.items.push({ key: 'sneakers', at: 'worn', inHand: false }); // no new cut while it heals
-  act(g, { type: 'move', dir: g.x > 1 && currentRoom(g).t[g.y * 7 + g.x - 1] === 'floor' ? 'w' : 'e' });
-  assert.equal(g.turn, turn + CONFIG.body.afflictions.feet.slow);
-  for (let k = 0; k < CONFIG.body.afflictions.feet.heals; k++) act(g, { type: 'wait' });
-  assert.equal(g.afflictions.length, 0);
+  // a slight leg injury: one step in three takes two turns (part 08 F5)
+  const dir = g.x > 1 && currentRoom(g).t[g.y * 7 + g.x - 1] === 'floor' ? 'w' : 'e';
+  for (const d of [dir, dir === 'w' ? 'e' : 'w', dir]) act(g, { type: 'move', dir: d });
+  assert.equal(g.turn, turn + 4);
+  for (let k = 0; k < CONFIG.body.injury.lasts.slight && g.body.injuries.leg; k++) act(g, { type: 'wait' });
+  assert.equal(g.body.injuries.leg, undefined);
   assert.ok(g.log.some((l) => l.text === TEXT.body.affliction.healsFeet));
 });
 

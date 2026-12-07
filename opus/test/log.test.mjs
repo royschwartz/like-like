@@ -24,6 +24,8 @@ function downHole(g) {
 
 function tough(g) {
   g.hp = g.maxHp = 100000;
+  // a blade: a fist's blunt blow may stun the toad, which then makes no answer (part 08 E11)
+  g.items.push({ key: 'dagger', at: 'hand', inHand: true });
 }
 
 test('consecutive matching esoteric arrivals share a row and keep both floor transitions', () => {
@@ -81,7 +83,7 @@ test('different arrivals and arrivals separated by another message keep their ow
     const g = newGame({ edition: 'esoteric', seed });
     downHole(g);
     assert.equal(g.depth, 2);
-    if (g.afflictions.length) continue;
+    if (Object.keys(g.body.injuries).length) continue;
     const rows = view(g).log.filter((l) => l.arrival);
     assert.deepEqual(rows.map((l) => l.text), [TEXT.log.descend.dirt, TEXT.log.descend.grass]);
     assert.ok(rows.every((l) => l.count === undefined));
@@ -118,7 +120,7 @@ test('a new game: the descend line, which is the status; one line on each descen
     const g = newGame({ seed });
     const from = g.nextLogId;
     downHole(g);
-    if (g.afflictions.length) {
+    if (Object.keys(g.body.injuries).length) {
       // hurt, and no room for both: the hurt alone
       assert.equal(saidSince(g, from).length, 1);
       continue;

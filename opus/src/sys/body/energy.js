@@ -9,11 +9,18 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { on } from '../../core/hooks.js';
+import { KINDS, first, on } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
-import { animalsOf } from '../animals/api.js';
+import { currentRoom } from '../../core/world.js';
+import { terrainGrid } from '../../grid.js';
+import { animalsOf, hostileIn } from '../animals/api.js';
+import { held, sizeOf } from '../items/api.js';
 import { defineLine, endDoses } from './effects.js';
 import { energyOf, topEnergy, isSpent, isHungry } from './sheet.js';
+import { hurtsOf } from './injuries.js';
+import { isCold } from './skin.js';
+import { dancing } from './sickness.js';
+import { bleedingNow } from './blood.js';
 
 export { energyOf };
 
@@ -53,8 +60,16 @@ export function breathe(g, who, still, hostile) {
     rec.breath = 0;
     return energyOf(g, who);
   }
+  if (dancing(g, who)) {
+    rec.breath = 0;
+    return energyOf(g, who);
+  }
   let every = who === g ? (hostile ? E.watched : E.still) : E.animal;
+  // halved, each: hungry, cold, a chest injury plain or worse (B3)
   if (who === g && isHungry(g)) every *= 2;
+  if (isCold(g, who)) every *= 2;
+  const chest = hurtsOf(g, who).breath;
+  if (chest) every /= chest;
   rec.breath = (rec.breath ?? 0) + 1 / every;
   if (rec.breath >= 1 - 1e-9) {
     rec.breath = 0;
@@ -63,21 +78,51 @@ export function breathe(g, who, still, hostile) {
   return energyOf(g, who);
 }
 
-// Every step you take: not still, and 1 energy every 20 steps (B2).
-function stepped(g) {
+// A hard step (B2): through water, mud, sand or scree, up a slope (a terrain row's `hard`, or the
+// environment's answer to 'body.hardStep'); burdened (the items' answer to 'burdened'); or with
+// something large in your hands.
+function hardStep(g, room, x, y) {
+  if (room && x != null) {
+    const t = room.t[terrainGrid(room.t).idx(x, y)];
+    if (KINDS.terrain[t]?.hard) return true;
+    if (first('body.hardStep', g, room, x, y)) return true;
+  }
+  if (first('burdened', g)) return true;
+  const h = held(g);
+  return !!h && ['large', 'extra large'].includes(sizeOf(h.key));
+}
+
+// Every step you take: not still, and 1 energy every 20 steps, or every 5 hard ones (B2).
+function stepped(g, room = null, x = null, y = null) {
   if (!g.body) return;
   g.body.still = false;
+  if (hardStep(g, room, x, y)) {
+    if (++g.body.hard >= CONFIG.body.steps.hard) {
+      g.body.hard = 0;
+      spend(g, g, 1, 'step');
+    }
+    return;
+  }
   if (++g.body.steps >= CONFIG.body.effort.step) {
     g.body.steps = 0;
     spend(g, g, 1, 'step');
   }
 }
-on('stepped', (g) => stepped(g));
-on('enterRoom', (g) => stepped(g));
+on('stepped', (g, room, x, y) => stepped(g, room, x, y));
+// a room entered fleeing (you left one where something hostile had noticed you) costs 1 more, 2
+// bleeding (B2)
+on('enterRoom', (g) => {
+  stepped(g, currentRoom(g), g.x, g.y);
+  if (g.body?.fleeing) spend(g, g, bleedingNow(g, g) ? CONFIG.body.blood.flight : CONFIG.body.steps.flight, 'flight');
+});
 
-// Each action starts still; a step, a blow or an effort makes it not.
+// Each action starts still; a step, a blow or an effort makes it not. Whether something hostile
+// is after you in the room you are in, for a flight.
 on('beforeAct', (g) => {
-  if (g.body) g.body.still = true;
+  if (g.body) {
+    g.body.still = true;
+    g.body.fleeing = hostileIn(g, currentRoom(g));
+  }
   return null;
 }, { id: 'breath' });
 
@@ -93,7 +138,7 @@ on('enterLevel', (g, level, how) => {
   // beginning a game and waking after a death take no breath
   if (!g.body || how === 'start' || how === 'wake') return;
   const up = g.body.leftDepth != null && level.depth < g.body.leftDepth;
-  if (how === 'rope') exert(g, g, 'climbUp');
+  if (how === 'rope') spend(g, g, climbCost(g), 'climbUp');
   else if (how === 'ropeDown') exert(g, g, 'climbDown');
   else if (how === 'stairs' && up) exert(g, g, 'up');
   else stepped(g);
@@ -101,7 +146,15 @@ on('enterLevel', (g, level, how) => {
 
 // An effort you cannot make now (B5): a climb up a rope needs the energy it costs, as a push or a
 // pull does. The answer is the line to say, or null.
-on('refuse', (g, what) => (what === 'climbUp' && g.body && energyOf(g, g) < CONFIG.body.effort.climbUp ? TEXT.body.log.tooSpent : null));
+// A heavy arm or leg injury makes a climb up a heavy effort, twice what it costs (F5's "no
+// climbing a rope", read as a climb that costs all a hurt body has, so it is never stuck below).
+const climbCost = (g) => CONFIG.body.effort.climbUp * (hurtsOf(g, g).noClimb ? 2 : 1);
+on('refuse', (g, what) => {
+  if (what !== 'climbUp' || !g.body) return null;
+  if (energyOf(g, g) < CONFIG.body.effort.climbUp) return TEXT.body.log.tooSpent;
+  if (energyOf(g, g) < climbCost(g)) return TEXT.body.log.tooHurt;
+  return null;
+});
 
 // Winded and spent, each said as it comes (B4, O7), when the action has room for it; and not
 // again until you have got your breath back above it.
@@ -137,14 +190,18 @@ on('turn.animals', (g) => {
   }
 }, { order: 10 });
 
-// A spent body takes two turns to a step (B5): true on the turn it must stand.
+// A spent body takes two turns to a step (B5); a lamed one two, or three with a heavy leg injury
+// (F5, F11): true on the turns it must stand.
 export function lags(g, who) {
   const rec = who === g ? g.body : (who.body ??= {});
-  if (!isSpent(g, who)) {
+  const slow = Math.max(isSpent(g, who) ? 2 : 1, hurtsOf(g, who).step ?? 1);
+  if (slow <= 1) {
     rec.lag = false;
+    rec.lagged = 0;
     return false;
   }
-  rec.lag = !rec.lag;
+  rec.lagged = ((rec.lagged ?? 0) + 1) % slow;
+  rec.lag = rec.lagged !== 0;
   return rec.lag;
 }
 

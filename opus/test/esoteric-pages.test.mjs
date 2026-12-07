@@ -40,7 +40,10 @@ test('the esoteric attributes page shows the same masked or perceived stats as t
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
       TEXT.body.condition.rested,
-      TEXT.body.condition.calm,
+      // calm, fed, rested and nothing worse than slight: content (part 08 J12)
+      TEXT.body.condition.content,
+      // the price of your next waking, under love, read when love is (O3)
+      TEXT.body.waking(sensed ? 1 : TEXT.stat.unknown),
     ]);
     // more only while there is more to see: str and will, once you perceive yourself
     assert.deepEqual(labels(g), sensed ? [TEXT.menu.more, TEXT.menu.back] : [TEXT.menu.back]);
@@ -56,7 +59,8 @@ test('the esoteric attributes page shows the same masked or perceived stats as t
         `${TEXT.stat.love} ${wanted('love')}`,
         `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
         TEXT.body.condition.rested,
-        TEXT.body.condition.calm,
+        TEXT.body.condition.content,
+        TEXT.body.waking(sensed ? 1 : TEXT.stat.unknown),
       ]);
       back(g);
       assert.equal(g.event.id, 'psyche');
@@ -83,7 +87,7 @@ test('the attributes: its stats and what ails you, a more only where there is mo
   assert.equal(view(g).event.lines[0].text, TEXT.button.psyche);
   assert.equal(view(g).event.halves, undefined, 'one page, not in halves');
   // what ails you goes under the stats, on both pages
-  g.afflictions = [{ id: 'sprain', part: 'ankle' }];
+  g.body.injuries.leg = { kind: 'blunt', grade: 'plain', since: g.turn, left: 300, tended: {}, bled: 0, name: 'sprain' };
   back(g);
   menu(g, 'psy');
   assert.ok(lines(g).includes(TEXT.body.affliction.sprain));
@@ -105,7 +109,7 @@ test('the attributes: its stats and what ails you, a more only where there is mo
   assert.equal(g.event.id, 'psyche');
   assert.equal(g.event.cursor, 0, 'on the more it left by');
   back(g);
-  g.afflictions = [];
+  g.body.injuries = {};
   // once you no longer perceive yourself, that more is gone
   while (g.turn < g.selfUntil) act(g, { type: 'wait' });
   assert.ok(g.turn > seenAt);

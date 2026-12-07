@@ -39,10 +39,12 @@ test('a dose on a stat holds for its time; from the same source it renews, from 
   wait(g, 25);
   assert.equal(statOf(g, g, 'strength'), 10, 'both ran out');
   // for good, and lifted
+  // (content adds 1 to will, J12: read from what it was)
+  const will = statOf(g, g, 'will');
   apply(g, g, { line: 'will', does: 'takes', much: 3, long: 'good', source: 'scar' });
-  assert.equal(statOf(g, g, 'will'), 7);
+  assert.equal(statOf(g, g, 'will'), will - 3);
   apply(g, g, { line: 'will', does: 'lifts', source: 'scar' });
-  assert.equal(statOf(g, g, 'will'), 10);
+  assert.equal(statOf(g, g, 'will'), will);
   // sets wins, and stats stay 0 to 20
   apply(g, g, { line: 'speed', does: 'sets', much: 25, long: { dose: 5 } });
   assert.equal(statOf(g, g, 'speed'), 20);
