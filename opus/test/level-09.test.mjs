@@ -1,16 +1,26 @@
 // Level 9, the golden garden (spec/opus-levels.md section 3, calibrated by spec/opus-fill/level-09.md):
 // every room as designed, the economy of opus-levels 4.1 and 4.2, every way landing where it should
 // (the hanged tree's root both ways), every room joined from each passage to every way and fixture,
-// the kitchen opened by the key in the third spout, and 3000 turns of the level.
+// the kitchen opened by the key in the third spout, and 3000 turns of the level. Since wave B: the
+// third book of prayer at the table's side, read there at half the time; the fountain's three waters;
+// the garden's plants, its glowing grass and its heavy small life; the guardian stone; and the
+// Lantern's place on the villi cave's north wall.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, view } from '../src/game.js';
 import { TEXT } from '../src/text.js';
 import { goToLevel } from '../src/core/ways.js';
+import { CONFIG } from '../src/config.js';
 import { WEAPONS, BATTERIES } from '../src/levels/plan.js';
+import { roomLight } from '../src/core/sight.js';
+import { grassOf } from '../src/core/world.js';
+import { placeNearYou, placesIn } from '../src/sys/lords/api.js';
+import { knownOf } from '../src/sys/magic/api.js';
+import { spoutOf } from '../src/sys/matter/water.js';
+import { abilityIds } from '../src/core/abilities.js';
 import {
-  P, at, levelOf, roomOf, thingAt, fxItems, animalAt, kindsIn, economy, life, assertConnected, walkable, takeWay, longRun, climbRope,
+  P, at, levelOf, roomOf, thingAt, fxItems, animalAt, kindsIn, economy, life, assertConnected, walkable, takeWay, longRun, climbRope, plantsOf,
 } from './level-07.helpers.mjs';
 
 test('level 9: every room as the design draws and the calibration fills it', () => {
@@ -39,6 +49,8 @@ test('level 9: every room as the design draws and the calibration fills it', () 
   assert.ok(thingAt(n, 'lantern', 5, 5));
   assert.equal(at(n, 3, 2), 'table');
   assert.ok(!n.stocks.some((s) => s.kind === 'cicadas'), 'no cicadas');
+  // the third book of prayer at the table's side, light blue, off the landing
+  assert.equal(thingAt(n, 'largePrayerBook', 4, 2)?.color, 'light-blue');
   // [2,0] the kitchen: the refrigerator with no battery and the last can; the chest
   const ne = r('ne');
   assert.equal(ne.fx[1 * 7 + 1].battery, null);
@@ -56,6 +68,16 @@ test('level 9: every room as the design draws and the calibration fills it', () 
   assert.equal(doves.length, 2);
   assert.ok(animalAt(w, 'birdOfBranch', 4, 2) && doves.every((a) => !a.asleep));
   for (const k of ['bees', 'leeches', 'mosquitoes', 'treeWorms', 'leafWorms', 'amorousBeetles']) assert.ok(w.stocks.some((s) => s.kind === k), k);
+  // all that grows carries a heavy weight (part 05 rule 58): the worms of its wood and leaves
+  for (const k of ['treeWorms', 'leafWorms']) assert.deepEqual(w.stocks.find((s) => s.kind === k).taint, { color: 'deep-green', weight: 'heavy' }, k);
+  // the garden: glowing grass at (4, 4) and (4, 5), plain grass where the red grass was (2, 4)
+  assert.deepEqual([[2, 4], [4, 4], [4, 5]].map(([x, y]) => [at(w, x, y), grassOf(w, y * 7 + x)]), [['grass', null], ['grass', 'glowing'], ['grass', 'glowing']]);
+  // fortune herb in the dark corner, tedorixe, the high branch beside the trunk; the guardian stone
+  // buried among the roots
+  assert.deepEqual(plantsOf(level), [['w', 'fortuneHerb', 1, 2], ['w', 'tedorixe', 5, 3], ['w', 'highBranch', 2, 2]]);
+  assert.ok(!roomLight(w)[2 * 7 + 1], 'the fortune herb\'s corner is dark');
+  assert.ok(thingAt(w, 'guardianStone', 2, 3)?.hidden);
+  assert.equal(at(w, 2, 3), 'gardenPlants');
   // [1,1] the painful path: deep green brambles, the staff a step off the cut way, the goats, the ermine
   const c = r('c');
   assert.equal(c.sys.environment.bramble, 'deep-green');
@@ -85,6 +107,8 @@ test('level 9: every room as the design draws and the calibration fills it', () 
   // [2,2] the fountain: three spouts, the key in the third, the ladder and the rope; stairs up
   const se = r('se');
   assert.deepEqual([at(se, 1, 2), at(se, 3, 2), at(se, 5, 2)], ['spout', 'spout', 'spout']);
+  // the three waters, the same in every game: flesh, black, lunaria's
+  assert.deepEqual([1, 3, 5].map((x) => spoutOf(se, 2 * 7 + x)), [{ color: 'flesh', strength: 'plain' }, { color: 'black', strength: 'plain' }, { lun: 'full' }]);
   assert.equal(thingAt(se, 'steelKey', 5, 2)?.opens, 'kitchen9');
   assert.ok(thingAt(se, 'aluminiumLadder', 1, 4));
   assert.equal(thingAt(se, 'rope', 2, 5)?.yards, 6);
@@ -114,6 +138,11 @@ test('level 9: the economy of opus-levels 4.1 and 4.2, and its animals', () => {
   assert.equal(ec.beds, 0);
   assert.deepEqual(ec.keys, ['kitchen9']);
   assert.deepEqual(ec.locks, ['kitchen9']);
+  // wave B: one book, three plants, the guardian stone; the Lantern's place on the villi cave's wall
+  assert.deepEqual(ec.books, ['largePrayerBook']);
+  assert.deepEqual(ec.plants, ['fortuneHerb', 'highBranch', 'tedorixe']);
+  assert.deepEqual(ec.stones, ['guardianStone']);
+  assert.deepEqual(ec.lordPlaces, [['e', 'awareLantern', 4, 1], ['e', 'awareLantern', 5, 1]]);
   const l = life(level);
   assert.equal(l.bodies, 11);
   assert.deepEqual(l.kinds, ['amorousBeast', 'birdOfBranch', 'bloodSerpent', 'ermine', 'eternalBird', 'fleshAnimal', 'goat']);
@@ -153,6 +182,52 @@ test('level 9: the key from the third spout opens the kitchen', () => {
   act(g, { type: 'choose', index: 0 });
   for (let k = 0; k < 3 && g.room !== P.ne; k++) act(g, { type: 'move', dir: 'e' });
   assert.equal(g.room, P.ne, 'into the kitchen');
+});
+
+test('level 9: the third book of prayer is read at the table\'s side, by the five lanterns, at half the time', () => {
+  const { g } = levelOf(9, 4);
+  roomOf(g.levels[9], 'n').animals = [];
+  goToLevel(g, 9, P.n, 4, 3);
+  g.items = [];
+  act(g, { type: 'move', dir: 'n' });
+  const k = g.items.findIndex((it) => it.key === 'largePrayerBook');
+  assert.ok(k >= 0, 'picked up beside the table');
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: k });
+  const t0 = g.turn;
+  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.magic.choice.read) });
+  assert.equal(g.turn - t0, CONFIG.magic.read.act * CONFIG.magic.read.table, 'half a night at the table');
+  assert.equal(knownOf(g, 'greatHelp'), 'dim');
+});
+
+test('level 9: the garden: fortune herb comes up fresh from its dark corner; the high branch wants a ladder', () => {
+  const { g } = levelOf(9, 5);
+  const w = roomOf(g.levels[9], 'w');
+  w.animals = [];
+  goToLevel(g, 9, P.w, 1, 3);
+  g.items = [];
+  act(g, { type: 'move', dir: 'n' });
+  act(g, { type: 'ability', id: 'matter.pick' });
+  const herb = g.items.find((it) => it.key === 'fortuneHerb');
+  assert.ok(herb && !herb.dry, 'picked in the dark, fresh');
+  // the high branch: no ladder, no cut; the aluminium ladder carried, it is cut with a blade
+  goToLevel(g, 9, P.w, 2, 2);
+  g.items = [{ key: 'pants', at: 'worn' }, { key: 'machete', at: 'hand', inHand: true }];
+  assert.ok(!abilityIds(g).includes('matter.cut'), 'out of reach');
+  g.items.push({ key: 'aluminiumLadder', at: 'hand', inHand: true });
+  assert.ok(abilityIds(g).includes('matter.cut'));
+  act(g, { type: 'ability', id: 'matter.cut' });
+  assert.ok(g.items.some((it) => it.key === 'highBranch'), 'cut from the ladder');
+});
+
+test('level 9: the Lantern comes to the villi cave\'s north wall', () => {
+  const { g } = levelOf(9);
+  const lantern = g.lords.find((L) => L.kind === 'awareLantern');
+  goToLevel(g, 9, P.e, 3, 5);
+  const spot = placeNearYou(g, lantern);
+  assert.deepEqual([spot.depth, spot.room, spot.x, spot.y], [9, P.e, 4, 1]);
+  // the lit rooms are none of its places
+  for (const place of ['n', 'w', 'se']) assert.deepEqual(placesIn(g, lantern, roomOf(g.levels[9], place)), [], place);
 });
 
 test('level 9: 3000 turns of the level, nothing throws', () => {

@@ -8,8 +8,13 @@
 // The way back up to level 7 is yours to make: the poor short rope hanging in the north-west hole
 // and the hook beside it, or level 7's wooden ladder stood under the workshop's hatch.
 //
-// Waiting for wave B (NOTES.md, Level 8): the third book of vital magic, the plants (moly, lion herb,
-// star flower), the jealous cat's stones and the wine stone, and the lords (the Lantern, the Guide).
+// Wave B's things, placed in the second pass: the third book of vital magic with the frozen
+// traveller; star flower among the white bones, moly in the luminous cave's shards, lion herb on the
+// hidden fire's ash; the jealous cat's stones buried in the shards, the wine stone among them. The
+// lords: the Lantern's first level, its places pinned to the three dark walls spec/opus-levels.md
+// 3.13 names (the north wall of [1,0], the east wall of [2,0], the west wall of [2,2]; every other
+// dark room's walls stay its own to find); the Guide's crossing is the edge of the hole with the poor
+// rope in [0,0] (CONFIG.lords.crossings), where the second jaw trap, carried there and set, holds it.
 
 export default {
   depth: 8,
@@ -57,6 +62,10 @@ export default {
         // the beasts of the voice in their dug hole: what you hear through a door may be them
         { animal: 'beastOfVoice', count: 2, at: [5, 5] },
         { small: 'fleas', at: [5, 5], n: 2 },
+        // the Lantern stands against the north wall, which the calibration leaves clear
+        { 'lords.place': 'awareLantern', at: [4, 1] },
+        { 'lords.place': 'awareLantern', at: [5, 1] },
+        { 'lords.place': 'awareLantern', at: [3, 1] },
         // the crayfish in its pool, awake, holding the vial it took; its hole in the bank
         { animal: 'crayfish', at: [1, 1], home: [2, 2], asleep: false, carries: [{ key: 'vial' }] },
         // one who came before, the remains at (2, 4) and (3, 4): a step worse than it came
@@ -80,6 +89,11 @@ export default {
       put: [
         // the key to the sealed cavern, among the bones
         { thing: 'steelKey', at: [5, 1], opens: 'sealedCavern8' },
+        // star flower, white among the white bones, seen and gathered only where no light falls
+        { plant: 'starFlower', at: [1, 1] },
+        // the Lantern against the east wall, off the landing and the key
+        { 'lords.place': 'awareLantern', at: [5, 3] },
+        { 'lords.place': 'awareLantern', at: [5, 4] },
       ],
     },
     // [0,1] the sealed cavern: the level's cache, what a shut room keeps
@@ -111,8 +125,10 @@ export default {
         { thing: 'helmet', at: [4, 5], ruin: 1 },
         { thing: 'tank', at: [5, 4], ruin: 1 },
         { thing: 'coat', at: [5, 5], ruin: 2 },
-        // the traveller at (1, 5): (the third book of vital magic at (1, 4)) and the large backpack,
-        // with all in it (the level's one meal: dried meat, chocolate and soda)
+        // the traveller at (1, 5): the third book of vital magic (the wild heart, the gift of the
+        // wound, the dead face; degree 2) at (1, 4), on dry ground, and the large backpack, with all in
+        // it (the level's one meal: dried meat, chocolate and soda)
+        { thing: 'largeVitalBook', at: [1, 4] },
         {
           thing: 'largeBackpack', at: [2, 5], ruin: 1,
           inside: [
@@ -142,6 +158,12 @@ export default {
         { small: 'fleas', at: [5, 5], n: 2 },
         // lovers, rarely, clinging on the shards
         { small: 'lovers', at: [1, 4], n: 1 },
+        // moly in the shards, dug for 3 energy
+        { plant: 'moly', at: [5, 2] },
+        // the jealous cat's stones, buried in the shards round its den: the wine stone among them,
+        // and a moon stone (its range holds 1 to 3: part 03, record 43)
+        { thing: 'wineStone', at: [4, 5], hidden: true },
+        { thing: 'moonStone', at: [2, 5], hidden: true },
       ],
     },
     // [2,1] the house of dream · dead end: the deep's bed, dark (bring a candle to read by)
@@ -202,9 +224,12 @@ export default {
         { gas: 'smoke', puffs: 1 },
         { thing: 'redAxe', at: [3, 3] },
         { animal: 'phoenix', at: [2, 2] },
-        // a cold worm crawling to the embers; living sparks in them
-        { small: 'coldWorms', n: 1 },
+        // a cold worm on the ash of the corner, crawling to any fire the embers catch; living sparks
+        // in them
+        { small: 'coldWorms', at: [1, 1], n: 1 },
         { stock: 'livingSparks' },
+        // lion herb on the ash by the north-east corner
+        { plant: 'lionHerb', at: [5, 1] },
       ],
     },
     // [2,2] the tower · stairs down `(6,4)` to level 9 `[2,2]`: the sure way, under an owl's cry
@@ -222,6 +247,10 @@ export default {
       put: [
         { fx: [5, 1], size: 'plain' },
         { animal: 'birdOfNight', at: [1, 1] },
+        // the Lantern against the west wall, below the door (the square inside it kept clear), or at
+        // the owl's roost when the owl is out
+        { 'lords.place': 'awareLantern', at: [1, 4] },
+        { 'lords.place': 'awareLantern', at: [1, 1] },
         // one who came before, the remains at (2, 4): a sword, the second jaw trap
         { thing: 'sword', at: [1, 5], ruin: 1 },
         { thing: 'jawTrap', at: [3, 5], ruin: 1 },

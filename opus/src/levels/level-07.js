@@ -9,9 +9,13 @@
 // The low room's dead air and the empty lake's marsh air under its crust are the room kinds' own
 // (environment). Every room's sense page takes its kind's colour; its four lines are Roy's slots.
 //
-// Waiting for wave B (NOTES.md, Level 7): the books (the pamphlets the vital force and the secret
-// taste, the second book of prayer), the plants (desert herb twice, illioris, lunaria), and the
-// lords that reach it (the Guide, with the level's loose battery and its rope).
+// Wave B's things, placed in the second pass: the books (the pamphlet the vital force and the second
+// book of prayer in the house of dream, the pamphlet the secret taste in the workshop's chest), the
+// plants (desert herb on the sand and on the salt, illioris and lunaria at the hanged ox's pasture).
+// The Guide, which can reach this level, is the lords': its crossing is the foot of the stairs in
+// the strong water (CONFIG.lords.crossings), and it carries this level's loose battery (6 charges)
+// and its rope (fair) among its goods. The salt of the white field by the handful is matter's
+// ground (part 04, 3.2), not a placement: its handfuls have no salt crust yet.
 
 export default {
   depth: 7,
@@ -36,6 +40,8 @@ export default {
         { small: 'fleas', at: [1, 1], n: 2 },
         // a dance spider's hole, its last level
         { small: 'danceSpiders', at: [5, 5], n: 1 },
+        // desert herb, light yellow, heavy: thrown into the strong water it lowers it a step
+        { plant: 'desertHerb', at: [2, 2] },
         // buried in the sand, three still turns a square to find
         { thing: 'dynamite', at: [2, 4], hidden: true },
         { thing: 'arrows', at: [4, 4], count: 6, hidden: true },
@@ -111,6 +117,10 @@ export default {
         { small: 'fleas', at: [4, 4], n: 2 },
         // the rag that stops the rift
         { thing: 'rag', at: [1, 1] },
+        // the potent plants of the fume, the ox's pasture: illioris beside its den, lunaria by the
+        // west wall
+        { plant: 'illioris', at: [5, 5] },
+        { plant: 'lunaria', at: [1, 5] },
       ],
     },
     // [1,1] the empty lake: the level's pause, a dry basin of cracked mud over marsh air
@@ -145,14 +155,16 @@ export default {
       put: [
         // the door from the hole is locked: its key lies in the strong water; a crowbar forces it
         { lock: [3, 0], key: 'dreamDoor7' },
-        // the closet: (the pamphlet the vital force), a vest, a candle, matches, lamp oil, a pouch
+        // the closet: the pamphlet the vital force, a vest, a candle, matches, lamp oil, a pouch
+        { thing: 'pamphletVitalForce', in: [5, 2] },
         { thing: 'vest', in: [5, 2] },
         { thing: 'candle', in: [5, 2] },
         { thing: 'matches', in: [5, 2] },
         { thing: 'lampOil', in: [5, 2] },
         { thing: 'pouch', in: [5, 2] },
-        // the chest: (the second book of prayer), the jar of honey (2 meals), a throwing knife, a
-        // whetstone
+        // the chest: the second book of prayer (the constant knot, the house of return, the dream of
+        // health; degree 1), the jar of honey (2 meals), a throwing knife, a whetstone
+        { thing: 'secondPrayerBook', in: [4, 4] },
         { thing: 'jarOfHoney', in: [4, 4] },
         { thing: 'throwingKnife', in: [4, 4] },
         { thing: 'whetstone', in: [4, 4] },
@@ -171,8 +183,9 @@ export default {
         'HHHLHHH',
       ],
       put: [
-        // the squeezer has no battery; the hatch is shut. The chest: (the pamphlet the secret
-        // taste), a canister, a flask, two vials, a jar, work gloves, a bag of salt
+        // the squeezer has no battery; the hatch is shut. The chest: the pamphlet the secret taste,
+        // a canister, a flask, two vials, a jar, work gloves, a bag of salt
+        { thing: 'pamphletSecretTaste', in: [5, 2] },
         { thing: 'canister', in: [5, 2] },
         { thing: 'flask', in: [5, 2] },
         { thing: 'vial', in: [5, 2] },
@@ -218,6 +231,8 @@ export default {
       ],
       put: [
         { fx: [2, 2], size: 'plain' },
+        // desert herb in the far corner of the salt
+        { plant: 'desertHerb', at: [1, 1] },
         // the little king at its den, the ground dead round it
         { animal: 'littleKing', at: [4, 4] },
         // the thirst serpents, a pair, hidden at the far corners

@@ -13,6 +13,8 @@ import { foodOf, mealsIn } from '../src/sys/life/api.js';
 import { WAYS } from '../src/levels/plan.js';
 import { makeRng, float, int, pick } from '../src/rng.js';
 import { abilityIds } from '../src/core/abilities.js';
+import { isBook } from '../src/sys/magic/api.js';
+import { plantsIn, material } from '../src/sys/matter/api.js';
 
 export const S = SIZE;
 export const P = Object.fromEntries(PLACES.map((p, i) => [p, i]));
@@ -52,7 +54,9 @@ export const countOf = (level, key) => allThings(level).filter((it) => it.key ==
 
 // The economy of a level as opus-levels 4.1 counts it: food (every meal, ready-made or not, in
 // containers too), batteries and their charges (loose or in a machine), rope (carried things and
-// the short pieces hanging), ladders, hooks, dynamite, crystals and their love, machines, beds, keys.
+// the short pieces hanging), ladders, hooks, dynamite, crystals and their love, machines, beds, keys;
+// and since wave B the books (magic's), the plants and stones (matter's), and the lords' places
+// pinned in its rooms (`lords.place`, by room: [place, lord, x, y]).
 const LOVE = { small: 1, plain: 3, great: 6 };
 export function economy(level) {
   const things = allThings(level);
@@ -79,8 +83,14 @@ export function economy(level) {
       ...level.passages.filter((p) => p.lock).map((p) => p.lock),
       ...fxs.filter((f) => f.locked).map((f) => f.locked),
     ].sort(),
+    books: things.filter((it) => isBook(it)).map((it) => it.key).sort(),
+    plants: level.rooms.flatMap((r) => plantsIn(r).map((p) => p.key)).sort(),
+    stones: things.filter((it) => material(it.key)?.sort === 'stone').map((it) => it.key).sort(),
+    lordPlaces: level.rooms.flatMap((r) => (r.sys?.lords?.places ?? []).map((p) => [PLACES[r.id], p.kind, p.x, p.y])),
   };
 }
+// Every plant of a level where it grows: [place, key, x, y].
+export const plantsOf = (level) => level.rooms.flatMap((r) => plantsIn(r).map((p) => [PLACES[r.id], p.key, p.x, p.y]));
 
 // Bodies, kinds and the whole in points of a level's animals; no room over its points.
 export function life(level) {

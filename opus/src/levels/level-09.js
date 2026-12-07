@@ -6,9 +6,15 @@
 // (both ways), a bare hole, and the workshop's hatch. The kitchen is locked; its key lies in the
 // fountain's third spout.
 //
-// Waiting for wave B (NOTES.md, Level 9): the third book of prayer on the lantern room's table, the
-// fountain's three waters, the plants and stones (tedorixe, fortune herb, the high branch, the
-// guardian stone), and the lords that reach it (the Lantern, the Guide).
+// Wave B's things, placed in the second pass: the third book of prayer beside the lantern room's
+// table (a table holds nothing: it lies on the floor at its side, where reading is half the time);
+// the garden's plants in the tree (fortune herb in its dark corner, tedorixe, the high branch beside
+// the trunk, cut from a ladder), the guardian stone buried among its roots, its glowing grass, and
+// its small life tainted heavy, deep green (part 05 rule 58: everything that grows in the deep
+// carries a heavy weight; the matter rows keep each plant's own strength). The fountain's three
+// waters are matter's, read from the picture's 1, 2, 3. The lords: the Lantern's place is pinned to
+// the north wall of the villi cave (spec/opus-levels.md 3.13); the Guide's crossing is the foot of
+// the stairs in the fountain (CONFIG.lords.crossings).
 
 export default {
   depth: 9,
@@ -61,8 +67,11 @@ export default {
         // the eternal birds, a cock and a hen: they range here and through the garden, and scream
         // at a hunter, or at you with a weapon or a flame in your hands
         { animal: 'eternalBird', count: 2, at: [1, 5], asleep: false, roam: ['n', 'c', 'w'] },
-        // the lantern, the last of three; (the third book of prayer on the table)
+        // the lantern, the last of three
         { thing: 'lantern', at: [5, 5] },
+        // the third book of prayer (the great help, the eternal moment, the return of the shadow;
+        // degree 2), at the table's side (the table holds nothing), off the landing (3, 3)
+        { thing: 'largePrayerBook', at: [4, 2] },
       ],
     },
     // [2,0] the kitchen · dead end: the last larder, for whoever brings it charge
@@ -96,8 +105,8 @@ export default {
         '#jjjjX#',
         '#jjJjj#',
         '#jjOjj+',
-        '#j"j"j#',
-        '#--j"jL',
+        '#j"jgj#',
+        '#--jgjL',
         '###d###',
       ],
       put: [
@@ -107,10 +116,18 @@ export default {
         { small: 'bees', at: [5, 1], reach: 1, n: 4 },
         { small: 'leeches', n: 3 },
         { small: 'mosquitoes', n: 3 },
-        // the tree's small life: worms in its wood and on its leaves, beetles on its flowers
-        { stock: 'treeWorms' },
-        { stock: 'leafWorms' },
+        // the tree's small life: worms in its wood and on its leaves (heavy, deep green, as all that
+        // grows here), beetles on its flowers
+        { stock: 'treeWorms', taint: { color: 'deep-green', weight: 'heavy' } },
+        { stock: 'leafWorms', taint: { color: 'deep-green', weight: 'heavy' } },
         { stock: 'amorousBeetles' },
+        // the garden's plants: fortune herb in the dark corner the lantern and the passages leave,
+        // tedorixe by the east passage, the high branch up in the tree beside the trunk (cut from a
+        // ladder carried there; seen from the room, where over the trunk the trunk would hide it), the guardian stone buried among the roots (dig)
+        { plant: 'fortuneHerb', at: [1, 2] },
+        { plant: 'tedorixe', at: [5, 3] },
+        { plant: 'highBranch', at: [2, 2] },
+        { thing: 'guardianStone', at: [2, 3], hidden: true },
         // the flesh animal asleep in the garden: once a day it drinks at the pool and cleans it
         { animal: 'fleshAnimal', at: [4, 4] },
         // the birds of the branch, a pair for life, nesting high in the tree over (4, 2); each day
@@ -156,6 +173,9 @@ export default {
       ],
       put: [
         { fx: [2, 2], size: 'plain' },
+        // the Lantern's place, against the north wall of this dark cave
+        { 'lords.place': 'awareLantern', at: [4, 1] },
+        { 'lords.place': 'awareLantern', at: [5, 1] },
         // the amorous beast: it has fed, and sleeps deep, on the last battery in the dungeon
         { animal: 'amorousBeast', at: [5, 5] },
         { small: 'fleas', at: [5, 5], n: 2 },
