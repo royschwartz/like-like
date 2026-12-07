@@ -12,6 +12,7 @@ import { TEXT } from '../src/text.js';
 import { animalsIn, animalsOf, makeAnimal, roomFor, pointsOf, roomPoints, goTo, wayTo, roomsNear } from '../src/sys/animals/api.js';
 import { lives } from '../src/sys/life/api.js';
 import { TOAD, toadIn, toadOn, inTheLight } from './helpers.mjs';
+import { LEVELS } from '../src/levels/index.js';
 
 // A kind of the test's own: small, with the toad's brain and a day of its own on the worm ground.
 defineKinds('creatures', [{
@@ -55,9 +56,23 @@ test('an animal is a record of its kind in its room\'s list, with an id of its o
   assert.equal(pointsOf(toad), CONFIG.animals.points.medium);
   // ids are unique in the game, and the same in every game
   assert.equal(game(99).levels[1].places[5].animals[0].id, toad.id);
-  // ids unique in the game: every level's animals
-  const ids = g.levels.flatMap((l) => animalsOf(l)).map((a) => a.id);
-  assert.equal(new Set(ids).size, ids.length);
+  // every level's animals, as their files place them (the level agents, December 7): each a record
+  // of its kind where it stands, with an id no other animal in the game has, and no more than its
+  // file places
+  const ids = new Set();
+  for (let d = 1; d <= 12; d++) {
+    for (const room of g.levels[d].rooms) {
+      for (const a of room.animals) {
+        assert.ok(KINDS.creatures[a.kind], `level ${d}: ${a.kind} is a kind`);
+        assert.deepEqual([a.depth, a.room], [d, room.id], `level ${d}: ${a.id} where it stands`);
+        assert.ok(!ids.has(a.id), `level ${d}: ${a.id} is its own`);
+        ids.add(a.id);
+      }
+    }
+  }
+  const placed = (file) => Object.values(file.rooms).flatMap((r) => r.put ?? []).filter((p) => p.animal)
+    .reduce((n, p) => n + (Array.isArray(p.animal) ? p.animal.length : p.count ?? 1), 0);
+  for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, placed(LEVELS[d]), `level ${d}: the animals its file places`);
 });
 
 test('many animals to a room, up to its points: small 1, medium 2, large 4', () => {

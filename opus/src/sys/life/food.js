@@ -45,7 +45,7 @@ defineKinds('items', [
   { key: 'crackers', ...READY, size: 'small', soaks: true, food: ready(0.5) },
   { key: 'chocolate', ...READY, size: 'tiny', food: ready(0.25) },
   // a jar of honey is honey (join ruling 12): slight, light yellow; 2 meals as 8 helpings
-  { key: 'jarOfHoney', ...READY, size: 'small', glass: true, food: { meals: 2, keeps: null, color: 'light-yellow', weight: 'slight' } },
+  { key: 'jarOfHoney', ...READY, size: 'small', glass: true, food: { meals: 2, keeps: null, color: 'light-yellow', weight: 'slight', dealt: true } },
   { key: 'driedMeat', ...READY, size: 'small', soaks: true, food: ready(0.5) },
   // soda takes 50 turns off the count of waking (part 07 table K): the rest line, part 08
   { key: 'soda', ...READY, size: 'small', food: ready(0.25, null, { also: { line: 'rest', does: 'takes', much: 50 } }) },
@@ -261,11 +261,15 @@ job('fridges', (g, level) => {
 
 // ---- counting it (for the level agents and the food clock's test) -------------------------------
 
-// Every ready-made meal on a level, as made: lying loose and in its fixtures (part 05 rule 53).
+// Every ready-made meal on a level, as made: lying loose and in its fixtures, and in a sack, box or
+// cooler among them (part 05 rule 53). The jar of honey is dealt with them (`dealt`): the bands'
+// numbers count its meals (spec/opus-levels.md 4.1; the merge of the levels, December 7).
 export function readyMealsOn(level) {
   let n = 0;
   const count = (it) => {
-    if (foodOf(it.key)?.ready) n += mealsIn(it);
+    const f = foodOf(it.key);
+    if (f?.ready || f?.dealt) n += mealsIn(it);
+    (it.inside ?? []).forEach(count);
   };
   for (const room of level.rooms) {
     looseIn(room).forEach(count);

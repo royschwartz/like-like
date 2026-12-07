@@ -115,7 +115,8 @@ test('level 2\'s economy, as opus-levels 4.1 and 4.2 deal it', () => {
   const L = level2(game());
   // food: 4 meals that keep, in the house of dream's chest (the jar of honey 2 of them)
   const honey = thingsOn(L).filter((it) => it.key === 'jarOfHoney').reduce((n, it) => n + mealsIn(it), 0);
-  assert.equal(readyMealsOn(L) + honey, 4);
+  assert.equal(honey, 2);
+  assert.equal(readyMealsOn(L), 4, 'readyMealsOn counts the jar of honey with them');
   assert.equal(fixturesOf(L, 'refrigerator').length, 0, 'none that spoils');
   // one battery of 3, the squeezer's own
   assert.deepEqual(L.rooms.flatMap((r) => Object.values(r.fx)).filter((fx) => fx.battery).map((fx) => [fx.kind, fx.battery.charges]), [['squeezer', 3]]);
