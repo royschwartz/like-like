@@ -51,7 +51,7 @@ export default {
       sandwich: 'two slices, wrapped in paper',
       leftovers: 'a plastic tub, a lid',
       milk: 'a paper carton',
-      meat: 'a piece of raw meat',
+      meat: 'a piece cut from a carcass',
       egg: 'a small egg, whole',
       honey: 'a handful of comb, dripping',
       fish: 'a small fish, gutted',

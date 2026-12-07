@@ -24,7 +24,7 @@ import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { KINDS, defineKinds } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
-import { currentRoom } from '../../core/world.js';
+import { currentRoom, grassOf } from '../../core/world.js';
 import { looseIn, batteryOf, drawCharge, nameOf } from '../items/api.js';
 import { job } from './clock.js';
 import { stockAt, addHelpings } from './stocks.js';
@@ -157,6 +157,26 @@ function rotAway(room, it) {
   addHelpings(room, 'worms', n, had ? {} : { on: ROT_GROUND, taint: it.taint });
 }
 
+// Smoking (rule 56): meat a hundred turns within two squares of a fire is smoked, and keeps four
+// times as long from then on.
+function smoke(it, room, x, y, turns) {
+  if (!meaty(it) || it.smoked) return;
+  const { size } = terrainGrid(room.t);
+  const near = Object.entries(room.fire ?? {}).some(([i, n]) => n > 0 && Math.max(Math.abs((i % size) - x), Math.abs(Math.floor(i / size) - y)) <= 2);
+  it.smoking = near ? (it.smoking ?? 0) + turns : 0;
+  if (it.smoking >= CONFIG.life.smokeTurns) it.smoked = true;
+}
+// Worm ground: purplish grass in a room that keeps worms.
+const wormGround = (room, i) => room.t[i] === 'grass' && grassOf(room, i) === 'purple' && !!stockAt(room, 'worms');
+
+// Salt on a piece of meat (part 07's handful, part 04's salt; matter or items call it): it keeps four
+// times as long. Returns whether it took.
+export function saltFood(it) {
+  if (!meaty(it) || it.salted) return false;
+  it.salted = true;
+  return true;
+}
+
 // Every food on the level you are on: on the ground, in its fixtures (a running refrigerator keeps
 // it; a closed box ages it as the open does, but nothing gets at it), and what you carry.
 job('food', (g, level, turns) => {
@@ -166,11 +186,21 @@ job('food', (g, level, turns) => {
     const loose = looseIn(room);
     for (const it of loose.slice()) {
       if (!spoilOf(it)) continue;
-      const ice = room.t[it.y * size + it.x] === 'ice';
+      const i = it.y * size + it.x;
+      const ice = room.t[i] === 'ice';
       age(it, turns, ice ? K().ice : flies && meaty(it) ? K().flies : 1);
+      smoke(it, room, it.x, it.y, turns);
       if (stateOf(it) === 'gone') {
         loose.splice(loose.indexOf(it), 1);
         rotAway(room, it);
+      } else if (meaty(it) && wormGround(room, i)) {
+        // meat on worm ground is gone in 20 turns, and the worms gain it, taint and all (rule 56)
+        it.onWorms = (it.onWorms ?? 0) + turns;
+        if (it.onWorms < CONFIG.life.wormGround) continue;
+        loose.splice(loose.indexOf(it), 1);
+        const s = stockAt(room, 'worms');
+        s.now = Math.min(s.holds, s.now + Math.max(1, Math.round(mealsIn(it) * 4)));
+        if (it.taint) s.taint = { ...it.taint };
       }
     }
     for (const [i, fx] of Object.entries(room.fx ?? {})) {
@@ -190,6 +220,7 @@ job('food', (g, level, turns) => {
     if (!spoilOf(it)) continue;
     const was = stateOf(it);
     age(it, turns, fliesIn(here) && meaty(it) ? K().flies : 1);
+    smoke(it, here, g.x, g.y, turns);
     const now = stateOf(it);
     if (now === 'gone') {
       // in your pocket, the worms it became

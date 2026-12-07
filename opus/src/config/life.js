@@ -89,6 +89,10 @@ export default {
   // How fast food ages where it is (rule 56): a running refrigerator, ice and honey stop it; salt
   // and smoke make it a quarter as fast, cooking half; flies in the room twice as fast.
   keep: { fridge: 0, ice: 0, honey: 0, salt: 0.25, smoke: 0.25, cooked: 0.5, flies: 2 },
+  // Meat is smoked after this many turns within two squares of a fire; meat lying on worm ground is
+  // gone into the worms after this many (rule 56).
+  smokeTurns: 100,
+  wormGround: 20,
   // A refrigerator with charge draws this much a day, counted on its level's own turns, only while
   // you are on its level (part 05 rule 54, part 07 rule 45).
   fridgeDraw: 1,

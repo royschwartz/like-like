@@ -207,3 +207,16 @@ test('the ready-made meals on a level are counted (part 05 rule 53)', () => {
   const bands = CONFIG.life.readyMade;
   assert.deepEqual([bands.upper.meals, bands.middle.meals, bands.deep.meals, bands.domain.meals], [11, 11, 2, 0]);
 });
+
+// For the level agents: once a band's levels hold ready-made food, the band holds what part 05 rule
+// 53 deals it, and each level at least its least. A band with none placed yet is not judged.
+test('the food clock: ready-made food by band, as the levels place it', () => {
+  const g = newGame({ seed: 1 });
+  for (const [band, B] of Object.entries(CONFIG.life.readyMade)) {
+    const meals = B.levels.map((d) => readyMealsOn(g.levels[d]));
+    const total = meals.reduce((a, b) => a + b, 0);
+    if (!total) continue;
+    assert.ok(total <= B.meals + 1e-9, `${band}: ${total} meals, at most ${B.meals}`);
+    meals.forEach((n, k) => assert.ok(n >= B.least - 1e-9, `level ${B.levels[k]}: ${n} meals, at least ${B.least}`));
+  }
+});
