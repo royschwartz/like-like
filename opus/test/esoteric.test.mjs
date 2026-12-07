@@ -283,8 +283,9 @@ test('the ground, a corpse and an item on the floor each say one plain line; a g
   room.t[3 * 7 + 5] = 'grass';
   assert.deepEqual([said(3, 3).text, said(3, 3).kind], ['dirt', 'observe']);
   assert.equal(said(5, 3).text, 'grass');
+  // a carcass says how far gone it is (part 05 3.8: "toad corpse, fresh, dirt")
   room.corpses.push({ x: 3, y: 3, items: [] });
-  assert.equal(said(3, 3).text, 'corpse, dirt');
+  assert.equal(said(3, 3).text, 'corpse, fresh, dirt');
   room.loose.push({ key: 'sword', x: 4, y: 3 });
   assert.equal(said(4, 3).text, 'sword, dirt');
   room.loose.push({ key: 'sword', x: 5, y: 3 });
