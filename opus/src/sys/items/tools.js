@@ -13,7 +13,7 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
-import { definePage, defineRun } from '../../core/hooks.js';
+import { definePage, defineRun, emit } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { noise } from '../../core/world.js';
@@ -196,6 +196,7 @@ defineRun('play', (g, e, o, ev) => {
   say(g, TEXT.items.log.played, 'plain');
   noise(g, { room: g.room, x: g.x, y: g.y, loud: CONFIG.items.flute.loud }, ev);
   ev.push({ type: 'music' });
+  emit('body.music', g); // music ends the dance (the body's; wave A merge)
   endTurn(g, ev);
 });
 

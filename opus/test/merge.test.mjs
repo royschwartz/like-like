@@ -88,3 +88,25 @@ test('soaked in the environment\'s water, what you carry is wet to the items too
   const offered = view(g).abilities.map((a) => a.id);
   assert.ok(!offered.includes('light'), 'nothing to light the candle with');
 });
+
+test('the cough mends only out of bad air: the environment says when the room is smoky', () => {
+  const g = newGame({ seed: 5 });
+  const room = currentRoom(g);
+  assert.equal(first('body.badAir', g, g), null);
+  room.gas = { smoke: 3 };
+  assert.equal(first('body.badAir', g, g), true);
+});
+
+test('the flute\'s music ends the dance', async () => {
+  const { catchSickness } = await import('../src/sys/body/api.js');
+  const g = newGame({ seed: 6 });
+  catchSickness(g, g, 'dance', {}, []);
+  assert.ok(sickWith(g, g, 'dance'));
+  g.items = [{ key: 'flute', at: 'hand', inHand: true }];
+  act(g, { type: 'menu', id: 'inv' });
+  act(g, { type: 'choose', index: 0 });
+  const play = view(g).event.options.findIndex((o) => o.label === TEXT.items.item.play);
+  assert.ok(play >= 0);
+  act(g, { type: 'choose', index: play });
+  assert.ok(!sickWith(g, g, 'dance'));
+});

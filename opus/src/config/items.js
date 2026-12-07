@@ -78,10 +78,11 @@ export default {
   // flat across a square. Energy as part 08 prices it (2 to set up or take down, 1 a level up).
   ladder: { setTurns: 10, setEnergy: 2, climbTurns: 2, layTurns: 5 },
 
-  // Batteries (part 07 rules 43 to 46): 8 charges when full, never charged again. A refrigerator
-  // draws `fridgeDaily` a day, only while its level is played; a treatment takes `treat` charges
-  // and `treatTurns` turns; a squeeze to liquid and to gas, `liquid` and `gas` (matter's to run).
-  battery: { full: 8, fridgeDaily: 1, treat: 3, treatTurns: 50, liquid: 1, gas: 3, liquidTurns: 5, gasTurns: 15 },
+  // Batteries (part 07 rules 43 to 46): 8 charges when full, never charged again. A refrigerator's
+  // charge a day is daily life's (CONFIG.life.fridgeDraw); a treatment takes `treat` charges, and
+  // lies you down for the body's turns (CONFIG.body.treatment.turns, which `treatTurns` matches);
+  // a squeeze to liquid and to gas, `liquid` and `gas` (matter's to run). Wave A merge.
+  battery: { full: 8, treat: 3, treatTurns: 50, liquid: 1, gas: 3, liquidTurns: 5, gasTurns: 15 },
   // A refrigerator, a chest or a closet holds this many things, up to medium (rule 16).
   holderHolds: 8,
 
@@ -89,14 +90,7 @@ export default {
   // `coatTurns` turns unused (rule 27).
   coat: { blows: 3, turns: 100 },
 
-  // Food (part 07 rule 58, part 05's clocks): how long the food that spoils stays good, then stale,
-  // by its sort, in turns; a can with no tab opens with a blade in `canTurns`. A ready-made meal
-  // leaves the least of anything (join ruling 12): `taint` of white a meal, more stale or spoiled.
-  food: {
-    spoils: { slow: [900, 1800], fast: [300, 600], milk: [150, 300] },
-    canTurns: 3,
-    taint: { good: 0.5, stale: 1, spoiled: 3 },
-  },
+  // Food is daily life's (CONFIG.life: its keeping, eating and taint; wave A merge).
 
   // Small live things (rule 14): one crawls out of an open place about once in `crawl` turns (a
   // row may say its own pace); shut in something closed and airtight, it dies in `airless` turns.

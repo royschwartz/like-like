@@ -462,6 +462,13 @@ on('enterLevel', (g, level) => keepDraught(g, level));
 on('environment.unsealed', (g, level, room) => release(g, room, 'deadAir', G().sealed));
 // Water meeting fire: steam.
 on('environment.steam', (g, room, n) => setPuffs(room, 'steam', puffs(room, 'steam') + n));
+// The body asks whether you breathe bad air (part 08 3.5: the cough mends only out of it): a gas that
+// brings the cough in the room you are in (wave A merge: asked, now answered).
+on('body.badAir', (g, who) => {
+  if (who !== g) return null;
+  const room = currentRoom(g);
+  return Object.keys(room?.gas ?? {}).some((k) => KINDS.gases[k]?.cough && puffs(room, k) > 0) ? true : null;
+});
 
 // ---- what you see ----------------------------------------------------------------------------------
 

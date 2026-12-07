@@ -1437,3 +1437,158 @@ key, its record, the room object it died in, its square), not the record itself.
 **Facade.** `game.js` also exports `animalAt`.
 
 **Tests.** `test/foundation.test.mjs`, one test a finding.
+
+---
+
+## 15. Wave A: the contract as the five left it (merged December 7)
+
+Body, items, daily life, environment and art were built in parallel on F1 to F3 and merged into
+`opus` in that order. What follows is every change they made to what other code may rely on, so
+wave B and the level agents can build on it. Each system's NOTES heading has the reasons; the
+merge's own choices are under "Wave A merge" there. Core (`src/core/`) and the level files
+(`src/levels/`) were not changed by any of them.
+
+### 15.1 Api exports added (`src/sys/<system>/api.js`)
+
+- **Body.** Injuries: `injure`, `injuriesOf`, `injuryList`, `injuryWord`, `mendInjury`, `mendGrade`,
+  `hurtsOf`, `placeOf`, `GRADES`, `PLACES`. Blood and tending: `bleedingNow`, `festerRisk`, `stanch`,
+  `tend`, `tendings`. The machine: `treatment`, `treatmentChoices`, `openTreatment`. Blunt blows:
+  `stun`, `knockOut`, `isKnockedOut`, `isCowed`, `strikesFirst`, `helplessWord`. Cover: `coverOf`,
+  `turned`. Skin and air: `soak`, `chill`, `warm`, `heat`, `ignite`, `breathless`, `hold`, `poison`,
+  `drawPoison`, `hasCondition`, `isCold`, `isHot`, `heatOf`, `frighten`. Sicknesses: `catchSickness`,
+  `cure`, `sickWith`, `showing`. Residues: `load`, `unload`, `residueOf`, `gradeOf`, `residueWords`,
+  `animalTaintWord`, `inMeasure`. The mind and madness: `mindWords`, `carefulWork`, `isFool`,
+  `inCrisis`, `isIndifferent`, `isNarcissistic`, `triumph`, `mourn`, `deepen`, `mayStrike`,
+  `barredBy`, `madnessOf`, `extraWord`, `isEnraged`, `statWords`, `sleepWord`. Love: `graveThings`,
+  `breakCrystal(g, size)` (the environment's own `breakCrystal` is the one the game uses). Beds:
+  `sleepIn`, `noSleep`. Elements: `rider`. Rooms that hurt: `addAura`, `aurasOf`.
+- **Items.** Carrying: `everything`, `loadOf`, `isBurdened`, `isStuck`, `hasTag`, `tagsOf`,
+  `itemRow` (a kind's row), `weightOf`, `packWorn`, `isWearable`. Wear: `wearStep`, `conditionOf`,
+  `wearByUse`. Armour: `coverOf`, `turnBlow`, `loudness`, `guards`, `breatheGas`. Magic weapons:
+  `magicOf`, `isMagic`, `againstLord`, `lordHarm`, `wearOnLord`, `landPower`, `POWERS`, `BANE`, `KIN`.
+  Light and water: `heldLight`, `isLight`, `standingLight`, `flameNear`, `isWater`, `wetAt`, `setLit`.
+  Machines: `isCold`, `squeezeCharge`, `chargesOf`, `openMachine`. Vessels: `fillVessel`,
+  `liquidIn`, `isVessel`. Traps: `trapAt`, `isHeld`, `holdAnimal`, `freeAnimal`, `youHeld`. Dynamite:
+  `blast`, `soak` (a thing soaked: `it.wet`). Ways: `keyFor`, `ladderAt`, `climbsOf`,
+  `holeOverhead`, `reachTarget`. Live things: `crawlOut`. Registries: `addStateWords(fn)` (a word in
+  a thing's brackets), `addGroundWord(fn)` (a word before its name on the ground; the merge's).
+- **Daily life.** The day: `foodFor`, `taintAnimal`, `taintOf`. The clock: `job(name, fn, { every,
+  order })`, `timeOf(level)`. Health: `healthOf`, `isHealthy`, `lifeOn`, `judgeHealth`. Stocks:
+  `addHelpings`, `stocksUnder`, `livesAt`, `fitFor`, `groundsAt`, `defineStock`, `STOCKS`, `itemOf`.
+  Food (life owns all food since the merge): `foodOf`, `isFood`, `stateOf`, `spoilWord`, `mealsIn`,
+  `taintOfFood`, `readyMealsOn`, `running`, `foodName`, `saltFood`, `soakFood`. Eating: `consume`,
+  `eatItem`, `isBlade`, `carriesBlade`, `fireBeside`. Corpses: `carcassState`, `addCarcass`.
+  Searching: `SEARCHES`, `searchToLearn`. `arise(g, room, what, n)`. Habitats: `habitatOf`,
+  `spoiledFor`, `fitHome`. Tracks: `tracksAt`, `freshestTrack`, `leaveTrack`. `smoky(g, room)`.
+- **Environment.** Lanterns: `lanternOn`, `putOutLanterns`, `flameInHand` (`lanternAt` now means a
+  lit lantern only). Sense: `projectedBy`. Water: `waterAt`, `waterKindAt`, `isWet`, `setLevel`,
+  `soak`, `youAreWet`, `thingWet`, `landingOf`, `sunkAt`, `underWater`, `hurt`, `waterTerrain`,
+  `WATERS`. Fire: `ignite`, `quench`, `kindle`, `isBurning`, `burningIn`, `fuelAt`, `catchFire`. Gas:
+  `release`, `puffs`, `thick`, `touches`, `gasColor`, `draughtOf`, `flameIn`, `noAir`, `blast` (marsh
+  air going off). Passages: `lets`, `openDoor`, `changePassage`, `passOfGap`. Noise: `roomsHearing`,
+  `reachOf`. Light: `lightBonus`, `roomLit`. `breakCrystal`, `explode` (dynamite's blast on a place),
+  `tendencyOf`, `leans`, `changesOf`, `bandOf`.
+- **Gone at the merge.** Items' `isFood`, `mealsLeft`, `stageOf`, `soakFood` (food is life's).
+
+### 15.2 Hooks
+
+Asked with `first` or `ask`, or emitted with `emit`; who answers. Unanswered ones are wave B's.
+
+| Hook | Args | Fired by | Answered by |
+|---|---|---|---|
+| `blast` | (g, { room, x, y }, ev) => true | items (a stick goes off) | environment (`explode`) |
+| `burdened` | (g) => true | body (a hard step's energy) | items |
+| `body.hardStep` | (g, room, x, y) => true | body | environment (slow ground, wading, the slope) |
+| `body.badAir` | (g, who) => true | body (the cough mends only out of it) | environment (a coughing gas in your room) |
+| `body.lordAwake` | (g) => true | body (the mood's floor) | lords, wave B |
+| `body.lordInSight` | (g, kind) => true | body (a dread of a lord) | lords, wave B |
+| `body.music` | (g) | the flute played (items; the merge's) | body (ends the dance) |
+| `life.barren` | (g, level) => true | life (a lord sleeps there) | lords, wave B |
+| `life.spoiled` | (g, a, room, cause, ev) => true | life (an animal's home spoiled) | creatures, wave B |
+| `life.disrupted` | (g, room, cause, ev) | life (a room comes to a state) | anyone |
+| `life.health` | (g, level, now, was, ev) | life | anyone |
+| `life.found` | (g, kind, room, i, ev) | life (a search found a thing) | matter (stings), wave B |
+| `life.left` | (g, a, from, to, ev) | life (an animal took the stairs) | creatures |
+| `items.splash`, `items.drink`, `items.pour`, `items.gas` | (g, {...}, ev) | items (vessels, thrown glass) | matter, environment |
+| `items.mix` | (g, was, added, ev) => liquid | items | matter |
+| `items.power` | (g, { color, element, place, room, x, y, animal }, ev) | items (a magic weapon's blow) | environment, matter |
+| `items.crawledOut` | (g, { room, x, y, thing }, ev) | items (a small live thing left you) | life, matter |
+| `environment.flooded`, `environment.burst`, `environment.passage`, `environment.ignited`, `environment.steam`, `environment.unsealed` | (g, ...) | environment | anyone (life's habitats read the room's state directly) |
+
+Core hooks newly answered: `stepTurns` (body, items, environment: the slowest wins), `size` (you are
+large carrying a large thing: environment), `blocks` (traps, weight, dread, fire), `lights`
+(computer, fire, crystals), `cell` and `readout` (walls, fire, gas, phantoms, ladders, tracks),
+`stepped`, `placed`, `levelBuilt`, `leaveLevel`/`enterLevel`, `kill`.
+
+### 15.3 Registries a system offers inside itself
+
+- Body: `defineLine`, `defineModifier` (F3); a line may define `lift(g, who, effect)`; `defineRoute
+  (line, fn)` (effects.js, the merge's) sends an `apply` on a line to another record: every
+  sickness key goes to `catchSickness`, and `lifts` cures.
+- Items (`sys/items/registry.js`): `addItemChoices(order, fn)`, `addMoreLines(fn)`,
+  `addStateWords(fn)`, `addBurnWord(fn)`, `addGroundWord(fn)`.
+- Life: `job`, `defineFood`, `defineStock`.
+- New kind table: `KINDS.gases` (environment: smoke, steam, dust, dead air, marsh air, fume; a
+  matter essence can be a row too).
+
+### 15.4 The view
+
+- `cell.wall`: 'winding' | 'thorny' | 'crystal' on a ring square of that make (the terrain stays
+  `wall`); `cell.wallGlyph` the environment's drawing for it. The art draws `cell.wall` as its kind
+  (`windingWall`, `thornyWall`, `crystalWall`), except a wall holding a lantern.
+- `cell.lanternCold`: a lantern put out. `cell.phantom`: a madness's phantom drawn as
+  `cell.thing` (nothing stands there). On a ladder's square `cell.rope` and `cell.holeAbove` are
+  false.
+- `cell.over` is drawn in full, in order, each a layer: water `{ drawing: 'water', cut: 'shallow' |
+  'deep' | 'running' }` (or 35), fire `{ drawing: 29 | 'fire' }`, gas `{ drawing: 22 | 26 | 27 |
+  'gas', cut: 'thick' }`, fool's fire 28, thorns 40, bars 9. Burning water draws its own flames.
+- Glyph fields added: `rise` (a sign one square across and n more high), `flicker`, `dim`, `size`
+  for characters, `span` with the thing's `anchor: [x, y]`; a drawing with no colour or ink takes its
+  join colour. `cell.tint` may be any of the eleven. A page line's `glyph` (one or a list) is
+  drawn before its words.
+- A lit stick of dynamite on the ground is drawn in flame ink; a vessel's sign in its liquid's
+  colour; a magic weapon's `↑` in its colour. Food lies in an ink (never one of the eleven).
+
+### 15.5 The legend, placements and rows
+
+- No legend character changed (`src/levels/legend.js` is as F2 left it); every character now has its
+  real kind. Environment: the grounds (straw, villi, sand, `saltCrust`, thorns, brambles, mud,
+  `crackedMud`, rubble, bones, ash, embers, shards, ice, reeds, roots, web, `bareRock`, `hotGround`,
+  seedlings, `gardenPlants`), every water (`shallowWater`, `deepWater`, `runningWater`, `foulWater`,
+  `strongWater`, `hotWater`, `coldWater`, `blackWater`, `burningWater`), the gaps (`shutDoor`,
+  `bars`, `rubbleGap`, `thornGap`, `floodedGap`, `fireGap`), `spout`, `rift`, `nostril`, `spring`,
+  `treeTrunk`, `crystal`, `hatch`, `abyss`, `slope`. Items: `refrigerator`, `squeezer`,
+  `healingMachine`, `table`, `computer`, `lockedDoor`, `ladder`, `bridge`. Life: hive (`X`), ant
+  heap (`I`), the nest.
+- Placers added: environment `door`, `bars`, `spring`, `drain`, `rift`, `nostril`, `draught`, `gas`,
+  `brambles`, `hotEnd`; items `lock` (and `thing` takes `in`, `hidden`, `set`, `armed` and the
+  fields in NOTES); body `body.aura`; life `corpse` (and `stock` takes `on`, `now`, `holds`, `every`,
+  `taint`). Room fields: `water: { level, kind, under }`, `heights`. Fixture fields: a crystal's
+  `size`, a bed's `fleas`, a machine's `battery`, a hive's `honey` and `left`.
+- Row fields others read: items' `cover`, `coverInHand`, `food`, `soaks`, `glass`, `fuse`, `light`,
+  `magic`, `holds`, `variety`, `floats`, `burns`; creatures' `cover`, `hard`; terrain `water`,
+  `hard`, `creature: false` (no animal walks there); rooms' `smells` and colour; tendencies'
+  `favours`, `forbids`, `changes`.
+- Abilities added: body `body.smother`, `body.free`; items `strike` (and the built `light` for every light and the stick), `shoot`, `throwUp`,
+  `setUpLadder`, `takeUpLadder`, `takeDownLadder`, `layLadder`, `ladderUp`, `breakFree`, `takeTrap`,
+  `digPit`; environment `environment.burn`, `environment.cut`, `environment.dig`, `environment.dive`,
+  `environment.door`, `environment.kindle`, `environment.lantern`, `environment.smother`,
+  `environment.stop`; life `life.cutMeat`, eating at a carcass and the searches (one ability each, learned by inspecting).
+
+### 15.6 Shared behaviour others must know
+
+- Food is daily life's: rows, eating (5 turns a meal, a corpse 10), keeping, the refrigerator's
+  draw. Its stale and rotten effects are the body's `eat` (`state`).
+- Dynamite is the items' thing (lit as a light, its fuse in `lit`); what it does to a place is the
+  environment's, through `blast`.
+- The healing machine's page is the items'; it lists the body's injuries and lies you down through
+  the body's `treatment`.
+- Wetness of a carried thing is kept twice: the environment's `it.sys.environment.wet` and the
+  items' `it.wet`; a soaking sets both, `thingWet` reads either.
+- Fists knock out rather than kill; injuries live in `g.body.injuries` and `g.afflictions` stays
+  empty; knocked out, you lie at 1 hp.
+- A passage gives light only from a lit room; carrying something large makes you too large for a
+  narrow passage; thorns, brambles and deep water are closed to animals.
+- Two lines an action still holds everywhere: a result after turns (a dive's find, an arrival by a
+  slope, a hatch lifted, bars raised) uses `makeRoom`. `test/levels.fuzz.test.mjs` checks it on
+  every level.
