@@ -1,0 +1,78 @@
+// The log (ARCHITECTURE.md 2.12): what is said, at most two wrapped lines an action, counted
+// repeats, and what comes by itself said once a game.
+
+import { CONFIG } from '../config.js';
+import { TEXT, isSlot } from '../text.js';
+import { first } from './hooks.js';
+
+// The log is monospaced and wraps at spaces. Count the actual lines a status uses
+// so a two-line observation leaves no room for a second status in the same action.
+export function statusLines(text) {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(' ')) {
+    let width = word.length;
+    if (used > 0 && used + 1 + width <= CONFIG.logWidth) {
+      used += 1 + width;
+      continue;
+    }
+    if (used > 0) lines++;
+    while (width > CONFIG.logWidth) {
+      lines++;
+      width -= CONFIG.logWidth;
+    }
+    used = width;
+  }
+  return lines;
+}
+
+// At most two wrapped lines per action ("2 lines at a time"). The first status an action says
+// is `fresh`. kind: plain good bad observe story slot.
+export function say(g, text, kind) {
+  const id = g.nextLogId++;
+  if (g.said === 0) g.fresh = id;
+  g.said += statusLines(text);
+  const line = { id, actionId: g.fresh, turn: g.turn, text, kind: isSlot(text) ? 'slot' : kind };
+  g.log.push(line);
+  return line;
+}
+
+// Has the action under way room for another line? For lines that can wait or go unsaid.
+export const canSay = (g, text) => g.said + statusLines(text) <= CONFIG.saysAtMost;
+
+// A line that comes by itself, unasked (entering a room, say), is said once a game and
+// never again: "as a principle you shouldn't get messages like this repeatedly"
+// (decision 375). What you ask for, by holding on something, can still be said again.
+export function sayUnbidden(g, id, text) {
+  if (g.observed[id]) return;
+  g.observed[id] = true;
+  say(g, text, 'observe');
+}
+
+// What you arrive in, going down.
+export function sayDescend(g) {
+  const line = say(g, TEXT.log.descend[g.level.entrance.ground], 'story');
+  line.arrival = true;
+}
+
+// The log as the screen shows it: a line said again and again is one row, counted (decisions
+// 351, 352); a gained thing's name underlined while you still have it (the `logLink` hooks give
+// its name and whether you hold it).
+export function logView(g) {
+  const rows = [];
+  for (const line of g.log) {
+    const previous = rows[rows.length - 1];
+    if (previous && previous.text === line.text) {
+      // Keep every occurrence in the history. The visible row belongs to the latest action.
+      rows[rows.length - 1] = { ...line, count: (previous.count ?? 1) + 1 };
+    } else {
+      rows.push({ ...line });
+    }
+  }
+  for (const row of rows) {
+    const link = row.item ? first('logLink', g, row.item) : null;
+    if (link) row.link = link;
+    delete row.item;
+  }
+  return rows;
+}

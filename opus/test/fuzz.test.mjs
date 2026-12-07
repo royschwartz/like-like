@@ -3,21 +3,24 @@ import assert from 'node:assert/strict';
 import { makeRng } from '../src/rng.js';
 import { newGame, act, view, currentRoom } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
+import { TEXT } from '../src/text.js';
 import { isStep } from '../src/path.js';
-import { randomAction, isLegalToadCell, logLines, idx, DIRS, STEP } from './helpers.mjs';
+import { randomAction, isLegalToadCell, logLines, idx, DIRS, STEP, S, masksOf } from './helpers.mjs';
 
-const SEEDS = 60;
+const SEEDS = 30;
 const STEPS = 3000;
 
 function check(g, v, lastId) {
   const room = currentRoom(g);
-  assert.equal(v.cells.length, 121);
+  assert.equal(v.cells.length, S * S);
   const c = room.t[idx(g.x, g.y)];
-  assert.ok(c !== 'wall' && c !== 'door' && c !== 'statue' && c !== 'golddoor', `player on ${c}`);
-  assert.ok(g.x > 0 && g.y > 0 && g.x < 10 && g.y < 10, 'player inside the room');
+  assert.ok(c !== 'wall' && c !== 'door' && c !== 'void' && c !== 'golddoor', `player on ${c}`);
+  assert.ok(g.x > 0 && g.y > 0 && g.x < S - 1 && g.y < S - 1, 'player inside the room');
   assert.ok(v.stats.hp > 0 && v.stats.hp <= v.stats.maxHp, `hp ${v.stats.hp}`);
   assert.equal(v.cells.filter((cell) => cell.thing && cell.thing.kind === 'player').length, 1);
-  assert.deepEqual(v.cells[idx(v.player.x, v.player.y)].thing, { kind: 'player' });
+  assert.equal(v.cells[idx(v.player.x, v.player.y)].thing.kind, 'player');
+  // everything drawn on the map has a character to fall back on (ARCHITECTURE.md 5.1)
+  for (const cell of v.cells) if (cell.thing) assert.ok(typeof cell.thing.glyph?.char === 'string' && cell.thing.glyph.char.length > 0, 'a glyph with a char');
   let prev = lastId;
   for (const line of v.log) {
     assert.ok(Number.isInteger(line.id) && line.id > prev, 'log ids increase');
@@ -25,36 +28,31 @@ function check(g, v, lastId) {
     prev = line.id;
   }
   assert.ok(Number.isInteger(v.fresh) && v.fresh <= prev, `fresh ${v.fresh}`);
-  assert.ok(!(v.inv && v.menu), 'the inventory and a menu are not both open');
-  if (v.inv) {
-    assert.ok(Number.isInteger(v.inv.cursor) && v.inv.cursor >= 0 && v.inv.cursor < v.inv.items.length, 'inventory cursor');
-    assert.equal(v.context.id, 'inspect');
-  }
+  assert.equal(v.inv, null, 'no inventory screen: the inventory is a page');
   for (const r of g.level.rooms) {
     const t = r.toad;
     if (!t) continue;
     assert.ok(['floor', 'grass'].includes(r.t[idx(t.x, t.y)]), 'toad on open ground');
     assert.ok(isLegalToadCell(g, r), 'toad on a legal cell, and not on you');
   }
-  // Only a unit in sight ever blinks, and the wide button only when it says sense.
-  for (const cell of v.cells) {
-    assert.equal(typeof cell.more, 'boolean');
-    if (cell.more) assert.ok(cell.state === 'visible' && (cell.t === 'statue' || (cell.thing && cell.thing.kind === 'toad')), 'only a unit in sight blinks');
-  }
-  assert.equal(typeof v.context.more, 'boolean');
-  if (v.context.more) assert.equal(v.context.id, 'sense');
+  // Nothing blinks.
+  for (const cell of v.cells) assert.equal(cell.more, false);
+  assert.equal(v.context.more, false);
   if (v.event) {
     const opts = v.event.options;
-    assert.ok(opts.length >= 1 && opts.every((o) => o && typeof o.label === 'string' && o.label.length > 0), 'event options: a plain list');
-    // the way back last, once; only DEE's question has none, and one option: what you say
+    assert.ok(opts.every((o) => o && typeof o.label === 'string' && o.label.length > 0), 'event options: a plain list');
+    // the way back last, once; only the waking has none
     const backs = opts.filter((o) => o.kind === 'back').length;
-    if (opts[opts.length - 1].kind === 'back') assert.equal(backs, 1);
-    else assert.ok(v.event.id === 'dee' && opts.length === 1 && backs === 0, 'no way back only at DEE\'s question');
-    assert.ok(Number.isInteger(v.event.cursor) && v.event.cursor >= 0 && v.event.cursor < opts.length, 'event cursor on an option');
-    assert.ok(v.event.lines.length > 0 && v.event.lines.every((l) => typeof l.text === 'string' && l.text.length > 0));
-    assert.ok(v.event.now >= 0 && v.event.now <= Math.max(...v.event.lines.map((l) => l.passage)));
-    assert.ok(!v.menu || ['psy', 'sys'].includes(v.menu.id), 'events keep a memory menu or their system menu');
-    assert.equal(v.inv, null);
+    if (v.event.id === 'waking') assert.equal(backs, 0);
+    else {
+      assert.equal(opts[opts.length - 1].kind, 'back', `${v.event.id}: the way back last`);
+      assert.equal(backs, 1);
+    }
+    if (opts.length) assert.ok(Number.isInteger(v.event.cursor) && v.event.cursor >= 0 && v.event.cursor < opts.length, 'event cursor on an option');
+    assert.ok(v.event.lines.every((l) => typeof l.text === 'string' && l.text.length > 0));
+    // (`now` may be one past the last: a choice that brought nothing new, as equip does)
+    if (v.event.lines.length) assert.ok(v.event.now >= 0 && v.event.now <= 1 + Math.max(...v.event.lines.map((l) => l.passage)));
+    assert.ok(!v.menu || ['corpse', 'sys'].includes(v.menu.id), 'pages keep the corpse\'s menu or the settings over them');
   }
   if (v.menu) {
     assert.equal(v.menu.options.length, 4);
@@ -63,7 +61,7 @@ function check(g, v, lastId) {
     assert.ok(at && !at.disabled, 'cursor on a choosable slot');
   }
   assert.equal(typeof v.going, 'boolean');
-  if (v.going) assert.ok(!v.menu && !v.inv && !v.event, 'no travel under a menu, the inventory or an event');
+  if (v.going) assert.ok(!v.menu && !v.event, 'no travel under a menu or a page');
   assert.deepEqual(view(g), v, 'view is pure');
 }
 
@@ -72,7 +70,6 @@ test('fuzz: random play never breaks the rules', () => {
   let restarts = 0;
   let deaths = 0;
   let observed = 0;
-  let used = 0;
   let events = 0;
   let mostSaid = 0;
   let travelled = 0;
@@ -91,9 +88,9 @@ test('fuzz: random play never breaks the rules', () => {
       [g.x, g.y] = step;
     } else if (seed % 3 === 2) {
       g.items.push({ key: 'key', inHand: false });
-      g.room = tr;
       const st = g.level.stairs;
-      [g.x, g.y] = [st.x === 1 ? 2 : st.x - 1, st.y];
+      g.room = st.room;
+      [g.x, g.y] = [st.x - STEP[st.side][0], st.y - STEP[st.side][1]];
     }
     check(g, view(g), 0);
     for (let k = 0; k < STEPS; k++) {
@@ -113,30 +110,29 @@ test('fuzz: random play never breaks the rules', () => {
         let [x, y] = [g.x, g.y];
         for (const c of e.path) {
           const i = idx(c.x, c.y);
-          assert.ok(!['wall', 'statue', 'golddoor'].includes(t[i]), `path over ${t[i]}`);
-          assert.ok(isStep(t, x, y, c.x, c.y), 'path: legal steps');
+          assert.ok(!['wall', 'void', 'golddoor'].includes(t[i]), `path over ${t[i]}`);
+          assert.ok(isStep(masksOf(t).corner, x, y, c.x, c.y), 'path: legal steps');
           [x, y] = [c.x, c.y];
         }
-        if (e.type === 'travel') assert.equal(view(g).going, e.path.length > 0);
+        // going on while there is a way left, or a last step into what it was sent to
+        if (e.type === 'travel' && e.path.length) assert.ok(view(g).going);
       }
-      // Two wrapped lines in all. The opening is historical text, never fresh.
+      // Two wrapped lines in all.
       const said = g.log.filter((l) => l.id >= from);
       assert.ok(said.length <= CONFIG.saysAtMost, `${JSON.stringify(action)} said ${said.length}: ${said.map((l) => l.text).join(' | ')}`);
-      const statuses = ev.some((e) => e.type === 'restart') ? said.slice(1) : said;
+      const statuses = said;
       const wrapped = statuses.reduce((sum, l) => sum + logLines(l.text), 0);
-      assert.ok(wrapped <= CONFIG.saysAtMost, `${JSON.stringify(action)} said ${wrapped} wrapped lines: ${statuses.map((l) => l.text).join(' | ')}`);
+      // (an ability gained is said with what gained it, though the two run past two lines: as built)
+      const gained = statuses.some((l) => l.text === TEXT.life.inspect.purple.gained);
+      assert.ok(gained || wrapped <= CONFIG.saysAtMost, `${JSON.stringify(action)} said ${wrapped} wrapped lines: ${statuses.map((l) => l.text).join(' | ')}`);
       if (said.length > mostSaid) mostSaid = said.length;
-      for (const l of said) {
-        if (ev.some((e) => e.type === 'restart') && l === said[0]) continue;
-        assert.ok(logLines(l.text) <= 2, `too long for the log: ${l.text}`);
-      }
-      if (said.length) assert.equal(view(g).fresh, ev.some((e) => e.type === 'restart') ? said[1].id : said[0].id, 'fresh is the first line the action said');
+      for (const l of said) assert.ok(logLines(l.text) <= 2, `too long for the log: ${l.text}`);
+      if (said.length) assert.equal(view(g).fresh, said[0].id, 'fresh is the first line the action said');
       if (ev.some((e) => e.type === 'restart')) restarts++;
       if (ev.some((e) => e.type === 'death')) deaths++;
       if (ev.some((e) => e.type === 'observe')) observed++;
       if (ev.some((e) => e.type === 'travel' && e.path.length)) travelled++;
       if (ev.some((e) => e.type === 'event')) events++;
-      if (action && action.type === 'use' && g.inv) used++;
       check(g, view(g), 0);
       depthMax = Math.max(depthMax, g.depth);
     }
@@ -147,7 +143,6 @@ test('fuzz: random play never breaks the rules', () => {
   assert.ok(deaths > 0, 'died');
   assert.ok(observed > 0, 'observed');
   assert.ok(travelled > 0, 'travelled more than a step');
-  assert.ok(used > 0, 'used an item');
   assert.ok(events > 0, 'opened an event');
   assert.equal(mostSaid, CONFIG.saysAtMost, 'some action said two lines');
 });

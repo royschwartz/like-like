@@ -10,3 +10,8 @@ December 6): twelve fixed levels under the chamber, each in its own file.
 
 Run it: `python3 -m http.server 5173` in the folder above, then `http://localhost:5173/opus/`.
 Test it: `node --test opus/test/*.test.mjs`.
+
+How it is made: `opus/ARCHITECTURE.md` is the contract. The engine is `src/core/`; the game's
+systems (waking, items, body, environment, life, animals, and matter, lords and magic to come)
+are under `src/sys/`, each with its words in `src/text/` and its numbers in `src/config/`, and plug
+into the engine through `src/core/hooks.js`. `opus/NOTES.md` has every choice made, by stage.

@@ -476,6 +476,12 @@
 #screen [data-color="light-green"] { --tint: #9cf06a; }
 #screen [data-color="deep-green"] { --tint: #2fb35c; }
 #screen [data-color="magenta"] { --tint: #ff5fd7; }
+#screen [data-color="black"] { --tint: #6b6b6b; } /* drawn dark grey where it must show on black */
+#screen [data-color="dim-white"] { --tint: #a6a6a6; }
+/* A line of a page in a colour (ARCHITECTURE.md 2.7): its words in that colour. */
+#event-lines .ev-line[data-color] {
+  color: color-mix(in srgb, var(--tint, var(--paper)) var(--text-brightness, 100%), black);
+}
 
 #navigation {
   justify-content: space-between;

@@ -1,9 +1,17 @@
-// Shared bits for the tests (not a test file itself).
+// Shared bits for the tests (not a test file itself). Every room is seven squares across, its
+// ring of wall included.
 
 import { CONFIG } from '../src/config.js';
 import { makeRng, float, int, pick } from '../src/rng.js';
-import { S, DIRS, STEP, idx, arrivalCells } from '../src/gen.js';
+import { roomGrid } from '../src/grid.js';
+import { DIRS, STEP, OPP, arrivalCells, terrainMasks } from '../src/core/world.js';
 import { currentRoom, toadAt } from '../src/game.js';
+
+export const S = CONFIG.esotericInteriorSize + 2;
+const GRID = roomGrid(S);
+export const idx = GRID.idx;
+export const DOOR = GRID.doors;
+export const ARRIVAL = GRID.arrivals;
 
 // A random action, weighted toward moves and the wide button.
 export function randomAction(r) {
@@ -15,13 +23,13 @@ export function randomAction(r) {
   if (roll < 0.495) return { type: 'continue' };
   if (roll < 0.5) return { type: 'stop' };
   if (roll < 0.65) return { type: 'context' };
-  if (roll < 0.73) return { type: 'menu', id: pick(r, ['inv', 'act', 'psy', 'sys']) };
+  if (roll < 0.73) return { type: 'menu', id: pick(r, ['inv', 'act', 'psy', 'sys', 'options']) };
   if (roll < 0.81) return { type: 'choose', index: int(r, 0, 4) };
   if (roll < 0.86) return { type: 'back' };
   if (roll < 0.93) return { type: 'wait' };
   if (roll < 0.96) return { type: 'observe', x: int(r, 0, S - 1), y: int(r, 0, S - 1) };
-  if (roll < 0.975) return { type: 'use' };
-  if (roll < 0.985) return { type: 'pick', index: int(r, 0, 3) };
+  if (roll < 0.975) return { type: 'next' };
+  if (roll < 0.985) return { type: 'ability', id: pick(r, ['sense', 'wait', 'throw', 'dig', 'inspect', 'push:chest', 'pull:closet']) };
   return pick(r, [
     null,
     {},
@@ -33,10 +41,11 @@ export function randomAction(r) {
     { type: 'observe', x: -1, y: 3 },
     { type: 'observe', x: 2.5, y: 3 },
     { type: 'pick', index: 99 },
+    { type: 'use' },
     { type: 'look', x: -1, y: 3 },
     { type: 'travel', x: 3, y: 11 },
     { type: 'travel', x: 2.5, y: 3 },
-    { type: 'gained', key: 'locket' },
+    { type: 'gained', key: 'key' },
     { type: 'gained', key: 'sword' },
     { type: 'gained', key: 'nope' },
   ]);
@@ -62,14 +71,14 @@ export function inTheLight(fn) {
 // Put a toad in the current room, wherever a test wants to meet it.
 export function putToad(g, x, y, asleep = false) {
   const room = currentRoom(g);
-  room.toad = { x, y, home: { x, y }, hp: CONFIG.toad.hp, asleep, stirred: false, key: true, lastSeen: null };
+  room.toad = { x, y, home: { x, y }, hp: CONFIG.animals.toad.hp, asleep, stirred: false, key: true, lastSeen: null };
   return room.toad;
 }
 
 // Is the room's toad on a cell it may legally stand on?
 export function isLegalToadCell(g, room) {
   const t = room.toad;
-  if (!['floor', 'grass', 'entrance', 'stairs'].includes(room.t[idx(t.x, t.y)])) return false;
+  if (!['floor', 'grass', 'entrance', 'rope'].includes(room.t[idx(t.x, t.y)])) return false;
   if (arrivalCells(room).some(([x, y]) => x === t.x && y === t.y)) return false;
   return !(room === currentRoom(g) && t.x === g.x && t.y === g.y);
 }
@@ -92,17 +101,18 @@ export const plainFloor = (room, x, y) =>
   !arrivalCells(room).some(([ax, ay]) => ax === x && ay === y) &&
   !toadAt(room, x, y);
 
-// An open room: floor inside, the ring as it was (doors kept), nothing else in it.
+// An open room: floor inside, the ring as it was (gaps kept, and walls where there was void),
+// nothing else in it.
 export function openRoom(g) {
   const room = currentRoom(g);
   room.t = room.t.map((c, i) => {
     const x = i % S;
     const y = Math.floor(i / S);
-    return x === 0 || y === 0 || x === S - 1 || y === S - 1 ? c : 'floor';
+    return x === 0 || y === 0 || x === S - 1 || y === S - 1 ? (c === 'void' ? 'wall' : c) : 'floor';
   });
   room.corpses = [];
   room.toad = null;
-  room.statue = null;
+  room.loose = [];
   return room;
 }
 
@@ -130,4 +140,7 @@ export function logLines(text, width = CONFIG.logWidth) {
 // The texts of the lines said since log id `from`.
 export const saidSince = (g, from) => g.log.filter((l) => l.id >= from).map((l) => l.text);
 
-export { STEP, DIRS, S, idx };
+// What blocks what in a terrain array (fov.js and path.js take these).
+export const masksOf = (t) => terrainMasks(t);
+
+export { STEP, DIRS, OPP, arrivalCells };

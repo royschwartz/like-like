@@ -46,7 +46,6 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   const btnContext = $('btn-context');
   const btnSecondary = $('btn-secondary');
   const btnSense = $('btn-sense'); // the main game's page only
-  const btnMemories = $('btn-memories'); // the studies' pages: the book, below the room
   const btnMenu = $('btn-menu'); // esoteric: the word menu, at the end of the stat row
   // The main game's three square dots under the star, the way to the menu (December 5: "Put
   // the 3 square dots below for the menu"): the edition's drawing (esoteric/more.js), shown at
@@ -401,7 +400,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       const el = cells[i];
       for (const cls of CELL_FX) fx.stop(el, cls);
       el.style.setProperty('--d', String(c.d));
-      const unit = seen.thing?.kind === 'toad' || seen.t === 'statue';
+      const unit = seen.thing?.kind === 'toad';
       todo.push([el, unit ? 'fx-wave-icon' : c.absorb ? 'fx-absorb' : 'fx-wave']);
       frames = Math.max(frames, c.d * step + (unit ? stepOn : c.absorb ? hold : on));
     }
@@ -697,7 +696,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
   // longer"): all of it at once, and a press brings it all there ("player can tap through
   // that if they want it to load quicker", December 2). All of it is worked out from the
   // clock on every frame.
-  const SONG = CONFIG.song;
+  const SONG = CONFIG.waking.song;
   const seconds = () => win.performance.now() / 1000;
 
   // Line `i`, `p` of the way there: under 0 not there, 1 and over all there, and between
@@ -836,7 +835,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     eventKey = key;
     setAttr(eventEl, 'data-id', event.id);
     setAttr(eventEl, 'data-page', event.page ?? '');
-    setAttr(eventEl, 'data-color', event.color ?? ''); // the page's colour, by name: a sensed room's, a memory's (edition.css)
+    setAttr(eventEl, 'data-color', event.color ?? ''); // the page's colour, by name: a sensed room's (edition.css)
     const groups = [];
     for (const l of lines) {
       const n = Number.isInteger(l.passage) && l.passage >= 0 ? l.passage : 0;
@@ -872,9 +871,9 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
         if (l.look) el.classList.add(l.look); // the title's: name, version, instructions
         // where a thing you carry is, in brackets (December 1: "sneakers [worn]")
         el.textContent = l.bracket ? `[${words(l.text)}]` : words(l.text);
-        if (l.heading) el.classList.add('heading'); // what brought a memory, over it
-        // "you gain a new memory": its underlined word opens the memory's page (data-memory)
-        if (l.link?.memory) linkGained(el, { name: l.link.name, memory: l.link.memory });
+        if (l.heading) el.classList.add('heading');
+        // a line in a colour, one of the eleven (ARCHITECTURE.md 2.7, 5.2)
+        if (l.color) el.dataset.color = l.color;
         if (l.song) {
           if (!verse) {
             verse = doc.createElement('div');
@@ -995,25 +994,6 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
           link.style.setProperty('--more', pixels ? morePicture(link, mark) : mark);
         }
       });
-      // A page in halves (the attributes over the memories, December 4: "take up 45% of the page
-      // each"): each half's passages, and the choices under them, in a box of its own, which the
-      // page gives its share of the height (controls.css). `halves`: the passage each begins with.
-      if (Array.isArray(event?.halves) && choices === event) {
-        // (the choices drawn again over the same text: out of the halves it is already in first)
-        for (const old of eventLines.querySelectorAll(':scope > .half')) old.replaceWith(...old.childNodes);
-        const boxes = event.halves.map(() => {
-          const box = eventLines.ownerDocument.createElement('div');
-          box.className = 'half';
-          return box;
-        });
-        let half = 0;
-        for (const child of [...eventLines.children]) {
-          const n = child.dataset.n == null ? null : Number(child.dataset.n);
-          if (n != null) half = Math.max(0, event.halves.findLastIndex((start) => start <= n));
-          boxes[half].appendChild(child);
-        }
-        eventLines.replaceChildren(...boxes);
-      }
     }
     for (const link of [...eventLines.querySelectorAll('.part-links .link'), ...(eventItems?.children ?? []), ...eventLinks.children]) {
       link.classList.toggle('cursor', Number(link.dataset.choose) === choices?.cursor);
@@ -1054,10 +1034,6 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
     // The esoteric edition (it has a second ability's place). Since November 23 its page has
     // no icons at the bottom; the studies' pages still do.
     const esoteric = !!btnSecondary;
-    if (btnMemories) {
-      nameOnly(btnMemories, TEXT.button.memories);
-      setAttr(btnMemories, 'title', TEXT.button.memories);
-    }
     setText(btnMenu, TEXT.button.sys);
     if (esoteric) {
       setAttr(menuButtons.act, 'aria-label', TEXT.button.abilities);
@@ -1366,8 +1342,7 @@ function linkGained(el, link) {
   const button = el.ownerDocument.createElement('button');
   button.type = 'button';
   button.className = 'gained';
-  if (link.memory) button.dataset.memory = link.memory;
-  else button.dataset.item = link.key;
+  button.dataset.item = link.key;
   button.textContent = name;
   el.replaceChildren(text.slice(0, at), button, text.slice(at + name.length));
   return button;

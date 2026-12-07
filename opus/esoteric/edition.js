@@ -1,13 +1,13 @@
 import { TEXT } from '../src/text.js';
 import { symbolMask, stairsDownMask, stairsUpMask, itemMask, holeMask, solidHoleMask, ropeHoleMask, closetMask, chestMask, lanternMask } from './symbols.js';
 import { terrainMask, grassMasks, WALL_WIDE, facedWallCentre } from './terrain.js';
+import { drawingMask } from './drawings.js';
 
 const tiles = {
   floor:     ['--chalk', TEXT.observe.dirt],
   grass:     ['--shoot', TEXT.observe.grass],
   wall:      ['--chalk', TEXT.observe.wall],
   player:    ['--chalk', TEXT.observe.you], // "player icon is black and white though"
-  statue:    ['--bust', TEXT.observe.statueUnruly], // "a cool blue color" (decision 300)
   door:      ['--chalk', TEXT.observe.door],
   entrance:  ['--rope', TEXT.observe.entrance],
   stairs:    ['--sulphur', TEXT.observe.stairs],
@@ -15,8 +15,7 @@ const tiles = {
   golddoor:  ['--sulphur', TEXT.observe.golddoor],
   opendoor:  ['--stone', TEXT.observe.door],
   corpse:    ['--blood-ink', TEXT.observe.corpse],
-  toad:      ['--toad', TEXT.unit.who.toad], // "a deep olive green", asleep or awake
-  mother:    ['--mother', TEXT.observe.mother], // "make it a purple color"
+  toad:      ['--toad', TEXT.animals.who.toad], // "a deep olive green", asleep or awake
   bed:       ['--chalk', TEXT.readout.who.bed],
   // a hole in the floor is always drawn, a ring, brown (November 29: "the hole should be
   // demarcated if possible"); in a ceiling, only while a rope comes down it, as the rope
@@ -35,47 +34,102 @@ const tiles = {
 // grass is drawn as plain grass.
 const GRASS_INKS = { plain: ['--shoot', '--chalk'], purple: ['--grass-purple', '--shoot'] };
 
-// Items on the floor: the sword steel, the golden key gold, the worms pink. The chest's three
-// (November 28): the dagger steel, the spear wood, the torch gold, for now.
 const LANTERN_INK = '--sulphur';
-// A coloured light on the ground and the walls it reaches (December 3: the mother "gives off a
-// bright magenta light"): their ink, in place of white, while you see them.
+// A coloured light on the ground and the walls it reaches: their ink, in place of white, while you
+// see them.
 const LIGHT_INK = { magenta: '--light-magenta' };
 const TAKES_LIGHT = new Set(['floor', 'wall', 'door']);
-const ITEM_INK = { sword: '--steel', key: '--sulphur', worms: '--worm', dagger: '--steel', spear: '--rope', torch: '--sulphur', rope: '--rope' };
-// What lies on the ground is a sign of the font's, by its kind (December 4): "weapons dropped
-// or thrown will be represented by brogue type up arrow", "armor by '['", and clothing, a pile
-// of it, "will be represented by 'c'". Each in its own colour, as before; armor steel. His
-// drawings of the dagger, the spear, the sword and the torch are kept in symbols.js, not shown
-// on the ground. Anything else keeps its drawing.
-const ITEM_SIGN = { weapon: '↑', armor: '[', clothing: 'c' };
-const SORT_INK = { armor: '--steel' };
+
+// ---- the glyph contract (ARCHITECTURE.md section 5) ---------------------------------------------
+// Anything on the map carries a glyph: { char (always), drawing?, cut?, turn?, flip?, color | ink,
+// size?, span?, dim? }. It is drawn as one of Roy's drawings where that has been cut (drawings.js,
+// his new ones by number, or a built one of symbols.js by name), and as its character, a sign of
+// the game's font, until then. A missing drawing is never an error. Colour first (one of the
+// eleven, dim-white, magenta), then ink (steel, wood, chalk, flame, or a built ink's name);
+// neither means chalk. What lies on the ground is so since December 4: "weapons dropped or thrown
+// will be represented by brogue type up arrow", "armor by '['", clothing, a pile of it, "c"; the
+// key, the rope and the worms by his drawings.
+const NEW_INKS = new Set(['steel', 'wood', 'chalk', 'flame']);
+const ITEM_DRAWINGS = new Set(['key', 'rope', 'worms', 'dagger', 'spear', 'sword', 'torch']);
+const SYMBOL_DRAWINGS = new Set(['player', 'corpse', 'stairs', 'golddoor', 'chest', 'bed', 'entrance']);
+const BUILT_DRAWINGS = {
+  hole: () => holeMask(),
+  ropeHole: () => ropeHoleMask(),
+  solidHole: () => solidHoleMask(),
+  chest: () => chestMask('n'),
+  closet: () => closetMask(false, 'n'),
+  stairsDown: () => stairsDownMask('n'),
+  stairsUp: () => stairsUpMask('n'),
+};
+
+// A glyph's ink, as a CSS colour.
+export function glyphInk(glyph) {
+  if (glyph?.color) return `var(--col-${glyph.color})`;
+  const ink = glyph?.ink ?? 'chalk';
+  return NEW_INKS.has(ink) ? `var(--ink-${ink})` : `var(--${ink})`;
+}
+
+// A glyph's drawing as a mask, or null: his new drawings first, then the built ones.
+export function glyphMask(glyph) {
+  const id = glyph?.drawing;
+  if (id == null) return null;
+  const cut = drawingMask(id, glyph.cut ?? null, glyph.turn ?? 0, !!glyph.flip);
+  if (cut) return cut;
+  if (BUILT_DRAWINGS[id]) return BUILT_DRAWINGS[id]();
+  if (ITEM_DRAWINGS.has(id)) return itemMask(id);
+  if (SYMBOL_DRAWINGS.has(id)) return symbolMask(id) ?? null;
+  return null;
+}
+
+// A square drawn by a glyph: its drawing, or its character, in its ink (dimmed where remembered).
+function paintGlyph(cell, glyph, bg, label) {
+  const ink = glyphInk(glyph);
+  const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${ink} 44%, ${bg})` : ink;
+  const mask = glyphMask(glyph);
+  const out = mask ? { ch: '', fg, bg, mask, label } : { ch: glyph.char ?? '?', fg, bg, label };
+  if (glyph.dim) out.dim = true;
+  return out;
+}
+
+// The names of what stands on a square, for its label.
+const THING_NAMES = { player: () => TEXT.observe.you, toad: () => TEXT.animals.who.toad, corpse: () => TEXT.observe.corpse };
 
 // The furniture stands in the middle of its square (December 4: "for the chamber move the
 // furniture into the center"), as everything else does.
 export function paintEsoteric(cell, x, y, env) {
+  const out = paintSquare(cell, x, y, env);
+  // what lies over the ground and under the thing (water, fire, a gas wisp, thorns): the first, in
+  // the second mask's place, where it has a drawing (ARCHITECTURE.md 5.3; art draws the rest)
+  const over = cell?.state !== 'unknown' ? cell?.over?.[0] : null;
+  if (over && !out.glints) {
+    const mask = glyphMask(over);
+    if (mask) Object.assign(out, { glints: mask, glintInk: glyphInk(over) });
+  }
+  return out;
+}
+
+function paintSquare(cell, x, y, env) {
   const bg = 'var(--unknown)';
   if (!cell || cell.state === 'unknown') return { ch: '', bg, fg: bg };
 
   if (cell.t === 'void') return { ch: '', bg, fg: bg };
-  // An item on the floor, in its own colour (decision 307).
-  if (cell.thing?.kind === 'item') {
-    const key = cell.thing.key;
-    const sort = cell.thing.sort;
-    const ink = `var(${ITEM_INK[key] ?? SORT_INK[sort] ?? '--chalk'})`;
-    const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${ink} 44%, ${bg})` : ink;
-    const label = (sort === 'clothing' ? TEXT.readout.who.pile : TEXT.thing[key]).replace(/[[\]]/g, '');
-    if (ITEM_SIGN[sort]) return { ch: ITEM_SIGN[sort], fg, bg, label };
-    return { ch: '', fg, bg, mask: itemMask(key), label };
+  // What stands on the square, by its glyph: an item on the floor in its own colour (decision
+  // 307), the toad (the font's lowercase t; living things hold still, decision 312), a corpse, you.
+  const thing = cell.thing;
+  if (thing?.glyph) {
+    const name = thing.kind === 'item'
+      ? (thing.sort === 'clothing' ? TEXT.readout.who.pile : TEXT.items.thing[thing.key] ?? '')
+      : cell.label ?? THING_NAMES[thing.kind]?.() ?? '';
+    return paintGlyph(cell, thing.glyph, bg, String(name).replace(/[[\]]/g, ''));
   }
-  const kind = cell.thing?.kind ?? (cell.holeAbove ? 'holeAbove' : cell.t);
+  const kind = thing?.kind ?? (cell.holeAbove ? 'holeAbove' : cell.t);
+  // a square whose kind has no built painting: its own glyph, or a plain sign until it has one
+  if (!tiles[kind]) return paintGlyph(cell, cell.glyph ?? { char: '?', ink: 'chalk' }, bg, (cell.label ?? kind).replace(/[[\]]/g, ''));
   const [own, name] = tiles[kind];
   const ink = cell.tint && TAKES_LIGHT.has(kind) ? LIGHT_INK[cell.tint] ?? own : own;
   const color = `var(${ink})`;
   const fg = cell.state === 'remembered' ? `color-mix(in srgb, ${color} 44%, ${bg})` : color;
   const label = (cell.label ?? name).replace(/[[\]]/g, '');
-  // The toad is the font's lowercase t. Living things hold still (decision 312).
-  if (kind === 'toad') return { ch: 't', fg, bg, label };
   const edge = env.size - 1;
   if (kind === 'door') {
     // An ordinary room exit lies on an edge. An unlocked gold gate is inside.

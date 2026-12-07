@@ -1,21 +1,23 @@
-// Making a level: rooms on a coarse grid, doors between neighbours,
-// obstacles, grass, the entrance, the stairs. On level 1, the
-// toad's room: a small room in its far corner, behind a golden door, holds the stairs.
+// Making a level: rooms on a coarse grid, doors between neighbours, obstacles, grass, the stairs.
+// The top room, depth 0; the first floor below it, with the toad's room, where a small room in its
+// far corner, behind a golden door, holds the stairs; and the floors below that, made by chance.
+// F2 deletes this file: the levels are made by hand (ARCHITECTURE.md 8, F2). Until then it is the
+// built maker, the story taken out of it (section 7).
 
 import { CONFIG } from './config.js';
 import { roomGrid, terrainGrid } from './grid.js';
 import { makeRng, int, chance, pick, weighted, shuffle } from './rng.js';
+import { KINDS } from './core/kinds.js';
 
-// Public helpers for the original eleven-wide rooms.
-const standardGrid = roomGrid(CONFIG.roomSize);
-export const { size: S, idx, inside, doors: DOOR, arrivals: ARRIVAL } = standardGrid;
+// Every room is seven squares across, its ring of wall included (decision 256).
+const GRID = () => roomGrid(CONFIG.esotericInteriorSize + 2);
 
 export const DIRS = ['n', 'e', 's', 'w'];
 export const STEP = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 export const OPP = { n: 's', e: 'w', s: 'n', w: 'e' };
 // Nothing walks onto a wall, the bust, a bed or a chest: you walk into them.
 // Stairs up in the wall (esoteric) are drawn with it, and walked into, not onto.
-const UNWALKABLE = new Set(['wall', 'statue', 'upstairs', 'void', 'bed', 'chest', 'closet', 'hole']);
+const UNWALKABLE = new Set(['wall', 'upstairs', 'void', 'bed', 'chest', 'closet', 'hole']);
 export const walkable = (t) => !UNWALKABLE.has(t);
 
 const isArrivalSpot = (x, y, grid) => DIRS.some((d) => grid.arrivals[d][0] === x && grid.arrivals[d][1] === y);
@@ -385,7 +387,7 @@ function placeEntrance(rng, t) {
 function roomState(id, gx, gy, key, nb, t) {
   return {
     id, gx, gy, key, nb, t,
-    corpses: [], toad: null, statue: null,
+    corpses: [], toad: null,
     loose: [], // items lying on the floor, thrown there (esoteric): [{ key, x, y, ... }]
     seen: new Array(t.length).fill(false),
     memCorpse: new Array(t.length).fill(false),
@@ -463,23 +465,24 @@ export const TOP_FLOOR = {
 // of clothing, this is randomized". Each is one of its kind's variations (December 4). From its
 // own rng, so it changes no other luck.
 export function fillCloset(closet, rng) {
-  const { most } = CONFIG.wardrobe;
+  const { most } = CONFIG.items.wardrobe;
   const clothes = shuffle(rng, [...TOP_FLOOR.closet.clothes]).slice(0, int(rng, 0, most)).map((key) => variation(rng, key));
   closet.items = [...TOP_FLOOR.closet.always.map((it) => ({ ...it })), ...clothes];
 }
 
 // One of a generic thing's variations (December 4: "shirts will be shirts, pants will be pants,
 // though amount of pocket and pocket size may differ"): how many pockets it has, their size if
-// it is not the plain one, and the condition it comes in if it is not good (CONFIG.variety).
+// it is not the plain one (its row's `variety`), and the condition it comes in if it is not
+// good (CONFIG.items.condition).
 export function variation(rng, key) {
-  const v = CONFIG.variety[key] ?? {};
+  const v = KINDS.items[key]?.variety ?? {};
   const it = { key };
   if (v.pockets) it.pockets = pick(rng, v.pockets);
   if (it.pockets && v.pocketSize) {
     const size = pick(rng, v.pocketSize);
     if (size !== 'plain') it.pocketSize = size;
   }
-  const ruin = pick(rng, CONFIG.variety.condition);
+  const ruin = pick(rng, CONFIG.items.condition);
   if (ruin) it.ruin = ruin;
   return it;
 }
@@ -562,23 +565,18 @@ function topFloor(grid) {
   return { depth: 0, rooms: [room], entrance, stairs: null, toadRoom: null };
 }
 
-// The esoteric edition's first floor (November 20): his drawn room, with only its grass and
-// where you come in ("in the first room the only special thing is the grass and the entrance"),
-// no stairs down and two ways out ("there are no stairs but two exits out"). One goes to the
-// mother's room, where she stands in the way on ("a room with a mother figure ... blocking
-// the way out"); the other to the toad's room, with the bust, and the stairs behind the
-// golden door. The mother to the west, the toad and the bust to the east, where the bust
-// stood in the drawing. What lies past the mother isn't made yet: her gap leads nowhere.
-// Since November 28 you come down from the top floor, through its hole, onto the square
-// below the middle where you landed when you jumped into the hole before ("intro is gone").
-// It is floor: a hole is shown only with a rope coming down it (decision 496). Its stairs up
-// went with the top room's stairs down (November 29: "there is only hole").
-export const FIRST_FLOOR = { mother: 'w', toad: 'e' };
+// The first floor (November 20): his drawn room, with only its grass and where you come in ("in
+// the first room the only special thing is the grass and the entrance"), no stairs down and two
+// ways out. One goes to a plain shaped room to the west (the mother's, with the story taken out:
+// its far gap is wall now); the other to the toad's room, with the stairs behind the golden door.
+// You come down from the top floor, through its hole, onto the square below the middle. It is
+// floor: a hole is shown only with a rope coming down it (decision 496).
+export const FIRST_FLOOR = { plain: 'w', toad: 'e' };
 
 function firstFloor(rng, grid) {
   const { idx } = grid;
   const none = { n: null, e: null, s: null, w: null };
-  const ids = { [FIRST_FLOOR.mother]: 1, [FIRST_FLOOR.toad]: 2 };
+  const ids = { [FIRST_FLOOR.plain]: 1, [FIRST_FLOOR.toad]: 2 };
   const salt = int(rng, 1, 1 << 20);
 
   // the drawing: its grass in the corner, where you land under the hole, a gap either way
@@ -594,18 +592,16 @@ function firstFloor(rng, grid) {
   // the dungeon there will be a vent and air flows from room to room").
   first.sense = { id: 'first', rumble: 'w', faint: true, breeze: 'e' };
 
-  // the mother's room: shaped, its gap to the drawing and, across from it, the way out,
-  // where she stands
-  const md = FIRST_FLOOR.mother;
+  // the plain room: shaped, its gap to the drawing and, across from it, a gap made and walled up
+  // again (so the room is the shape it always was for a seed)
+  const md = FIRST_FLOOR.plain;
   const back = OPP[md];
-  const motherNb = { ...none, [back]: 0 };
-  const motherT = makeRoom(rng, { ...motherNb, [md]: -1 }, grid, true);
-  // nothing in it but her, for now: no grass
-  for (let i = 0; i < motherT.length; i++) if (motherT[i] === 'grass') motherT[i] = 'floor';
-  const mother = roomState(1, STEP[md][0], STEP[md][1], salt * 8 + 1, motherNb, motherT);
-  const [wx, wy] = grid.doors[md];
-  mother.mother = { x: wx, y: wy };
-  mother.sense = { id: 'mother' };
+  const plainNb = { ...none, [back]: 0 };
+  const plainT = makeRoom(rng, { ...plainNb, [md]: -1 }, grid, true);
+  // nothing in it: no grass
+  for (let i = 0; i < plainT.length; i++) if (plainT[i] === 'grass') plainT[i] = 'floor';
+  plainT[idx(...grid.doors[md])] = 'wall';
+  const plain = roomState(1, STEP[md][0], STEP[md][1], salt * 8 + 1, plainNb, plainT);
 
   // the toad's room: whole, for its small room in the corner, and its grass purple-green
   const td = FIRST_FLOOR.toad;
@@ -613,14 +609,14 @@ function firstFloor(rng, grid) {
   const toad = roomState(2, STEP[td][0], STEP[td][1], salt * 8 + 2, toadNb, makeRoom(rng, toadNb, grid));
   toad.grass = 'purple'; // "the grass here is different, purple-green"
   toad.sense = { id: 'toad' };
-  const level = { depth: 1, rooms: [first, mother, toad], entrance, stairs: null, toadRoom: null };
+  const level = { depth: 1, rooms: [first, plain, toad], entrance, stairs: null, toadRoom: null, clock: 0 };
   makeToadRoom(rng, toad, level, true);
   ensureGrass(rng, toad);
   // the worms under its grass, the toad's food (December 2: "it eats worms there"): how many
   // helpings the ground holds now, and how long since one came back
-  toad.worms = { now: CONFIG.worms.usual, since: 0 };
-  // His drawn room has only its grass and where you come in, and her room nothing but her:
-  // no lanterns. The toad's room has one.
+  toad.worms = { now: CONFIG.life.worms.usual, since: 0 };
+  // His drawn room has only its grass and where you come in, and the plain room nothing: no
+  // lanterns. The toad's room has one.
   hangLantern(toad, 1);
   return level;
 }
@@ -644,21 +640,21 @@ function ensureGrass(rng, room) {
 // screen from the stairs down above, in the same row or column and facing the same way, so you
 // keep going the way you went (decision 340). If the first room can't have them there, they go
 // anywhere stairs may.
-export function makeLevel(rng, depth, edition, up = null) {
-  const level = makeFloor(rng, depth, edition, up);
+export function makeLevel(rng, depth, up = null) {
+  const level = makeFloor(rng, depth, up);
+  level.clock ??= 0;
   // below the first floor, a lantern in a room by chance, each room by its own luck
-  if (edition === 'esoteric' && depth >= 2) for (const room of level.rooms) hangLantern(room, CONFIG.light.lanternChance);
+  if (depth >= 2) for (const room of level.rooms) hangLantern(room, CONFIG.light.lanternChance);
   return level;
 }
 
-function makeFloor(rng, depth, edition, up) {
-  const drawn = edition === 'esoteric';
-  const grid = drawn ? roomGrid(CONFIG.esotericInteriorSize + 2) : standardGrid;
+function makeFloor(rng, depth, up) {
+  const drawn = true;
+  const grid = GRID();
   const { idx } = grid;
-  if (drawn && depth === 0) return topFloor(grid);
-  if (drawn && depth === 1) return firstFloor(rng, grid);
-  // the esoteric edition's toad is on its first floor
-  const toadLevel = !drawn && depth === CONFIG.toadLevel;
+  if (depth === 0) return topFloor(grid);
+  if (depth === 1) return firstFloor(rng, grid);
+  const toadLevel = false;
   // The stairs up must not stand on the way from a gap of the first room to its middle, so
   // the first room has no neighbour on such a side. If no layout will do, they go elsewhere.
   if (up && !up.side) up = null;
@@ -712,7 +708,7 @@ function makeFloor(rng, depth, edition, up) {
       room.t = makeRoom(rng, room.nb, grid, tries < 30);
       spots = find();
     }
-    if (spots.length === 0) return makeLevel(rng, depth, edition, up); // try again
+    if (spots.length === 0) return makeFloor(rng, depth, up); // try again
     const { x: sx, y: sy, side } = pick(rng, spots);
     room.t[idx(sx, sy)] = 'stairs';
     level.stairs = { room: room.id, x: sx, y: sy, side };
@@ -723,7 +719,7 @@ function makeFloor(rng, depth, edition, up) {
     const dist = roomDistances(room.t, ex, ey);
     stairSpots = stairSpots.filter(([x, y]) => dist[idx(x, y)] >= CONFIG.stairsAway);
   }
-  if (stairSpots.length === 0) return makeLevel(rng, depth, edition); // very unlikely; try again
+  if (stairSpots.length === 0) return makeFloor(rng, depth); // very unlikely; try again
   const [sx, sy] = pick(rng, stairSpots);
   room.t[idx(sx, sy)] = 'stairs';
   level.stairs = { room: room.id, x: sx, y: sy };
@@ -768,27 +764,6 @@ function mainConnected(t, inner, from, block) {
     if (dist[i] < 0) return false;
   }
   return true;
-}
-
-// Where the bust of DEE stands: open ground outside the small room, not by the
-// golden door, not by the toad, with open ground beside it, and the room still
-// whole around it and the toad. Null if nowhere will do.
-function placeStatue(rng, t, shape, door, toad, from) {
-  const { idx } = terrainGrid(t);
-  const isInner = new Set(shape.inner.map(([x, y]) => idx(x, y)));
-  const away = CONFIG.statueAway;
-  const spots = interiorCells(t, openSpot).filter(([x, y]) => {
-    if (isInner.has(idx(x, y))) return false;
-    if (Math.max(Math.abs(x - door.at[0]), Math.abs(y - door.at[1])) < away.door) return false;
-    if (manhattan([x, y], toad) < away.toad) return false;
-    return DIRS.some((d) => ['floor', 'grass'].includes(t[idx(x + STEP[d][0], y + STEP[d][1])]));
-  });
-  for (const [x, y] of shuffle(rng, spots)) {
-    const u = t.slice();
-    u[idx(x, y)] = 'statue';
-    if (mainConnected(u, shape.inner, from, toad)) return [x, y];
-  }
-  return null;
 }
 
 // Is (x, y) in the wall's ring of a room `size` across?
@@ -862,7 +837,7 @@ function edgeStairSpots(room, from) {
 }
 
 // The toad's room: the small room in the corner farthest from where you come in,
-// its golden door, the stairs in it, the toad asleep near the door, and the bust of DEE.
+// its golden door, the stairs in it, and the toad asleep near the door.
 function makeToadRoom(rng, room, level, drawn = false) {
   const grid = terrainGrid(room.t);
   const { size, idx } = grid;
@@ -897,14 +872,11 @@ function makeToadRoom(rng, room, level, drawn = false) {
       const spot = [...shuffle(rng, nearDoor), ...shuffle(rng, open)].find((c) =>
         mainConnected(t, shape.inner, ins[0], c),
       );
-      const statue = spot ? placeStatue(rng, t, shape, door, spot, ins[0]) : null;
-      if (spot && statue) {
-        t[idx(...statue)] = 'statue';
+      if (spot) {
         room.t = t;
-        room.statue = { x: statue[0], y: statue[1], spoke: false };
         const [x, y] = spot;
-        // homeRoom: the room it sleeps and feeds in; in the main game it can leave it (December 2)
-        room.toad = { x, y, home: { x, y }, homeRoom: room.id, hp: CONFIG.toad.hp, asleep: true, stirred: false, key: true, lastSeen: null };
+        // homeRoom: the room it sleeps and feeds in; it can leave it (December 2)
+        room.toad = { x, y, home: { x, y }, homeRoom: room.id, hp: CONFIG.animals.toad.hp, asleep: true, stirred: false, key: true, lastSeen: null };
         level.toadRoom = room.id;
         level.stairs = { room: room.id, x: shape.corner[0], y: shape.corner[1] };
         if (drawn) {

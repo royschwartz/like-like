@@ -11,6 +11,7 @@ import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
+import { KINDS } from '../src/core/hooks.js';
 
 // A game in bed at the top, risen, the chest and the closet by the top wall (as top.test.mjs).
 function risen(seed = 7) {
@@ -44,7 +45,23 @@ const listed = (g) => {
 const worn = (key, more = {}) => ({ key, ...more, at: 'worn', inHand: false });
 const inHand = (key, more = {}) => ({ key, ...more, at: 'hand', inHand: true });
 const lying = (g) => currentRoom(g).loose.map((it) => `${it.key}@${it.x},${it.y}`);
-const thingAt = (g, x, y) => view(g).cells[y * 7 + x].thing;
+// what the map is given there, its look aside (its glyph is the kind's: items.kinds.test.mjs)
+const thingAt = (g, x, y) => {
+  const thing = view(g).cells[y * 7 + x].thing;
+  if (!thing) return thing;
+  const { layer, glyph, ...rest } = thing;
+  return rest;
+};
+// No weapon wears when it is thrown while `fn` runs.
+const unbreakable = (fn) => {
+  const was = Object.fromEntries(Object.entries(KINDS.items).map(([k, row]) => [k, row.thrown]));
+  for (const row of Object.values(KINDS.items)) row.thrown = 0;
+  try {
+    return fn();
+  } finally {
+    for (const [k, p] of Object.entries(was)) KINDS.items[k].thrown = p;
+  }
+};
 // In the open middle of the top room, away from the hole.
 const stand = (g, x = 4, y = 3) => {
   [g.x, g.y] = [x, y];
@@ -53,54 +70,54 @@ const stand = (g, x = 4, y = 3) => {
 };
 const drop = (g, i) => {
   page(g, i);
-  choose(g, TEXT.item.drop);
+  choose(g, TEXT.items.item.drop);
 };
 const withWears = (over, fn) => {
-  const was = CONFIG.wears;
-  CONFIG.wears = { ...was, ...over };
+  const was = CONFIG.items.wears;
+  CONFIG.items.wears = { ...was, ...over };
   try {
     return fn();
   } finally {
-    CONFIG.wears = was;
+    CONFIG.items.wears = was;
   }
 };
 
 test('every thing has a kind, and is generic or not; clothing has a place it is worn', () => {
-  for (const key of Object.keys(TEXT.thing)) {
-    if (key === 'corpse') continue; // not a thing you carry
-    assert.ok(CONFIG.items[key], `${key} is in CONFIG.items`);
-  }
-  const generic = Object.keys(CONFIG.items).filter((k) => CONFIG.items[k].generic);
-  const own = Object.keys(CONFIG.items).filter((k) => !CONFIG.items[k].generic);
-  assert.deepEqual(own.sort(), ['key', 'locket', 'stainedShirt'], 'his, the only one of each');
+  for (const key of Object.keys(TEXT.items.thing)) assert.ok(KINDS.items[key], `${key} is in KINDS.items`);
+  for (const key of Object.keys(KINDS.items)) assert.ok(TEXT.items.thing[key], `${key} has a name`);
+  const generic = Object.keys(KINDS.items).filter((k) => KINDS.items[k].generic);
+  const own = Object.keys(KINDS.items).filter((k) => !KINDS.items[k].generic);
+  assert.deepEqual(own.sort(), ['key', 'stainedShirt'], 'his, the only one of each');
   assert.ok(['shirt', 'pants', 'dagger', 'spear', 'torch', 'rope'].every((k) => generic.includes(k)));
-  for (const [key, it] of Object.entries(CONFIG.items)) {
-    assert.ok([undefined, 'weapon', 'clothing', 'armor'].includes(it.kind), key);
+  const KIND = ['weapon', 'clothing', 'armor', 'pack', 'vessel', 'food', 'book', 'tool', 'light', 'battery', 'material', 'none'];
+  for (const [key, it] of Object.entries(KINDS.items)) {
+    assert.ok(KIND.includes(it.kind), key);
+    assert.equal(!!it.wears, ['weapon', 'clothing', 'armor'].includes(it.kind), `${key}: weapons and clothing have a condition`);
     if (it.kind !== 'clothing') continue;
     assert.ok(it.on, `${key}: where it is worn`);
-    assert.ok(CONFIG.carry.wear[key], `${key}: what it gives`);
-    assert.equal(CONFIG.carry.size[key], 'large', `${key}: carried in your hands when it is not on`);
+    assert.ok(it.gives, `${key}: what it gives`);
+    assert.equal(it.size, 'large', `${key}: carried in your hands when it is not on`);
   }
   // "shirts will be shirts, pants will be pants": a shirt is a shirt whatever its pockets
   assert.equal(nameOf({ key: 'shirt', pockets: 2, pocketSize: 'small' }), 'shirt');
   assert.equal(nameOf({ key: 'pants', pockets: 4 }), 'pants');
-  assert.equal(TEXT.thing.pocketShirt, undefined);
+  assert.equal(TEXT.items.thing.pocketShirt, undefined);
 });
 
 test('the condition a thing is in: good, fair, poor on its page; broken, or ruined of clothing, in its brackets too', () => {
   const g = risen();
-  const words = ['good', 'fair', 'poor'].map((w) => TEXT.inCondition(TEXT.condition[w]));
+  const words = ['good', 'fair', 'poor'].map((w) => TEXT.items.inCondition(TEXT.items.condition[w]));
   assert.deepEqual(words, ['good condition', 'fair condition', 'poor condition']);
   // a weapon: its details, then its condition; nothing of it in its name or its brackets
   for (const ruin of [0, 1, 2]) {
     g.items = [inHand('dagger', ruin ? { ruin } : {})];
     assert.deepEqual(listed(g), ['dagger [in hand]']);
-    assert.deepEqual(page(g, 0), ['dagger', 'in hand', TEXT.slot.dagger, words[ruin]]);
+    assert.deepEqual(page(g, 0), ['dagger', 'in hand', TEXT.items.slot.dagger, words[ruin]]);
   }
   // "items become broken": "dagger [in hand, broken]"
   g.items = [inHand('dagger', { ruin: 3 })];
   assert.deepEqual(listed(g), ['dagger [in hand, broken]']);
-  assert.deepEqual(page(g, 0), ['dagger', 'in hand', TEXT.slot.dagger, 'broken']);
+  assert.deepEqual(page(g, 0), ['dagger', 'in hand', TEXT.items.slot.dagger, 'broken']);
   assert.equal(view(g).event.lines[1].bracket, true);
   // "clothes get ruined"
   g.items = [worn('shirt', { ruin: 3 }), worn('pants', { ruin: 1 })];
@@ -109,7 +126,7 @@ test('the condition a thing is in: good, fair, poor on its page; broken, or ruin
   assert.deepEqual(page(g, 1), ['pants', 'worn', '3 pockets', 'fair condition']);
   // what does not wear has no condition
   g.items = [inHand('rope'), { key: 'key', at: 'kept', inHand: false }];
-  assert.deepEqual(page(g, 0), ['rope', 'in hand', `${CONFIG.rope.yards} yards`]);
+  assert.deepEqual(page(g, 0), ['rope', 'in hand', `${CONFIG.items.rope.yards} yards`]);
   assert.ok(!page(g, 1).some((l) => /condition|broken|ruined/.test(l)));
   // in a chest's list, broken says so; the rest are their names
   for (let k = 0; k < 4 && view(g).event; k++) act(g, { type: 'back' });
@@ -149,7 +166,7 @@ test('a broken torch is not lit; ruined clothing gives nothing: no pockets, no h
   act(g, { type: 'wait' });
   const canLight = () => {
     act(g, { type: 'menu', id: 'act' });
-    const there = labels(g).some((l) => l === TEXT.ability?.light || /light/.test(l));
+    const there = labels(g).some((l) => l === TEXT.items.ability?.light || /light/.test(l));
     act(g, { type: 'back' });
     return there;
   };
@@ -172,27 +189,27 @@ test('clothing worn or not: one thing to each place; another is carried in your 
   assert.deepEqual(listed(g), ['shirt [worn]', 'shirt [in hand]', 'pants [worn]']);
   // the one in your hands: put on, thrown or put down; the one you had on comes off into them
   assert.deepEqual(page(g, 1), ['shirt', 'in hand', '2 pockets', 'good condition']);
-  assert.deepEqual(labels(g), [TEXT.item.putOn, TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.items.item.putOn, TEXT.items.item.throw, TEXT.items.item.drop, TEXT.menu.back]);
   const turn = g.turn;
-  choose(g, TEXT.item.putOn);
+  choose(g, TEXT.items.item.putOn);
   assert.equal(g.turn, turn, 'no turn, as equip takes none');
-  assert.equal(g.log.at(-1).text, TEXT.log.putOn('shirt'));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.putOn('shirt'));
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['stainedShirt', 'hand'], ['shirt', 'worn'], ['pants', 'worn']]);
   assert.deepEqual(view(g).event.lines.map((l) => l.text).slice(0, 2), ['shirt', 'worn'], 'its page says so at once');
   // with your hands full there is nowhere to take a thing off into
-  assert.deepEqual(labels(g), [TEXT.item.drop, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.items.item.drop, TEXT.menu.back]);
   // put down what you hold, and it comes off into your hands
   drop(g, 0);
   assert.deepEqual(page(g, 0), ['shirt', 'worn', '2 pockets', 'good condition']);
-  assert.deepEqual(labels(g), [TEXT.item.takeOff, TEXT.item.drop, TEXT.menu.back]);
-  choose(g, TEXT.item.takeOff);
-  assert.equal(g.log.at(-1).text, TEXT.log.takeOff('shirt'));
+  assert.deepEqual(labels(g), [TEXT.items.item.takeOff, TEXT.items.item.drop, TEXT.menu.back]);
+  choose(g, TEXT.items.item.takeOff);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.takeOff('shirt'));
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['shirt', 'hand'], ['pants', 'worn']]);
   // a weapon is not swapped for clothing you hold by putting the clothing on
   g.items.push({ key: 'belt', at: 'worn', inHand: false }, { key: 'dagger', at: 'holster', inHand: false });
   page(g, 3);
-  choose(g, TEXT.item.equip);
-  assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
+  choose(g, TEXT.items.item.equip);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.handsFull);
   assert.equal(g.items[0].at, 'hand');
 });
 
@@ -200,7 +217,7 @@ test('what was in the pockets of a thing taken off goes where else it fits, or d
   const g = stand(risen());
   g.items = [worn('pants'), { key: 'key', at: 'pocket', inHand: false }, { key: 'worms', at: 'pocket', inHand: false }];
   page(g, 0);
-  choose(g, TEXT.item.takeOff);
+  choose(g, TEXT.items.item.takeOff);
   // the pants are in your hands now: nothing has a place, and both lie on squares of their own
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['pants', 'hand']]);
   const [a, b] = currentRoom(g).loose;
@@ -218,7 +235,7 @@ test('clothing put down forms a pile of clothing, clothes on clothes; anything e
   drop(g, 0);
   assert.equal(g.turn, turn + 1);
   assert.equal(view(g).event, null);
-  assert.equal(g.log.at(-1).text, TEXT.log.drops('shirt'));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.drops('shirt'));
   drop(g, 0);
   drop(g, 0);
   assert.deepEqual(lying(g), [`shirt@${x},${y}`, `pants@${x},${y}`, `sneakers@${x},${y}`]);
@@ -275,20 +292,18 @@ test('one piece of clothing on the ground is a pile of clothing too; stepping on
   room.loose.push({ key: 'shirt', x: x + 2, y });
   act(g, { type: 'move', dir: 'e' });
   assert.equal(room.loose.length, 1);
-  assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.handsFull);
 });
 
-test('thrown, only clothing stacks: a shirt lands on a shirt, a dagger beside a dagger', () => {
-  const was = CONFIG.wears.thrown;
-  CONFIG.wears.thrown = {};
-  try {
+test('thrown, only clothing stacks: a shirt lands on a shirt, a dagger beside a dagger', () => unbreakable(() => {
+  {
     const g = stand(risen(), 1, 3);
     const room = currentRoom(g);
     const throwAt = (i, tx, ty) => {
       if (view(g).event) for (let k = 0; k < 4 && view(g).event; k++) act(g, { type: 'back' });
       act(g, { type: 'menu', id: 'inv' });
       act(g, { type: 'choose', index: i });
-      choose(g, TEXT.item.throw);
+      choose(g, TEXT.items.item.throw);
       act(g, { type: 'travel', x: tx, y: ty });
     };
     room.loose.push({ key: 'shirt', x: 5, y: 3 });
@@ -319,25 +334,24 @@ test('thrown, only clothing stacks: a shirt lands on a shirt, a dagger beside a 
     const below = g.floors[1].rooms[0].loose;
     assert.equal(below.length, 3);
     assert.equal(new Set(below.map((it) => `${it.x},${it.y}`)).size, 3, 'each on a square of its own');
-  } finally {
-    CONFIG.wears.thrown = was;
   }
-});
+}));
 
 test('on the map: a weapon is the up arrow, armor [, clothing c; anything else keeps its drawing', () => {
   const env = { size: 7, key: 1, style: null, cells: [] };
-  const cell = (thing, state = 'visible') => ({ t: 'floor', state, thing: { kind: 'item', ...thing } });
+  // as the view gives it: with its kind's glyph
+  const cell = (thing, state = 'visible') => ({ t: 'floor', state, thing: { kind: 'item', glyph: KINDS.items[thing.key].glyph, ...thing } });
   const paint = (thing, state) => paintEsoteric(cell(thing, state), 3, 3, env);
   for (const key of ['dagger', 'spear', 'sword', 'torch']) {
     const p = paint({ key, sort: 'weapon' });
     assert.equal(p.ch, '↑', key);
     assert.equal(p.mask, undefined, 'the sign, not a drawing');
-    assert.equal(p.label, TEXT.thing[key].replace(/[[\]]/g, ''));
+    assert.equal(p.label, TEXT.items.thing[key].replace(/[[\]]/g, ''));
   }
   assert.equal(paint({ key: 'shirt', sort: 'clothing', pile: 3 }).ch, 'c');
   assert.equal(paint({ key: 'shirt', sort: 'clothing', pile: 1 }).ch, 'c');
   assert.equal(paint({ key: 'pants', sort: 'clothing', pile: 2 }).label, 'pile of clothing');
-  assert.equal(paint({ key: 'dagger', sort: 'armor' }).ch, '[', 'there is no armor yet: any thing given as armor');
+  assert.equal(paint({ key: 'dagger', sort: 'armor', glyph: { char: '[', ink: 'steel' } }).ch, '[', 'there is no armor yet: any thing given its glyph');
   // the golden key, the rope and the worms are drawn as they were
   for (const key of ['key', 'rope', 'worms']) {
     const p = paint({ key });
@@ -369,7 +383,7 @@ test('generic clothes vary: how many pockets, their size, the condition they com
         assert.equal(it.pockets, undefined);
         continue;
       }
-      assert.ok(CONFIG.variety[it.key].pockets.includes(it.pockets), `${it.key} ${it.pockets}`);
+      assert.ok(KINDS.items[it.key].variety.pockets.includes(it.pockets), `${it.key} ${it.pockets}`);
       seen[it.key].add(it.pockets);
       seen.sizes.add(it.pocketSize ?? 'plain');
       if (!it.pockets) assert.equal(it.pocketSize, undefined);
@@ -394,7 +408,7 @@ test('generic clothes vary: how many pockets, their size, the condition they com
   assert.equal(says({ key: 'shirt', pockets: 2 }), '2 pockets');
   assert.equal(says({ key: 'shirt', pockets: 0 }), 'no pockets');
   assert.equal(says({ key: 'shirt' }), 'no pockets');
-  assert.equal(says({ key: 'stainedShirt' }), TEXT.slot.stainedShirt);
+  assert.equal(says({ key: 'stainedShirt' }), TEXT.items.slot.stainedShirt);
   // what pockets hold, by their size: take things from the chest and see where they go
   const take = (wearing, keys) => {
     for (let k = 0; k < 4 && view(g).event; k++) act(g, { type: 'back' });
@@ -419,12 +433,12 @@ test('generic clothes vary: how many pockets, their size, the condition they com
   };
   // a plain pocket: one small thing, or many tiny
   assert.deepEqual(take({ key: 'shirt', pockets: 1 }, ['worms', 'worms']), ['pocket', 'hand']);
-  assert.deepEqual(take({ key: 'shirt', pockets: 1 }, Array(CONFIG.carry.tinyPerPocket + 1).fill('key')),
-    [...Array(CONFIG.carry.tinyPerPocket).fill('pocket'), 'hand']);
+  assert.deepEqual(take({ key: 'shirt', pockets: 1 }, Array(CONFIG.items.carry.tinyPerPocket + 1).fill('key')),
+    [...Array(CONFIG.items.carry.tinyPerPocket).fill('pocket'), 'hand']);
   // a small pocket: no small thing, a few tiny
   assert.deepEqual(take({ key: 'shirt', pockets: 1, pocketSize: 'small' }, ['worms']), ['hand']);
-  assert.deepEqual(take({ key: 'shirt', pockets: 1, pocketSize: 'small' }, Array(CONFIG.carry.tinyInSmallPocket + 1).fill('key')),
-    [...Array(CONFIG.carry.tinyInSmallPocket).fill('pocket'), 'hand']);
+  assert.deepEqual(take({ key: 'shirt', pockets: 1, pocketSize: 'small' }, Array(CONFIG.items.carry.tinyInSmallPocket + 1).fill('key')),
+    [...Array(CONFIG.items.carry.tinyInSmallPocket).fill('pocket'), 'hand']);
   // a large pocket: two small things
   assert.deepEqual(take({ key: 'pants', pockets: 1, pocketSize: 'large' }, ['worms', 'worms', 'worms']), ['pocket', 'pocket', 'hand']);
 });
@@ -449,7 +463,7 @@ test('what you wear wears: a jump down a hole wears your pants or sneakers, and 
     const r = jump([worn('pants', { ruin: 2 }), { key: 'key', at: 'pocket', inHand: false }]);
     assert.equal(r.items[0].ruin, 3);
     assert.equal(r.items[0].at, 'worn', 'still on, and never gone');
-    assert.ok(r.log.some((l) => l.text === TEXT.log.breaks('pants', TEXT.condition.ruined)));
+    assert.ok(r.log.some((l) => l.text === TEXT.items.log.breaks('pants', TEXT.items.condition.ruined)));
     assert.equal(r.items[1].at, 'hand');
     // ruined already, it wears no further
     const again = jump([worn('pants', { ruin: 3 })]);
@@ -466,7 +480,7 @@ test('what you wear wears: a jump down a hole wears your pants or sneakers, and 
     if (g.items.some((it) => it.ruin)) wore++;
     assert.deepEqual(jump([worn('pants'), worn('sneakers')], seed).items, g.items);
   }
-  assert.ok(Math.abs(wore / 200 - CONFIG.wears.landing) < 0.1, `${wore}`);
+  assert.ok(Math.abs(wore / 200 - CONFIG.items.wears.landing) < 0.1, `${wore}`);
 });
 
 test('a blow that lands on you may wear something you have on', () => {

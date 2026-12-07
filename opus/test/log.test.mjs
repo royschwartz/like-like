@@ -67,32 +67,38 @@ test('holding on grass counts consecutive repeats and starts over after another 
 });
 
 test('different arrivals and arrivals separated by another message keep their own rows', () => {
-  for (const [seed, sense, ground] of [[3, false, 'grass'], [7, true, 'dirt']]) {
+  // a seed whose second floor you arrive on in grass: two different lines
+  let different = 0;
+  let separated = 0;
+  for (let seed = 1; seed <= 40 && !(different && separated); seed++) {
     const g = newGame({ edition: 'esoteric', seed });
+    const quiet = seed % 2 === 0;
     // a message between the two arrivals: observing yourself
-    if (sense) act(g, { type: 'observe', x: g.x, y: g.y });
+    if (!quiet) act(g, { type: 'observe', x: g.x, y: g.y });
     downStairs(g);
+    const ground = g.level.entrance.ground;
+    if (quiet && ground === 'dirt') continue; // the same line, counted: the first test
     const rows = view(g).log.filter((l) => l.arrival);
     assert.deepEqual(rows.map((l) => l.text), [TEXT.log.descend.dirt, TEXT.log.descend[ground]]);
     assert.ok(rows.every((l) => l.count === undefined));
+    if (quiet) different++;
+    else separated++;
   }
+  assert.ok(different && separated);
 });
 
-test('a new game: the opening, then the descend line, which is the status; one line on each descend', () => {
+test('a new game: the descend line, which is the status; one line on each descend', () => {
   const seen = new Set();
   for (let seed = 1; seed <= 30; seed++) {
     const g = newGame({ seed });
     tough(g);
     let v = view(g);
-    assert.deepEqual(v.log.map((l) => l.text), [TEXT.opening[0], TEXT.log.descend[g.level.entrance.ground]]);
-    assert.equal(v.fresh, v.log[1].id, 'the opening is behind you; what you arrive in is the status');
+    assert.deepEqual(v.log.map((l) => l.text), [TEXT.log.descend[g.level.entrance.ground]]);
+    assert.equal(v.fresh, v.log[0].id, 'what you arrive in is the status');
     for (let k = 0; k < 3; k++) {
       seen.add(g.level.entrance.ground);
-      const st = g.level.stairs;
-      g.room = st.room;
-      [g.x, g.y] = [st.x, st.y];
       const from = g.nextLogId;
-      act(g, { type: 'context' });
+      downStairs(g);
       v = view(g);
       assert.deepEqual(saidSince(g, from), [TEXT.log.descend[g.level.entrance.ground]]);
       assert.equal(v.fresh, from);
@@ -106,13 +112,12 @@ test('fresh moves only when something is said', () => {
   const start = view(g).fresh;
   act(g, { type: 'wait' }); //           time passes, nothing said
   act(g, { type: 'menu', id: 'psy' }); // nothing said
-  act(g, { type: 'menu', id: 'psy' });
+  act(g, { type: 'back' });
   assert.equal(view(g).fresh, start);
   const from = g.nextLogId;
-  act(g, { type: 'menu', id: 'act' });
-  act(g, { type: 'choose', index: 0 }); // rest: says lines
+  act(g, { type: 'observe', x: g.x, y: g.y }); // looking at yourself says a line
   assert.equal(view(g).fresh, from);
-  assert.ok(g.log.some((l) => l.id === from && l.text === TEXT.log.youRest));
+  assert.ok(g.log.some((l) => l.id === from));
 });
 
 test('a fight: your strike, then the toad answer, in order, with damage numbers', () => {
@@ -125,7 +130,7 @@ test('a fight: your strike, then the toad answer, in order, with damage numbers'
   // Into it asleep: its song. Its attack! is a sure hit.
   const attack = () => {
     act(g, { type: 'move', dir: 'e' });
-    const i = view(g).event.options.findIndex((o) => o.label === TEXT.toad.options.attack);
+    const i = view(g).event.options.findIndex((o) => o.label === TEXT.animals.toad.attack);
     return act(g, { type: 'choose', index: i });
   };
   const from = g.nextLogId;
@@ -134,7 +139,7 @@ test('a fight: your strike, then the toad answer, in order, with damage numbers'
   assert.equal(texts.length, 2);
   assert.deepEqual(view(g).log.slice(-2).map((l) => l.actionId), [from, from]);
   assert.equal(texts[0], `you strike the toad for ${1000 - toad.hp} damage`);
-  assert.ok([`the toad strikes you for ${CONFIG.toad.damage} damage`, TEXT.log.toadMisses].includes(texts[1]), texts[1]);
+  assert.ok([`the toad strikes you for ${CONFIG.animals.toad.damage} damage`, TEXT.animals.log.toadMisses].includes(texts[1]), texts[1]);
   assert.equal(view(g).fresh, from);
 
   // Then a kill: the strike and the death, and no answer.
@@ -143,7 +148,7 @@ test('a fight: your strike, then the toad answer, in order, with damage numbers'
   const k = g.nextLogId;
   const ev = attack();
   const dmg = ev.find((e) => e.type === 'attack').dmg;
-  assert.deepEqual(saidSince(g, k), [TEXT.log.youHitToad(dmg), TEXT.log.toadDies]);
+  assert.deepEqual(saidSince(g, k), [TEXT.body.log.youHitToad(dmg), TEXT.animals.log.toadDies]);
   assert.equal(currentRoom(g).corpses.length, 1);
   assert.equal(currentRoom(g).toad, null);
 });
@@ -163,8 +168,8 @@ test('the blow that kills you says only that you die, so a fight never says thre
       assert.ok(texts.length <= CONFIG.saysAtMost, texts.join(' | '));
       if (ev.some((e) => e.type === 'death')) {
         died++;
-        assert.equal(texts[texts.length - 1], TEXT.log.youDie);
-        assert.ok(!texts.some((t) => t === TEXT.log.toadHits(CONFIG.toad.damage)), 'no strike line with the death');
+        assert.equal(texts[texts.length - 1], TEXT.body.log.youDie);
+        assert.ok(!texts.some((t) => t === TEXT.animals.log.toadHits(CONFIG.animals.toad.damage)), 'no strike line with the death');
         break;
       }
     }
@@ -180,21 +185,20 @@ function statuses() {
     else if (Array.isArray(v)) v.forEach(add);
     else if (typeof v === 'function') {
       // a damage number, or the longest name a thing has
-      const names = Object.values(TEXT.thing);
+      const names = Object.values(TEXT.items.thing);
       const longest = names.reduce((a, b) => (b.length > a.length ? b : a));
       out.push(v(99), v(longest));
     } else if (v && typeof v === 'object') Object.values(v).forEach(add);
   };
   add(TEXT.log);
+  for (const system of ['items', 'body', 'animals', 'life']) add(TEXT[system].log);
   add(TEXT.observe);
-  add(TEXT.slot);
-  add(TEXT.toadRoom);
-  add(TEXT.toadSeen);
-  add(TEXT.toad.singing);
-  // a unit's plain line, on each ground that has a word, and where none has
-  const u = TEXT.unit;
-  for (const ground of Object.values(u.ground)) add(u.line(u.who.toad, u.doing.asleep, ground));
-  add(u.elsewhere);
+  add(TEXT.items.slot);
+  add(TEXT.life.inspect);
+  add(TEXT.body.affliction);
+  // a readout, the longest it can be: a modified name, a doing, a ground
+  const r = TEXT.readout;
+  for (const ground of Object.values(r.ground)) add(r.line([r.modified(r.modifier.weakened, r.modified(r.modifier.wounded, TEXT.animals.who.toad)), r.doing.hostile, ground]));
   return out;
 }
 
@@ -202,12 +206,9 @@ test('no status runs past two lines of the log', () => {
   const all = statuses();
   assert.ok(all.length > 30);
   for (const text of all) assert.ok(logLines(text) <= 2, `${logLines(text)} lines: ${text}`);
-  // The long texts are only ever in an event.
-  assert.ok(logLines(TEXT.dee.bust) > 2);
-  assert.ok(!all.includes(TEXT.dee.bust));
-  // The opening is his, as he wrote it, and is the one line that runs over: three lines.
-  // It is said once, before anything else. (open-questions.md, 88)
-  assert.equal(logLines(TEXT.opening[0]), 3);
+  // The long texts are only ever on a page.
+  assert.ok(logLines(TEXT.animals.toad.opening[0]) > 2);
+  assert.ok(!all.includes(TEXT.animals.toad.opening[0]));
 });
 
 test('logLines wraps as the page does', () => {
@@ -218,79 +219,3 @@ test('logLines wraps as the page does', () => {
   assert.equal(logLines('aaaa bbbb', 4), 2);
   assert.equal(logLines('aaaa bbbb cc', 7), 2);
 });
-
-// The first sense line, cinnamon, fits on one line now its brackets are gone, so this
-// test puts a two-line one of his in its place.
-const twoLineSense = (fn) => {
-  const first = TEXT.toadRoom[0];
-  TEXT.toadRoom[0] = TEXT.toadRoom[2];
-  try {
-    fn();
-  } finally {
-    TEXT.toadRoom[0] = first;
-  }
-};
-
-test('a sense interrupted by combat leaves its two-line find unread', () => twoLineSense(() => {
-  const line = TEXT.toadRoom[0];
-  assert.equal(logLines(line), 2, 'the room line is two lines');
-  const hits = CONFIG.toad.hits;
-  try {
-    for (const outcome of ['hit', 'miss', 'death']) {
-      CONFIG.toad.hits = outcome === 'miss' ? 0 : 1;
-      const g = newGame({ seed: 51 });
-      g.room = g.level.toadRoom;
-      openRoom(g);
-      [g.x, g.y] = [3, 3];
-      const toad = putToad(g, 4, 3, false);
-      g.hp = outcome === 'death' ? 1 : 3;
-      const from = g.nextLogId;
-      const ev = act(g, { type: 'context' });
-      assert.ok(ev.some((e) => e.type === 'attack'));
-      assert.equal(saidSince(g, from).length, 1, outcome);
-      assert.equal(g.sensed['toad.0'], undefined, 'the unsaid find remains unfound');
-      assert.ok(saidSince(g, from).reduce((sum, s) => sum + logLines(s), 0) <= 2);
-      if (outcome === 'death') {
-        assert.deepEqual(saidSince(g, from), [TEXT.log.youDie]);
-        assert.notEqual(g.sensedTurn, g.turn, 'no sensing glow in the respawn room');
-      } else {
-        toad.asleep = true;
-        const next = g.nextLogId;
-        act(g, { type: 'context' });
-        assert.deepEqual(saidSince(g, next), [line], 'the next quiet sense finds it');
-      }
-    }
-  } finally {
-    CONFIG.toad.hits = hits;
-  }
-}));
-
-test('a due memory waits until after a two-line sense or arrival', () => twoLineSense(() => {
-  const grassChance = CONFIG.entranceInGrass;
-  try {
-    CONFIG.entranceInGrass = 1;
-    for (const action of ['sense', 'descend']) {
-      const g = newGame({ seed: 52 });
-      g.room = g.level.toadRoom;
-      if (action === 'sense') {
-        openRoom(g);
-        [g.x, g.y] = [3, 3];
-      } else {
-        [g.x, g.y] = [g.level.stairs.x, g.level.stairs.y];
-      }
-      g.recall = { id: 'worms', turn: g.turn + 1 };
-      const from = g.nextLogId;
-      act(g, { type: 'context' });
-      const text = action === 'sense' ? TEXT.toadRoom[0] : TEXT.log.descend.grass;
-      assert.deepEqual(saidSince(g, from), [text]);
-      assert.equal(logLines(text), 2);
-      assert.equal(view(g).event, null, 'the memory did not add a third line');
-      const next = g.nextLogId;
-      act(g, { type: 'wait' });
-      assert.deepEqual(saidSince(g, next), [TEXT.log.memory]);
-      assert.equal(view(g).event.id, 'memory');
-    }
-  } finally {
-    CONFIG.entranceInGrass = grassChance;
-  }
-}));

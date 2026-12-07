@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newGame, act, view, currentRoom, senseColor } from '../src/game.js';
+import { ABILITIES, KINDS } from '../src/core/hooks.js';
 import { TOP_FLOOR, setFurniture, makeLevel } from '../src/gen.js';
 import { makeRng } from '../src/rng.js';
 import { TEXT } from '../src/text.js';
@@ -18,15 +19,6 @@ const back = (g) => act(g, { type: 'back' });
 const lines = (g) => view(g).event.lines.map((line) => line.text);
 const labels = (g) => view(g).event.options.map((o) => o.label);
 const chooseLabel = (g, label, nth = 0) => act(g, { type: 'choose', index: labels(g).map((l, i) => (l === label ? i : -1)).filter((i) => i >= 0)[nth] });
-// The memories' page, as it is reached now: the psyche, then the more under its memories,
-// which is there only when there are more than the three it lists (December 4: "we should only
-// have more be there if there is indeed more to see").
-const memoriesPage = (g) => {
-  assert.ok(g.memories.length > 3, 'the memories’ more needs more than three');
-  menu(g, 'psy');
-  act(g, { type: 'choose', index: view(g).event.options.findLastIndex((o) => o.label === TEXT.menu.more) });
-  assert.equal(g.event.id, 'memories');
-};
 // You perceive yourself, which observing yourself does (and so str and will, which the stat row
 // does not show).
 const selfSeen = (g) => act(g, { type: 'observe', x: g.x, y: g.y });
@@ -40,14 +32,12 @@ test('the esoteric attributes page shows the same masked or perceived stats as t
     const { turn, stats, log } = view(g);
     assert.deepEqual(menu(g, 'psy'), [{ type: 'event', id: 'psyche' }]);
     const wanted = (stat) => sensed ? g[stat] : TEXT.stat.unknown;
-    // the stats on the stat row, then memories; titled attributes (December 4: "change psyche
-    // to attributes")
+    // the stats on the stat row; titled attributes (December 4: "change psyche to attributes")
     assert.equal(TEXT.button.psyche, 'attributes');
     assert.deepEqual(lines(g), [
       TEXT.button.psyche,
       `${TEXT.stat.love} ${wanted('love')}`,
       `${TEXT.stat.hp} ${stats.hp}/${stats.maxHp}`,
-      TEXT.button.memories,
     ]);
     // more only while there is more to see: str and will, once you perceive yourself
     assert.deepEqual(labels(g), sensed ? [TEXT.menu.more, TEXT.menu.back] : [TEXT.menu.back]);
@@ -75,12 +65,10 @@ test('the esoteric attributes page shows the same masked or perceived stats as t
   }
 });
 
-// December 4: "clicking on this entire bar will lead you to psyche, which has stats but also a
-// memories at the bottom", "stats and memories have >more option each", then "we should only
-// have more be there if there is indeed more to see, currently there isn't", "psyche and
-// memories take up 45% of the page each automatically, with small porion at the bottom for
-// back", "change psyche to attributes".
-test('the attributes: its stats, memories, the latest three, a more under each only where there is more, then back', () => {
+// December 4: "clicking on this entire bar will lead you to psyche", "we should only have more
+// be there if there is indeed more to see", "change psyche to attributes". (Its memories half went
+// with the story layer, December 6.)
+test('the attributes: its stats and what ails you, a more only where there is more, then back', () => {
   const g = start();
   const parts = () => view(g).event.options.map((o) => [o.label, o.kind, o.part ?? null]);
   // with nothing more to see: only back, and it is shown
@@ -88,15 +76,12 @@ test('the attributes: its stats, memories, the latest three, a more under each o
   assert.deepEqual(parts(), [[TEXT.menu.back, 'back', null]]);
   assert.equal(view(g).event.out, false);
   assert.equal(view(g).event.lines[0].text, TEXT.button.psyche);
-  assert.equal(view(g).event.lines[3].heading, true, 'memories is a heading');
-  assert.equal(view(g).event.lines[3].passage, 2, 'the part its choices go under');
-  // in halves: the attributes from the first passage, the memories from their heading
-  assert.deepEqual(view(g).event.halves, [0, 2]);
+  assert.equal(view(g).event.halves, undefined, 'one page, not in halves');
   // what ails you goes under the stats, on both pages
   g.afflictions = [{ id: 'sprain', part: 'ankle' }];
   back(g);
   menu(g, 'psy');
-  assert.ok(lines(g).includes(TEXT.affliction.sprain));
+  assert.ok(lines(g).includes(TEXT.body.affliction.sprain));
   assert.deepEqual(labels(g), [TEXT.menu.back], 'an ailment is on the page already: no more for it');
   // the attributes' more: only while you perceive one the page does not show
   back(g);
@@ -109,8 +94,7 @@ test('the attributes: its stats, memories, the latest three, a more under each o
   assert.equal(lines(g)[0], TEXT.button.psyche, 'the same title');
   assert.ok(lines(g).includes(`${TEXT.stat.str} ${g.str}`));
   assert.ok(lines(g).includes(`${TEXT.stat.will} ${g.will}`));
-  assert.ok(lines(g).includes(TEXT.affliction.sprain));
-  assert.equal(view(g).event.halves, undefined, 'one page, not in halves');
+  assert.ok(lines(g).includes(TEXT.body.affliction.sprain));
   assert.equal(view(g).event.out, true, 'the page of all of them: only back, so none shown; a press takes it');
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event.id, 'psyche');
@@ -123,53 +107,7 @@ test('the attributes: its stats, memories, the latest three, a more under each o
   menu(g, 'psy');
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   back(g);
-  // with one to three memories: listed, the latest last, and no more under them
-  for (const [n, list] of [[1, ['worms']], [2, ['worms', 'shirt']], [3, ['worms', 'shirt', 'worms']]]) {
-    g.memories = [...list];
-    menu(g, 'psy');
-    assert.deepEqual(parts().map(([, kind, part]) => [kind, part]), [...list.map(() => ['item', 2]), ['back', null]], `${n}`);
-    assert.ok(view(g).event.options.slice(0, n).every((o) => o.more), 'each with the square that means more');
-    back(g);
-  }
-  // one from the short list: its page, and back to the attributes
-  menu(g, 'psy');
-  act(g, { type: 'choose', index: 1 });
-  assert.equal(g.event.id, 'memory');
-  assert.equal(g.event.memory, 'shirt');
-  back(g);
-  assert.equal(g.event.id, 'psyche');
-  back(g);
-  // with four memories and yourself perceived: both more, the latest three between them
-  g.memories.push('shirt');
-  selfSeen(g);
-  const turn = g.turn;
-  menu(g, 'psy');
-  assert.deepEqual(parts().map(([, kind, part]) => [kind, part]), [['action', 1], ['item', 2], ['item', 2], ['item', 2], ['action', 2], ['back', null]]);
-  assert.equal(labels(g)[4], TEXT.menu.more);
-  // the arrow keys walk them top to bottom
-  g.event.cursor = 0;
-  const walked = [];
-  for (let k = 0; k < 6; k++) {
-    walked.push(g.event.cursor);
-    act(g, { type: 'move', dir: 's' });
-  }
-  assert.deepEqual(walked, [0, 1, 2, 3, 4, 5]);
-  // the memories' more: the whole list; one from it goes back to it, and it to the attributes
-  act(g, { type: 'choose', index: 4 });
-  assert.equal(g.event.id, 'memories');
-  assert.deepEqual(lines(g), [TEXT.button.memories]);
-  assert.equal(labels(g).length, 5, 'all four, then back');
-  assert.equal(labels(g)[0], TEXT.thing.worms);
-  act(g, { type: 'choose', index: 0 });
-  assert.equal(g.event.memory, 'worms');
-  back(g);
-  assert.equal(g.event.id, 'memories');
-  back(g);
-  assert.equal(g.event.id, 'psyche');
-  assert.equal(g.event.cursor, 4, 'on the more it left by');
-  back(g);
   assert.equal(g.event, null);
-  assert.equal(g.turn, turn, 'no turn');
 });
 
 test('the options: from the square, the only options screen; return to the game, and the square again closes it', () => {
@@ -206,8 +144,7 @@ test('the options: from the square, the only options screen; return to the game,
 // the menu's page is gone: no choice in the main game says menu.
 test('no choice in the main game says menu, and only the options say return', () => {
   const g = armed(start());
-  // more than three memories, and yourself perceived, so both more are there
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
+  // yourself perceived, so the attributes' more is there
   selfSeen(g);
   const seen = [];
   const look = () => seen.push([g.event.id, labels(g)]);
@@ -215,13 +152,6 @@ test('no choice in the main game says menu, and only the options say return', ()
   look();
   chooseLabel(g, TEXT.menu.more);
   look();
-  back(g);
-  chooseLabel(g, TEXT.menu.more, 1);
-  assert.equal(g.event.id, 'memories');
-  look();
-  act(g, { type: 'choose', index: 0 });
-  look();
-  back(g);
   back(g);
   back(g);
   menu(g, 'inv');
@@ -280,85 +210,17 @@ test('restarting from psyche discards its originating inventory', () => {
   assert.equal(g.inv, null);
 });
 
-test('with no memories the attributes list none and have only back, shown, and can be reopened without taking a turn', () => {
+test('the attributes have only back, shown, and can be reopened without taking a turn', () => {
   const g = start();
   const before = view(g);
   for (let i = 0; i < 2; i++) {
     menu(g, 'psy');
     assert.equal(g.event.id, 'psyche');
-    assert.deepEqual(lines(g).slice(-1), [TEXT.button.memories], 'the heading, and nothing under it');
     assert.deepEqual(labels(g), [TEXT.menu.back], 'no more: there is no more to see');
     assert.equal(view(g).event.out, false, 'its back is shown');
     back(g);
     assert.deepEqual(view(g), before);
   }
-  // the memories' page, empty, is not reached from here; with more than three it lists them all
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
-  memoriesPage(g);
-  assert.deepEqual(lines(g), [TEXT.button.memories]);
-  assert.equal(labels(g).length, 5);
-  assert.equal(view(g).event.out, false);
-  back(g);
-  assert.equal(g.event.id, 'psyche', 'back to the attributes');
-  back(g);
-  assert.equal(g.event, null);
-});
-
-test('an automatic memory closes to play; reading it from the attributes returns there through the system menu', () => {
-  const g = start();
-  g.recall = { id: 'worms', turn: g.turn + 1 };
-  act(g, { type: 'wait' });
-  // what brought it is noted over it (December 3)
-  const page = [TEXT.thing.worms, ...TEXT.memories.worms];
-  assert.deepEqual(lines(g), page);
-  back(g);
-  assert.equal(g.event, null);
-  const { turn, log } = view(g);
-  // one memory: on the attributes' own short list, with no more under it
-  menu(g, 'psy');
-  assert.deepEqual(lines(g).slice(-1), [TEXT.button.memories]);
-  assert.deepEqual(labels(g), [TEXT.thing.worms, TEXT.menu.back]);
-  act(g, { type: 'choose', index: 0 });
-  assert.equal(g.event.id, 'memory');
-  assert.deepEqual(lines(g), page);
-  menu(g, 'sys');
-  act(g, { type: 'choose', index: 1 });
-  back(g);
-  assert.equal(g.menu, null);
-  assert.equal(g.event.id, 'memory');
-  back(g);
-  assert.equal(g.event.id, 'psyche');
-  assert.equal(g.event.cursor, 0);
-  back(g);
-  assert.equal(g.event, null);
-  assert.equal(g.turn, turn);
-  assert.deepEqual(view(g).log, log);
-  assert.deepEqual(g.memories, ['worms']);
-});
-
-test('restarting from a library memory clears its return page; the original psy menu is independent', () => {
-  const g = start();
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
-  memoriesPage(g);
-  act(g, { type: 'context' });
-  assert.equal(g.event.id, 'memory');
-  menu(g, 'sys');
-  act(g, { type: 'choose', index: 0 });
-  assert.equal(g.event, null);
-  assert.equal(g.menu, null);
-  assert.deepEqual(g.memories, []);
-  menu(g, 'psy');
-  assert.equal(g.event.id, 'psyche');
-  assert.deepEqual(lines(g).slice(-1), [TEXT.button.memories], 'none listed');
-  assert.deepEqual(labels(g), [TEXT.menu.back]);
-  back(g);
-  assert.equal(g.event, null, 'back is to the game, not to the memory');
-
-  const original = newGame({ seed: 7 });
-  assert.deepEqual(menu(original, 'memories'), []);
-  menu(original, 'psy');
-  assert.equal(original.event, null);
-  assert.equal(original.menu.id, 'psy');
 });
 
 // On to the next screen, on one with no choices.
@@ -404,8 +266,8 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // after it fades in, slower
       assert.equal(view(g).event.song, true);
       assert.equal(view(g).event.fades, false);
-      assert.equal(CONFIG.song.goes, 0, 'black at once after "spell them well"');
-      const { fast, rest, restAfter, paragraph, paragraphAfter } = CONFIG.song;
+      assert.equal(CONFIG.waking.song.goes, 0, 'black at once after "spell them well"');
+      const { fast, rest, restAfter, paragraph, paragraphAfter } = CONFIG.waking.song;
       assert.ok(restAfter + rest > fast, '"you stir" all there first');
       assert.deepEqual([restAfter, rest, paragraphAfter, paragraph], [0, 2.4, 0, 2.4], 'the rest from 0, over 2.4');
       // the top floor, its one room, and nothing in the log
@@ -416,7 +278,8 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // the title, where the blank black screen was (December 2): LIKE LIKE in big letters,
       // the version smaller a space below, then the instructions, verbatim
       // ("it could be lower case, but still big"; "instructions: / tap to move, hold to observe")
-      assert.deepEqual(w.title, ['like like', 'v .2', 'instructions:', 'tap to move, hold to observe']);
+      // (the fork's second line reads "opus", so the two games can be told apart)
+      assert.deepEqual(w.title, ['like like', 'opus', 'instructions:', 'tap to move, hold to observe']);
       assert.deepEqual(lines(g), w.title);
       assert.deepEqual(view(g).event.options, []);
       assert.equal(view(g).event.page, 'title');
@@ -507,8 +370,6 @@ test('the opening comes back on a restart, and never without being asked for', (
   menu(plain, 'sys');
   act(plain, { type: 'choose', index: restart });
   assert.equal(view(plain).event, null);
-  // the original edition never has it
-  assert.equal(view(newGame({ seed: 7, opening: true })).event, null);
 });
 
 test('the inventory is a page: its items listed, each its own page of choices', () => {
@@ -520,58 +381,29 @@ test('the inventory is a page: its items listed, each its own page of choices', 
   assert.deepEqual(lines(g), [TEXT.button.inventory]);
   const options = () => view(g).event.options.map((o) => [o.label, o.kind]);
   // items are things listed, not choices; back, to the game, is a choice
-  assert.deepEqual(options(), [[TEXT.thing.dagger, 'item'], [TEXT.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
+  assert.deepEqual(options(), [[TEXT.items.thing.dagger, 'item'], [TEXT.items.thing.worms, 'item'], [TEXT.menu.back, 'back']]);
   // the dagger's page: its name, how it is and what it is, at once; throw, drop, back, and
   // no inspect (December 3: "we are going to remove inspect option for items, they
   // automatically get inspected"). With nowhere to put it away, it stays in your hands: no
   // unequip (December 1)
   act(g, { type: 'choose', index: 0 });
   assert.equal(view(g).event.id, 'item');
-  assert.deepEqual(lines(g), [TEXT.thing.dagger, TEXT.menu.at.hand, TEXT.slot.dagger, TEXT.inCondition(TEXT.condition.good)]);
+  assert.deepEqual(lines(g), [TEXT.items.thing.dagger, TEXT.menu.at.hand, TEXT.items.slot.dagger, TEXT.items.inCondition(TEXT.items.condition.good)]);
   assert.equal(view(g).event.lines[1].bracket, true, 'in brackets: [in hand]');
   const labels = () => view(g).event.options.map((o) => o.label);
-  assert.deepEqual(labels(), [TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
+  assert.deepEqual(labels(), [TEXT.items.item.throw, TEXT.items.item.drop, TEXT.menu.back]);
   assert.ok(view(g).event.options.every((o) => o.kind !== 'item'), 'all choices');
-  // back to the inventory, on the dagger; the worms cannot be held; opening their page
-  // inspects them, which starts their memory on its way back, and only then
+  // back to the inventory, on the dagger; the worms cannot be held; their page says what they are
   back(g);
   assert.equal(view(g).event.id, 'inventory');
   assert.equal(view(g).event.cursor, 0);
-  assert.equal(g.recall, null);
   act(g, { type: 'choose', index: 1 });
-  assert.deepEqual(labels(), [TEXT.item.throw, TEXT.item.drop, TEXT.menu.back]);
-  assert.deepEqual(lines(g), [TEXT.thing.worms, TEXT.slot.worms]);
-  assert.equal(g.inspected.worms, true);
-  assert.equal(g.recall?.id, 'worms', 'their memory is on its way back');
+  assert.deepEqual(labels(), [TEXT.items.item.throw, TEXT.items.item.drop, TEXT.menu.back]);
+  assert.deepEqual(lines(g), [TEXT.items.thing.worms, TEXT.items.slot.worms]);
   back(g);
   back(g);
   assert.equal(view(g).event, null);
   assert.equal(g.turn, turn, 'none of it takes a turn');
-});
-
-test('memories in their list are things, not choices', () => {
-  const g = start();
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
-  menu(g, 'psy');
-  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'item', 'item', 'action', 'back']);
-  back(g);
-  memoriesPage(g);
-  assert.deepEqual(view(g).event.options.map((o) => o.kind), ['item', 'item', 'item', 'item', 'back']);
-});
-
-test('waiting, a memory on its way back may come sooner; it comes back only once', () => {
-  let sooner = 0;
-  for (let seed = 1; seed <= 40; seed++) {
-    const g = newGame({ seed, edition: 'esoteric' });
-    g.recall = { id: 'worms', turn: g.turn + 1000 };
-    for (let k = 0; k < 40 && !g.memories.includes('worms'); k++) {
-      act(g, { type: 'wait' });
-      if (view(g).event) back(g);
-    }
-    if (g.memories.includes('worms')) sooner++;
-    assert.equal(g.memories.filter((m) => m === 'worms').length <= 1, true);
-  }
-  assert.ok(sooner >= 35, `most waits bring it within 40 turns (${sooner} of 40)`);
 });
 
 // Open the item page of item i, choose throw, and tap where (November 28: "you select an
@@ -579,7 +411,7 @@ test('waiting, a memory on its way back may come sooner; it comes back only once
 function throwIt(g, i, x, y) {
   menu(g, 'inv');
   act(g, { type: 'choose', index: i });
-  const k = view(g).event.options.findIndex((o) => o.label === TEXT.item.throw);
+  const k = view(g).event.options.findIndex((o) => o.label === TEXT.items.item.throw);
   act(g, { type: 'choose', index: k });
   assert.equal(view(g).event, null, 'the map, to say where');
   assert.equal(view(g).aiming, true);
@@ -588,12 +420,12 @@ function throwIt(g, i, x, y) {
 
 // No weapon breaks while `fn` runs.
 function unbreakable(fn) {
-  const was = CONFIG.wears.thrown;
-  CONFIG.wears.thrown = {};
+  const was = Object.fromEntries(Object.entries(KINDS.items).map(([k, row]) => [k, row.thrown]));
+  for (const row of Object.values(KINDS.items)) row.thrown = 0;
   try {
     fn();
   } finally {
-    CONFIG.wears.thrown = was;
+    for (const [k, p] of Object.entries(was)) KINDS.items[k].thrown = p;
   }
 }
 
@@ -605,20 +437,22 @@ test('a thrown item lands where you tap, takes the turn, closes the pages, and i
     assert.equal(view(g).event, null);
     assert.equal(g.turn, turn + 1);
     assert.equal(g.items.length, 0);
-    assert.equal(view(g).log.at(-1).text, TEXT.log.throws(TEXT.thing.dagger));
+    assert.equal(view(g).log.at(-1).text, TEXT.items.log.throws(TEXT.items.thing.dagger));
     const room = currentRoom(g);
     const [it] = room.loose;
     assert.equal(it.key, 'dagger');
     assert.deepEqual([it.x, it.y], [g.x, g.y - 2], `${seed}: where it was thrown`);
     const i = it.y * Math.sqrt(room.t.length) + it.x;
-    assert.deepEqual(view(g).cells[i].thing, { kind: 'item', key: 'dagger', sort: 'weapon' });
+    const { kind, key, sort, glyph } = view(g).cells[i].thing;
+    assert.deepEqual({ kind, key, sort }, { kind: 'item', key: 'dagger', sort: 'weapon' });
+    assert.equal(glyph.char, '↑', 'his up arrow');
     // walk there and it is yours again, not in hand
     act(g, { type: 'travel', x: it.x, y: it.y });
     for (let k = 0; k < 10 && view(g).going; k++) act(g, { type: 'continue' });
     assert.deepEqual([g.x, g.y], [it.x, it.y]);
     assert.equal(room.loose.length, 0);
     assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }], 'into your hands');
-    assert.ok(view(g).log.some((l) => l.text === TEXT.log.pickUp(TEXT.thing.dagger)));
+    assert.ok(view(g).log.some((l) => l.text === TEXT.items.log.pickUp(TEXT.items.thing.dagger)));
   }
 }));
 
@@ -636,7 +470,7 @@ test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands whe
   assert.equal(toad.asleep, false);
   assert.ok(toad.hp < 20, 'wounded');
   assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['dagger', spot[0], spot[1]]]);
-  assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.thing.dagger} hits the toad`)));
+  assert.ok(view(g).log.some((l) => l.text.startsWith(`the ${TEXT.items.thing.dagger} hits the toad`)));
 }));
 
 // December 3: "I want to have a sense ability that opens up a subpage when you use it", four
@@ -663,7 +497,7 @@ test('sense: a page of four paragraphs, the top chamber as he wrote it, ambient;
   setFurniture(room, { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
   // offered on the map until you have sensed the room, in a place of its own, not one of the
   // two beside wait
-  assert.deepEqual(view(g).sense, { id: 'sense', label: TEXT.context.sense, color: CONFIG.abilityColors.sense });
+  assert.deepEqual(view(g).sense, { id: 'sense', label: TEXT.context.sense, color: ABILITIES.sense.color });
   assert.ok(!view(g).abilities.some((a) => a.id === 'sense'));
   [g.x, g.y] = [3, 3];
   const turn = g.turn;
@@ -724,44 +558,21 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   room.t[3 * 7 + 3] = 'grass';
   assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
-  // the mother's room, as he wrote it: "the room/passage is cast abysmal magenta", "a high
-  // pitched whistle emanates from the cloaked woman / the mother", "there is no smell", "you
-  // are tingling all over". Room or passage by its shape (one square wide all along is a
-  // passage); her name as you know it.
+  // the room to the west (the mother's, with the story taken out): nothing of its own written, so
+  // only its look, room or passage by its shape (one square wide all along is a passage)
   g.room = 1;
-  const mother = currentRoom(g);
+  const west = currentRoom(g);
   [g.x, g.y] = [3, 3];
-  assert.ok(mother.mother && !mother.mother.met);
-  assert.ok(mother.t.filter((c) => c === 'floor').length <= 5);
-  assert.deepEqual(sensed(g), [
-    'the passage is cast abysmal magenta',
-    'a high pitched whistle emanates from the cloaked woman',
-    'there is no smell',
-    'you are tingling all over',
-  ]);
-  assert.equal(view(g).event.color, 'magenta');
+  const shape = west.t.filter((c) => c === 'floor').length <= 5 ? 'passage' : 'room';
+  assert.deepEqual(sensed(g), [`the ${shape} seems blasted out of rock. the walls and floor are uninteresting`]);
+  assert.equal(view(g).event.color, 'black', 'bare rock');
   act(g, { type: 'back' });
-  mother.mother.met = true;
-  assert.equal(sensed(g)[1], 'a high pitched whistle emanates from the mother');
-  act(g, { type: 'back' });
-  // the cast and the whistle are hers: without her the room's own, what is written of it
-  const she = mother.mother;
-  mother.mother = null;
-  assert.deepEqual(sensed(g), [
-    'the passage seems blasted out of rock. the walls and floor are uninteresting',
-    'there is no smell',
-    'you are tingling all over',
-  ]);
-  assert.equal(view(g).event.color, 'black', 'her light went with her: bare rock');
-  act(g, { type: 'back' });
-  mother.mother = she;
-  // a room that is not one square wide all along: "the room is cast abysmal magenta"
-  assert.equal(TEXT.sense.mother.cast(TEXT.sense.space.room), 'the room is cast abysmal magenta');
-  // the toad's room: nothing of its statue
+  // the toad's room, the toad away: what is written of it
   g.room = 2;
   const toad = currentRoom(g);
   toad.toad = null;
-  [g.x, g.y] = [toad.statue.x - 1, toad.statue.y];
+  const open = toad.t.findIndex((c, i) => (c === 'floor' || c === 'grass') && i % 7 > 0 && i % 7 < 6 && i > 7 && i < 42);
+  [g.x, g.y] = [open % 7, Math.floor(open / 7)];
   assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
 });
 
@@ -776,7 +587,7 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   // system" (December 4)
   assert.deepEqual([...SHADES].sort(), ['black', 'deep-blue', 'deep-green', 'deep-yellow', 'flesh', 'light-blue',
     'light-green', 'light-yellow', 'magenta', 'red', 'violet', 'white']);
-  for (const [what, color] of [...CONFIG.sense.projects, ['bare', CONFIG.sense.bare]]) {
+  for (const [what, color] of [...CONFIG.environment.sense.projects, ['bare', CONFIG.environment.sense.bare]]) {
     assert.ok(SHADES.includes(color), `${what}: the screen has a shade for ${color}`);
   }
   const paged = (g) => {
@@ -789,18 +600,19 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   const top = awake();
   [top.x, top.y] = [3, 3];
   assert.equal(paged(top), 'flesh');
-  // the first room, its grass glowing; the mother's, her light
+  // the first room, its grass glowing; the plain room to the west, bare rock
   const g = newGame({ seed: 7, edition: 'esoteric' });
   [g.x, g.y] = [3, 3];
   assert.equal(paged(g), 'light-green');
   g.room = 1;
-  assert.equal(paged(g), 'magenta');
+  assert.equal(paged(g), 'black');
   // the toad's room changes as it does: the toad asleep or calm, hostile, away; its worms
   // eaten; and then what else is there, one thing at a time
   g.room = 2;
   const room = currentRoom(g);
   const toad = room.toad;
-  [g.x, g.y] = [room.statue.x - 1, room.statue.y];
+  const open = room.t.findIndex((c, i) => (c === 'floor' || c === 'grass') && !(i % 7 === toad.x && Math.floor(i / 7) === toad.y) && i % 7 > 0 && i % 7 < 6 && i > 7 && i < 42);
+  [g.x, g.y] = [open % 7, Math.floor(open / 7)];
   assert.equal(toad.asleep, true);
   assert.equal(paged(g), 'deep-yellow', 'the page says what the rule does');
   Object.assign(toad, { asleep: false, calm: true });
@@ -811,8 +623,6 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   assert.equal(senseColor(room), 'deep-green', 'away: its grass, with worms under it');
   assert.equal(paged(g), 'deep-green');
   room.worms.now = 0;
-  assert.equal(senseColor(room), 'violet', 'the worms eaten: the bust');
-  room.statue = null;
   assert.ok(room.t.includes('stairs'));
   assert.equal(senseColor(room), 'deep-blue', 'a way down');
   room.t = room.t.map((c) => (c === 'stairs' ? 'upstairs' : c));
@@ -839,7 +649,7 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   const seen = new Set();
   for (let seed = 1; seed <= 30; seed++) {
     for (let depth = 2; depth <= 4; depth++) {
-      for (const made of makeLevel(makeRng(seed * 10 + depth), depth, 'esoteric').rooms) {
+      for (const made of makeLevel(makeRng(seed * 10 + depth), depth).rooms) {
         const c = senseColor(made);
         assert.ok(SHADES.includes(c), c);
         seen.add(c);
@@ -849,43 +659,12 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   assert.deepEqual([...seen].sort(), ['black', 'deep-blue', 'light-blue', 'light-green', 'light-yellow']);
 });
 
-test('a memory’s page has the colour chosen for it, and every memory has one; no other page has a colour', () => {
-  // "do the same for memories" (December 4)
-  assert.deepEqual(Object.keys(CONFIG.memoryColors).sort(), Object.keys(TEXT.memories).sort());
-  for (const color of Object.values(CONFIG.memoryColors)) assert.ok(SHADES.includes(color), color);
-  const g = start();
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
-  menu(g, 'psy');
-  assert.ok(!view(g).event.color, 'the attributes have none');
-  back(g);
-  memoriesPage(g);
-  assert.ok(!view(g).event.color, 'the list of them has none');
-  for (const [k, id] of ['worms', 'shirt'].entries()) {
-    act(g, { type: 'choose', index: k });
-    assert.equal(view(g).event.id, 'memory');
-    assert.equal(view(g).event.color, CONFIG.memoryColors[id]);
-    back(g);
-    assert.ok(!view(g).event.color, 'and back at the list, none');
-  }
-  assert.deepEqual(CONFIG.memoryColors, { worms: 'white', shirt: 'red' });
-  // a memory as it comes back: the same
-  const came = start();
-  came.recall = { id: 'worms', turn: came.turn + 1 };
-  act(came, { type: 'wait' });
-  assert.equal(view(came).event.id, 'memory');
-  assert.equal(view(came).event.color, 'white');
-  // and a page that is neither has none
-  const other = awake();
-  act(other, { type: 'menu', id: 'sys' });
-  assert.ok(!view(other).event?.color);
-});
-
 // December 4: "different abilities should have different colors. use jodos color guide to
 // determine".
 test('every ability has a colour, one of the eleven; those side by side on the map differ', () => {
   const eleven = ['violet', 'white', 'light-blue', 'deep-blue', 'light-yellow', 'deep-yellow', 'flesh', 'red', 'light-green', 'deep-green'];
-  const colors = CONFIG.abilityColors;
-  for (const id of ['sense', 'wait', 'stairs', 'corpse', 'inspect', 'climb', 'light', 'push', 'pull', 'dig', 'imbue', 'throw']) {
+  const colors = Object.fromEntries(Object.entries(ABILITIES).map(([id, a]) => [id, a.color]));
+  for (const id of ['sense', 'wait', 'stairs', 'corpse', 'inspect', 'climb', 'light', 'push', 'pull', 'dig', 'throw']) {
     assert.ok(eleven.includes(colors[id]), `${id}: ${colors[id]}`);
   }
   // sense and wait are always there, beside whatever else is

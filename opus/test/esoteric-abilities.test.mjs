@@ -48,7 +48,6 @@ test('sense is first in the list; the first place is what is here, and wait is a
   act(g, { type: 'menu', id: 'act' });
   assert.equal(act(g, { type: 'context' }).length, 0);
   assert.equal(g.turn, 0);
-  assert.ok(!texts(g).includes(TEXT.log.senseNothing));
 
   // in the grass, inspect comes first; hurt, no rest beside it
   [g.x, g.y] = [2, 2];
@@ -56,7 +55,7 @@ test('sense is first in the list; the first place is what is here, and wait is a
   assert.deepEqual(shortcuts(g), ['inspect']);
   assert.equal(view(g).context.id, 'inspect');
   g.hp--;
-  g.knowsWorms = true;
+  g.known.worms = true;
   assert.deepEqual(shortcuts(g), ['inspect']);
   // the first room's grass glows, and has no worms: no digging there
   assert.deepEqual(openList(g), [TEXT.context.sense, TEXT.context.inspect, TEXT.button.waitName, TEXT.menu.back]);
@@ -69,7 +68,7 @@ test('sense is first in the list; the first place is what is here, and wait is a
   assert.deepEqual(shortcuts(g), ['dig']);
   const before = g.turn;
   assert.ok(act(g, { type: 'ability', id: 'dig' }).some((e) => e.type === 'dig'));
-  assert.equal(g.turn, before + CONFIG.digTurns);
+  assert.equal(g.turn, before + CONFIG.life.digTurns);
   assert.ok(g.items.some((it) => it.key === 'worms'));
   // wait is taken from the row as an ability too
   const t = g.turn;
@@ -101,7 +100,7 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   // take items: a view of its own, the corpse's things and back
   act(g, { type: 'choose', index: 1 });
   assert.equal(view(g).event.id, 'loot');
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.key, TEXT.menu.back]);
+  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.items.thing.key, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.ok(g.items.some((it) => it.key === 'key'));
   assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.menu.back]);
@@ -114,10 +113,10 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   g.hp = 1;
   const turn = g.turn;
   act(g, { type: 'choose', index: 0 });
-  assert.equal(g.hp, 1 + CONFIG.eatHeals);
+  assert.equal(g.hp, 1 + CONFIG.life.eatHeals);
   assert.equal(g.turn, turn + 1);
   assert.equal(view(g).menu.options[0].disabled, true);
-  assert.equal(g.log.at(-1).text, TEXT.log.eat);
+  assert.equal(g.log.at(-1).text, TEXT.life.log.eat);
   // stepping off closes it
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).menu, null);
@@ -130,17 +129,13 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   currentRoom(g).toad = null;
   act(g, { type: 'move', dir: side });
   assert.equal(g.depth, depth + 1);
-
-  const original = newGame({ seed: 7 });
-  assert.equal(view(original).context.id, 'sense');
-  assert.ok(act(original, { type: 'context' }).some((e) => e.type === 'sense'));
 });
 
 test('an awake toad blocks quiet actions and shortcuts cannot act through another screen', () => {
   const g = start();
   [g.x, g.y] = [2, 2];
   g.hp--;
-  g.knowsWorms = true;
+  g.known.worms = true;
   putToad(g, 1, 2);
   assert.deepEqual(shortcuts(g), ['inspect']);
   const { turn } = g;
@@ -161,8 +156,8 @@ test('inspecting the first room\'s grass: it glows; nothing under it, and no dig
   const turn = g.turn;
   act(g, { type: 'ability', id: 'inspect' });
   assert.equal(g.turn, turn + 1);
-  assert.equal(texts(g).at(-1), TEXT.inspect.glowing);
-  assert.equal(g.knowsWorms, false);
+  assert.equal(texts(g).at(-1), TEXT.life.inspect.glowing);
+  assert.equal(g.known.worms, false);
   assert.ok(!shortcuts(g).includes('dig'));
   // its one line had, it has nothing new: not on the row, not in the list, and not done
   // (December 5: "make sure extraneous abilities aren't shown")
@@ -188,7 +183,7 @@ test('holding on grass uses its local name without learning to dig', () => inThe
     assert.equal(cell.label, name);
     act(g, { type: 'observe', x, y });
     assert.equal(g.log.at(-1).text, name);
-    assert.equal(g.knowsWorms, false);
+    assert.equal(g.known.worms, false);
   };
   observeGrass(2, 2, 'grass');
   toadRoom(g);
@@ -210,9 +205,9 @@ test('inspecting the toad\'s purple-green grass: the ground struggles, and you c
     const from = g.nextLogId;
     act(g, { type: 'ability', id: 'inspect' });
     // his two lines, one after the other: the one time an action says past two lines
-    const { struggles, gained } = TEXT.inspect.purple;
+    const { struggles, gained } = TEXT.life.inspect.purple;
     assert.deepEqual(g.log.filter((l) => l.id >= from).map((l) => [l.text, l.kind]), [[struggles, 'observe'], [gained, 'good']]);
-    assert.equal(g.knowsWorms, true);
+    assert.equal(g.known.worms, true);
     // once is enough: digging, and no inspect (December 5: "you don't need to inspect the
     // purple grass twice")
     assert.deepEqual(shortcuts(g), ['dig']);
@@ -227,13 +222,11 @@ test('inspecting the toad\'s purple-green grass: the ground struggles, and you c
   }
 });
 
-test('going about the toad\'s room, nothing comes by itself: what was sensed is gone', () => {
+test('going about the toad\'s room, nothing comes by itself: you learn of no worms by waiting', () => {
   const g = newGame({ seed: 3, edition: 'esoteric' });
   toadRoom(g);
   for (let k = 0; k < 400; k++) act(g, { type: 'wait' });
-  for (const line of TEXT.toadRoom) assert.ok(!texts(g).includes(line), line);
-  assert.ok(!texts(g).includes(TEXT.log.sounds));
-  assert.equal(g.knowsWorms, false);
+  assert.equal(g.known.worms, false);
 });
 
 test('waiting beside a sleeping toad says nothing about it, and nothing blinks', () => {
@@ -251,7 +244,7 @@ test('waiting beside a sleeping toad says nothing about it, and nothing blinks',
   g.items.push({ key: 'key', inHand: false });
   act(g, { type: 'menu', id: 'inv' });
   // you wake with nothing (November 28); back, to the game (December 4)
-  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.thing.key, TEXT.menu.back]);
+  assert.deepEqual(view(g).event.options.map((o) => o.label), [TEXT.items.thing.key, TEXT.menu.back]);
 });
 
 test('observing yourself shows your numbers for a while', () => {

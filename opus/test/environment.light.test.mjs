@@ -15,7 +15,10 @@ import { drawn, lanternMask, lanternGrid, lanternTop, LANTERN_HALVED } from '../
 import { terrainMask } from '../esoteric/terrain.js';
 import { inkGrid } from '../esoteric/pixels.js';
 import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
-import { putToad } from './helpers.mjs';
+import { putToad, masksOf } from './helpers.mjs';
+
+// What blocks sight and light in a terrain array (fov.js takes these: ARCHITECTURE.md 2.9).
+const opaque = (t) => masksOf(t).opaque;
 
 const at = (x, y) => y * 7 + x;
 // A seven-by-seven room of floor in a ring of wall.
@@ -38,7 +41,7 @@ function risen(seed = 7) {
 test('a light lights what it has a straight line to, within its reach, and nothing behind a wall', () => {
   const t = bare();
   t[at(3, 2)] = 'wall'; // a pillar just below the light
-  const lit = light(t, [{ x: 3, y: 1, reach: 3 }]);
+  const lit = light(opaque(t), [{ x: 3, y: 1, reach: 3 }]);
   assert.ok(lit[at(3, 1)], 'the source itself');
   assert.ok(lit[at(2, 2)] && lit[at(4, 2)], 'beside the pillar');
   assert.ok(lit[at(3, 2)], 'the pillar, which the light reaches');
@@ -49,15 +52,15 @@ test('a light lights what it has a straight line to, within its reach, and nothi
 
 test('you see what is lit and in a straight line, and what is beside you in the dark', () => {
   const t = bare();
-  const lit = light(t, [{ x: 5, y: 5, reach: 1 }]);
-  const seen = litFov(t, 1, 1, lit, 1);
+  const lit = light(opaque(t), [{ x: 5, y: 5, reach: 1 }]);
+  const seen = litFov(opaque(t), 1, 1, lit, 1);
   assert.ok(seen[at(1, 1)] && seen[at(2, 2)] && seen[at(0, 0)], 'yourself and the squares round you');
   assert.ok(!seen[at(3, 3)] && !seen[at(1, 3)], 'dark squares farther off');
   assert.ok(seen[at(5, 5)] && seen[at(4, 5)], 'lit squares across the room');
   // a wall between you and the light hides what it lights
   const u = bare();
   for (const y of [1, 2, 3, 4, 5]) u[at(3, y)] = 'wall';
-  assert.ok(!litFov(u, 1, 3, light(u, [{ x: 5, y: 3, reach: 2 }]), 1)[at(5, 3)]);
+  assert.ok(!litFov(opaque(u), 1, 3, light(opaque(u), [{ x: 5, y: 3, reach: 2 }]), 1)[at(5, 3)]);
 });
 
 test('the first room: its glowing grass lights itself and round it; the passageways let light in; the rest is dark', () => {
@@ -141,7 +144,7 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
   let n = 0;
   for (let seed = 1; seed <= 40; seed++) {
     for (const depth of [0, 1, 2, 3]) {
-      for (const room of makeLevel(makeRng(seed), depth, 'esoteric').rooms) {
+      for (const room of makeLevel(makeRng(seed), depth).rooms) {
         for (const { x, y } of room.lanterns) {
           const cells = room.t.map((t) => ({ t, lantern: t === 'wall' && room.lanterns.some((l) => l.x === x && l.y === y) }));
           const paint = paintEsoteric({ ...cells[at(x, y)], state: 'visible', lantern: true }, x, y, { size: 7, key: room.key, style: room.style ?? null, cells });
@@ -190,8 +193,8 @@ test('lanterns hang on a straight run of wall over open ground, never beside a g
   let lanterns = 0;
   for (let seed = 1; seed <= 60; seed++) {
     for (const depth of [1, 2, 3]) {
-      const level = makeLevel(makeRng(seed), depth, 'esoteric');
-      const again = makeLevel(makeRng(seed), depth, 'esoteric');
+      const level = makeLevel(makeRng(seed), depth);
+      const again = makeLevel(makeRng(seed), depth);
       level.rooms.forEach((room, k) => {
         assert.deepEqual(room.lanterns, again.rooms[k].lanterns, 'the same seed, the same lanterns');
         assert.ok(room.lanterns.length <= 1);
@@ -208,16 +211,13 @@ test('lanterns hang on a straight run of wall over open ground, never beside a g
       });
       if (depth === 1) {
         assert.deepEqual(level.rooms[0].lanterns, [], 'the first room: none');
-        assert.deepEqual(level.rooms[1].lanterns, [], 'her room: none');
+        assert.deepEqual(level.rooms[1].lanterns, [], 'the room to the west: none');
         assert.equal(level.rooms[2].lanterns.length, 1, 'the toad’s room: one');
       }
     }
   }
   const share = lanterns / rooms;
   assert.ok(share > CONFIG.light.lanternChance - 0.2 && share < CONFIG.light.lanternChance + 0.1, `about half the rooms: ${share}`);
-  // the original has no lanterns and no dark
-  const original = makeLevel(makeRng(5), 2, 'original');
-  assert.ok(original.rooms.every((r) => r.lanterns.length === 0));
 });
 
 test('the toad in the dark: you do not see it, but it sees you', () => {
@@ -240,15 +240,6 @@ test('the toad in the dark: you do not see it, but it sees you', () => {
   assert.equal(view(h).cells[at(4, 5)].thing, null);
   act(h, { type: 'wait' });
   assert.deepEqual(currentRoom(h).toad.lastSeen, { x: 1, y: 5 }, 'it saw you, in the dark');
-});
-
-test('the archived original has no dark: all in a straight line is seen', () => {
-  for (const seed of [3, 7, 11]) {
-    const g = newGame({ seed, edition: 'original' });
-    const room = currentRoom(g);
-    const inLine = frame(room.t, fov(room.t, g.x, g.y));
-    view(g).cells.forEach((c, i) => assert.equal(c.state === 'visible', inLine[i]));
-  }
 });
 
 // "yes torch lights you can light it on lanterns" (December 2)
@@ -302,7 +293,7 @@ test('a lit torch goes out when it leaves your hands', () => {
   const page = (label) => view(g).event.options.findIndex((o) => o.label === label);
   act(g, { type: 'choose', index: i });
   assert.ok(view(g).event, 'its page');
-  const drop = page(TEXT.item.drop);
+  const drop = page(TEXT.items.item.drop);
   assert.notEqual(drop, -1);
   act(g, { type: 'choose', index: drop });
   assert.ok(!g.items.some((it) => it.key === 'torch'));
@@ -321,7 +312,7 @@ test('a lit torch put away in a holster goes out', () => {
   torch.lit = true;
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: g.items.indexOf(torch) });
-  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.item.unequip) });
+  act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.items.item.unequip) });
   assert.equal(torch.at, 'holster');
   assert.ok(!torch.lit);
 });
@@ -333,10 +324,10 @@ test('tall things block light and sight: the closet does, the chest does not', (
   for (const [thing, blocks] of [['closet', true], ['chest', false], ['bed', false]]) {
     const t = bare();
     t[at(3, 2)] = thing;
-    const lit = light(t, [{ x: 3, y: 0, reach: 6 }]);
+    const lit = light(opaque(t), [{ x: 3, y: 0, reach: 6 }]);
     assert.ok(lit[at(3, 2)], `${thing}: the light reaches it`);
     assert.equal(lit[at(3, 4)], !blocks, `${thing}: behind it`);
-    assert.equal(fov(t, 3, 1)[at(3, 4)], !blocks, `${thing}: seen past`);
+    assert.equal(fov(opaque(t), 3, 1)[at(3, 4)], !blocks, `${thing}: seen past`);
   }
   // in the top room: pushed out from the wall, the closet throws a shadow where it stands
   // (by the left lantern alone: the two light the room from either side)
@@ -363,43 +354,11 @@ test('tall things block light and sight: the closet does, the chest does not', (
   assert.deepEqual(roomLight(other), plain);
 });
 
-// December 3: "all magic entities will give off some amount of light but sometimes only 1 sq or
-// 2 sq radius. living beings like monsters don't give off light, though sometimes they do, eg
-// the mother/cloaked woman gives off a bright magenta light".
-test('the bust gives off a little light, the mother a bright magenta one, the toad none', () => {
+// December 3: "living beings like monsters don't give off light" (the bust's light and the
+// mother's went with the story layer, December 6).
+test('the toad gives off no light, and no room\'s light has a colour now', () => {
   const dark = () => ({ t: bare(), lanterns: [] });
-  // the bust: the squares round it
-  const bust = { ...dark(), statue: { x: 3, y: 3 } };
-  bust.t[at(3, 3)] = 'statue';
-  const lit = roomLight(bust);
-  assert.ok(lit[at(2, 2)] && lit[at(4, 3)] && lit[at(3, 4)], 'beside it');
-  assert.ok(!lit[at(5, 3)] && !lit[at(3, 5)], 'two squares off: dark');
-  assert.ok(roomTint(bust).every((c) => c === null), 'its light has no colour');
-  // the mother, in her gap in the wall
-  const hers = { ...dark(), mother: { x: 0, y: 3 } };
-  hers.t[at(0, 3)] = 'door';
-  const glow = roomLight(hers);
-  const tint = roomTint(hers);
-  assert.ok(glow[at(3, 3)] && glow[at(2, 5)], 'three squares in');
-  assert.equal(tint[at(3, 3)], 'magenta');
-  assert.equal(tint[at(5, 3)], null, 'not across the room');
-  assert.ok(CONFIG.light.mother > CONFIG.light.statue, 'bright');
-  // the toad lights nothing
   const toads = { ...dark(), toad: { x: 3, y: 3, asleep: true } };
   assert.ok(roomLight(toads).every((c) => !c));
-  // on the screen: the ground and walls in her light are magenta while you see them
-  const g = newGame({ edition: 'esoteric', seed: 19 });
-  for (const dir of ['n', 'w', 'w', 'w']) act(g, { type: 'move', dir });
-  assert.ok(currentRoom(g).mother, 'her room');
-  act(g, { type: 'travel', x: 1, y: 3 });
-  for (let i = 0; i < 7 && g.going; i++) act(g, { type: 'continue' });
-  const v = view(g);
-  const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
-  const m = currentRoom(g).mother;
-  const near = v.cells.map((c, i) => ({ c, x: i % 7, y: Math.floor(i / 7) })).filter(({ c }) => c.tint === 'magenta');
-  assert.ok(near.length > 4);
-  assert.ok(near.every(({ c }) => c.state === 'visible'));
-  const floor = near.find(({ c }) => c.t === 'floor' && !c.thing);
-  assert.equal(paintEsoteric(floor.c, floor.x, floor.y, env).fg, 'var(--light-magenta)');
-  assert.equal(paintEsoteric(v.cells[m.y * 7 + m.x], m.x, m.y, env).fg, 'var(--mother)', 'she keeps her own colour');
+  assert.ok(roomTint(toads).every((c) => c === null));
 });

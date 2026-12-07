@@ -1,7 +1,7 @@
 // The mood (December 4): "the waves should get stronger and fiercer if your mood shifts, if
 // something scary happens, they'll be dynamic throughout the game. going through very calm
 // (but still moving)". One hidden number, 0 to 1, which only the waves at the end of the stat
-// row show. The rules are Claude's, provisional (CONFIG.mood).
+// row show. The rules are Claude's, provisional (CONFIG.body.mood).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { newGame, act, view } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
 import { putToad } from './helpers.mjs';
 
-const M = CONFIG.mood;
+const M = CONFIG.body.mood;
 
 // A game in bed at the top, risen at once, or after the dream.
 function risen(seed = 7, dream = false) {
@@ -111,20 +111,7 @@ test('dying, you wake stirred', () => {
   assert.ok(view(g).mood >= M.died * (1 - M.settles) - 1e-9, `${view(g).mood} on waking`);
 });
 
-test('a memory coming back stirs you', () => {
-  const g = risen();
-  wait(g, 30);
-  const was = view(g).mood;
-  g.recall = { id: Object.keys(CONFIG.memoryColors)[0], turn: g.turn };
-  wait(g);
-  assert.equal(g.memories.length, 1);
-  assert.ok(view(g).mood > was + M.memory * 0.8, `${view(g).mood} after ${was}`);
-});
-
-test('the archived original has no mood, and a new game begins as you rise', () => {
-  const o = newGame({ seed: 3 });
-  for (let k = 0; k < 20; k++) act(o, { type: 'wait' });
-  assert.equal(view(o).mood, 0);
+test('a new game begins as you rise', () => {
   const g = risen(7, true);
   act(g, { type: 'menu', id: 'options' });
   const restart = view(g).event.options.findIndex((opt) => opt.label === 'restart');

@@ -78,6 +78,26 @@
   --grass-purple: #a35ff0;
   --trail-hot: rgb(255 255 195 / 36%);
   --trail-dim: rgb(255 255 195 / 16%);
+  /* The eleven colours of The Way of Tarot, and dim white, as glyphs on the map are drawn in
+     them (ARCHITECTURE.md 5.2): the shades of the abilities' tints (controls.css). Black is dark
+     grey on the map, so it shows. And the four inks of ordinary things. */
+  --col-red: #ff5a48;
+  --col-deep-yellow: #f0b12c;
+  --col-light-yellow: #fff7a0;
+  --col-light-green: #9cf06a;
+  --col-deep-green: #2fb35c;
+  --col-violet: #b18cff;
+  --col-flesh: #f3b49c;
+  --col-deep-blue: #5b78ff;
+  --col-light-blue: #8fd8ff;
+  --col-black: #6b6b6b;
+  --col-white: #ffffff;
+  --col-dim-white: #a6a6a6;
+  --col-magenta: #ff5fd7;
+  --ink-steel: var(--steel);
+  --ink-wood: var(--rope);
+  --ink-chalk: var(--chalk);
+  --ink-flame: #ff9a3c;
 }
 
 #screen[data-look="paper"] {
@@ -97,6 +117,23 @@
   --mother: #5f1fa3;
   --light-magenta: #c2189a;
   --grass-purple: #6a2aa8;
+  --col-red: #b3261a;
+  --col-deep-yellow: #9a6a00;
+  --col-light-yellow: #8a7f00;
+  --col-light-green: #3f8a1c;
+  --col-deep-green: #146b33;
+  --col-violet: #5b33a8;
+  --col-flesh: #a8604a;
+  --col-deep-blue: #24389e;
+  --col-light-blue: #1f6f96;
+  --col-black: #252219;
+  --col-white: #6d6a60;
+  --col-dim-white: #8f8b7e;
+  --col-magenta: #a8167f;
+  --ink-steel: var(--steel);
+  --ink-wood: var(--rope);
+  --ink-chalk: var(--chalk);
+  --ink-flame: #b3500f;
 }
 
 /* Seven equal tracks run to the edge, on every floor ("grid should be the same size between

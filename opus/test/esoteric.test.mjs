@@ -15,16 +15,23 @@ const armed = (g) => {
   return g;
 };
 const env = () => ({ size: 3, key: 17, cells: Array.from({ length: 9 }, () => visible('floor')) });
+// What stands on a square, as the view gives it: with its glyph (ARCHITECTURE.md 5.1).
+const GLYPHS = {
+  player: { char: '@', drawing: 'player', ink: 'chalk' },
+  corpse: { char: '%', drawing: 'corpse', ink: 'blood-ink' },
+  toad: { char: 't', ink: 'toad', size: 'medium' },
+};
+const being = (kind, extra = {}) => ({ kind, glyph: GLYPHS[kind], ...extra });
 
 test('each drawn object has its own mark and the living toad is the font letter', () => {
   const room = env();
-  const tiles = ['stairs', 'entrance', 'statue', 'golddoor'].map(t => visible(t));
-  tiles.push(visible('floor', { kind: 'player' }), visible('grass', { kind: 'corpse' }));
+  const tiles = ['stairs', 'entrance', 'golddoor'].map(t => visible(t));
+  tiles.push(visible('floor', being('player')), visible('grass', being('corpse')));
   const masks = tiles.map(cell => paintEsoteric(cell, 1, 1, room).mask);
   assert.ok(masks.every(mask => mask.startsWith('url(')));
   assert.equal(new Set(masks).size, masks.length);
   for (const asleep of [false, true]) {
-    const toad = paintEsoteric(visible('grass', { kind: 'toad', asleep }), 1, 1, room);
+    const toad = paintEsoteric(visible('grass', being('toad', { asleep })), 1, 1, room);
     assert.equal(toad.ch, 't');
     assert.equal(toad.mask, undefined);
   }
@@ -34,7 +41,7 @@ test('living things hold still from turn to turn', () => {
   for (const kind of ['player', 'toad']) {
     const drawn = new Set();
     for (let turn = 0; turn < 20; turn++) {
-      const paint = paintEsoteric(visible('floor', { kind }), 1, 1, { ...env(), turn });
+      const paint = paintEsoteric(visible('floor', being(kind)), 1, 1, { ...env(), turn });
       assert.equal(paint.pose, undefined);
       drawn.add(`${paint.ch} ${paint.mask}`);
     }
@@ -152,7 +159,7 @@ test('the seven-by-seven first room keeps the drawn grass, where you land under 
       assert.ok(!g.level.rooms[0].t.includes('upstairs'));
       assert.deepEqual([g.x, g.y], [3, 4]);
       assert.ok(v.cells.filter((c) => c.t === 'grass').every((c) => c.grass === 'glowing'));
-      assert.equal(view(newGame({ seed })).room.size, 11);
+      assert.equal(view(newGame({ seed })).room.size, 7);
       if (run === 0) {
         act(g, { type: 'move', dir: 's' });
         act(g, { type: 'move', dir: 'e' });
@@ -163,25 +170,24 @@ test('the seven-by-seven first room keeps the drawn grass, where you land under 
   }
 });
 
-test('the first floor: the mother\'s room one way, the toad\'s room with the bust the other, the stairs behind its golden door', () => {
+test('the first floor: a plain room one way, the toad\'s room the other, the stairs behind its golden door', () => {
   for (let seed = 1; seed <= 25; seed++) {
     const g = newGame({ edition: 'esoteric', seed });
-    const [first, mother, toadRoom] = g.level.rooms;
+    const [first, plain, toadRoom] = g.level.rooms;
     assert.equal(g.level.rooms.length, 3);
     assert.ok(g.level.rooms.every((room) => room.t.length === 49));
     assert.deepEqual(first.nb, { n: null, e: 2, s: null, w: 1 });
-    assert.ok(!first.t.includes('stairs') && !first.t.includes('statue') && !first.statue && !first.toad);
-    // west, the mother, in the gap across from where you come in, which leads nowhere yet
-    assert.deepEqual(mother.nb, { n: null, e: 0, s: null, w: null });
-    assert.deepEqual(mother.mother, { x: 0, y: 3 });
-    assert.equal(mother.t[3 * 7], 'door');
-    assert.ok(!mother.toad && !mother.statue && !mother.t.includes('stairs') && !mother.t.includes('grass'));
-    // east, the toad asleep with its key, the bust, and the stairs behind the golden door
+    assert.ok(!first.t.includes('stairs') && !first.toad);
+    // west, a plain shaped room (the mother's, the story taken out: its far gap walled up)
+    assert.deepEqual(plain.nb, { n: null, e: 0, s: null, w: null });
+    assert.equal(plain.t[3 * 7], 'wall');
+    assert.ok(!plain.toad && !plain.t.includes('stairs') && !plain.t.includes('grass'));
+    assert.deepEqual(plain.t.flatMap((c, i) => (c === 'door' ? [i] : [])), [3 * 7 + 6], 'its one gap, to the first room');
+    // east, the toad asleep with its key, and the stairs behind the golden door
     assert.equal(g.level.toadRoom, 2);
     assert.deepEqual(toadRoom.nb, { n: null, e: null, s: null, w: 0 });
     assert.ok(toadRoom.toad.asleep && toadRoom.toad.key);
     assert.equal(toadRoom.t[toadRoom.toad.y * 7 + toadRoom.toad.x], 'floor', 'the toad sleeps in the dirt');
-    assert.ok(toadRoom.statue && !toadRoom.statue.spoke);
     assert.equal(toadRoom.grass, 'purple');
     assert.ok(toadRoom.t.includes('grass'));
     const { x, y, room } = g.level.stairs;
@@ -196,18 +202,6 @@ test('the first floor: the mother\'s room one way, the toad\'s room with the bus
   }
 });
 
-function enterMotherRoom() {
-  const g = armed(newGame({ edition: 'esoteric', seed: 19 }));
-  for (const dir of ['n', 'w', 'w', 'w']) act(g, { type: 'move', dir });
-  // on this seed bare feet are cut on the second step, which slows the rest (December 3):
-  // these tests are not about feet
-  g.afflictions = [];
-  assert.equal(g.room, 1, 'through the west gap into her room');
-  assert.deepEqual([g.x, g.y], [5, 3]);
-  return g;
-}
-
-const motherChoices = ['"what happened?"', '"can I help you?"', 'try to take her cloak', 'attack her', 'item', 'back'];
 const eventLabels = (g) => view(g).event.options.map((o) => o.label);
 // what a page says under its title (a thing you walk into titles its page: top.test.mjs)
 const eventLines = (g) => view(g).event.lines.filter((l) => !l.title).map((l) => l.text);
@@ -218,178 +212,11 @@ function chooseLabel(g, label) {
   return act(g, { type: 'choose', index });
 }
 
-test('entering the mother’s room says nothing by itself now, and observing her says cloaked woman, awake, dirt', () => {
-  const g = enterMotherRoom();
-  // "remove the room is cold blah blah" (December 3): what her room is like is on its sense
-  // page now; the line is kept in text.js, not used
-  const cold = 'the room is cold and you are suddenly afraid';
-  assert.equal(TEXT.mother.room, cold);
-  assert.ok(!g.log.some((l) => l.text === cold));
-  act(g, { type: 'wait' });
-  for (let i = 0; i < 2; i++) {
-    act(g, { type: 'move', dir: 'e' });
-    act(g, { type: 'observe', x: g.x, y: g.y });
-    act(g, { type: 'move', dir: 'w' });
-  }
-  assert.ok(!g.log.some((l) => l.text === cold));
-  for (let i = 0; i < 4; i++) act(g, { type: 'move', dir: 'w' });
-  const v = view(g);
-  assert.deepEqual(v.cells[3 * 7].thing, { kind: 'mother' });
-  const mark = paintEsoteric(v.cells[3 * 7], 0, 3, { size: 7, key: 1, cells: v.cells });
-  assert.ok(mark.mask.startsWith('url('));
-  // the draft he chose, as drawn: 26 pixels across and 21 down, centred, every pixel one of the square's
-  const runs = [...decodeURIComponent(mark.mask).matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)].map((m) => m.slice(1).map(Number));
-  const [left, right] = [Math.min(...runs.map((r) => r[0])), Math.max(...runs.map((r) => r[0] + r[2]))];
-  const [top, bottom] = [Math.min(...runs.map((r) => r[1])), Math.max(...runs.map((r) => r[1] + r[3]))];
-  assert.deepEqual([right - left, bottom - top, left, top], [26, 21, 5, 7]);
-  assert.ok(runs.every((r) => r[3] === 1));
-  assert.match(mark.fg, /--mother/);
-  // "cloaked woman is awake" (decision 391); the gap she stands in is the ground beside it (393)
-  assert.equal(mark.label, 'cloaked woman, awake, dirt');
-  act(g, { type: 'observe', x: 0, y: 3 });
-  assert.equal(view(g).log.at(-1).text, 'cloaked woman, awake, dirt');
-  assert.equal(view(g).event, null);
-});
-
-test('the woman is drawn only in a straight line of sight: a wall between you hides her, though her gap is drawn', () => {
-  // "mother is visible even with a pillar of cave wall blocking vision, I think because
-  // she is in the gap" (November 22): the gap is drawn with the walls, she is not
-  let hidden = 0;
-  for (let seed = 1; seed <= 12; seed++) {
-    const g = newGame({ edition: 'esoteric', seed });
-    g.room = 1;
-    const room = g.level.rooms[1];
-    const her = room.mother;
-    const at = her.y * 7 + her.x;
-    for (let i = 0; i < room.t.length; i++) {
-      if (room.t[i] !== 'floor') continue;
-      [g.x, g.y] = [i % 7, Math.floor(i / 7)];
-      const cell = view(g).cells[at];
-      const inSight = los(room.t, g.x, g.y, her.x, her.y);
-      assert.deepEqual(cell.thing, inSight ? { kind: 'mother' } : null, `seed ${seed}, from ${g.x},${g.y}`);
-      if (inSight || cell.state !== 'visible') continue;
-      hidden++;
-      assert.equal(cell.label, undefined);
-    }
-  }
-  assert.ok(hidden > 0, 'in some rooms a wall stands between you and her gap while the gap is drawn');
-
-  // seed 2: a pillar stands between the doorway and her. Holding on her gap says its ground;
-  // a step to the side and she is there, and back behind the pillar she is gone again
-  const g = newGame({ edition: 'esoteric', seed: 2 });
-  g.room = 1;
-  [g.x, g.y] = [5, 3];
-  const her = () => view(g).cells[3 * 7];
-  assert.deepEqual([her().state, her().thing], ['visible', null]);
-  act(g, { type: 'observe', x: 0, y: 3 });
-  assert.equal(g.log.at(-1).text, 'dirt');
-  act(g, { type: 'move', dir: 's' });
-  assert.deepEqual(her().thing, { kind: 'mother' });
-  act(g, { type: 'observe', x: 0, y: 3 });
-  assert.equal(g.log.at(-1).text, 'cloaked woman, awake, dirt');
-  act(g, { type: 'move', dir: 'n' });
-  assert.equal(her().thing, null);
-
-  // a tap on her gap from behind the pillar stops when she comes into view, with no event;
-  // a second tap goes on to her
-  act(g, { type: 'travel', x: 0, y: 3 });
-  for (let i = 0; i < 7 && g.going; i++) act(g, { type: 'continue' });
-  assert.deepEqual(her().thing, { kind: 'mother' });
-  assert.equal(view(g).event, null);
-  assert.notDeepEqual([g.x, g.y], [1, 3], 'stopped on the way');
-  act(g, { type: 'travel', x: 0, y: 3 });
-  for (let i = 0; i < 7 && g.going; i++) act(g, { type: 'continue' });
-  assert.equal(view(g).event?.id, 'mother');
-  assert.deepEqual([g.x, g.y], [1, 3]);
-});
-
-test('speaking to the woman and looking through items return to her choices, and back leaves her in the gap', () => {
-  const g = enterMotherRoom();
-  const turn = g.turn + 4; // four steps from the doorway to the square beside her
-  act(g, { type: 'travel', x: 0, y: 3 }); // one tap from across the room
-  for (let i = 0; i < 7 && g.going; i++) act(g, { type: 'continue' });
-  assert.equal(g.going, null);
-  // his rewrite of her page (December 2)
-  const title = () => view(g).event.lines.find((l) => l.title)?.text;
-  assert.equal(title(), 'cloaked woman');
-  assert.deepEqual(eventLines(g), ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"']);
-  assert.deepEqual(eventLabels(g), motherChoices);
-  // what you say to her is marked as said, and only that (November 23); it is in quotes (28)
-  assert.deepEqual(view(g).event.options.map((o) => !!o.said), [true, true, false, false, false, false]);
-  // "it correctly changes CLOAKED WOMAN to MOTHER after she talks about her baby"; a question
-  // she has answered goes away ("this is a new principle")
-  chooseLabel(g, '"what happened?"');
-  assert.equal(title(), 'MOTHER');
-  assert.deepEqual(eventLines(g), ['she looks at you as if offended']);
-  assert.deepEqual(eventLabels(g), motherChoices.slice(1));
-  chooseLabel(g, '"can I help you?"');
-  assert.equal(title(), 'MOTHER');
-  assert.deepEqual(eventLines(g), ['"it\'s ok, I see my baby where there is light. a baby\'s face reflects the universe"']);
-  const unasked = motherChoices.slice(2);
-  assert.deepEqual(eventLabels(g), unasked);
-  chooseLabel(g, 'item');
-  assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.menu.back]);
-  chooseLabel(g, TEXT.thing.dagger);
-  assert.ok(eventLines(g).includes(TEXT.slot.dagger));
-  act(g, { type: 'back' });
-  assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.menu.back]);
-  chooseLabel(g, 'back');
-  assert.deepEqual(eventLabels(g), unasked);
-  assert.equal(title(), 'MOTHER');
-  chooseLabel(g, 'back');
-  assert.equal(view(g).event, null);
-  assert.deepEqual([g.room, g.x, g.y, g.turn], [1, 1, 3, turn]);
-  act(g, { type: 'observe', x: 0, y: 3 });
-  assert.equal(view(g).log.at(-1).text, 'MOTHER, awake, dirt');
-  assert.equal(view(g).cells[3 * 7].label, 'MOTHER, awake, dirt');
-  // back to her: MOTHER from the first screen, and what she answered stays asked
-  act(g, { type: 'move', dir: 'w' });
-  assert.equal(title(), 'MOTHER');
-  assert.deepEqual(eventLines(g), ['she looks up at you with ghoulish eyes', '"it was MY baby, you know"']);
-  assert.deepEqual(eventLabels(g), unasked);
-});
-
-test('a question she has answered goes away by itself, the other stays', () => {
-  const g = enterMotherRoom();
-  for (let i = 0; i < 5; i++) act(g, { type: 'move', dir: 'w' });
-  chooseLabel(g, '"can I help you?"');
-  assert.deepEqual(eventLabels(g), motherChoices.filter((l) => l !== '"can I help you?"'));
-  assert.deepEqual(view(g).event.options.map((o) => !!o.said), [true, false, false, false, false]);
-});
-
-test('taking the cloak or attacking leads to her accusation, and die wakes you in your bed at the top', () => {
-  for (const choice of ['try to take her cloak', 'attack her']) {
-    const g = enterMotherRoom();
-    for (let i = 0; i < 5; i++) act(g, { type: 'move', dir: 'w' });
-    const turn = g.turn;
-    chooseLabel(g, choice);
-    assert.equal(view(g).event.lines.find((l) => l.title)?.text, 'MOTHER');
-    assert.deepEqual(eventLines(g), [
-      'as you move towards her she seizes you, hands passing through your body as if it were butter',
-      '"you didn’t care about my baby, I knew it"',
-    ]);
-    assert.deepEqual(eventLabels(g), ['die']);
-    act(g, { type: 'back' });
-    assert.deepEqual(eventLabels(g), ['die']);
-    assert.deepEqual([g.room, g.x, g.y, g.turn], [1, 1, 3, turn]);
-    // "when you die you wake up in the last bed you slept in" (November 28): the same game
-    g.hp = 1;
-    assert.ok(chooseLabel(g, 'die').some((e) => e.type === 'death'));
-    assert.equal(view(g).event, null);
-    assert.deepEqual([g.depth, g.room, g.hp], [0, 0, g.maxHp]);
-    const { bed } = g.level.rooms[0];
-    assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y], 'beside the bed');
-    assert.equal(g.log.at(-1).text, TEXT.log.youDie);
-    // she is still in her gap, below
-    assert.ok(g.floors[1].rooms[1].mother);
-  }
-});
-
 const STEPS = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 const OPEN = ['floor', 'grass', 'entrance'];
 
 // Start one ordinary move from the encounter in the generated room.
-function besideEncounter(kind) {
+function besideEncounter(kind = 'toad') {
   const g = armed(newGame({ edition: 'esoteric', seed: 7 }));
   g.room = g.level.toadRoom;
   const room = g.level.rooms[g.room];
@@ -404,10 +231,9 @@ function besideEncounter(kind) {
   assert.fail(`no clear step into ${kind}`);
 }
 
-test('holding on the toad or the statue observes it; one tap from across the room walks into its event', () => inTheLight(() => {
+test('holding on the toad observes it; one tap from across the room walks into its page', () => inTheLight(() => {
   for (const [kind, seed, firstLine] of [
     ['toad', 3, 'it sleeps ruefully, heaving muscles exposed. its rough breath catches and breaks, making strange vocal-like sounds'],
-    ['statue', 12, 'a wild man with open arms. his granite eyes blaze with passion and discontent'],
   ]) {
     const g = newGame({ edition: 'esoteric', seed });
     for (const dir of ['n', 'e', 'e', 'e']) act(g, { type: 'move', dir });
@@ -453,7 +279,7 @@ test('the toad says one plain line: who, doing what, on what; never its locket, 
     g.x = x;
     assert.equal(observe(), 'toad, sleeping, dirt', `from ${5 - x} steps`);
   }
-  g.sensitivity = CONFIG.player.sensitivity + 10;
+  g.sensitivity = CONFIG.body.player.sensitivity + 10;
   assert.equal(observe(), 'toad, sleeping, dirt', 'whatever your sensitivity');
   assert.equal(said(toad.x, toad.y).kind, 'observe');
   assert.equal(view(g).stats.sensitivity, undefined, 'sensitivity is never shown');
@@ -476,7 +302,7 @@ test('the toad’s line changes as it does: wounded, hostile once it is up, and 
   assert.equal(observe(), 'wounded toad, sleeping, dirt');
   toad.asleep = false; // awake, it attacks on sight: "toad, hostile, dirt" (decision 395)
   assert.match(observe(), /^wounded toad, hostile(, |$)/); // it has had its turn, and may have moved
-  toad.hp = CONFIG.toad.hp;
+  toad.hp = CONFIG.animals.toad.hp;
   assert.match(observe(), /^toad, hostile(, |$)/);
   room.t[toad.y * 7 + toad.x] = 'entrance'; // ground with no word of his: no ground part
   toad.asleep = true;
@@ -579,188 +405,14 @@ test('walking into the sleeping toad opens its page; listening brings its song a
 // November 23: "the key should be in a locket, a locket that opens when you inspect it", and
 // "objects that you gain that are noted in the status should be underlined and this opens up
 // to their inventory page showing automatic inspect".
-test('the toad’s key is in its locket: the locket’s name in the log opens its page inspected, it opens, the key comes out and something small goes in', () => {
-  {
-    // a page's words, without where the thing is ("[held]")
-    const words = (g) => view(g).event.lines.filter((l) => !l.title && !l.bracket).map((l) => l.text);
-    // it was inside the toad: kill it, stand on its corpse and take it
-    const { g, target: toad, bump } = besideEncounter('toad');
-    toad.hp = playerDamage(g);
-    bump();
-    chooseLabel(g, 'attack the toad');
-    [g.x, g.y] = [toad.x, toad.y];
-    // with the dagger in your hands and no pocket, there is nowhere to put it
-    act(g, { type: 'context' });
-    act(g, { type: 'choose', index: 1 });
-    chooseLabel(g, 'locket');
-    assert.equal(view(g).log.at(-1).text, TEXT.log.handsFull);
-    assert.deepEqual(eventLabels(g), ['locket', 'back']);
-    chooseLabel(g, 'back');
-    act(g, { type: 'back' });
-    g.items = g.items.filter((it) => it.key !== 'dagger');
-    const turn = g.turn;
-    act(g, { type: 'context' });
-    assert.equal(view(g).menu.id, 'corpse');
-    act(g, { type: 'choose', index: 1 });
-    assert.deepEqual(eventLabels(g), ['locket', 'back']);
-    chooseLabel(g, 'locket');
-    chooseLabel(g, 'back');
-    act(g, { type: 'back' });
-    assert.equal(view(g).event, null);
-    assert.equal(view(g).menu, null);
-    // the log names it, underlined
-    const taken = view(g).log.at(-1);
-    assert.equal(taken.text, 'you take the locket');
-    assert.deepEqual(taken.link, { key: 'locket', name: 'locket', held: true });
-    // tapping it: its page, inspected; the first time it opens and you find the key
-    assert.deepEqual(act(g, { type: 'gained', key: 'locket' }), [{ type: 'event', id: 'item' }]);
-    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', 'you open the locket and find a golden key']);
-    assert.deepEqual(eventLabels(g), ['take the golden key', 'throw', 'drop', 'back']);
-    // afterwards, opened again, it says what it holds
-    act(g, { type: 'back' });
-    act(g, { type: 'gained', key: 'locket' });
-    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', 'the locket contains a golden key']);
-    // take the key: it is yours, named in the log, and the locket is empty
-    chooseLabel(g, 'take the golden key');
-    assert.ok(g.items.some((it) => it.key === 'key'));
-    assert.deepEqual(view(g).log.at(-1).link, { key: 'key', name: 'golden key', held: true });
-    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', 'the locket is empty but you feel a cool energy bound within it']);
-    assert.deepEqual(eventLabels(g), ['place item inside locket', 'throw', 'drop', 'back']);
-    // place something: what fits, one row a kind, not the sword
-    g.items.push({ key: 'worms', inHand: false }, { key: 'worms', inHand: false });
-    chooseLabel(g, 'place item inside locket');
-    assert.equal(view(g).event.id, 'locketPlace');
-    assert.deepEqual(words(g), ['place item inside locket']);
-    assert.deepEqual(eventLabels(g), [TEXT.thing.key, TEXT.thing.worms, 'back']);
-    chooseLabel(g, 'back');
-    assert.equal(view(g).event.id, 'item', 'back to the locket');
-    chooseLabel(g, 'place item inside locket');
-    chooseLabel(g, TEXT.thing.key);
-    // back on its page, which says what it holds; the key is no longer yours
-    assert.equal(view(g).event.id, 'item');
-    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', `the locket contains a ${TEXT.thing.key}`]);
-    assert.deepEqual(eventLabels(g), [`take the ${TEXT.thing.key}`, 'throw', 'drop', 'back']);
-    assert.ok(!g.items.some((it) => it.key === 'key'));
-    assert.equal(g.items.filter((it) => it.key === 'worms').length, 2);
-    chooseLabel(g, 'back');
-    assert.equal(view(g).event, null, 'from the log, back is the map');
-    // a gained thing you no longer have is no way anywhere
-    assert.deepEqual(view(g).log.at(-1).link, { key: 'key', name: 'golden key', held: false });
-    assert.deepEqual(act(g, { type: 'gained', key: 'key' }), []);
-    assert.equal(view(g).event, null);
-    // nothing here took a turn
-    assert.equal(g.turn, turn);
-    // through the inventory the page opens the same way, saying what it holds at once
-    act(g, { type: 'menu', id: 'inv' });
-    chooseLabel(g, 'locket');
-    assert.deepEqual(words(g), ['locket', 'the locket is engraved with a half moon', `the locket contains a ${TEXT.thing.key}`]);
-    assert.deepEqual(eventLabels(g), [`take the ${TEXT.thing.key}`, 'throw', 'drop', 'back']);
-    chooseLabel(g, `take the ${TEXT.thing.key}`);
-    assert.ok(g.items.some((it) => it.key === 'key'));
-  }
-});
-
-test('the toad killed with its locket leaves it on its corpse, key inside', () => {
+test('the toad killed leaves its golden key on its corpse (join ruling 31)', () => {
   const { g, target: toad, bump } = besideEncounter('toad');
   toad.hp = playerDamage(g);
   bump();
   chooseLabel(g, 'attack the toad');
   const room = g.level.rooms[g.room];
   assert.equal(room.toad, null);
-  assert.deepEqual(room.corpses.at(-1).items, [{ key: 'locket', holds: { key: 'key' }, opened: false }]);
-});
-
-test('an offering wakes DEE, who answers exactly one question before teaching imbue', () => {
-  const questions = [
-    ['"where am I?"', ['"the world was destroyed, that\'s true"']],
-    ['"who are you?"', ['"I am DEE, your old friend"', '"remember? I showed you the hole"']],
-  ];
-  for (const [question, answer] of questions) {
-    const { g, target, bump } = besideEncounter('statue');
-    act(g, { type: 'observe', x: target.x, y: target.y });
-    // "statue will be simplified": "statue of a man", then "statue of DEE" (decision 389)
-    assert.equal(view(g).log.at(-1).text, 'statue of a man');
-    const statueLabel = () => view(g).cells[target.y * 7 + target.x].label;
-    assert.equal(statueLabel(), 'statue of a man');
-    act(g, { type: 'menu', id: 'act' });
-    assert.ok(!eventLabels(g).includes('imbue'));
-    chooseLabel(g, 'back');
-
-    const damage = playerDamage(g);
-    const turn = g.turn;
-    // "[talk to it] (remove this option)" (December 2)
-    const approach = ['touch the statue', 'inspect the statue', 'place an item in its arms', 'back'];
-    for (const choice of ['back', 'back']) {
-      bump();
-      assert.deepEqual(eventLines(g), ['a wild man with open arms. his granite eyes blaze with passion and discontent']);
-      assert.deepEqual(eventLabels(g), approach);
-      assert.ok(view(g).event.options.every((o) => !o.said));
-      // touching and inspecting say more, each sentence a paragraph, and keep the choices
-      chooseLabel(g, 'touch the statue');
-      assert.deepEqual(eventLines(g), ['it is surprisingly cold']);
-      assert.deepEqual(eventLabels(g), approach);
-      chooseLabel(g, 'inspect the statue');
-      assert.deepEqual(eventLines(g), ['there is an engraving near the bottom, a streak of flame running cross the base. it moves as the stone is still']);
-      assert.deepEqual(eventLabels(g), approach);
-      chooseLabel(g, choice);
-      assert.equal(view(g).event, null);
-      assert.equal(g.turn, turn);
-      assert.equal(statueLabel(), 'statue of a man');
-    }
-    bump();
-    chooseLabel(g, 'place an item in its arms');
-    assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, 'back']);
-    chooseLabel(g, 'back');
-    chooseLabel(g, 'place an item in its arms');
-    chooseLabel(g, TEXT.thing.dagger);
-    assert.deepEqual(eventLines(g), [
-      `the ${TEXT.thing.dagger} glows and the statue emits a low hum`,
-      '"I live. thank you"',
-      '"I am DEE. we used to know each other"',
-      '"I’ve been on your side since day one"',
-    ]);
-    assert.deepEqual(eventLabels(g), questions.map(([label]) => label));
-    // what you ask DEE is said aloud, in quotes
-    assert.ok(view(g).event.options.every((o) => o.said));
-    chooseLabel(g, question);
-    assert.deepEqual(eventLines(g), answer);
-    assert.deepEqual(eventLabels(g), ['continue']);
-    act(g, { type: 'back' });
-    assert.deepEqual(eventLabels(g), ['continue']);
-    chooseLabel(g, 'continue');
-    assert.deepEqual(eventLines(g), ['DEE shudders', '"I am getting sleepy. bring me something else"', '"and put some love into it"']);
-    assert.deepEqual(eventLabels(g), ['end']);
-    chooseLabel(g, 'end');
-    assert.equal(view(g).event, null);
-    const reward = 'gained new ability: imbue';
-    assert.equal(view(g).log.at(-1).text, reward);
-    act(g, { type: 'observe', x: target.x, y: target.y });
-    assert.equal(view(g).log.at(-1).text, 'statue of DEE');
-    assert.equal(statueLabel(), 'statue of DEE');
-
-    // A later offering can glow, but does not replay either question or grant the ability twice.
-    const worms = Array.from({ length: 30 }, (_, i) => ({ key: 'worms', enchanted: i === 0 }));
-    g.items.push({ key: 'key' }, ...worms);
-    bump();
-    chooseLabel(g, 'place an item in its arms');
-    assert.deepEqual(eventLabels(g), [TEXT.thing.dagger, TEXT.thing.key, TEXT.thing.worms, 'back']);
-    chooseLabel(g, TEXT.thing.key);
-    assert.deepEqual(eventLabels(g), ['end']);
-    assert.deepEqual(eventLines(g), [`the ${TEXT.thing.key} glows and the statue emits a low hum`]);
-    chooseLabel(g, 'end');
-    assert.equal(g.log.filter((line) => line.text === reward).length, 1);
-
-    act(g, { type: 'menu', id: 'act' });
-    chooseLabel(g, 'imbue');
-    chooseLabel(g, TEXT.thing.dagger);
-    assert.equal(playerDamage(g), damage + CONFIG.enchant.swordDamage);
-    chooseLabel(g, 'back');
-    act(g, { type: 'menu', id: 'act' });
-    chooseLabel(g, 'imbue');
-    assert.deepEqual(eventLabels(g), [TEXT.thing.key, TEXT.thing.worms, 'back'], 'one row per eligible item kind');
-    chooseLabel(g, TEXT.thing.worms);
-    assert.equal(worms.filter((it) => it.enchanted).length, 2, 'imbue selects one of the untreated worms');
-  }
+  assert.deepEqual(room.corpses.at(-1).items, [{ key: 'key' }]);
 });
 
 // Walk into the floor's stairs down from just inside them.

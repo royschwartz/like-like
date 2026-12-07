@@ -10,6 +10,9 @@ const esoteric = document.documentElement.dataset.edition === 'esoteric';
 const edition = esoteric ? await import('../esoteric/edition.js') : null;
 const preferenceKey = esoteric ? 'likelike.esoteric' : 'likelike';
 const LOOK_KEY = preferenceKey + '.look';
+// What a game keeps for the next (ARCHITECTURE.md 8, F1: part 04's record of what you have learned
+// of things, later): the simulation says it in a `keep` event and gets it back from newGame.
+const KEPT_KEY = 'likelike.opus.kept';
 const OUTLINES_KEY = preferenceKey + '.outlines';
 
 function readSeed() {
@@ -43,6 +46,22 @@ function readOutlines() {
   return undefined;
 }
 
+function readKept() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT_KEY) ?? '{}');
+    if (kept && typeof kept === 'object' && !Array.isArray(kept)) return kept;
+  } catch (e) {
+    // nothing kept, or nothing readable
+  }
+  return {};
+}
+
+function keep(key, value) {
+  const kept = readKept();
+  kept[key] = value;
+  save(KEPT_KEY, JSON.stringify(kept));
+}
+
 function save(key, value) {
   try {
     localStorage.setItem(key, String(value));
@@ -59,7 +78,7 @@ if (esoteric && document.fonts) await document.fonts.load('1em "Crooked Hand"').
 const page = document.documentElement;
 const fullscreenEl = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
 const canFullscreen = esoteric && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-const game = newGame({ seed: readSeed(), look: readLook(), outlines: readOutlines(), edition: document.documentElement.dataset.edition, opening: esoteric, fullscreen: canFullscreen });
+const game = newGame({ seed: readSeed(), look: readLook(), outlines: readOutlines(), opening: esoteric, fullscreen: canFullscreen, kept: readKept() });
 const opening = view(game);
 const size = opening.room.size ?? Math.sqrt(opening.cells.length);
 // the square that means more, a new version of it each time one is made (esoteric)
@@ -82,6 +101,7 @@ function run(action) {
     // the paper or dark look (a looked-at cell's look event has no look of that kind)
     if (e && e.type === 'look' && typeof e.look === 'string') saveLook(e.look);
     if (e && e.type === 'outlines') save(OUTLINES_KEY, e.outlines);
+    if (e && e.type === 'keep' && typeof e.key === 'string') keep(e.key, e.value);
     if (e && e.type === 'fullscreen') setFullscreen(e.on);
   }
   const v = view(game);
@@ -261,7 +281,7 @@ function turn(repeated, target = null) {
   const { event, menu } = view(game);
   if (!event || menu?.id === 'sys') return false;
   if (event.out) {
-    if (target?.closest?.('[data-memory], [data-item]')) return false;
+    if (target?.closest?.('[data-item]')) return false;
     if (!repeated && !renderer.busy()) run({ type: 'choose', index: 0 });
     return true;
   }

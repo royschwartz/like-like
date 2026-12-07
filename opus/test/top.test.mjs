@@ -12,6 +12,7 @@ import { paintEsoteric } from '../esoteric/edition.js';
 import { holeMask, solidHoleMask, ropeHoleMask, chestMask, closetMask, symbolMask, drawn, HOLE, bedGrid } from '../esoteric/symbols.js';
 import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
 import { CONFIG } from '../src/config.js';
+import { KINDS } from '../src/core/hooks.js';
 import { TEXT } from '../src/text.js';
 import { putToad } from './helpers.mjs';
 
@@ -118,23 +119,23 @@ function inkBox(mask) {
 // What you wear for these tests: a thing called `key` that gives `gives` (a pack, which none
 // of his clothes is yet).
 function wearing(g, key, gives) {
-  CONFIG.carry.wear[key] = gives;
-  TEXT.thing[key] = key;
+  KINDS.items[key] = { key, kind: 'pack', size: 'large', gives, glyph: { char: 'p', ink: 'wood' } };
+  TEXT.items.thing[key] = key;
   g.items.push({ key, at: 'worn', inHand: false });
   return () => {
-    delete CONFIG.carry.wear[key];
-    delete TEXT.thing[key];
+    delete KINDS.items[key];
+    delete TEXT.items.thing[key];
   };
 }
 
 // No weapon breaks while `fn` runs.
 function unbreakable(fn) {
-  const was = CONFIG.wears.thrown;
-  CONFIG.wears.thrown = {};
+  const was = Object.fromEntries(Object.entries(KINDS.items).map(([k, row]) => [k, row.thrown]));
+  for (const row of Object.values(KINDS.items)) row.thrown = 0;
   try {
     return fn();
   } finally {
-    CONFIG.wears.thrown = was;
+    for (const [k, p] of Object.entries(was)) if (KINDS.items[k]) KINDS.items[k].thrown = p;
   }
 }
 
@@ -217,24 +218,17 @@ test('the closet: in the middle of the top wall, inside its square, closed until
   // a thing in it is taken as from the chest
   room.closet.items.push({ key: 'dagger' });
   act(g, { type: 'move', dir: 'n' });
-  assert.deepEqual(labels(g), [TEXT.thing.dagger, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.items.thing.dagger, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }]);
 });
 
-test('the squares beside listed things are gone; a memory keeps its square', () => {
+test('the squares beside listed things are gone', () => {
   const g = risen();
   g.items.push({ key: 'dagger', inHand: true });
-  g.memories.push('worms', 'shirt', 'worms', 'shirt');
   act(g, { type: 'menu', id: 'inv' });
   assert.ok(view(g).event.options.every((o) => !o.more));
   act(g, { type: 'back' });
-  // on the attributes' short list, and on the memories' page (December 4); not on a more
-  act(g, { type: 'menu', id: 'psy' });
-  assert.deepEqual(view(g).event.options.map((o) => !!o.more), [true, true, true, false, false]);
-  act(g, { type: 'choose', index: 3 });
-  assert.equal(view(g).event.id, 'memories');
-  assert.equal(view(g).event.options[0].more, true);
 });
 
 test('the chest holds a dagger, a wooden spear and a torch, to take one at a time', () => {
@@ -242,38 +236,38 @@ test('the chest holds a dagger, a wooden spear and a torch, to take one at a tim
   const turn = g.turn;
   // the dagger is in fair condition; that is on its page, not in its name (December 4)
   const dagger = nameOf({ key: 'dagger', ruin: 1 });
-  assert.equal(dagger, TEXT.thing.dagger);
+  assert.equal(dagger, TEXT.items.thing.dagger);
   act(g, { type: 'travel', x: TOP_FLOOR.chest.x, y: TOP_FLOOR.chest.y });
   for (let i = 0; i < 8 && g.going; i++) act(g, { type: 'continue' });
   const v = view(g);
   assert.equal(v.event.id, 'chest');
   assert.deepEqual(v.event.lines.map((l) => l.text), ['chest']);
   assert.deepEqual(v.event.options.map((o) => [o.label, o.kind]), [
-    [dagger, 'item'], [TEXT.thing.spear, 'item'], [TEXT.thing.torch, 'item'], [TEXT.menu.back, 'back'],
+    [dagger, 'item'], [TEXT.items.thing.spear, 'item'], [TEXT.items.thing.torch, 'item'], [TEXT.menu.back, 'back'],
   ]);
   const walked = g.turn - turn;
   // the dagger, into your hands
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(g.items, [{ key: 'dagger', ruin: 1, at: 'hand', inHand: true }]);
-  assert.equal(g.log.at(-1).text, TEXT.log.take(dagger));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.take(dagger));
   assert.equal(view(g).log.at(-1).link.key, 'dagger', 'its name underlined');
   // "you can only carry one weapon at a time": the spear, and the dagger goes in its place
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(g.items, [{ key: 'spear', at: 'hand', inHand: true }]);
-  assert.deepEqual(texts(g).slice(-2), [TEXT.log.putIn(dagger, TEXT.readout.who.chest), TEXT.log.take(TEXT.thing.spear)]);
+  assert.deepEqual(texts(g).slice(-2), [TEXT.items.log.putIn(dagger, TEXT.readout.who.chest), TEXT.items.log.take(TEXT.items.thing.spear)]);
   // carrying something, you can put items back (December 3)
-  assert.deepEqual(labels(g), [dagger, TEXT.thing.torch, TEXT.menu.putBack, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [dagger, TEXT.items.thing.torch, TEXT.menu.putBack, TEXT.menu.back]);
   // "torch counts as weapon"
   act(g, { type: 'choose', index: 1 });
   assert.deepEqual(g.items.map((it) => it.key), ['torch']);
-  assert.deepEqual(labels(g), [dagger, TEXT.thing.spear, TEXT.menu.putBack, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [dagger, TEXT.items.thing.spear, TEXT.menu.putBack, TEXT.menu.back]);
   choose(g, TEXT.menu.back);
   assert.equal(view(g).event, null);
   assert.equal(g.turn - turn, walked, 'opening it and taking from it take no turn');
   // walking into it again: the two you left
   [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
   act(g, { type: 'move', dir: 'e' });
-  assert.deepEqual(labels(g), [dagger, TEXT.thing.spear, TEXT.menu.putBack, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [dagger, TEXT.items.thing.spear, TEXT.menu.putBack, TEXT.menu.back]);
 });
 
 test('carrying: hands hold one thing; pockets small things and many tiny; a holster on a belt one medium thing; a pack', () => {
@@ -293,15 +287,15 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   pick('key');
   pick('worms');
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand']]);
-  assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.handsFull);
   // pants, three pockets (December 3: "pants - 3 pockets"): the worms in one ("certain small
   // objects"), tiny things many to each of the others ("many tiny"); never a weapon
-  assert.equal(CONFIG.carry.wear.pants.pockets, 3);
+  assert.equal(KINDS.items.pants.gives.pockets, 3);
   g.items.push({ key: 'pants', at: 'worn', inHand: false });
   pick('worms');
   assert.equal(at('worms'), 'pocket');
-  for (let k = 0; k < 2 * CONFIG.carry.tinyPerPocket + 1; k++) pick('key');
-  assert.equal(has('key').length, 2 * CONFIG.carry.tinyPerPocket, 'two pockets of keys, and no more');
+  for (let k = 0; k < 2 * CONFIG.items.carry.tinyPerPocket + 1; k++) pick('key');
+  assert.equal(has('key').length, 2 * CONFIG.items.carry.tinyPerPocket, 'two pockets of keys, and no more');
   assert.ok(has('key').every((it) => it.at === 'pocket'));
   pick('torch');
   assert.equal(at('torch'), undefined, 'too big for pockets');
@@ -314,13 +308,13 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   // equip the torch: the dagger goes into the holster it left
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: g.items.findIndex((it) => it.key === 'torch') });
-  act(g, { type: 'choose', index: labels(g).indexOf(TEXT.item.equip) });
+  act(g, { type: 'choose', index: labels(g).indexOf(TEXT.items.item.equip) });
   assert.equal(at('torch'), 'hand');
   assert.equal(at('dagger'), 'holster');
   assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.at.hand));
-  assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.weaponDamagePerStr.torch)));
+  assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * KINDS.items.torch.blow.per)));
   // in your hands with nowhere to put it away: no unequip
-  assert.ok(!labels(g).includes(TEXT.item.unequip));
+  assert.ok(!labels(g).includes(TEXT.items.item.unequip));
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   // a pack holds large things too
@@ -354,15 +348,15 @@ test('the closet always holds his stained shirt and the rope, then none, one or 
   const again = (seed) => newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
   assert.deepEqual(again(9), again(9), 'the same for a seed');
   // "shirts will be shirts, pants will be pants" (December 4)
-  assert.deepEqual(TOP_FLOOR.closet.clothes.map((key) => TEXT.thing[key]),
+  assert.deepEqual(TOP_FLOOR.closet.clothes.map((key) => TEXT.items.thing[key]),
     ['shirt', 'belt + holster', 'pants', 'shirt', 'sneakers']);
   // taken from it: the shirt worn at once, the rope into your hands
   const g = risen();
   [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
   act(g, { type: 'move', dir: 'n' });
-  assert.deepEqual(labels(g).slice(0, 2), [TEXT.thing.stainedShirt, TEXT.thing.rope]);
-  choose(g, TEXT.thing.rope);
-  choose(g, TEXT.thing.stainedShirt);
+  assert.deepEqual(labels(g).slice(0, 2), [TEXT.items.thing.stainedShirt, TEXT.items.thing.rope]);
+  choose(g, TEXT.items.thing.rope);
+  choose(g, TEXT.items.thing.stainedShirt);
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['rope', 'hand'], ['stainedShirt', 'worn']]);
 });
 
@@ -374,7 +368,7 @@ test('clothes from the closet are put on at once, with your hands full; worn, a 
   const c = TOP_FLOOR.closet;
   [g.x, g.y] = [c.x, c.y + 1];
   act(g, { type: 'move', dir: 'n' });
-  assert.deepEqual(labels(g), [TEXT.thing.pants, TEXT.thing.belt, TEXT.menu.putBack, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.items.thing.pants, TEXT.items.thing.belt, TEXT.menu.putBack, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['spear', 'hand'], ['pants', 'worn'], ['belt', 'worn']]);
@@ -386,12 +380,12 @@ test('clothes from the closet are put on at once, with your hands full; worn, a 
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
   assert.ok(view(g).event.lines.some((l) => l.text === TEXT.menu.at.worn && l.bracket));
-  assert.deepEqual(labels(g), [TEXT.item.drop, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.items.item.drop, TEXT.menu.back]);
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   act(g, { type: 'menu', id: 'act' });
-  choose(g, TEXT.item.throw);
-  assert.deepEqual(labels(g), [TEXT.thing.spear, TEXT.menu.back]);
+  choose(g, TEXT.items.item.throw);
+  assert.deepEqual(labels(g), [TEXT.items.thing.spear, TEXT.menu.back]);
 });
 
 test('drop: put down where you stand, and picked up again by stepping back on it', () => {
@@ -401,12 +395,12 @@ test('drop: put down where you stand, and picked up again by stepping back on it
   const turn = g.turn;
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 0 });
-  choose(g, TEXT.item.drop);
+  choose(g, TEXT.items.item.drop);
   assert.equal(view(g).event, null);
   assert.equal(g.turn, turn + 1);
   assert.deepEqual(g.items, []);
   assert.deepEqual(currentRoom(g).loose, [{ key: 'dagger', x: g.x, y: g.y }]);
-  assert.equal(g.log.at(-1).text, TEXT.log.drops(TEXT.thing.dagger));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.drops(TEXT.items.thing.dagger));
   act(g, { type: 'move', dir: 's' });
   act(g, { type: 'move', dir: 'n' });
   assert.deepEqual(g.items, [{ key: 'dagger', at: 'hand', inHand: true }]);
@@ -421,7 +415,7 @@ test('one thing in hand at a time; each does its own damage, bare hands the leas
   act(g, { type: 'menu', id: 'inv' });
   const hold = (i) => {
     act(g, { type: 'choose', index: i });
-    act(g, { type: 'choose', index: labels(g).indexOf(TEXT.item.equip) });
+    act(g, { type: 'choose', index: labels(g).indexOf(TEXT.items.item.equip) });
     act(g, { type: 'back' });
   };
   const damage = {};
@@ -444,25 +438,25 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
   const turn = g.turn;
   into();
   assert.deepEqual([g.x, g.y], [bed.x, bed.y + 1], 'not tired: still beside it');
-  assert.equal(g.log.at(-1).text, TEXT.log.notTired);
+  assert.equal(g.log.at(-1).text, TEXT.body.log.notTired);
   assert.equal(g.turn, turn, 'no turn');
   // awake long enough: told once
-  while (g.turn - g.wokeAt < CONFIG.sleep.tiredAfter) act(g, { type: 'wait' });
-  assert.equal(texts(g).filter((t) => t === TEXT.log.tired).length, 1);
+  while (g.turn - g.wokeAt < CONFIG.body.sleep.tiredAfter) act(g, { type: 'wait' });
+  assert.equal(texts(g).filter((t) => t === TEXT.body.log.tired).length, 1);
   for (let k = 0; k < 20; k++) act(g, { type: 'wait' });
-  assert.equal(texts(g).filter((t) => t === TEXT.log.tired).length, 1);
+  assert.equal(texts(g).filter((t) => t === TEXT.body.log.tired).length, 1);
   g.hp = 1;
   const before = g.turn;
   const events = into();
   assert.ok(events.some((e) => e.type === 'sleep'));
-  assert.ok(texts(g).includes(TEXT.log.sleep));
+  assert.ok(texts(g).includes(TEXT.body.log.sleep));
   assert.equal(g.hp, g.maxHp);
-  assert.ok(g.turn >= before + CONFIG.sleep.turns);
+  assert.ok(g.turn >= before + CONFIG.body.sleep.turns);
   assert.deepEqual(g.bed, { depth: 0, room: 0 });
   assert.deepEqual([g.x, g.y], [bed.x, bed.y + 1], 'you wake beside it, where you lay down');
   // rested: not tired again until a while has passed
   into();
-  assert.equal(g.log.at(-1).text, TEXT.log.notTired);
+  assert.equal(g.log.at(-1).text, TEXT.body.log.notTired);
 });
 
 test('down the hole to the first room, where you land on its floor under the hole, with no stairs up', () => {
@@ -501,34 +495,30 @@ test('when you die you wake up on the last bed you slept in, whole, on its floor
   act(g, { type: 'choose', index: labels(g).indexOf(TEXT.hole.jump) });
   assert.equal(g.depth, 1);
   // a toad beside you, awake, that cannot miss
-  const hits = CONFIG.toad.hits;
+  const hits = CONFIG.animals.toad.hits;
   try {
-    CONFIG.toad.hits = 1;
+    CONFIG.animals.toad.hits = 1;
     putToad(g, g.x + 1, g.y, false);
     g.hp = 1;
     let events = [];
     for (let k = 0; k < 5 && !events.some((e) => e.type === 'death'); k++) events = act(g, { type: 'wait' });
     assert.ok(events.some((e) => e.type === 'death'));
   } finally {
-    CONFIG.toad.hits = hits;
+    CONFIG.animals.toad.hits = hits;
   }
   assert.equal(g.depth, 0);
   assert.equal(currentRoom(g).style, 'tiled');
   assert.deepEqual([g.x, g.y], [TOP_FLOOR.bed.wake.x, TOP_FLOOR.bed.wake.y], 'beside the bed');
   assert.equal(g.hp, g.maxHp);
   assert.ok(g.turn - g.wokeAt <= 1, "just woken");
-  assert.ok(texts(g).includes(TEXT.log.youDie));
+  assert.ok(texts(g).includes(TEXT.body.log.youDie));
   // the floor below is kept as it was
   assert.ok(g.floors[1]);
 });
 
 test('what is said is in quotes and lower case, never in capitals', () => {
   // "this is how we're going to dialogue from now on. change all instances" (November 28)
-  const speech = [
-    ...TEXT.statueEsoteric.greeting, ...TEXT.statueEsoteric.world, ...TEXT.statueEsoteric.friend,
-    ...TEXT.statueEsoteric.farewell.slice(1), TEXT.statueEsoteric.where, TEXT.statueEsoteric.who,
-    ...TEXT.mother.opening.slice(1), ...TEXT.mother.answers.help, TEXT.mother.death.at(-1), TEXT.mother.options.happened, TEXT.mother.options.help,
-  ];
+  const speech = [...TEXT.waking.voice];
   for (const line of speech) {
     assert.match(line, /^".*"$/, line);
     // "MY" is his emphasis (December 2: "it was MY baby, you know")
@@ -591,10 +581,10 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   const below = g.floors[1].rooms[0];
   assert.equal(below.t[h.y * 7 + h.x], 'rope');
   assert.deepEqual(view(g).event.options.map((o) => [o.label, o.kind]), [
-    [TEXT.thing.rope, 'item'], [TEXT.hole.climb, 'action'], [TEXT.menu.back, 'back'],
+    [TEXT.items.thing.rope, 'item'], [TEXT.hole.climb, 'action'], [TEXT.menu.back, 'back'],
   ]);
   // "pressing rope near hole takes the rope back": up, untied, in your hands
-  choose(g, TEXT.thing.rope);
+  choose(g, TEXT.items.thing.rope);
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['rope', 'hand']]);
   assert.equal(currentRoom(g).hole.rope, null);
   assert.equal(below.t[h.y * 7 + h.x], 'floor');
@@ -619,7 +609,7 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   // taken back from above: below, the hole you came down is solid ("we should still see them if
   // they have no rope they should be solid shaped hole")
   atHole(g);
-  choose(g, TEXT.thing.rope);
+  choose(g, TEXT.items.thing.rope);
   const solid = g.floors[1].rooms[0];
   assert.equal(solid.t[h.y * 7 + h.x], 'floor');
   assert.deepEqual(solid.holesAbove, [{ x: h.x, y: h.y }]);
@@ -665,30 +655,30 @@ test('climb down with a rope you carry: it is not tied, it goes with you, and th
 
 test('cut off a piece of rope with the dagger or the sword: two ropes, each to use', () => {
   const g = withRope(risen());
-  const page = () => { act(g, { type: 'menu', id: 'inv' }); choose(g, TEXT.thing.rope); };
+  const page = () => { act(g, { type: 'menu', id: 'inv' }); choose(g, TEXT.items.thing.rope); };
   // no blade: no cutting
   page();
-  assert.ok(!labels(g).includes(TEXT.item.cut));
+  assert.ok(!labels(g).includes(TEXT.items.item.cut));
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   // "you can use the dagger or sword to cut off a piece of rope. then you can use it twice"
   // the dagger in the holster of his belt
   g.items.push({ key: 'belt', at: 'worn', inHand: false }, { key: 'dagger', ruin: 1, at: 'holster', inHand: false });
   page();
-  assert.equal(TEXT.item.cut, 'cut off a piece of rope');
+  assert.equal(TEXT.items.item.cut, 'cut off a piece of rope');
   const turn = g.turn;
-  choose(g, TEXT.item.cut);
+  choose(g, TEXT.items.item.cut);
   assert.equal(view(g).event, null);
   assert.equal(g.turn, turn + 1);
-  assert.equal(g.log.at(-1).text, TEXT.log.cut);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.cut);
   // half of it in your hands; the other half, with your hands full, at your feet
-  const half = CONFIG.rope.yards / 2;
+  const half = CONFIG.items.rope.yards / 2;
   assert.deepEqual(g.items.filter((it) => it.key === 'rope').map((it) => it.yards), [half]);
   assert.deepEqual(currentRoom(g).loose, [{ key: 'rope', yards: half, x: g.x, y: g.y }]);
   // a piece says its length, and is not cut again
   page();
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.slot.rope(half)));
-  assert.ok(!labels(g).includes(TEXT.item.cut));
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.items.slot.rope(half)));
+  assert.ok(!labels(g).includes(TEXT.items.item.cut));
   act(g, { type: 'back' });
   act(g, { type: 'back' });
   // one piece tied and down the hole, the other carried down it: used twice
@@ -727,18 +717,18 @@ test('put items back in the chest or the closet, as well as take them; what you 
   // "this should say something like put which back" (December 4), under the name
   assert.equal(TEXT.menu.putWhich, 'put which back');
   assert.deepEqual(view(g).event.lines.map((l) => l.text), ['closet', TEXT.menu.putWhich]);
-  assert.deepEqual(labels(g), [TEXT.thing.torch, TEXT.thing.sneakers, TEXT.menu.back], 'what you wear too');
-  choose(g, TEXT.thing.torch);
+  assert.deepEqual(labels(g), [TEXT.items.thing.torch, TEXT.items.thing.sneakers, TEXT.menu.back], 'what you wear too');
+  choose(g, TEXT.items.thing.torch);
   assert.deepEqual(g.items.map((it) => it.key), ['sneakers']);
   assert.deepEqual(room.closet.items.at(-1), { key: 'torch' }, 'unlit, out of your hands');
-  assert.equal(g.log.at(-1).text, TEXT.log.putIn(TEXT.thing.torch, TEXT.readout.who.closet));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.putIn(TEXT.items.thing.torch, TEXT.readout.who.closet));
   act(g, { type: 'back' });
   assert.equal(view(g).event.id, 'closet', 'back to the closet');
-  assert.ok(labels(g).includes(TEXT.thing.torch));
+  assert.ok(labels(g).includes(TEXT.items.thing.torch));
   // "you should be able to put items back whenever as long as you have items that can be put back"
   assert.equal(labels(g).at(-2), TEXT.menu.putBack, 'wearing only the sneakers, still');
   choose(g, TEXT.menu.putBack);
-  choose(g, TEXT.thing.sneakers);
+  choose(g, TEXT.items.thing.sneakers);
   assert.deepEqual(g.items, []);
   assert.deepEqual(room.closet.items.at(-1), { key: 'sneakers' });
   assert.deepEqual(labels(g), [TEXT.menu.back], 'blank, nothing more to put');
@@ -746,12 +736,12 @@ test('put items back in the chest or the closet, as well as take them; what you 
   assert.ok(!labels(g).includes(TEXT.menu.putBack), 'nothing to put back now');
   assert.equal(g.turn, turn, 'no turn');
   // the chest too
-  choose(g, TEXT.thing.torch);
+  choose(g, TEXT.items.thing.torch);
   act(g, { type: 'back' });
   [g.x, g.y] = [TOP_FLOOR.chest.x - 1, TOP_FLOOR.chest.y];
   act(g, { type: 'move', dir: 'e' });
   choose(g, TEXT.menu.putBack);
-  choose(g, TEXT.thing.torch);
+  choose(g, TEXT.items.thing.torch);
   assert.deepEqual(room.chest.items.at(-1), { key: 'torch' });
 });
 
@@ -770,13 +760,13 @@ test('clothes put back: what was in their pockets or holster goes to your hands,
   act(g, { type: 'move', dir: 'n' });
   choose(g, TEXT.menu.putBack);
   // the belt off: the dagger, into your empty hands
-  choose(g, TEXT.thing.belt);
+  choose(g, TEXT.items.thing.belt);
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['pants', 'worn'], ['dagger', 'hand'], ['worms', 'pocket']]);
   // the pants off: the worms have nowhere, and are put down where you stand
-  choose(g, TEXT.thing.pants);
+  choose(g, TEXT.items.thing.pants);
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand']]);
   assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['worms', g.x, g.y]]);
-  assert.equal(g.log.at(-1).text, TEXT.log.drops(nameOf({ key: 'worms' })));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.drops(nameOf({ key: 'worms' })));
   assert.deepEqual(room.closet.items.map((it) => it.key), ['belt', 'pants']);
 });
 
@@ -797,7 +787,7 @@ test('chests and closets turn their backs to the wall, and turn again when pushe
   assert.equal(east, closetMask(false, 'e'));
   assert.match(decodeURIComponent(east), /rotate\(90 16 16\)/);
   // pushed out from the wall it keeps its way; against another, it turns
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   [g.x, g.y] = [3, 3];
   act(g, { type: 'ability', id: 'push:closet' });
   assert.equal(view(g).event, null, 'not beside it yet');
@@ -833,14 +823,14 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 2, 5, 3], 'it comes into the square you were in');
   assert.equal(at(5, 1), 'floor');
   assert.equal(at(5, 2), 'chest');
-  assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.chest));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.pull(TEXT.readout.who.chest));
   // and pushed back: straight away from you, and you step into the square it was in
   assert.deepEqual(ids(), ['pull:chest', 'push:chest']);
   act(g, { type: 'ability', id: 'push:chest' });
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 1, 5, 2]);
-  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.push(TEXT.readout.who.chest));
   // from its side it does not go up or down: only left, away from you, or after you
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   setFurniture(room, { chest: { x: 4, y: 3 } });
   [g.x, g.y] = [5, 3];
   act(g, { type: 'ability', id: 'push:chest' });
@@ -860,7 +850,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   assert.equal(view(g).event.id, 'chest');
   act(g, { type: 'back' });
   // pushed on from over the hole: it goes, and you stay, the hole open before you
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   assert.ok(ids().includes('push:chest'));
   act(g, { type: 'ability', id: 'push:chest' });
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [h.x, h.y + 1, 3, 3], 'you never step onto the hole');
@@ -868,7 +858,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   assert.equal(room.chest.under, 'floor');
   assert.ok(!ids().some((id) => id.endsWith(':chest')), 'the hole between you');
   // and pulled off it: it comes after you, and the hole is the hole again
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   setFurniture(room, { chest: { x: h.x, y: h.y } });
   assert.equal(room.chest.under, 'hole');
   assert.deepEqual(ids(), ['pull:chest', 'push:chest']);
@@ -885,7 +875,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   assert.equal(view(g).cells[h.y * 7 + h.x].rope, true);
   room.hole.rope = null;
   // the closet moves too, and still opens where it stands
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   setFurniture(room, { chest: TOP_FLOOR.chest });
   [g.x, g.y] = [closet.x, closet.y + 1];
   assert.deepEqual(ids(), ['pull:closet']);
@@ -893,7 +883,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   assert.deepEqual([room.closet.x, room.closet.y, g.x, g.y], [closet.x, closet.y + 1, closet.x, closet.y + 2]);
   assert.equal(at(closet.x, closet.y), 'floor');
   assert.equal(at(closet.x, closet.y + 1), 'closet');
-  assert.equal(g.log.at(-1).text, TEXT.log.pull(TEXT.readout.who.closet));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.pull(TEXT.readout.who.closet));
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).event.id, 'closet');
   act(g, { type: 'back' });
@@ -912,7 +902,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][rand(4)];
     if (!['floor'].includes(at(box.x + dx, box.y + dy))) continue;
     [g.x, g.y] = [box.x + dx, box.y + dy];
-    g.energy = CONFIG.energy.max;
+    g.energy = CONFIG.body.energy.max;
     const mode = ['push', 'pull'][rand(2)];
     const was = { x: box.x, y: box.y };
     act(g, { type: 'ability', id: `${mode}:${what}` });
@@ -966,7 +956,7 @@ test('what you can do keeps its place on the row: a push that comes takes the se
   act(g, { type: 'ability', id: 'pull:chest' });
   assert.deepEqual(row(), ['pull:chest', 'push:chest']);
   // pulled until your back is to the wall: the pull is gone, and the push stays in its place
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   act(g, { type: 'ability', id: 'pull:chest' });
   assert.deepEqual([room.chest.y, g.y], [4, 5]);
   assert.deepEqual(row(), [null, 'push:chest'], 'the first place is empty');
@@ -979,7 +969,7 @@ test('what you can do keeps its place on the row: a push that comes takes the se
   act(g, { type: 'ability', id: 'push:chest' });
   assert.deepEqual(row(), ['pull:chest', 'push:chest']);
   // come to afresh with only a push to be had, it is still in the second place
-  g.energy = CONFIG.energy.max;
+  g.energy = CONFIG.body.energy.max;
   act(g, { type: 'move', dir: 'w' });
   assert.deepEqual(row(), [null, null]);
   act(g, { type: 'wait' });
@@ -991,13 +981,14 @@ test('what you can do keeps its place on the row: a push that comes takes the se
   setFurniture(room, { chest: { x: 5, y: 2 } });
   assert.deepEqual(row(), ['pull:chest', 'push:chest']);
   const name = TEXT.readout.who.chest;
-  assert.deepEqual(listed().filter((label) => label.endsWith(name)), [TEXT.ability.pull(name), TEXT.ability.push(name)]);
+  assert.deepEqual(listed().filter((label) => label.endsWith(name)), [TEXT.items.ability.pull(name), TEXT.items.ability.push(name)]);
 });
 
 test('pushing and pulling take energy, hidden: spent, it won’t move; it comes back with time and sleep', () => {
   const g = risen();
   const room = currentRoom(g);
-  const { max, shove, back } = CONFIG.energy;
+  const { max, back } = CONFIG.body.energy;
+  const { shove } = CONFIG.items;
   assert.equal(g.energy, max);
   assert.ok(!JSON.stringify(view(g)).includes('energy'), 'never shown');
   // pulled down the right side and pushed back up it, until there is too little left
@@ -1013,13 +1004,13 @@ test('pushing and pulling take energy, hidden: spent, it won’t move; it comes 
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 3, 5, 4]);
   const was = [room.chest.x, room.chest.y, g.x, g.y, g.turn];
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.equal(g.log.at(-1).text, TEXT.log.spent);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.spent);
   assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y, g.turn], was, 'nothing moves, no turn');
   // it comes back, one every `back` turns
   for (let k = 0; k < back * shove; k++) act(g, { type: 'wait' });
   assert.ok(g.energy >= shove);
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.equal(g.log.at(-1).text, TEXT.log.push(TEXT.readout.who.chest));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.push(TEXT.readout.who.chest));
   // all of it, when you die and wake
   g.energy = 0;
   putToad(g, g.x - 1, g.y);
@@ -1033,16 +1024,16 @@ test('throw: from the abilities, choose a thing, then where; down the hole it sh
   const h = holeAt();
   g.items.push({ key: 'dagger', inHand: false }, { key: 'torch', inHand: false });
   act(g, { type: 'menu', id: 'act' });
-  assert.ok(labels(g).includes(TEXT.item.throw));
-  choose(g, TEXT.item.throw);
+  assert.ok(labels(g).includes(TEXT.items.item.throw));
+  choose(g, TEXT.items.item.throw);
   assert.equal(view(g).event.id, 'throw');
   assert.deepEqual(view(g).event.options.map((o) => [o.label, o.kind]), [
-    [TEXT.thing.dagger, 'item'], [TEXT.thing.torch, 'item'], [TEXT.menu.back, 'back'],
+    [TEXT.items.thing.dagger, 'item'], [TEXT.items.thing.torch, 'item'], [TEXT.menu.back, 'back'],
   ]);
-  choose(g, TEXT.thing.torch);
+  choose(g, TEXT.items.thing.torch);
   assert.equal(view(g).event, null);
   assert.equal(view(g).aiming, true);
-  assert.equal(g.log.at(-1).text, TEXT.log.throwWhere);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.throwWhere);
   // looking shows its flight; tapping yourself puts it away
   const look = act(g, { type: 'look', x: h.x, y: h.y });
   assert.deepEqual(look[0].path.at(-1), { x: h.x, y: h.y });
@@ -1052,18 +1043,18 @@ test('throw: from the abilities, choose a thing, then where; down the hole it sh
   assert.equal(g.turn, turn);
   // again, at the hole: it falls to the square under it
   act(g, { type: 'menu', id: 'act' });
-  choose(g, TEXT.item.throw);
-  choose(g, TEXT.thing.torch);
+  choose(g, TEXT.items.item.throw);
+  choose(g, TEXT.items.thing.torch);
   [g.x, g.y] = [h.out.x - 1, h.out.y];
   act(g, { type: 'travel', x: h.x, y: h.y });
   assert.equal(g.turn, turn + 1);
   assert.ok(!g.items.some((it) => it.key === 'torch'));
-  assert.equal(g.log.at(-1).text, TEXT.log.throwsDown(TEXT.thing.torch));
+  assert.equal(g.log.at(-1).text, TEXT.items.log.throwsDown(TEXT.items.thing.torch));
   assert.deepEqual(g.floors[1].rooms[0].loose, [{ key: 'torch', x: h.x, y: h.y }]);
   // thrown past the hole, at the far wall, it flies over and lands short of it
   act(g, { type: 'menu', id: 'act' });
-  choose(g, TEXT.item.throw);
-  choose(g, TEXT.thing.dagger);
+  choose(g, TEXT.items.item.throw);
+  choose(g, TEXT.items.thing.dagger);
   act(g, { type: 'travel', x: 6, y: h.y });
   assert.deepEqual(currentRoom(g).loose.map((it) => [it.key, it.x, it.y]), [['dagger', 5, h.y]]);
   // and jumping down after it, you land on it and pick it up
@@ -1077,12 +1068,12 @@ test('the rope is large: with a weapon in your hands it stays down the hole; wit
   atHole(g);
   choose(g, TEXT.hole.tie);
   g.items.push({ key: 'spear', at: 'hand', inHand: true });
-  choose(g, TEXT.thing.rope);
+  choose(g, TEXT.items.thing.rope);
   assert.ok(!g.items.some((it) => it.key === 'rope'));
-  assert.equal(g.log.at(-1).text, TEXT.log.handsFull);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.handsFull);
   assert.equal(currentRoom(g).hole.rope, 'down');
   const undo = wearing(g, 'pack', { pack: 1 });
-  choose(g, TEXT.thing.rope);
+  choose(g, TEXT.items.thing.rope);
   assert.equal(g.items.find((it) => it.key === 'rope')?.at, 'pack');
   undo();
 });
@@ -1095,14 +1086,14 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
     g.items.push(it);
     [g.x, g.y] = down ? [h.out.x - 1, h.out.y] : [1, 3];
     act(g, { type: 'menu', id: 'act' });
-    choose(g, TEXT.item.throw);
+    choose(g, TEXT.items.item.throw);
     choose(g, nameOf(it));
     act(g, { type: 'travel', x: down ? h.x : 5, y: down ? h.y : 3 });
     const landed = [...(currentRoom(g).loose ?? []), ...(g.floors[1].rooms[0].loose ?? [])];
     assert.equal(landed.length, 1, `${seed}: never gone`);
     return { g, ruin: landed[0].ruin ?? 0 };
   };
-  const said = (g, key) => g.log.some((l) => ['fair', 'poor'].some((w) => l.text === TEXT.log.wears(TEXT.thing[key], TEXT.condition[w])));
+  const said = (g, key) => g.log.some((l) => ['fair', 'poor'].some((w) => l.text === TEXT.items.log.wears(TEXT.items.thing[key], TEXT.items.condition[w])));
   const count = (key, down) => {
     let one = 0;
     let two = 0;
@@ -1118,7 +1109,7 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
   const spear = count('spear', false);
   const torch = count('torch', false);
   const spearDown = count('spear', true);
-  assert.ok(Math.abs(spear.worn - CONFIG.wears.thrown.spear) < 0.07, `spear ${spear.worn}`);
+  assert.ok(Math.abs(spear.worn - KINDS.items.spear.thrown) < 0.07, `spear ${spear.worn}`);
   assert.ok(torch.worn > spear.worn - 0.05, `torch ${torch.worn}`);
   assert.ok(spearDown.worn > spear.worn + 0.1, `down a hole ${spearDown.worn}`);
   assert.ok(spearDown.two > 0 && spearDown.two < spearDown.worn / 2, `two steps, now and then ${spearDown.two}`);
@@ -1127,7 +1118,7 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
   for (let seed = 1; seed <= 40; seed++) assert.equal(throwOnce(seed, 'spear', true, 3).ruin, 3);
   const broke = Array.from({ length: 200 }, (_, k) => throwOnce(k + 1, 'spear', false, 2)).filter((r) => r.ruin === 3);
   assert.ok(broke.length > 0);
-  assert.ok(broke.every((r) => r.g.log.some((l) => l.text === TEXT.log.breaks(TEXT.thing.spear, TEXT.condition.broken))));
+  assert.ok(broke.every((r) => r.g.log.some((l) => l.text === TEXT.items.log.breaks(TEXT.items.thing.spear, TEXT.items.condition.broken))));
   // it does less as it wears, and broken no more than your bare hands
   const g = risen();
   const blows = [0, 1, 2, 3].map((ruin) => {
@@ -1138,13 +1129,13 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
   g.items = [];
   assert.equal(blows[3], playerDamage(g), 'bare hands');
   // its name never says how it is; its page does, after what it is
-  assert.equal(nameOf({ key: 'spear', ruin: 2 }), TEXT.thing.spear);
-  assert.equal(nameOf({ key: 'spear' }), TEXT.thing.spear);
+  assert.equal(nameOf({ key: 'spear', ruin: 2 }), TEXT.items.thing.spear);
+  assert.equal(nameOf({ key: 'spear' }), TEXT.items.thing.spear);
   g.items = [{ key: 'spear', ruin: 2, at: 'hand', inHand: true }];
   act(g, { type: 'menu', id: 'inv' });
   choose(g, nameOf(g.items[0]));
   const lines = view(g).event.lines.map((l) => l.text);
-  assert.deepEqual(lines.slice(-2), [TEXT.slot.spear, TEXT.inCondition(TEXT.condition.poor)]);
+  assert.deepEqual(lines.slice(-2), [TEXT.items.slot.spear, TEXT.items.inCondition(TEXT.items.condition.poor)]);
 });
 
 test('jumping down the hole: a sprain or a broken bone, now and then; they slow you, carry on past death, and heal', () => {
@@ -1161,16 +1152,16 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
     if (ids.includes('broken')) broken++;
     if (!found && ids.includes('broken')) found = g;
   }
-  assert.ok(Math.abs(sprains / 200 - CONFIG.fall.sprain) < 0.1, `sprains ${sprains}`);
-  assert.ok(Math.abs(broken / 200 - CONFIG.fall.broken) < 0.06, `broken ${broken}`);
+  assert.ok(Math.abs(sprains / 200 - CONFIG.body.fall.sprain) < 0.1, `sprains ${sprains}`);
+  assert.ok(Math.abs(broken / 200 - CONFIG.body.fall.broken) < 0.06, `broken ${broken}`);
   const g = found;
-  assert.equal(g.log.some((l) => l.text === TEXT.affliction.gotBroken), true);
+  assert.equal(g.log.some((l) => l.text === TEXT.body.affliction.gotBroken), true);
   // on the psyche, under hp
   act(g, { type: 'menu', id: 'psy' });
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.affliction.broken));
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.body.affliction.broken));
   act(g, { type: 'back' });
   // half strength in a blow
-  assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.afflictions.broken.strength * CONFIG.fistDamagePerStr)));
+  assert.equal(playerDamage(g), Math.max(1, Math.round(g.str * CONFIG.body.afflictions.broken.strength * CONFIG.body.fistDamagePerStr)));
   // a step takes two turns
   const room = currentRoom(g);
   const open = ['n', 'e', 's', 'w'].find((dir) => {
@@ -1179,7 +1170,7 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
   });
   const turn = g.turn;
   act(g, { type: 'move', dir: open });
-  assert.equal(g.turn, turn + CONFIG.afflictions.broken.slow);
+  assert.equal(g.turn, turn + CONFIG.body.afflictions.broken.slow);
   // dying keeps it ("afflictions carry on past death")
   const size = Math.sqrt(room.t.length);
   const spot = room.t.findIndex((c, i) => c === 'floor' && i !== g.y * size + g.x);
@@ -1192,7 +1183,7 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
   const until = g.afflictions.find((a) => a.id === 'broken').until;
   while (g.turn < until) act(g, { type: 'wait' }), view(g).event && act(g, { type: 'back' });
   assert.ok(!g.afflictions.some((a) => a.id === 'broken'));
-  assert.ok(g.log.some((l) => l.text === TEXT.affliction.heals(TEXT.affliction.broken)));
+  assert.ok(g.log.some((l) => l.text === TEXT.body.affliction.heals(TEXT.body.affliction.broken)));
 });
 
 test('a thing you walk into titles its page in lower case; the inventory says where each thing is', () => {
@@ -1221,7 +1212,7 @@ test('a thing you walk into titles its page in lower case; the inventory says wh
   assert.equal(top().title, undefined, 'a submenu has its own title, as before');
   assert.deepEqual(view(g).event.options.filter((o) => o.kind === 'item').map((o) => [o.label, o.place]), [
     ['sneakers', 'worn'], ['pants', 'worn'], ['belt + holster', 'worn'],
-    [TEXT.thing.dagger, 'in hand'], [TEXT.thing.torch, 'in holster'], [TEXT.thing.key, 'in pocket'],
+    [TEXT.items.thing.dagger, 'in hand'], [TEXT.items.thing.torch, 'in holster'], [TEXT.items.thing.key, 'in pocket'],
   ]);
 });
 
@@ -1280,22 +1271,22 @@ test('with nothing on your feet, bare ground may cut them; never in sneakers, on
     found ??= bare.cut ? bare.g : null;
     assert.equal(walk(seed, true, 'dirt').cut, false, 'never in sneakers');
   }
-  assert.ok(Math.abs(cuts / steps - CONFIG.feet.cut) < 0.006, `${cuts} cuts in ${steps} steps`);
+  assert.ok(Math.abs(cuts / steps - CONFIG.body.feet.cut) < 0.006, `${cuts} cuts in ${steps} steps`);
   assert.equal(walk(3, false, 'grass').cut, false, 'never on grass');
   assert.equal(walk(3, false, 'tiles').cut, false, 'never on the top room’s tiles');
   // the log says so, in his words; it is under hp on the psyche, slows you, and heals
   const g = found;
-  assert.equal(g.log.filter((l) => l.text === TEXT.affliction.gotFeet).length, 1);
+  assert.equal(g.log.filter((l) => l.text === TEXT.body.affliction.gotFeet).length, 1);
   act(g, { type: 'menu', id: 'psy' });
-  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.affliction.feet));
+  assert.ok(view(g).event.lines.some((l) => l.text === TEXT.body.affliction.feet));
   act(g, { type: 'back' });
   const turn = g.turn;
   g.items.push({ key: 'sneakers', at: 'worn', inHand: false }); // no new cut while it heals
   act(g, { type: 'move', dir: g.x > 1 && currentRoom(g).t[g.y * 7 + g.x - 1] === 'floor' ? 'w' : 'e' });
-  assert.equal(g.turn, turn + CONFIG.afflictions.feet.slow);
-  for (let k = 0; k < CONFIG.afflictions.feet.heals; k++) act(g, { type: 'wait' });
+  assert.equal(g.turn, turn + CONFIG.body.afflictions.feet.slow);
+  for (let k = 0; k < CONFIG.body.afflictions.feet.heals; k++) act(g, { type: 'wait' });
   assert.equal(g.afflictions.length, 0);
-  assert.ok(g.log.some((l) => l.text === TEXT.affliction.healsFeet));
+  assert.ok(g.log.some((l) => l.text === TEXT.body.affliction.healsFeet));
 });
 
 // December 3: "torch - a stick bound with oily rags at the end [half-gone/almost used up]".
@@ -1304,31 +1295,31 @@ test('a lit torch burns down: half-gone, almost used up, then out, and not lit a
   g.items.push({ key: 'torch', at: 'hand', inHand: true });
   const page = () => {
     act(g, { type: 'menu', id: 'inv' });
-    choose(g, TEXT.thing.torch);
+    choose(g, TEXT.items.thing.torch);
     const lines = view(g).event.lines.map((l) => l.text);
     act(g, { type: 'back' });
     act(g, { type: 'back' });
     // what it is, then the condition it is in
-    assert.equal(lines.at(-1), TEXT.inCondition(TEXT.condition.good));
+    assert.equal(lines.at(-1), TEXT.items.inCondition(TEXT.items.condition.good));
     return lines.at(-2);
   };
   const torch = g.items[0];
-  assert.equal(page(), TEXT.slot.torch);
+  assert.equal(page(), TEXT.items.slot.torch);
   // unlit, it does not burn
   for (let k = 0; k < 20; k++) act(g, { type: 'wait' });
   assert.equal(torch.burnt ?? 0, 0);
   torch.lit = true;
   const burn = (to) => { while ((torch.burnt ?? 0) < to && torch.lit) act(g, { type: 'wait' }); };
-  burn(CONFIG.torch.burns / 2 - 1);
-  assert.equal(page(), TEXT.slot.torch, 'more than half left: nothing added');
-  burn(CONFIG.torch.burns / 2);
-  assert.equal(page(), `${TEXT.slot.torch}. ${TEXT.burn.half}`);
-  burn(CONFIG.torch.burns - Math.round(CONFIG.torch.burns * CONFIG.torch.low));
-  assert.equal(page(), `${TEXT.slot.torch}. ${TEXT.burn.low}`);
-  burn(CONFIG.torch.burns);
+  burn(CONFIG.items.torch.burns / 2 - 1);
+  assert.equal(page(), TEXT.items.slot.torch, 'more than half left: nothing added');
+  burn(CONFIG.items.torch.burns / 2);
+  assert.equal(page(), `${TEXT.items.slot.torch}. ${TEXT.items.burn.half}`);
+  burn(CONFIG.items.torch.burns - Math.round(CONFIG.items.torch.burns * CONFIG.items.torch.low));
+  assert.equal(page(), `${TEXT.items.slot.torch}. ${TEXT.items.burn.low}`);
+  burn(CONFIG.items.torch.burns);
   assert.equal(torch.lit, undefined, 'out');
-  assert.equal(g.log.at(-1).text, TEXT.log.torchOut);
-  assert.equal(page(), `${TEXT.slot.torch}. ${TEXT.burn.out}`);
+  assert.equal(g.log.at(-1).text, TEXT.items.log.torchOut);
+  assert.equal(page(), `${TEXT.items.slot.torch}. ${TEXT.items.burn.out}`);
   // beside a lantern, nothing to light: it is used up
   const room = currentRoom(g);
   room.lanterns = [{ x: g.x, y: g.y - 1 }];
@@ -1337,64 +1328,41 @@ test('a lit torch burns down: half-gone, almost used up, then out, and not lit a
 
 // December 3: "we are going to remove inspect option for items, they automatically get inspected
 // but further details can be seen like this", "> inspect the stains"; "the shirt is a
-// non-generic one"; "you gain a new memory [memory is underlined]", "memory underlined brings
-// you to that page"; "in memory page the item or entity that elicited the memory should be
-// noted"; "rope - x yards".
-test('the stained shirt: what it is at once; its stains a choice, which wakes its memory, the word a way to its page', () => {
+// non-generic one"; "rope - x yards". (Its memory went with the story layer, December 6: the
+// stains are a detail, and wake nothing.)
+test('the stained shirt: what it is at once; its stains a choice, which say what they are and wake nothing', () => {
   const g = risen();
   g.items.push({ key: 'stainedShirt', at: 'worn', inHand: false }, { key: 'rope', at: 'hand', inHand: true });
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 0 });
   const lines = () => view(g).event.lines.map((l) => l.text);
-  const shirt = [TEXT.thing.stainedShirt, TEXT.menu.at.worn, TEXT.slot.stainedShirt, TEXT.inCondition(TEXT.condition.good)];
+  const shirt = [TEXT.items.thing.stainedShirt, TEXT.menu.at.worn, TEXT.items.slot.stainedShirt, TEXT.items.inCondition(TEXT.items.condition.good)];
   assert.deepEqual(lines(), shirt);
-  assert.deepEqual(labels(g), [TEXT.detail.stains.ask, TEXT.item.drop, TEXT.menu.back], 'the rope in your hands: nowhere to take it off into');
-  assert.deepEqual(g.memories, []);
-  // nothing opens a memory you do not have
-  assert.deepEqual(act(g, { type: 'memory', id: 'shirt' }), []);
-  choose(g, TEXT.detail.stains.ask);
-  assert.deepEqual(lines(), [...shirt, TEXT.detail.stains.says, TEXT.gainMemory]);
-  assert.deepEqual(view(g).event.lines.at(-1).link, { memory: 'shirt', name: TEXT.gainMemoryWord });
-  assert.ok(TEXT.gainMemory.includes(TEXT.gainMemoryWord));
-  assert.deepEqual(g.memories, ['shirt']);
-  assert.deepEqual(labels(g), [TEXT.item.drop, TEXT.menu.back], 'looked at: the choice is gone while you are here');
-  // the underlined word: the memory's page, which notes what brought it, and back to the shirt
-  act(g, { type: 'memory', id: 'shirt' });
-  assert.equal(view(g).event.id, 'memory');
-  assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
-  assert.equal(view(g).event.lines[0].heading, true);
-  act(g, { type: 'back' });
-  assert.equal(view(g).event.id, 'item');
-  assert.deepEqual(lines(), [...shirt, TEXT.detail.stains.says, TEXT.gainMemory]);
-  // there again when you come back, and the memory is gained only once
+  assert.deepEqual(labels(g), [TEXT.items.detail.stains.ask, TEXT.items.item.drop, TEXT.menu.back], 'the rope in your hands: nowhere to take it off into');
+  choose(g, TEXT.items.detail.stains.ask);
+  assert.deepEqual(lines(), [...shirt, TEXT.items.detail.stains.says]);
+  assert.ok(!view(g).event.lines.some((l) => l.link), 'no link: nothing to wake');
+  assert.deepEqual(labels(g), [TEXT.items.item.drop, TEXT.menu.back], 'looked at: the choice is gone while you are here');
+  // there again when you come back
   act(g, { type: 'back' });
   act(g, { type: 'choose', index: 0 });
   assert.deepEqual(lines(), shirt);
-  choose(g, TEXT.detail.stains.ask);
-  assert.deepEqual(lines(), [...shirt, TEXT.detail.stains.says]);
-  assert.deepEqual(g.memories, ['shirt']);
-  // the memories list names it by what brought it
+  choose(g, TEXT.items.detail.stains.ask);
+  assert.deepEqual(lines(), [...shirt, TEXT.items.detail.stains.says]);
   act(g, { type: 'back' });
   act(g, { type: 'back' });
-  act(g, { type: 'back' });
-  act(g, { type: 'menu', id: 'psy' });
-  act(g, { type: 'choose', index: 2 }); // its second more
-  assert.deepEqual(labels(g), [TEXT.thing.stainedShirt, TEXT.menu.back]);
-  choose(g, TEXT.thing.stainedShirt);
-  assert.deepEqual(lines(), [TEXT.thing.stainedShirt, ...TEXT.memories.shirt]);
-  for (let k = 0; k < 3; k++) act(g, { type: 'back' });
-  assert.equal(view(g).event, null, 'back, back, back: the memories, the psyche, the map');
+  assert.equal(view(g).event, null);
   // the rope says its length
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 1 });
-  assert.equal(lines().at(-1), `${CONFIG.rope.yards} yards`);
+  assert.equal(lines().at(-1), `${CONFIG.items.rope.yards} yards`);
   // the generic shirts have no stains
   for (let k = 0; k < 3; k++) act(g, { type: 'back' });
   assert.equal(view(g).event, null);
   g.items = [{ key: 'shirt', pockets: 1, at: 'worn', inHand: false }];
   act(g, { type: 'menu', id: 'inv' });
   act(g, { type: 'choose', index: 0 });
-  assert.deepEqual(labels(g), [TEXT.item.takeOff, TEXT.item.drop, TEXT.menu.back]);
+  assert.deepEqual(labels(g), [TEXT.items.item.takeOff, TEXT.items.item.drop, TEXT.menu.back]);
 });
 
 test('the top room’s tiles and walls vary by turning and flipping, never inverted, his pixels only, the same each time', async () => {

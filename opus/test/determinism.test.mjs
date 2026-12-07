@@ -16,10 +16,17 @@ test('same seed and same actions give the same views and events', () => {
   }
 });
 
+test('the same seed begins in bed the same way, on the song', () => {
+  const a = newGame({ seed: 7, opening: true });
+  const b = newGame({ seed: 7, opening: true });
+  assert.deepEqual(view(a), view(b));
+  assert.equal(view(a).event.id, 'waking');
+});
+
 test('different seeds give different games', () => {
-  const views = [1, 2, 3, 4, 5].map((seed) => JSON.stringify(view(newGame({ seed })).cells));
-  assert.equal(new Set(views).size, views.length);
-  assert.notDeepEqual(view(newGame({ seed: 10 })), view(newGame({ seed: 11 })));
+  // (F2 makes the levels by hand: then seeds change only moment-to-moment play)
+  const games = [1, 2, 3, 4, 5].map((seed) => JSON.stringify(newGame({ seed }).level.rooms.map((r) => r.t)));
+  assert.ok(new Set(games).size > 1);
 });
 
 test('newGame without a seed still works, and look defaults to paper', () => {

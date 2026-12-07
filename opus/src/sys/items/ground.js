@@ -1,0 +1,109 @@
+// What lies on the ground (December 4): "clothing can be dropped on the ground, where it will
+// form pile of clothing. clothes can be dropped on top of clothes", "only clothing stacks when
+// dropped thrown - other items get their own squares". A thing put down, thrown, or fallen out of
+// a pocket comes to lie where it lands if nothing lies there, or, clothing, if only clothing
+// does; else on the nearest open square that will have it, going round the ground from there.
+// Claude's: nearest is by steps over open ground, the eight ways. Stepping onto things picks them
+// up, as part of the step.
+
+import { TEXT } from '../../text.js';
+import { terrainGrid } from '../../grid.js';
+import { NEIGHBOURS } from '../../path.js';
+import { defineOccupant, on } from '../../core/hooks.js';
+import { say } from '../../core/log.js';
+import { currentRoom, terrainKind } from '../../core/world.js';
+import { readout, one, groundWord } from '../../core/observe.js';
+import { rowOf, kindOf, isClothing, canCarry, gain, nameOf } from './carry.js';
+import { brokenWord } from './condition.js';
+
+export const looseIn = (room) => (room.loose ??= []);
+export const looseAt = (room, x, y) => looseIn(room).find((it) => it.x === x && it.y === y) ?? null;
+
+function mayLie(room, key, x, y) {
+  const there = looseIn(room).filter((it) => it.x === x && it.y === y);
+  return !there.length || (isClothing(key) && there.every((it) => isClothing(it.key)));
+}
+
+function lieAt(room, key, x, y) {
+  if (mayLie(room, key, x, y)) return { x, y };
+  const { idx, size } = terrainGrid(room.t);
+  const seen = new Set([idx(x, y)]);
+  let ring = [{ x, y }];
+  while (ring.length) {
+    const next = [];
+    for (const c of ring) {
+      // the straight ways first, then the corners
+      for (const [dx, dy] of NEIGHBOURS) {
+        const [nx, ny] = [c.x + dx, c.y + dy];
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size || seen.has(idx(nx, ny))) continue;
+        seen.add(idx(nx, ny));
+        if (!terrainKind(room.t[idx(nx, ny)]).lie) continue;
+        if (mayLie(room, key, nx, ny)) return { x: nx, y: ny };
+        next.push({ x: nx, y: ny });
+      }
+    }
+    ring = next;
+  }
+  return { x, y }; // nowhere else: where it landed after all
+}
+
+// Lay it down at (x, y), or as near as it may lie: where it lies.
+export function layDown(room, it, x, y) {
+  const at = lieAt(room, it.key, x, y);
+  looseIn(room).push({ ...it, x: at.x, y: at.y });
+  return at;
+}
+
+// Stepping onto things on the ground picks them up. What is too large to carry with what you
+// have stays where it is.
+export function pickUp(g, room) {
+  const here = looseIn(room).filter((it) => it.x === g.x && it.y === g.y);
+  if (!here.length) return;
+  let refused = false;
+  for (const it of here) {
+    if (!canCarry(g, it.key)) {
+      refused = true;
+      continue;
+    }
+    room.loose.splice(room.loose.indexOf(it), 1);
+    const { x, y, ...rest } = it;
+    gain(g, rest, TEXT.items.log.pickUp(nameOf(it)));
+  }
+  if (refused) say(g, TEXT.items.log.handsFull, 'plain');
+}
+on('stepped', (g, room) => pickUp(g, room), { order: 10 });
+// landing down a hole, or climbing down its rope: what lies on the square you come to
+on('enterLevel', (g, level, how) => {
+  if (how === 'hole' || how === 'ropeDown') pickUp(g, currentRoom(g));
+}, { order: 10 });
+
+// What lies on a square: drawn by its kind, his drawing or its character (`sort` is its kind,
+// which the map draws it by: a weapon the up arrow, clothing "c", a pile: `pile` is how many
+// pieces), remembered as you last saw it.
+defineOccupant({
+  layer: 'item',
+  order: 30,
+  at: (g, room, x, y) => looseAt(room, x, y),
+  seen: (g, room, i, vis, shown, rec) => !!rec,
+  view: (g, room, item) => {
+    const sort = ['weapon', 'clothing', 'armor'].includes(kindOf(item.key)) ? kindOf(item.key) : null;
+    const pile = sort === 'clothing' ? looseIn(room).filter((it) => it.x === item.x && it.y === item.y).length : 0;
+    return {
+      kind: 'item',
+      key: item.key,
+      glyph: rowOf(item.key)?.glyph ?? { char: '?', ink: 'chalk' },
+      ...(item.ruin && { ruin: item.ruin }),
+      ...(sort && { sort }),
+      ...(sort === 'clothing' && { pile }),
+    };
+  },
+  // clothing on the ground is a pile of clothing, one piece or many (December 4); anything else
+  // its name, broken before it if it is, as a modifier goes
+  readout: (g, room, i, thing) => {
+    const r = TEXT.readout;
+    const ground = groundWord(room, i);
+    if (thing.sort === 'clothing') return one('item', readout('readout.pile', [r.who.pile, ground]));
+    const broken = brokenWord(thing);
+    return one('item', readout(`readout.item.${thing.key}`, [broken ? r.modified(broken, nameOf(thing)) : nameOf(thing), ground]));
+  },
+});
