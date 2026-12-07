@@ -5,7 +5,9 @@ import { newGame, act, view, currentRoom } from '../src/game.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { isStep } from '../src/path.js';
-import { randomAction, isLegalToadCell, logLines, idx, DIRS, STEP, S, masksOf } from './helpers.mjs';
+import { randomAction, isLegalToadCell, logLines, idx, DIRS, STEP, S, masksOf, toadIn } from './helpers.mjs';
+import { animalsIn } from '../src/sys/animals/api.js';
+import { CONFIG as C } from '../src/config.js';
 
 const SEEDS = 30;
 const STEPS = 3000;
@@ -30,10 +32,14 @@ function check(g, v, lastId) {
   assert.ok(Number.isInteger(v.fresh) && v.fresh <= prev, `fresh ${v.fresh}`);
   assert.equal(v.inv, null, 'no inventory screen: the inventory is a page');
   for (const r of g.level.rooms) {
-    const t = r.toad;
-    if (!t) continue;
-    assert.ok(['floor', 'grass'].includes(r.t[idx(t.x, t.y)]), 'toad on open ground');
-    assert.ok(isLegalToadCell(g, r), 'toad on a legal cell, and not on you');
+    for (const t of animalsIn(r)) {
+      assert.equal(t.room, r.id, 'an animal is listed in the room it is in');
+      assert.ok(['floor', 'grass'].includes(r.t[idx(t.x, t.y)]), 'an animal on open ground');
+      assert.equal(animalsIn(r).filter((a) => a.x === t.x && a.y === t.y).length, 1, 'one animal to a square');
+      if (t.kind === 'goldenToad') assert.ok(isLegalToadCell(g, r), 'toad on a legal cell, and not on you');
+    }
+    const points = animalsIn(r).reduce((n, a) => n + C.animals.points.medium, 0);
+    assert.ok(points <= C.animals.roomPoints, 'a room holds its points at most');
   }
   // Nothing blinks.
   for (const cell of v.cells) assert.equal(cell.more, false);
@@ -77,8 +83,8 @@ test('fuzz: random play never breaks the rules', () => {
     const g = newGame({ seed: seed * 7919 });
     const r = makeRng(seed);
     // Random play rarely finds the toad or gets past its door: start some games there.
-    const tr = g.level.toadRoom;
-    const toad = g.level.rooms[tr].toad;
+    const tr = 5; // level 1's worm ground
+    const toad = toadIn(g.level.places[tr]);
     if (seed % 3 === 1) {
       g.room = tr;
       const step = DIRS.map((d) => [toad.x + STEP[d][0], toad.y + STEP[d][1]]).find(([x, y]) =>
@@ -88,8 +94,8 @@ test('fuzz: random play never breaks the rules', () => {
       [g.x, g.y] = step;
     } else if (seed % 3 === 2) {
       g.items.push({ key: 'key', inHand: false });
-      const st = g.level.stairs;
-      g.room = st.room;
+      const st = g.level.stairs.find((s) => s.way === 'down');
+      g.room = st.place;
       [g.x, g.y] = [st.x - STEP[st.side][0], st.y - STEP[st.side][1]];
     }
     check(g, view(g), 0);

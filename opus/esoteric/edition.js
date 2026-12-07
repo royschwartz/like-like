@@ -119,7 +119,7 @@ function paintSquare(cell, x, y, env) {
   if (thing?.glyph) {
     const name = thing.kind === 'item'
       ? (thing.sort === 'clothing' ? TEXT.readout.who.pile : TEXT.items.thing[thing.key] ?? '')
-      : cell.label ?? THING_NAMES[thing.kind]?.() ?? '';
+      : cell.label ?? thing.name ?? THING_NAMES[thing.kind]?.() ?? '';
     return paintGlyph(cell, thing.glyph, bg, String(name).replace(/[[\]]/g, ''));
   }
   const kind = thing?.kind ?? (cell.holeAbove ? 'holeAbove' : cell.t);

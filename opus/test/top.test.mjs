@@ -6,7 +6,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, playerDamage, nameOf } from '../src/game.js';
-import { TOP_FLOOR, setFurniture, placeFurniture } from '../src/gen.js';
 import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { holeMask, solidHoleMask, ropeHoleMask, chestMask, closetMask, symbolMask, drawn, HOLE, bedGrid } from '../esoteric/symbols.js';
@@ -14,16 +13,12 @@ import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
 import { CONFIG } from '../src/config.js';
 import { KINDS } from '../src/core/hooks.js';
 import { TEXT } from '../src/text.js';
-import { putToad } from './helpers.mjs';
+import { putToad, TOP_FLOOR, setFurniture, fxOf, TOAD } from './helpers.mjs';
 
-// A game in bed at the top, risen. The chest and the closet stand in random places in a game
-// (December 3); here they are put where they first were, by the top wall, unless `asMade`.
-function risen(seed = 7, asMade = false) {
+// A game in bed at the top, risen. The chest and the closet stand by the top wall, where the
+// chamber's file puts them (F2: nothing in a level is by chance).
+function risen(seed = 7) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
-  if (!asMade) {
-    setFurniture(g.level.rooms[0], { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
-    g.level.rooms[0].seen.fill(false);
-  }
   for (let k = 0; k < 4; k++) act(g, { type: 'next' }); // to where you open your eyes
   act(g, { type: 'choose', index: 0 }); // rise from your bed
   act(g, { type: 'choose', index: 0 }); // rise!
@@ -43,7 +38,7 @@ test('the top room: tiled, the bed in its square, the chest, the hole and no sta
   assert.equal(at(TOP_FLOOR.chest.x, TOP_FLOOR.chest.y), 'chest');
   assert.equal(room.t.filter((c) => c === 'stairs').length, 0, 'no stairs down: there is only hole');
   assert.equal(at(TOP_FLOOR.hole.x, TOP_FLOOR.hole.y), 'hole');
-  assert.equal(g.level.stairs, null);
+  assert.deepEqual(g.level.stairs, []);
   assert.equal(room.hole.rope, null, 'no rope in the hole yet');
   assert.deepEqual(room.nb, { n: null, e: null, s: null, w: null });
   // beside it ("you should start next to the bed not on it", December 3), below it, not at its
@@ -139,19 +134,22 @@ function unbreakable(fn) {
   }
 }
 
-// December 3: "the chest and closet can be in random places", "closet and chests should start
-// against walls and generally be placed there".
-test('the chest and the closet stand in random places against the walls: lit floor, not beside the bed, not at the hole’s sides', () => {
-  const where = { chest: new Set(), closet: new Set() };
+// December 3: "closet and chests should start against walls and generally be placed there". Since
+// F2 nothing in a level is by chance: they stand where the chamber's file puts them, by the top
+// wall, the closet between the bed and the chest.
+test('the chest and the closet stand against the top wall, lit, not beside the bed, not at the hole’s sides, the same in every game', () => {
   const h = TOP_FLOOR.hole;
   const bed = TOP_FLOOR.bed;
-  for (let seed = 1; seed <= 300; seed++) {
-    const g = risen(seed, true);
+  const places = new Set();
+  for (const seed of [1, 7, 12, 300]) {
+    const g = risen(seed);
     const room = currentRoom(g);
-    const { chest, closet } = room;
-    assert.notDeepEqual([chest.x, chest.y], [closet.x, closet.y]);
+    const chest = fxOf(room, 'chest');
+    const closet = fxOf(room, 'closet');
+    places.add(JSON.stringify([chest.x, chest.y, closet.x, closet.y]));
+    assert.deepEqual([chest.x, chest.y], [TOP_FLOOR.chest.x, TOP_FLOOR.chest.y]);
+    assert.deepEqual([closet.x, closet.y], [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y]);
     for (const [what, box] of [['chest', chest], ['closet', closet]]) {
-      where[what].add(`${box.x},${box.y}`);
       assert.equal(room.t[box.y * 7 + box.x], what);
       assert.ok([[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => room.t[(box.y + dy) * 7 + box.x + dx] === 'wall'), 'against a wall');
       assert.ok(Math.max(Math.abs(box.x - bed.x), Math.abs(box.y - bed.y)) > 1, 'not beside the bed');
@@ -162,12 +160,10 @@ test('the chest and the closet stand in random places against the walls: lit flo
     assert.equal(room.t.filter((c) => c === 'closet').length, 1);
     assert.equal(room.t[bed.y * 7 + bed.x], 'bed');
     assert.equal(room.t[h.y * 7 + h.x], 'hole');
-    // what they hold is as ever, and both open where they stand
     assert.deepEqual(chest.items.map((it) => it.key), ['dagger', 'spear', 'torch']);
     assert.deepEqual(closet.items.slice(0, 2).map((it) => it.key), ['stainedShirt', 'rope']);
-    // you wake beside the bed, where nothing stands
     assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y]);
-    // each with its back to a wall it stands against ("closets face opposite of the wall, you
+    // each with its back to the wall it stands against ("closets face opposite of the wall, you
     // can switch chest orientation around too", December 3)
     const BACK = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
     for (const box of [chest, closet]) {
@@ -176,19 +172,13 @@ test('the chest and the closet stand in random places against the walls: lit flo
       assert.equal(view(g).cells[box.y * 7 + box.x].back, box.back);
     }
   }
-  assert.ok(where.chest.size > 5 && where.closet.size > 5, `${where.chest.size} and ${where.closet.size} places`);
-  const again = (seed) => { const r = currentRoom(risen(seed, true)); return [r.chest.x, r.chest.y, r.closet.x, r.closet.y]; };
-  assert.deepEqual(again(12), again(12), 'the same for a seed');
-  const fresh = new Array(49).fill('floor').map((c, i) => (i % 7 === 0 || i % 7 === 6 || i < 7 || i >= 42 ? 'wall' : c));
-  const moved = { t: fresh, chest: { x: 1, y: 1 }, closet: { x: 2, y: 2 }, bed, hole: h, lanterns: TOP_FLOOR.lanterns };
-  placeFurniture(moved, makeRng(5));
-  assert.equal(fresh.filter((c) => c === 'chest').length + fresh.filter((c) => c === 'closet').length, 2);
+  assert.equal(places.size, 1, 'the same in every game');
 });
 
 test('the closet: in the middle of the top wall, inside its square, closed until you walk into it', () => {
   const g = risen();
   const room = currentRoom(g);
-  room.closet.items = [];
+  fxOf(room, 'closet').items = [];
   const c = TOP_FLOOR.closet;
   assert.equal(room.t[c.y * 7 + c.x], 'closet');
   assert.deepEqual([c.x, c.y], [3, 1], 'between the bed and the chest');
@@ -210,13 +200,13 @@ test('the closet: in the middle of the top wall, inside its square, closed until
   assert.deepEqual(view(g).event.lines.map((l) => l.text), ['closet']);
   assert.deepEqual(labels(g), [TEXT.menu.back]);
   assert.equal(g.turn, turn);
-  assert.equal(room.closet.open, true);
+  assert.equal(fxOf(room, 'closet').open, true);
   act(g, { type: 'choose', index: 0 });
   const open = paintEsoteric(view(g).cells[c.y * 7 + c.x], c.x, c.y, env);
   assert.deepEqual(inkBox(open.mask), [21, 11]);
   assert.deepEqual([g.x, g.y], [c.x, c.y + 1], 'never onto it');
   // a thing in it is taken as from the chest
-  room.closet.items.push({ key: 'dagger' });
+  fxOf(room, 'closet').items.push({ key: 'dagger' });
   act(g, { type: 'move', dir: 'n' });
   assert.deepEqual(labels(g), [TEXT.items.thing.dagger, TEXT.menu.back]);
   act(g, { type: 'choose', index: 0 });
@@ -331,25 +321,15 @@ test('carrying: hands hold one thing; pockets small things and many tiny; a hols
   }
 });
 
-// December 3: "let's make sure there's a rope and that shirt in the closet".
-test('the closet always holds his stained shirt and the rope, then none, one or two of his clothes, none twice', () => {
-  const counts = [0, 0, 0];
-  for (let seed = 1; seed <= 300; seed++) {
-    const items = newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
-    assert.deepEqual(items.slice(0, 2), [{ key: 'stainedShirt', touched: true }, { key: 'rope' }]);
-    const clothes = items.slice(2);
-    counts[clothes.length]++;
-    assert.ok(clothes.every((it) => TOP_FLOOR.closet.clothes.includes(it.key)));
-    // none twice, but a shirt, which may be there with pockets and without
-    const keys = clothes.map((it) => it.key);
-    assert.ok(new Set(keys).size === keys.length || keys.join() === 'shirt,shirt');
+// December 3: "let's make sure there's a rope and that shirt in the closet". Since F2 the rest of
+// it is fixed too: pants with three pockets, and a belt + holster.
+test('the closet always holds his stained shirt and the rope, then pants and a belt + holster, the same in every game', () => {
+  for (const seed of [1, 9, 300]) {
+    const items = fxOf(newGame({ seed, edition: 'esoteric', opening: true }).levels[0].places[4], 'closet').items;
+    assert.deepEqual(items, [{ key: 'stainedShirt', touched: true }, { key: 'rope' }, { key: 'pants', pockets: 3 }, { key: 'belt' }]);
   }
-  assert.ok(counts.every((n) => n > 70), `counts ${counts}`);
-  const again = (seed) => newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items;
-  assert.deepEqual(again(9), again(9), 'the same for a seed');
   // "shirts will be shirts, pants will be pants" (December 4)
-  assert.deepEqual(TOP_FLOOR.closet.clothes.map((key) => TEXT.items.thing[key]),
-    ['shirt', 'belt + holster', 'pants', 'shirt', 'sneakers']);
+  assert.deepEqual(['pants', 'belt'].map((key) => TEXT.items.thing[key]), ['pants', 'belt + holster']);
   // taken from it: the shirt worn at once, the rope into your hands
   const g = risen();
   [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
@@ -363,7 +343,7 @@ test('the closet always holds his stained shirt and the rope, then none, one or 
 test('clothes from the closet are put on at once, with your hands full; worn, a thing is not thrown', () => {
   const g = risen();
   const room = currentRoom(g);
-  room.closet.items = [{ key: 'pants', touched: true }, { key: 'belt' }];
+  fxOf(room, 'closet').items = [{ key: 'pants', touched: true }, { key: 'belt' }];
   g.items.push({ key: 'spear', at: 'hand', inHand: true });
   const c = TOP_FLOOR.closet;
   [g.x, g.y] = [c.x, c.y + 1];
@@ -452,7 +432,7 @@ test('you cannot sleep in a bed until you are tired; then it makes you whole and
   assert.ok(texts(g).includes(TEXT.body.log.sleep));
   assert.equal(g.hp, g.maxHp);
   assert.ok(g.turn >= before + CONFIG.body.sleep.turns);
-  assert.deepEqual(g.bed, { depth: 0, room: 0 });
+  assert.deepEqual(g.bed, { depth: 0, room: 4, x: 1, y: 1 });
   assert.deepEqual([g.x, g.y], [bed.x, bed.y + 1], 'you wake beside it, where you lay down');
   // rested: not tired again until a while has passed
   into();
@@ -477,9 +457,9 @@ test('down the hole to the first room, where you land on its floor under the hol
   assert.equal(TEXT.hole.jump, 'jump down', '"for the hole change the initial text to jump down" (December 5)');
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.depth, 1);
-  assert.equal(g.room, 0);
+  assert.equal(g.room, 4);
   assert.deepEqual([g.x, g.y], [h.x, h.y]);
-  assert.deepEqual([g.x, g.y], [g.level.entrance.x, g.level.entrance.y], 'where a game begins below');
+  assert.deepEqual([g.room, g.x, g.y], [g.level.arrive.place, g.level.arrive.x, g.level.arrive.y], 'where a game begins below');
   const below = currentRoom(g);
   assert.equal(below.t[h.y * 7 + h.x], 'floor', 'no rope comes down: floor');
   assert.ok(!below.t.includes('upstairs'), 'no stairs back up');
@@ -495,16 +475,16 @@ test('when you die you wake up on the last bed you slept in, whole, on its floor
   act(g, { type: 'choose', index: labels(g).indexOf(TEXT.hole.jump) });
   assert.equal(g.depth, 1);
   // a toad beside you, awake, that cannot miss
-  const hits = CONFIG.animals.toad.hits;
+  const hits = TOAD().blow.lands;
   try {
-    CONFIG.animals.toad.hits = 1;
+    TOAD().blow.lands = 1;
     putToad(g, g.x + 1, g.y, false);
     g.hp = 1;
     let events = [];
     for (let k = 0; k < 5 && !events.some((e) => e.type === 'death'); k++) events = act(g, { type: 'wait' });
     assert.ok(events.some((e) => e.type === 'death'));
   } finally {
-    CONFIG.animals.toad.hits = hits;
+    TOAD().blow.lands = hits;
   }
   assert.equal(g.depth, 0);
   assert.equal(currentRoom(g).style, 'tiled');
@@ -513,7 +493,7 @@ test('when you die you wake up on the last bed you slept in, whole, on its floor
   assert.ok(g.turn - g.wokeAt <= 1, "just woken");
   assert.ok(texts(g).includes(TEXT.body.log.youDie));
   // the floor below is kept as it was
-  assert.ok(g.floors[1]);
+  assert.ok(g.levels[1]);
 });
 
 test('what is said is in quotes and lower case, never in capitals', () => {
@@ -578,7 +558,7 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   assert.ok(!g.items.some((it) => it.key === 'rope'));
   assert.equal(currentRoom(g).hole.rope, 'down');
   assert.deepEqual(currentRoom(g).hole.tiedTo, { what: 'bed', x: bed.x, y: bed.y });
-  const below = g.floors[1].rooms[0];
+  const below = g.levels[1].places[4];
   assert.equal(below.t[h.y * 7 + h.x], 'rope');
   assert.deepEqual(view(g).event.options.map((o) => [o.label, o.kind]), [
     [TEXT.items.thing.rope, 'item'], [TEXT.hole.climb, 'action'], [TEXT.menu.back, 'back'],
@@ -592,7 +572,7 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   // tied again, down it, unhurt, onto the rope's square; up it, out beside the hole
   choose(g, TEXT.hole.tie);
   choose(g, TEXT.hole.climb);
-  assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 0, h.x, h.y]);
+  assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 4, h.x, h.y]);
   assert.deepEqual(g.afflictions, [], 'down a rope, nothing to land on');
   // from below, the hole in the ceiling is solid, with its rope hanging from it ("this should
   // apply for both holes with ropes and regular holes. no black inside the hole", December 3)
@@ -610,7 +590,7 @@ test('the rope at the hole: tie it and it goes down at once; press it to take it
   // they have no rope they should be solid shaped hole")
   atHole(g);
   choose(g, TEXT.items.thing.rope);
-  const solid = g.floors[1].rooms[0];
+  const solid = g.levels[1].places[4];
   assert.equal(solid.t[h.y * 7 + h.x], 'floor');
   assert.deepEqual(solid.holesAbove, [{ x: h.x, y: h.y }]);
 });
@@ -625,7 +605,7 @@ test('climb down with a rope you carry: it is not tied, it goes with you, and th
     assert.deepEqual([g.depth, g.x, g.y], [1, h.x, h.y]);
     assert.deepEqual(g.afflictions, [], 'never hurt climbing down');
     assert.deepEqual(g.items.map((it) => it.key), ['rope'], 'carried down');
-    assert.equal(g.floors[0].rooms[0].hole.rope, null, 'nothing hangs from it');
+    assert.equal(g.levels[0].places[4].hole.rope, null, 'nothing hangs from it');
     assert.ok(!g.log.some((l) => l.text === TEXT.log.tiedAtHole));
     // under it, a solid hole, seen and named
     const v = view(g);
@@ -698,7 +678,7 @@ test('cut off a piece of rope with the dagger or the sword: two ropes, each to u
   choose(g, TEXT.hole.climb);
   assert.equal(g.depth, 1);
   assert.ok(g.items.some((it) => it.key === 'rope'), 'carried down');
-  assert.equal(g.floors[0].rooms[0].hole.rope, 'down', 'the first still hangs there');
+  assert.equal(g.levels[0].places[4].hole.rope, 'down', 'the first still hangs there');
 });
 
 test('put items back in the chest or the closet, as well as take them; what you wear too', () => {
@@ -720,7 +700,7 @@ test('put items back in the chest or the closet, as well as take them; what you 
   assert.deepEqual(labels(g), [TEXT.items.thing.torch, TEXT.items.thing.sneakers, TEXT.menu.back], 'what you wear too');
   choose(g, TEXT.items.thing.torch);
   assert.deepEqual(g.items.map((it) => it.key), ['sneakers']);
-  assert.deepEqual(room.closet.items.at(-1), { key: 'torch' }, 'unlit, out of your hands');
+  assert.deepEqual(fxOf(room, 'closet').items.at(-1), { key: 'torch' }, 'unlit, out of your hands');
   assert.equal(g.log.at(-1).text, TEXT.items.log.putIn(TEXT.items.thing.torch, TEXT.readout.who.closet));
   act(g, { type: 'back' });
   assert.equal(view(g).event.id, 'closet', 'back to the closet');
@@ -730,7 +710,7 @@ test('put items back in the chest or the closet, as well as take them; what you 
   choose(g, TEXT.menu.putBack);
   choose(g, TEXT.items.thing.sneakers);
   assert.deepEqual(g.items, []);
-  assert.deepEqual(room.closet.items.at(-1), { key: 'sneakers' });
+  assert.deepEqual(fxOf(room, 'closet').items.at(-1), { key: 'sneakers' });
   assert.deepEqual(labels(g), [TEXT.menu.back], 'blank, nothing more to put');
   act(g, { type: 'back' });
   assert.ok(!labels(g).includes(TEXT.menu.putBack), 'nothing to put back now');
@@ -742,13 +722,13 @@ test('put items back in the chest or the closet, as well as take them; what you 
   act(g, { type: 'move', dir: 'e' });
   choose(g, TEXT.menu.putBack);
   choose(g, TEXT.items.thing.torch);
-  assert.deepEqual(room.chest.items.at(-1), { key: 'torch' });
+  assert.deepEqual(fxOf(room, 'chest').items.at(-1), { key: 'torch' });
 });
 
 test('clothes put back: what was in their pockets or holster goes to your hands, or down at your feet', () => {
   const g = risen();
   const room = currentRoom(g);
-  room.closet.items = [];
+  fxOf(room, 'closet').items = [];
   g.items.push(
     { key: 'pants', at: 'worn', inHand: false },
     { key: 'belt', at: 'worn', inHand: false },
@@ -767,16 +747,16 @@ test('clothes put back: what was in their pockets or holster goes to your hands,
   assert.deepEqual(g.items.map((it) => [it.key, it.at]), [['dagger', 'hand']]);
   assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['worms', g.x, g.y]]);
   assert.equal(g.log.at(-1).text, TEXT.items.log.drops(nameOf({ key: 'worms' })));
-  assert.deepEqual(room.closet.items.map((it) => it.key), ['belt', 'pants']);
+  assert.deepEqual(fxOf(room, 'closet').items.map((it) => it.key), ['belt', 'pants']);
 });
 
 test('chests and closets turn their backs to the wall, and turn again when pushed to another', () => {
   const g = risen();
   const room = currentRoom(g);
-  assert.equal(room.closet.back, 'n', 'by the top wall, as drawn');
+  assert.equal(fxOf(room, 'closet').back, 'n', 'by the top wall, as drawn');
   // in a corner, the top wall; along the left, its back to the left
   setFurniture(room, { chest: { x: 1, y: 3 }, closet: { x: 5, y: 3 } });
-  assert.deepEqual([room.chest.back, room.closet.back], ['w', 'e']);
+  assert.deepEqual([fxOf(room, 'chest').back, fxOf(room, 'closet').back], ['w', 'e']);
   const v = view(g);
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const west = paintEsoteric(v.cells[3 * 7 + 1], 1, 3, env).mask;
@@ -793,7 +773,7 @@ test('chests and closets turn their backs to the wall, and turn again when pushe
   assert.equal(view(g).event, null, 'not beside it yet');
   [g.x, g.y] = [5, 4];
   act(g, { type: 'ability', id: 'push:closet' });
-  assert.deepEqual([room.closet.x, room.closet.y, room.closet.back], [5, 2, 'e']);
+  assert.deepEqual([fxOf(room, 'closet').x, fxOf(room, 'closet').y, fxOf(room, 'closet').back], [5, 2, 'e']);
 });
 
 // December 3: "you should not be able to push the chest into a wall. chest, closet, can be pushed
@@ -820,29 +800,29 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   act(g, { type: 'ability', id: 'pull:chest' });
   assert.equal(view(g).event, null, 'no page of which way');
   assert.equal(g.turn, turn + 1);
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 2, 5, 3], 'it comes into the square you were in');
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [5, 2, 5, 3], 'it comes into the square you were in');
   assert.equal(at(5, 1), 'floor');
   assert.equal(at(5, 2), 'chest');
   assert.equal(g.log.at(-1).text, TEXT.items.log.pull(TEXT.readout.who.chest));
   // and pushed back: straight away from you, and you step into the square it was in
   assert.deepEqual(ids(), ['pull:chest', 'push:chest']);
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 1, 5, 2]);
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [5, 1, 5, 2]);
   assert.equal(g.log.at(-1).text, TEXT.items.log.push(TEXT.readout.who.chest));
   // from its side it does not go up or down: only left, away from you, or after you
   g.energy = CONFIG.body.energy.max;
   setFurniture(room, { chest: { x: 4, y: 3 } });
   [g.x, g.y] = [5, 3];
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 4, 3], 'straight on, above the hole');
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [3, 3, 4, 3], 'straight on, above the hole');
   // above the hole: over it, which it covers, and never down it ("too large"; December 6:
   // "they will cover the hole. not fall in")
   [g.x, g.y] = [3, 2];
   assert.ok(ids().includes('push:chest'));
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [h.x, h.y, 3, 3], 'and you step in after it');
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [h.x, h.y, 3, 3], 'and you step in after it');
   assert.equal(at(h.x, h.y), 'chest');
-  assert.equal(room.chest.under, 'hole');
+  assert.equal(fxOf(room, 'chest').under, 'hole');
   assert.ok(!room.t.includes('hole'), 'covered');
   assert.equal(view(g).cells[h.y * 7 + h.x].t, 'chest', 'the chest is what you see there');
   // walking into it there opens the chest, never the hole's page
@@ -853,17 +833,17 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   g.energy = CONFIG.body.energy.max;
   assert.ok(ids().includes('push:chest'));
   act(g, { type: 'ability', id: 'push:chest' });
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [h.x, h.y + 1, 3, 3], 'you never step onto the hole');
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [h.x, h.y + 1, 3, 3], 'you never step onto the hole');
   assert.equal(at(h.x, h.y), 'hole');
-  assert.equal(room.chest.under, 'floor');
+  assert.equal(fxOf(room, 'chest').under, 'floor');
   assert.ok(!ids().some((id) => id.endsWith(':chest')), 'the hole between you');
   // and pulled off it: it comes after you, and the hole is the hole again
   g.energy = CONFIG.body.energy.max;
   setFurniture(room, { chest: { x: h.x, y: h.y } });
-  assert.equal(room.chest.under, 'hole');
+  assert.equal(fxOf(room, 'chest').under, 'hole');
   assert.deepEqual(ids(), ['pull:chest', 'push:chest']);
   act(g, { type: 'ability', id: 'pull:chest' });
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [3, 3, 3, 2]);
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [3, 3, 3, 2]);
   assert.equal(at(h.x, h.y), 'hole');
   // a rope down the hole stays where it is under a thing, and is there again after
   setFurniture(room, { chest: TOP_FLOOR.chest });
@@ -880,7 +860,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   [g.x, g.y] = [closet.x, closet.y + 1];
   assert.deepEqual(ids(), ['pull:closet']);
   act(g, { type: 'ability', id: 'pull:closet' });
-  assert.deepEqual([room.closet.x, room.closet.y, g.x, g.y], [closet.x, closet.y + 1, closet.x, closet.y + 2]);
+  assert.deepEqual([fxOf(room, 'closet').x, fxOf(room, 'closet').y, g.x, g.y], [closet.x, closet.y + 1, closet.x, closet.y + 2]);
   assert.equal(at(closet.x, closet.y), 'floor');
   assert.equal(at(closet.x, closet.y + 1), 'closet');
   assert.equal(g.log.at(-1).text, TEXT.items.log.pull(TEXT.readout.who.closet));
@@ -898,7 +878,7 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
   let covered = 0;
   for (let k = 0; k < 400; k++) {
     const what = ['chest', 'closet'][rand(2)];
-    const box = room[what];
+    const box = fxOf(room, what);
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][rand(4)];
     if (!['floor'].includes(at(box.x + dx, box.y + dy))) continue;
     [g.x, g.y] = [box.x + dx, box.y + dy];
@@ -914,13 +894,13 @@ test('push and pull the chest and the closet, only the way you stand to them; yo
       assert.deepEqual([box.x - was.x, box.y - was.y], step, `${mode}: straight`);
     }
     assert.equal(room.t.filter((c) => c === 'wall').length, walls, 'the walls are whole');
-    const over = [room.chest, room.closet].filter((b) => b.x === h.x && b.y === h.y);
-    assert.equal(at(h.x, h.y), over[0] ? (over[0] === room.chest ? 'chest' : 'closet') : 'hole');
-    assert.deepEqual([room.chest, room.closet].filter((b) => b.under === 'hole'), over, 'the hole is under what covers it, and nothing else');
+    const over = [fxOf(room, 'chest'), fxOf(room, 'closet')].filter((b) => b.x === h.x && b.y === h.y);
+    assert.equal(at(h.x, h.y), over[0] ? (over[0] === fxOf(room, 'chest') ? 'chest' : 'closet') : 'hole');
+    assert.deepEqual([fxOf(room, 'chest'), fxOf(room, 'closet')].filter((b) => b.under === 'hole'), over, 'the hole is under what covers it, and nothing else');
     assert.equal(room.t.filter((c) => c === 'hole').length, over.length ? 0 : 1);
     if (over.length) covered++;
-    assert.equal(at(room.chest.x, room.chest.y), 'chest');
-    assert.equal(at(room.closet.x, room.closet.y), 'closet');
+    assert.equal(at(fxOf(room, 'chest').x, fxOf(room, 'chest').y), 'chest');
+    assert.equal(at(fxOf(room, 'closet').x, fxOf(room, 'closet').y), 'closet');
     assert.equal(room.t.filter((c) => c === 'chest' || c === 'closet').length, 2);
     assert.notEqual(at(g.x, g.y), 'wall');
     assert.notEqual(at(g.x, g.y), 'hole');
@@ -958,7 +938,7 @@ test('what you can do keeps its place on the row: a push that comes takes the se
   // pulled until your back is to the wall: the pull is gone, and the push stays in its place
   g.energy = CONFIG.body.energy.max;
   act(g, { type: 'ability', id: 'pull:chest' });
-  assert.deepEqual([room.chest.y, g.y], [4, 5]);
+  assert.deepEqual([fxOf(room, 'chest').y, g.y], [4, 5]);
   assert.deepEqual(row(), [null, 'push:chest'], 'the first place is empty');
   // a page opened and closed changes nothing
   act(g, { type: 'menu', id: 'psy' });
@@ -1001,11 +981,11 @@ test('pushing and pulling take energy, hidden: spent, it won’t move; it comes 
   }
   assert.equal(moves, Math.floor(max / shove));
   assert.ok(g.energy < shove);
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y], [5, 3, 5, 4]);
-  const was = [room.chest.x, room.chest.y, g.x, g.y, g.turn];
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y], [5, 3, 5, 4]);
+  const was = [fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y, g.turn];
   act(g, { type: 'ability', id: 'push:chest' });
   assert.equal(g.log.at(-1).text, TEXT.items.log.spent);
-  assert.deepEqual([room.chest.x, room.chest.y, g.x, g.y, g.turn], was, 'nothing moves, no turn');
+  assert.deepEqual([fxOf(room, 'chest').x, fxOf(room, 'chest').y, g.x, g.y, g.turn], was, 'nothing moves, no turn');
   // it comes back, one every `back` turns
   for (let k = 0; k < back * shove; k++) act(g, { type: 'wait' });
   assert.ok(g.energy >= shove);
@@ -1050,7 +1030,7 @@ test('throw: from the abilities, choose a thing, then where; down the hole it sh
   assert.equal(g.turn, turn + 1);
   assert.ok(!g.items.some((it) => it.key === 'torch'));
   assert.equal(g.log.at(-1).text, TEXT.items.log.throwsDown(TEXT.items.thing.torch));
-  assert.deepEqual(g.floors[1].rooms[0].loose, [{ key: 'torch', x: h.x, y: h.y }]);
+  assert.deepEqual(g.levels[1].places[4].loose, [{ key: 'torch', x: h.x, y: h.y }]);
   // thrown past the hole, at the far wall, it flies over and lands short of it
   act(g, { type: 'menu', id: 'act' });
   choose(g, TEXT.items.item.throw);
@@ -1089,7 +1069,7 @@ test('a thrown weapon may wear, by its kind, more often down a hole, and is neve
     choose(g, TEXT.items.item.throw);
     choose(g, nameOf(it));
     act(g, { type: 'travel', x: down ? h.x : 5, y: down ? h.y : 3 });
-    const landed = [...(currentRoom(g).loose ?? []), ...(g.floors[1].rooms[0].loose ?? [])];
+    const landed = [...(currentRoom(g).loose ?? []), ...(g.levels[1].places[4].loose ?? [])];
     assert.equal(landed.length, 1, `${seed}: never gone`);
     return { g, ruin: landed[0].ruin ?? 0 };
   };
@@ -1189,7 +1169,7 @@ test('jumping down the hole: a sprain or a broken bone, now and then; they slow 
 test('a thing you walk into titles its page in lower case; the inventory says where each thing is', () => {
   const g = risen();
   const room = currentRoom(g);
-  room.closet.items = [];
+  fxOf(room, 'closet').items = [];
   const top = () => view(g).event.lines[0];
   const into = ([x, y], dir) => {
     [g.x, g.y] = [x, y];
@@ -1255,7 +1235,7 @@ test('with nothing on your feet, bare ground may cut them; never in sneakers, on
       }
     }
     if (ground === 'tiles') [g.x, g.y] = [2, 3];
-    room.toad = null;
+    room.animals = [];
     const from = g.x;
     let steps = 0;
     for (; steps < 400 && !g.afflictions.length; steps++) act(g, { type: 'move', dir: g.x === from ? 'e' : 'w' });
@@ -1494,8 +1474,8 @@ test('the top room’s wall is drawn along the edge of its floor, in to the ring
   const v = view(g);
   const env = { size: 7, key: v.room.key, style: v.room.style, cells: v.cells };
   const drawn = (x, y) => paintEsoteric(v.cells[y * 7 + x], x, y, env);
-  assert.equal(room.chest.back, 'n');
-  assert.equal(room.closet.back, 'e');
+  assert.equal(fxOf(room, 'chest').back, 'n');
+  assert.equal(fxOf(room, 'closet').back, 'e');
   for (const [x, y, what] of [[3, 1, 'the chest'], [5, 3, 'the closet'], [TOP_FLOOR.bed.x, TOP_FLOOR.bed.y, 'the bed'], [g.x, g.y, 'you']]) {
     const paint = drawn(x, y);
     assert.ok(paint.mask, what);

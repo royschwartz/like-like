@@ -21,14 +21,9 @@ const texts = (g) => g.log.map((l) => l.text);
 
 // Into the toad's room, beside nothing, with the toad gone unless a test puts one there.
 function toadRoom(g) {
-  while (g.level.toadRoom == null) {
-    const st = g.level.stairs;
-    [g.room, g.x, g.y] = [st.room, st.x, st.y];
-    act(g, { type: 'ability', id: 'stairs' });
-  }
-  g.room = g.level.toadRoom;
+  g.room = 5; // level 1's worm ground
   const room = currentRoom(g);
-  room.toad = null;
+  room.animals = [];
   return room;
 }
 
@@ -77,8 +72,7 @@ test('sense is first in the list; the first place is what is here, and wait is a
 });
 
 test('a corpse: eat, take items or back, and stepping off closes it too; the stairs are walked into', () => {
-  const g = start();
-  act(g, { type: 'move', dir: 's' });
+  const g = start(); // on the dirt under the chamber's hole
   assert.deepEqual(shortcuts(g), []);
   currentRoom(g).corpses.push({ x: g.x, y: g.y, items: [{ key: 'key' }] });
   assert.deepEqual(shortcuts(g), ['corpse']);
@@ -120,13 +114,13 @@ test('a corpse: eat, take items or back, and stepping off closes it too; the sta
   // stepping off closes it
   act(g, { type: 'move', dir: 'n' });
   assert.equal(view(g).menu, null);
-  assert.deepEqual([g.x, g.y], [g.level.entrance.x, g.level.entrance.y]);
+  assert.deepEqual([g.x, g.y], [g.level.arrive.x, g.level.arrive.y - 1]);
   // the stairs are in the wall: a step into them goes down
   const { depth } = g;
-  const { room, x, y, side } = g.level.stairs;
+  const { place, x, y, side } = g.level.stairs.find((s) => s.way === 'down');
   const [dx, dy] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[side];
-  [g.room, g.x, g.y] = [room, x - dx, y - dy];
-  currentRoom(g).toad = null;
+  [g.room, g.x, g.y] = [place, x - dx, y - dy];
+  currentRoom(g).animals = [];
   act(g, { type: 'move', dir: side });
   assert.equal(g.depth, depth + 1);
 });

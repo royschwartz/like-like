@@ -19,29 +19,28 @@ import { CONFIG } from '../config.js';
 import { TEXT } from '../text.js';
 import { terrainGrid } from '../grid.js';
 import { chebyshev } from '../path.js';
-import { makeLevel } from '../gen.js';
-import { defineAbility, defineBump, definePage, defineRun, emit, on } from './hooks.js';
-import { currentRoom, setTerrain, OPP, STEP } from './world.js';
-import { say, sayDescend } from './log.js';
+import { defineAbility, defineBump, definePage, defineRun, emit, ask, on } from './hooks.js';
+import { currentRoom, setTerrain, STEP } from './world.js';
+import { say, sayDescend, descendLine, statusLines } from './log.js';
 import { see } from './sight.js';
 import { openEvent } from './pages.js';
 import { readout, one } from './observe.js';
 import { ropeCarried, canCarry, gain, removeItem } from '../sys/items/api.js';
 
 // ---- levels ------------------------------------------------------------------------------------
+// Every level is made when the game begins (g.levels); the one you are on is g.level. Levels you
+// are not on are frozen: nothing on them moves (as built), and each is as you left it.
 
-// A floor kept as you left it, or the one you are on.
-export const levelAt = (g, depth) => (depth === g.depth ? g.level : g.floors[depth]);
+export const levelAt = (g, depth) => g.levels?.[depth] ?? null;
 
-// To (room, x, y) on floor `depth`, the floor you leave kept as it is. Whatever stands on the
-// square makes way (the `placed` hooks).
-export function goToFloor(g, depth, room, x, y) {
+// To square (x, y) of place `place` on level `depth`. Whatever stands on the square makes way (the
+// `placed` hooks). Nothing else: the caller says the line, takes the turn and emits enterLevel.
+export function goToLevel(g, depth, place, x, y) {
   if (depth !== g.depth) {
-    g.floors[g.depth] = g.level;
-    g.level = g.floors[depth];
     g.depth = depth;
+    g.level = g.levels[depth];
   }
-  g.room = room;
+  g.room = place;
   [g.x, g.y] = [x, y];
   emit('placed', g);
   g.menu = null;
@@ -50,68 +49,43 @@ export function goToFloor(g, depth, room, x, y) {
   g.aiming = null;
 }
 
-// Down the stairs: each floor is kept as you left it, so you can go back up and down again
-// (decision 257). The stairs up below are on the other side of the screen from these, in the
-// same row or column, so you come out going the way you went in (decision 340).
-export function descend(g, ev) {
-  let up = null;
-  const s = g.level.stairs;
-  if (s?.side) {
-    const edge = terrainGrid(g.level.rooms[s.room].t).size - 1;
-    const across = s.side === 'e' || s.side === 'w';
-    up = { x: across ? edge - s.x : s.x, y: across ? s.y : edge - s.y, side: OPP[s.side] };
-  }
-  g.floors[g.depth] = g.level;
-  g.depth++;
-  g.level = g.floors[g.depth] || makeLevel(g.rng, g.depth, up);
-  const e = g.level.entrance;
-  g.room = e.room;
-  g.x = e.x;
-  g.y = e.y;
-  emit('placed', g);
-  g.menu = null;
-  g.inv = null;
-  g.going = null;
-  sayDescend(g);
-  ev.push({ type: 'descend' });
-  g.turn++; // nothing acts this turn
-  emit('enterLevel', g, g.level, 'stairs', ev);
-  see(g);
-}
+// The stairs of a level at a square of a place, going `way` ('down' or 'up'), or null.
+export const stairsAt = (level, place, x, y, way) =>
+  level?.stairs.find((s) => s.place === place && s.x === x && s.y === y && (!way || s.way === way)) ?? null;
 
-// Up the stairs you came down: back to the floor above as you left it, just inside its stairs
-// down (decision 257).
-export function ascend(g, ev) {
-  const above = g.floors[g.depth - 1];
-  if (!above) return;
-  g.floors[g.depth] = g.level;
-  g.depth--;
-  g.level = above;
-  const s = above.stairs;
-  g.room = s.room;
-  g.x = s.x - STEP[s.side][0];
-  g.y = s.y - STEP[s.side][1];
-  emit('placed', g);
-  g.menu = null;
-  g.inv = null;
-  g.going = null;
-  say(g, TEXT.log.ascend, 'story');
-  ev.push({ type: 'ascend' });
+// Where you stand coming out of stairs: the square just inside them.
+const inside = (s) => [s.x - STEP[s.side][0], s.y - STEP[s.side][1]];
+
+// Through stairs in the wall, down or up: they pair by place and square, a level apart (the stairs
+// down at a square of a place on one level come out of the stairs up at the same place and square
+// on the next), and you come out just inside them. Nothing acts this turn.
+function takeStairs(g, ev, x, y, way) {
+  const depth = g.depth + (way === 'down' ? 1 : -1);
+  const to = stairsAt(levelAt(g, depth), g.room, x, y, way === 'down' ? 'up' : 'down');
+  if (!to) return;
+  emit('leaveLevel', g, g.level, 'stairs', ev);
+  goToLevel(g, depth, to.place, ...inside(to));
+  if (way === 'down') sayDescend(g);
+  else say(g, TEXT.log.ascend, 'story');
+  ev.push({ type: way === 'down' ? 'descend' : 'ascend' });
   g.turn++; // nothing acts this turn
   emit('enterLevel', g, g.level, 'stairs', ev);
   see(g);
 }
+export const descend = (g, ev, x, y) => takeStairs(g, ev, x, y, 'down');
+export const ascend = (g, ev, x, y) => takeStairs(g, ev, x, y, 'up');
 
 // Stairs in the wall (decisions 251, 257) are walked into, as a gap is: down or back up. Only a
 // straight step reaches them.
 defineBump('stairs', (g, room, x, y, ev, [dx, dy]) => {
   if (dx && dy) return;
-  descend(g, ev);
+  descend(g, ev, x, y);
 });
 defineBump('upstairs', (g, room, x, y, ev, [dx, dy]) => {
   if (dx && dy) return;
-  ascend(g, ev);
+  ascend(g, ev, x, y);
 });
+// Standing on stairs (the archived original's, in the floor; none here now): down them.
 defineAbility({
   id: 'stairs',
   color: 'deep-blue', // open to the earth: the way down
@@ -119,15 +93,15 @@ defineAbility({
   context: true,
   offered: (g) => currentRoom(g).t[terrainGrid(currentRoom(g).t).idx(g.x, g.y)] === 'stairs',
   label: () => TEXT.context.stairs,
-  run: (g, ev) => descend(g, ev),
+  run: (g, ev) => descend(g, ev, g.x, g.y),
 });
 
 // ---- the hole ----------------------------------------------------------------------------------
 
-// The square under the hole, on the floor below, and its room.
+// The square under the hole, on the level below (the same place and square), and its room.
 export function holeBelow(g, hole) {
   const level = levelAt(g, hole.below.depth);
-  const room = level?.rooms[hole.below.room];
+  const room = level?.places[hole.below.room];
   return room ? { level, room, i: terrainGrid(room.t).idx(hole.below.x, hole.below.y) } : null;
 }
 
@@ -178,16 +152,17 @@ function tieAtHole(g) {
   say(g, TEXT.log.tiedAtHole, 'plain');
 }
 
-// On the hole's page, the rope down it, pressed: up, untied, and into your hands.
+// On the hole's page, the rope down it, pressed: up, untied, and into your hands, as long or as worn
+// as it was. A root that hangs there (the hanged tree's) is no rope to take.
 function takeRope(g) {
   const room = currentRoom(g);
   const hole = room.hole;
-  if (hole.rope !== 'down') return;
+  if (hole.rope !== 'down' || hole.tiedTo?.fixed) return;
   if (!canCarry(g, 'rope')) return say(g, TEXT.items.log.handsFull, 'plain');
-  const yards = hole.tiedTo?.yards;
+  const { yards, ruin } = hole.tiedTo ?? {};
   hole.tiedTo = null;
   ropeDown(g, room, false);
-  gain(g, { key: 'rope', ...(yards != null && { yards }) }, TEXT.log.pullUp);
+  gain(g, { key: 'rope', ...(yards != null && { yards }), ...(ruin && { ruin }) }, TEXT.log.pullUp);
 }
 
 // The rope as a way down the hole you are at: the rope down it, or one you carry. null with
@@ -206,12 +181,17 @@ function ropeWay(g) {
 export function jumpDown(g, ev, byRope = false) {
   const room = currentRoom(g);
   const { below } = room.hole;
-  if (!levelAt(g, below.depth)) return;
-  goToFloor(g, below.depth, below.room, below.x, below.y);
+  if (!levelAt(g, below.depth)?.places[below.room]) return;
+  emit('leaveLevel', g, g.level, byRope ? 'ropeDown' : 'hole', ev);
+  goToLevel(g, below.depth, below.room, below.x, below.y);
   const under = currentRoom(g);
   (under.holesAbove ??= []).some((h) => h.x === below.x && h.y === below.y) || under.holesAbove.push({ x: below.x, y: below.y });
-  sayDescend(g);
-  if (!byRope) emit('fell', g, ev);
+  // a fall may hurt you (the `fell` hooks answer with what to say of it): what you land in is said
+  // with it if the two fit in an action's two lines, and the hurt alone if not
+  const hurt = byRope ? [] : ask('fell', g, ev).filter((l) => typeof l === 'string');
+  const lines = [descendLine(g), ...hurt].reduce((n, l) => n + statusLines(l), 0);
+  if (!hurt.length || lines <= CONFIG.saysAtMost) sayDescend(g);
+  for (const l of hurt) say(g, l, 'bad');
   ev.push({ type: 'descend', by: 'hole' });
   g.turn++;
   emit('enterLevel', g, g.level, byRope ? 'ropeDown' : 'hole', ev);
@@ -229,7 +209,8 @@ function climbDown(g, ev) {
 export function climbRope(g, ev) {
   const up = currentRoom(g).ropeUp;
   if (!up || !levelAt(g, up.depth)) return;
-  goToFloor(g, up.depth, up.room, up.x, up.y);
+  emit('leaveLevel', g, g.level, 'rope', ev);
+  goToLevel(g, up.depth, up.room, up.x, up.y);
   say(g, TEXT.log.ascend, 'story');
   ev.push({ type: 'ascend', by: 'rope' });
   g.turn++;
@@ -253,7 +234,7 @@ definePage('hole', {
     if (!hole) return list;
     // the rope down it: a thing to take back, not a choice ("pressing rope near hole takes the
     // rope back", December 3)
-    if (hole.rope === 'down') list.push({ label: TEXT.readout.who.rope, kind: 'item', run: 'takeRope' });
+    if (hole.rope === 'down' && !hole.tiedTo?.fixed) list.push({ label: TEXT.readout.who.rope, kind: 'item', run: 'takeRope' });
     // carrying one, with something secure in reach: tie it, not saying to what (December 3)
     if (canTieAtHole(g)) list.push({ label: TEXT.hole.tie, kind: 'action', run: 'tieHole' });
     // with a rope, you climb down in place of jumping (December 3)

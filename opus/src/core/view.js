@@ -4,6 +4,7 @@
 import { TEXT, isSlot } from '../text.js';
 import { terrainGrid } from '../grid.js';
 import { KINDS, emit } from './hooks.js';
+import { grassOf } from './world.js';
 import { sight, roomTint } from './sight.js';
 import { thingAt, observableAt } from './observe.js';
 import { menuTitle, slots } from './menu.js';
@@ -36,7 +37,7 @@ export function view(g) {
     const cell = { t: room.t[i], state, thing, more: false };
     // the same name for the map and a hold, remembered squares too
     if (state !== 'unknown' && (thing?.kind ?? cell.t) === 'grass') cell.label = observableAt(g, room, i, thing).list[0].text;
-    if (room.t[i] === 'grass' && room.grass) cell.grass = room.grass;
+    if (room.t[i] === 'grass' && grassOf(room, i)) cell.grass = grassOf(room, i);
     // how the square itself is drawn, where its kind gives a look of its own (section 5.1)
     const glyph = KINDS.terrain[room.t[i]]?.glyph;
     if (glyph) cell.glyph = glyph;

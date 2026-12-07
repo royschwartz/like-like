@@ -7,3 +7,5 @@ export { layDown, looseIn, looseAt, pickUp } from './ground.js';
 export { openInventory, openItem, openGained } from './pages.js';
 export { heldTorch } from './torch.js';
 export { throwLine } from './throw.js';
+export { batteryOf, drawCharge } from './fixtures.js';
+export { variation } from './variety.js';

@@ -15,7 +15,7 @@ import { TEXT, isSlot } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { defineAbility, definePage } from '../../core/hooks.js';
 import { endTurn } from '../../core/turn.js';
-import { currentRoom } from '../../core/world.js';
+import { currentRoom, grassOf } from '../../core/world.js';
 import { openEvent, paragraphs } from '../../core/pages.js';
 import { animalsIn, isHostile } from '../animals/api.js';
 import { wormsIn } from '../life/api.js';
@@ -42,9 +42,10 @@ function senseParts(g) {
   const room = currentRoom(g);
   const { id, rumble, faint, breeze } = room.sense ?? {};
   const own = S.room[id] ?? (room.style === 'tiled' ? S.room.top : S.room.cave);
+  const sight = own.sight && !isSlot(own.sight) ? own.sight : null;
   const space = S.space[spaceOf(room)];
   return {
-    sight: [own.sight ?? S.rock(space)],
+    sight: [sight ?? S.rock(space)],
     sounds: rumble ? [S.rumble(S.side[rumble])] : [own.silence],
     smell: [own.smell, faint ? S.faint : null],
     feel: [own.feel, breeze ? S.breeze(S.side[breeze]) : null],
@@ -57,7 +58,7 @@ function senseParts(g) {
 const PROJECTS = {
   hostile: (room) => animalsIn(room).some(isHostile),
   animal: (room) => animalsIn(room).length > 0,
-  glowing: (room) => room.grass === 'glowing' && room.t.includes('grass'),
+  glowing: (room) => room.t.some((t, i) => t === 'grass' && grassOf(room, i) === 'glowing'),
   worms: (room) => wormsIn(room) > 0 && room.t.includes('grass'),
   built: (room) => room.style === 'tiled',
   down: (room) => room.t.includes('stairs') || room.t.includes('hole'),

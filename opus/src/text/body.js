@@ -27,6 +27,8 @@ export default {
     // said in place of the blow that kills you
     youDie: 'you die',
     // PLAIN, on the pattern of his line "you strike the goblin for x damage".
+    youHit: (who, n) => `you strike the ${who} for ${n} damage`,
+    youMiss: (who) => `you miss the ${who}`, // PLAIN stand-in
     youHitToad: (n) => `you strike the toad for ${n} damage`,
     youMissToad: 'you miss the toad',
   },

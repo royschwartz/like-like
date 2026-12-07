@@ -8,6 +8,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { on } from '../../core/hooks.js';
+import { grassOf } from '../../core/world.js';
 import { readout, one } from '../../core/observe.js';
 
 // Is there a lantern on the wall at square i?
@@ -18,11 +19,10 @@ export function lanternAt(room, i) {
 
 on('lights', (g, room) => {
   const L = CONFIG.light;
-  const sources = (room.lanterns ?? []).map(({ x, y }) => ({ x, y, reach: L.lantern }));
+  const sources = (room.lanterns ?? []).filter((l) => l.lit !== false).map(({ x, y }) => ({ x, y, reach: L.lantern }));
   const { size } = terrainGrid(room.t);
-  const glows = room.grass === 'glowing';
   room.t.forEach((c, i) => {
-    const reach = c === 'door' ? L.passage : c === 'grass' && glows ? L.grass : 0;
+    const reach = c === 'door' || c === 'opendoor' ? L.passage : c === 'grass' && grassOf(room, i) === 'glowing' ? L.grass : 0;
     if (reach) sources.push({ x: i % size, y: Math.floor(i / size), reach });
   });
   return sources;

@@ -12,3 +12,4 @@ import './boxes.js';
 import './torch.js';
 import './keys.js';
 import './rope.js';
+import './fixtures.js';

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newGame, act, view, currentRoom, senseColor } from '../src/game.js';
 import { ABILITIES, KINDS } from '../src/core/hooks.js';
-import { TOP_FLOOR, setFurniture, makeLevel } from '../src/gen.js';
-import { makeRng } from '../src/rng.js';
+import { buildDungeon } from '../src/levels/load.js';
+import { TOP_FLOOR, setFurniture, putToad, toadIn, fxOf } from './helpers.mjs';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
 
@@ -340,10 +340,10 @@ test('the game begins in bed at the top, a screen at a time: rise, or sleep a li
       // stumble out of bed" (December 5)
       assert.equal(w.stumble, 'you stumble out of bed');
       assert.deepEqual(view(g).log.map((l) => l.text), [w.stumble]);
-      const { bed } = currentRoom(g);
+      const bed = fxOf(currentRoom(g), 'bed');
       assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y], 'beside the bed');
       assert.deepEqual(at, [bed.wake.x, bed.wake.y], 'and there all through the waking');
-      assert.deepEqual(g.bed, { depth: 0, room: 0 });
+      assert.deepEqual(g.bed, { depth: 0, room: 4, x: 1, y: 1 });
       assert.deepEqual(g.items, []);
       // and there, there is no next screen
       assert.deepEqual(next(g), []);
@@ -464,9 +464,9 @@ test('thrown at the toad in sight: it wakes, the dagger wounds it, and lands whe
   const open = (x, y) => ['floor', 'grass'].includes(room.t[y * size + x]);
   let spot = null;
   for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!spot && open(g.x + dx, g.y + dy) && open(g.x + dx / 2, g.y + dy / 2)) spot = [g.x + dx, g.y + dy];
-  room.toad = { x: spot[0], y: spot[1], home: { x: spot[0], y: spot[1] }, hp: 20, asleep: true, key: false, stirred: false, lastSeen: null };
+  const toad = putToad(g, spot[0], spot[1], true);
+  Object.assign(toad, { hp: 20, carries: [] });
   throwIt(g, 0, spot[0], spot[1]);
-  const toad = room.toad;
   assert.equal(toad.asleep, false);
   assert.ok(toad.hp < 20, 'wounded');
   assert.deepEqual(room.loose.map((it) => [it.key, it.x, it.y]), [['dagger', spot[0], spot[1]]]);
@@ -553,24 +553,32 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   // nothing of its grass, there or gone
   const room = currentRoom(g);
   for (const i of [8, 9, 15, 16]) room.t[i] = 'floor';
+  delete room.sensedAs;
   assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
   room.t[3 * 7 + 3] = 'grass';
+  delete room.sensedAs;
   assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
-  // the room to the west (the mother's, with the story taken out): nothing of its own written, so
-  // only its look, room or passage by its shape (one square wide all along is a passage)
-  g.room = 1;
+  // the young river to the west: nothing of its own written yet, its four slots, so only its look,
+  // room or passage by its shape (one square wide all along is a passage)
+  g.room = 3;
   const west = currentRoom(g);
-  [g.x, g.y] = [3, 3];
-  const shape = west.t.filter((c) => c === 'floor').length <= 5 ? 'passage' : 'room';
-  assert.deepEqual(sensed(g), [`the ${shape} seems blasted out of rock. the walls and floor are uninteresting`]);
-  assert.equal(view(g).event.color, 'black', 'bare rock');
+  [g.x, g.y] = [2, 3];
+  assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
+  assert.equal(view(g).event.color, 'light-green', 'its one glowing grass');
+  act(g, { type: 'back' });
+  // a narrow room below, a passage by its shape
+  g.room = 3;
+  west.t = west.t.map((c, i) => (i % 7 === 3 || Math.floor(i / 7) === 3 || c === 'wall' || c === 'door' ? c : 'wall'));
+  west.t = west.t.map((c, i) => (Math.floor(i / 7) === 3 && i % 7 !== 3 && c !== 'door' && c !== 'wall' ? 'wall' : c));
+  delete west.sensedAs;
+  assert.deepEqual(sensed(g), ['the passage seems blasted out of rock. the walls and floor are uninteresting']);
   act(g, { type: 'back' });
   // the toad's room, the toad away: what is written of it
-  g.room = 2;
+  g.room = 5;
   const toad = currentRoom(g);
-  toad.toad = null;
+  toad.animals = [];
   const open = toad.t.findIndex((c, i) => (c === 'floor' || c === 'grass') && i % 7 > 0 && i % 7 < 6 && i > 7 && i < 42);
   [g.x, g.y] = [open % 7, Math.floor(open / 7)];
   assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
@@ -600,17 +608,17 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   const top = awake();
   [top.x, top.y] = [3, 3];
   assert.equal(paged(top), 'flesh');
-  // the first room, its grass glowing; the plain room to the west, bare rock
+  // the room you land in, its grass glowing; the room of the hole to the north, a way down
   const g = newGame({ seed: 7, edition: 'esoteric' });
   [g.x, g.y] = [3, 3];
   assert.equal(paged(g), 'light-green');
   g.room = 1;
-  assert.equal(paged(g), 'black');
+  assert.equal(paged(g), 'deep-blue');
   // the toad's room changes as it does: the toad asleep or calm, hostile, away; its worms
   // eaten; and then what else is there, one thing at a time
-  g.room = 2;
+  g.room = 5;
   const room = currentRoom(g);
-  const toad = room.toad;
+  const toad = toadIn(room);
   const open = room.t.findIndex((c, i) => (c === 'floor' || c === 'grass') && !(i % 7 === toad.x && Math.floor(i / 7) === toad.y) && i % 7 > 0 && i % 7 < 6 && i > 7 && i < 42);
   [g.x, g.y] = [open % 7, Math.floor(open / 7)];
   assert.equal(toad.asleep, true);
@@ -619,11 +627,12 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   assert.equal(senseColor(room), 'deep-yellow', 'awake by itself');
   toad.calm = false;
   assert.equal(senseColor(room), 'red', 'hostile');
-  room.toad = null;
+  room.animals = [];
   assert.equal(senseColor(room), 'deep-green', 'away: its grass, with worms under it');
   assert.equal(paged(g), 'deep-green');
-  room.worms.now = 0;
-  assert.ok(room.t.includes('stairs'));
+  room.stocks[0].now = 0;
+  assert.equal(senseColor(room), 'light-green', 'its grass, with no worms left');
+  room.t[3 * 7 + 6] = 'stairs';
   assert.equal(senseColor(room), 'deep-blue', 'a way down');
   room.t = room.t.map((c) => (c === 'stairs' ? 'upstairs' : c));
   assert.equal(senseColor(room), 'light-blue', 'a way up');
@@ -638,25 +647,23 @@ test('sense: every room’s page has a colour, worked out from the room as it is
   room.lanterns = [];
   assert.equal(senseColor(room), 'black', 'bare rock');
   assert.equal(paged(g), 'black');
-  // the toad gone into the first room: that room is the toad's colour while it is there
-  const first = g.level.rooms[0];
-  first.toad = toad;
+  // the toad gone into the room you land in: that room is the toad's colour while it is there
+  const first = g.level.places[4];
+  first.animals = [toad];
   assert.equal(senseColor(first), 'red');
   toad.calm = true;
   assert.equal(senseColor(first), 'deep-yellow');
-  first.toad = null;
-  // every room of the floors below has one the screen has a shade for
+  first.animals = [];
+  // every room of every level has one the screen has a shade for
   const seen = new Set();
-  for (let seed = 1; seed <= 30; seed++) {
-    for (let depth = 2; depth <= 4; depth++) {
-      for (const made of makeLevel(makeRng(seed * 10 + depth), depth).rooms) {
-        const c = senseColor(made);
-        assert.ok(SHADES.includes(c), c);
-        seen.add(c);
-      }
+  for (const level of buildDungeon()) {
+    for (const made of level.rooms) {
+      const c = senseColor(made);
+      assert.ok(SHADES.includes(c), c);
+      seen.add(c);
     }
   }
-  assert.deepEqual([...seen].sort(), ['black', 'deep-blue', 'light-blue', 'light-green', 'light-yellow']);
+  assert.ok(seen.size >= 5, [...seen].join());
 });
 
 // December 4: "different abilities should have different colors. use jodos color guide to

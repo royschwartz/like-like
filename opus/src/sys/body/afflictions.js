@@ -24,15 +24,16 @@ export function afflict(g, id) {
 
 // Down a hole, not by a rope: what is on your legs and feet may wear, and you may break a bone or
 // sprain your ankle. What you wear may soften it (nothing does now: the sneakers guard your feet).
+// The line it says is its answer: the way down says it, after what you land in if both fit.
 on('fell', (g) => {
   const f = CONFIG.body.fall;
   wearWorn(g, CONFIG.items.wears.landing, ['legs', 'feet']);
   const soft = worn(g).reduce((m, w) => m * (w.falls ?? 1), 1);
   const r = float(rngOf(g, 'fate'));
   const id = r < f.broken * soft ? 'broken' : r < (f.broken + f.sprain) * soft ? 'sprain' : null;
-  if (!id) return;
+  if (!id) return null;
   afflict(g, id);
-  say(g, id === 'broken' ? TEXT.body.affliction.gotBroken : TEXT.body.affliction.gotSprain, 'bad');
+  return id === 'broken' ? TEXT.body.affliction.gotBroken : TEXT.body.affliction.gotSprain;
 });
 
 // With nothing on your feet, a step onto bare ground may cut them (December 3: "your feet will

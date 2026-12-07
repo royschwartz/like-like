@@ -14,4 +14,7 @@ Test it: `node --test opus/test/*.test.mjs`.
 How it is made: `opus/ARCHITECTURE.md` is the contract. The engine is `src/core/`; the game's
 systems (waking, items, body, environment, life, animals, and matter, lords and magic to come)
 are under `src/sys/`, each with its words in `src/text/` and its numbers in `src/config/`, and plug
-into the engine through `src/core/hooks.js`. `opus/NOTES.md` has every choice made, by stage.
+into the engine through `src/core/hooks.js`. The levels are `src/levels/level-00.js` (the chamber)
+to `level-12.js`, each room a picture in the design's alphabet (`src/levels/legend.js`) with what
+is placed in it; `src/levels/plan.js` is the dungeon's fixed plan, and `test/levels.test.mjs` checks
+every level against it. `opus/NOTES.md` has every choice made, by stage.

@@ -10,10 +10,10 @@ import { defineBump, emit, on } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
 import { see } from '../../core/sight.js';
 import { endTurn } from '../../core/turn.js';
-import { walkable, blockerAt } from '../../core/world.js';
-import { levelAt, goToFloor } from '../../core/ways.js';
+import { walkable, blockerAt, fxAt } from '../../core/world.js';
+import { levelAt, goToLevel } from '../../core/ways.js';
 
-const bedRoom = (g) => levelAt(g, g.bed.depth).rooms[g.bed.room];
+const bedRoom = (g) => levelAt(g, g.bed.depth).places[g.bed.room];
 
 // You are tired this many turns after you last woke.
 export const tired = (g) => g.turn - g.wokeAt >= CONFIG.body.sleep.tiredAfter;
@@ -22,7 +22,7 @@ export const tired = (g) => g.turn - g.wokeAt >= CONFIG.body.sleep.tiredAfter;
 // square round it you could stand on.
 function besideBed(g, room) {
   const { idx, size } = terrainGrid(room.t);
-  const { bed } = room;
+  const bed = fxAt(room, g.bed.x, g.bed.y) ?? { x: g.bed.x, y: g.bed.y };
   const open = (x, y) => x >= 0 && y >= 0 && x < size && y < size && walkable(room.t[idx(x, y)]) && !blockerAt(g, room, x, y);
   if (bed.wake && open(bed.wake.x, bed.wake.y)) return bed.wake;
   for (const [dx, dy] of NEIGHBOURS) if (open(bed.x + dx, bed.y + dy)) return { x: bed.x + dx, y: bed.y + dy };
@@ -33,7 +33,7 @@ function besideBed(g, room) {
 export function wakeInBed(g) {
   const room = bedRoom(g);
   const at = besideBed(g, room);
-  goToFloor(g, g.bed.depth, room.id, at.x, at.y);
+  goToLevel(g, g.bed.depth, room.id, at.x, at.y);
   g.wokeAt = g.turn;
   g.toldTired = false;
   see(g);
@@ -62,7 +62,7 @@ defineBump('bed', (g, room, x, y, ev) => {
   g.turn += CONFIG.body.sleep.turns;
   g.hp = g.maxHp;
   g.energy = CONFIG.body.energy.max;
-  g.bed = { depth: g.depth, room: g.room };
+  g.bed = { depth: g.depth, room: g.room, x, y };
   g.wokeAt = g.turn;
   g.toldTired = false;
   ev.push({ type: 'sleep' });

@@ -49,9 +49,14 @@ export function sayUnbidden(g, id, text) {
   say(g, text, 'observe');
 }
 
-// What you arrive in, going down.
+// What you arrive in, going down: grass, or dirt (his two, November 20), by the square you come to.
+export function descendLine(g) {
+  const room = g.level.places[g.room];
+  const ground = room.t[g.y * Math.sqrt(room.t.length) + g.x] === 'grass' ? 'grass' : 'dirt';
+  return TEXT.log.descend[ground];
+}
 export function sayDescend(g) {
-  const line = say(g, TEXT.log.descend[g.level.entrance.ground], 'story');
+  const line = say(g, descendLine(g), 'story');
   line.arrival = true;
 }
 

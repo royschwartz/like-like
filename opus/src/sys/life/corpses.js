@@ -14,7 +14,7 @@ import { currentRoom } from '../../core/world.js';
 import { openEvent, prose, eventOptions } from '../../core/pages.js';
 import { openMenu } from '../../core/menu.js';
 import { readout, one, groundWord } from '../../core/observe.js';
-import { canCarry, gain, nameOf, brokenWord, hasItem } from '../items/api.js';
+import { canCarry, gain, nameOf, brokenWord } from '../items/api.js';
 
 // The newest corpse on a square is the one on top.
 export function corpseAt(room, x, y) {
@@ -42,11 +42,11 @@ on('saw', (g, room, vis) => {
   for (let i = 0; i < room.t.length; i++) if (vis[i]) room.memCorpse[i] = !!corpseAt(room, i % size, Math.floor(i / size));
 });
 
-// An animal dies: its corpse, where it fell, with what it carried. The golden toad carries its
-// key, unless you have it.
+// An animal dies: its corpse, where it fell, of its kind, with what it carried (the golden toad its
+// golden key).
 on('kill', (g, victim) => {
-  const items = victim.carries ?? (victim.record?.key && !hasItem(g, 'key') ? [{ key: 'key' }] : []);
-  victim.room.corpses.push({ x: victim.x, y: victim.y, items });
+  const items = (victim.carries ?? victim.record?.carries ?? []).map((it) => ({ ...it }));
+  victim.room.corpses.push({ kind: victim.kind ?? null, x: victim.x, y: victim.y, items });
 });
 
 // The corpse's menu (esoteric, decision 264): eat it, or take what it has on a page of its own.

@@ -1,10 +1,9 @@
-// The animals system's numbers (CONFIG.animals): the golden toad.
+// The animals system's numbers (CONFIG.animals). What belongs to one kind of animal (its hp, its
+// blow, its day) is in its row of KINDS.creatures (sys/animals/kinds.js).
 
 export default {
-  // The toad: on the first floor. It sleeps in the room farthest from the entrance, near a
-  // golden door; the stairs are in a small room behind that door.
-  // wander: the chance, each turn, that it takes a step when awake and it can't see you.
-  // sleepsAfter: an awake toad that hasn't seen you for this many turns falls asleep again,
-  // where it is (decision 193). Your turns count wherever you are.
-  toad: { hp: 8, damage: 2, hits: 0.6, wander: 0.5, sleepsAfter: 200 },
+  // Room points by size (part 05 rule 5): a room holds animals up to `roomPoints` of them. An
+  // animal that would make more stays where it is.
+  points: { small: 1, medium: 2, large: 4 },
+  roomPoints: 6,
 };

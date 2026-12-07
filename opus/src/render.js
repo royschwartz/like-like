@@ -400,7 +400,7 @@ export function createRenderer(root = document, { marks: withMarks = true, cellP
       const el = cells[i];
       for (const cls of CELL_FX) fx.stop(el, cls);
       el.style.setProperty('--d', String(c.d));
-      const unit = seen.thing?.kind === 'toad';
+      const unit = seen.thing?.kind === 'animal' || seen.thing?.kind === 'toad';
       todo.push([el, unit ? 'fx-wave-icon' : c.absorb ? 'fx-absorb' : 'fx-wave']);
       frames = Math.max(frames, c.d * step + (unit ? stepOn : c.absorb ? hold : on));
     }

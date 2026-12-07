@@ -7,9 +7,11 @@ import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { los } from '../src/fov.js';
 import { newGame, act, view, currentRoom } from '../src/game.js';
-import { levelDistances } from '../src/gen.js';
+import { reaches } from '../src/levels/load.js';
 import { chebyshev } from '../src/path.js';
-import { masksOf, inTheLight, DIRS, STEP, S, idx } from './helpers.mjs';
+import { masksOf, inTheLight, DIRS, STEP, S, idx, TOAD, toadIn } from './helpers.mjs';
+
+const WORM = 5; // level 1's worm ground, the toad's room (east of where you land)
 
 const texts = (g, from) => g.log.filter((l) => l.id >= from).map((l) => l.text);
 const open = (c) => c === 'floor' || c === 'grass';
@@ -19,9 +21,9 @@ const labels = (g) => view(g).event.options.map((o) => o.label);
 function atToad(seed = 21) {
   const g = newGame({ seed });
   g.hp = g.maxHp = 100000;
-  g.room = g.level.toadRoom;
+  g.room = WORM;
   const room = currentRoom(g);
-  const t = room.toad;
+  const t = toadIn(room);
   const opaque = masksOf(room.t).opaque;
   let spot = null;
   for (const [dx, dy] of DIRS.map((d) => STEP[d])) {
@@ -53,72 +55,72 @@ test('the awake toad fights with its numbers; when you die it is back where it s
     for (const e of ev) {
       if (e.type === 'attack' && e.by === 'toad' && e.hit) {
         hits++;
-        assert.equal(e.dmg, CONFIG.animals.toad.damage);
+        assert.equal(e.dmg, TOAD().blow.much);
       }
     }
     died = ev.some((e) => e.type === 'death');
   }
   assert.ok(died && hits > 0);
-  assert.ok(g.log.some((l) => l.text === TEXT.animals.log.toadHits(CONFIG.animals.toad.damage)));
+  assert.ok(g.log.some((l) => l.text === TEXT.animals.log.toadHits(TOAD().blow.much)));
   assert.equal(t.asleep, false, 'awake and bloodthirsty when you come back (191)');
   assert.equal(t.lastSeen, null);
   assert.deepEqual([t.x, t.y], [home.x, home.y]);
-  assert.equal(room.toad, t);
+  assert.equal(toadIn(room), t);
   // and you woke beside your bed, at the top
   assert.equal(g.depth, 0);
 });
 
-test('the toad dies; its corpse holds the golden key unless you have it', () => {
-  for (const haveKey of [false, true]) {
-    const { g, room, t } = atToad();
-    if (haveKey) g.items.push({ key: 'key', inHand: false });
-    t.hp = 1;
-    intoToad(g, t);
-    assert.equal(view(g).event.id, 'toad');
-    const ev = act(g, { type: 'choose', index: labels(g).indexOf(TEXT.animals.toad.attack) }); // asleep: a sure hit
-    assert.ok(ev.some((e) => e.type === 'kill'));
-    assert.equal(room.toad, null);
-    assert.ok(g.log.some((l) => l.text === TEXT.animals.log.toadDies));
-    const corpse = room.corpses.find((c) => c.x === t.x && c.y === t.y);
-    assert.deepEqual(corpse.items, haveKey ? [] : [{ key: 'key' }]);
-  }
+test('the toad dies; its corpse holds the golden key, which was inside it', () => {
+  const { g, room, t } = atToad();
+  t.hp = 1;
+  intoToad(g, t);
+  assert.equal(view(g).event.id, 'toad');
+  const ev = act(g, { type: 'choose', index: labels(g).indexOf(TEXT.animals.toad.attack) }); // asleep: a sure hit
+  assert.ok(ev.some((e) => e.type === 'kill'));
+  assert.equal(toadIn(room), null);
+  assert.ok(g.log.some((l) => l.text === TEXT.animals.log.toadDies));
+  const corpse = room.corpses.find((c) => c.x === t.x && c.y === t.y);
+  assert.deepEqual(corpse.items, [{ key: 'key' }]);
+  assert.equal(corpse.kind, 'goldenToad');
 });
 
-test('the golden door: locked without the key, opens with it, and then the stairs can be reached', () => inTheLight(() => {
+test('the golden door: locked without the key, opens with it on both its sides, and then the stairs can be reached', () => inTheLight(() => {
   const g = newGame({ seed: 9 });
   g.hp = g.maxHp = 100000;
-  const gd = g.level.golddoor;
-  g.room = gd.room;
+  g.room = WORM;
   const room = currentRoom(g);
-  room.toad = null;
-  const st = g.level.stairs;
-  // the step before the door, on the room's side: the one from which the stairs can't be reached
-  const reach = (from) => levelDistances(g.level, { room: gd.room, x: from[0], y: from[1] }, { locked: true })[st.room][idx(st.x, st.y)];
-  const dir = DIRS.find((d) => {
-    const from = [gd.x - STEP[d][0], gd.y - STEP[d][1]];
-    return open(room.t[idx(...from)]) && reach(from) < 0;
-  });
-  assert.ok(dir, 'a step before the door, outside it');
-  [g.x, g.y] = [gd.x - STEP[dir][0], gd.y - STEP[dir][1]];
+  room.animals = [];
+  const tower = g.level.places[2];
+  const st = g.level.stairs.find((s) => s.way === 'down');
+  assert.deepEqual([st.place, st.x, st.y], [2, 6, 3], 'the stairs in the tower\'s east wall');
+  // the step before the door, in the worm ground: from there the stairs can't be reached
+  const door = [3, 0];
+  [g.x, g.y] = [3, 1];
+  assert.ok(!reaches(g.level, { place: WORM, x: g.x, y: g.y }, 2, st.x, st.y, { locked: true }));
   const turn = g.turn;
   let from = g.nextLogId;
-  assert.deepEqual(act(g, { type: 'move', dir }), []);
+  assert.deepEqual(act(g, { type: 'move', dir: 'n' }), []);
   assert.deepEqual(texts(g, from), [TEXT.items.log.golddoorLocked]);
   assert.equal(g.turn, turn);
-  assert.equal(room.t[idx(gd.x, gd.y)], 'golddoor');
+  assert.equal(room.t[idx(...door)], 'golddoor');
   g.items.push({ key: 'key', inHand: false });
   from = g.nextLogId;
-  const ev = act(g, { type: 'move', dir });
-  assert.deepEqual(ev[0], { type: 'unlock', x: gd.x, y: gd.y });
+  const ev = act(g, { type: 'move', dir: 'n' });
+  assert.deepEqual(ev[0], { type: 'unlock', x: 3, y: 0 });
   assert.deepEqual(texts(g, from), [TEXT.items.log.golddoorOpens]);
   assert.equal(g.turn, turn + 1);
-  assert.equal(room.t[idx(gd.x, gd.y)], 'opendoor');
+  assert.equal(room.t[idx(...door)], 'opendoor');
+  assert.equal(tower.t[idx(3, 6)], 'opendoor', 'open on the tower\'s side too');
+  assert.equal(room.pass.n.kind, 'open');
   assert.ok(g.items.some((it) => it.key === 'key'), 'the key is kept');
-  assert.ok(levelDistances(g.level, { room: gd.room, x: g.x, y: g.y }, { locked: true })[st.room][idx(st.x, st.y)] > 0, 'the stairs, through it');
+  assert.ok(reaches(g.level, { place: WORM, x: g.x, y: g.y }, 2, st.x, st.y, { locked: true }), 'the stairs, through it');
   // and holding on it now: a gap's ground, as any open door
   from = g.nextLogId;
-  act(g, { type: 'observe', x: gd.x, y: gd.y });
+  act(g, { type: 'observe', x: 3, y: 0 });
   assert.equal(texts(g, from).length, 1);
+  // through it, into the tower
+  act(g, { type: 'move', dir: 'n' });
+  assert.deepEqual([g.room, g.x, g.y], [2, 3, 5]);
 }));
 
 test('woken, the toad is against you until it has not seen you for its sleepsAfter turns', () => {
@@ -129,12 +131,12 @@ test('woken, the toad is against you until it has not seen you for its sleepsAft
   assert.equal(t.calm, false);
   act(g, { type: 'back' });
   // away from its room for a while
-  const away = g.level.entrance.room;
-  assert.notEqual(away, g.level.toadRoom);
+  const away = g.level.arrive.place;
+  assert.notEqual(away, WORM);
   g.room = away;
-  [g.x, g.y] = [g.level.entrance.x, g.level.entrance.y];
+  [g.x, g.y] = [g.level.arrive.x, g.level.arrive.y];
   const woke = t.sawAt;
-  while (g.turn < woke + CONFIG.animals.toad.sleepsAfter - 2) act(g, { type: 'wait' });
+  while (g.turn < woke + TOAD().hostile.sleepsAfter - 2) act(g, { type: 'wait' });
   assert.ok(!t.asleep && !t.calm, 'not yet');
   for (let k = 0; k < 4; k++) act(g, { type: 'wait' });
   // long enough out of its sight: its anger is over (with a life of its own, it goes about its day)

@@ -3,16 +3,23 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { newGame, act, view, currentRoom } from '../src/game.js';
-import { putToad, openRoom, findSpot, plainFloor, logLines, saidSince } from './helpers.mjs';
+import { putToad, openRoom, findSpot, plainFloor, logLines, saidSince, TOAD, toadIn } from './helpers.mjs';
 
-// Down the first floor's stairs, from just inside them, with nothing said on the way: they
-// are in the toad's room, behind its golden door.
+// Down the level's stairs, from just inside them, with nothing said on the way (level 1's are in
+// the tower, behind the golden door).
 function downStairs(g) {
-  const { room, x, y, side } = g.level.stairs;
+  const { place, x, y, side } = g.level.stairs.find((s) => s.way === 'down');
   const [dx, dy] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[side];
-  [g.room, g.x, g.y] = [room, x - dx, y - dy];
-  g.level.rooms[room].toad = null;
+  [g.room, g.x, g.y] = [place, x - dx, y - dy];
+  currentRoom(g).animals = [];
   return act(g, { type: 'move', dir: side });
+}
+
+// Down level 1's hole in the south-east room, onto the worm ground of level 2, in its grass.
+function downHole(g) {
+  [g.room, g.x, g.y] = [8, 2, 3];
+  act(g, { type: 'move', dir: 'e' });
+  return act(g, { type: 'choose', index: view(g).event.options.findIndex((o) => o.label === TEXT.hole.jump) });
 }
 
 function tough(g) {
@@ -67,44 +74,59 @@ test('holding on grass counts consecutive repeats and starts over after another 
 });
 
 test('different arrivals and arrivals separated by another message keep their own rows', () => {
-  // a seed whose second floor you arrive on in grass: two different lines
+  // dirt, then grass: down the hole onto level 2's worm ground (a seed that lands unhurt, so the
+  // grass's line has room)
   let different = 0;
-  let separated = 0;
-  for (let seed = 1; seed <= 40 && !(different && separated); seed++) {
+  for (let seed = 1; seed <= 40 && !different; seed++) {
     const g = newGame({ edition: 'esoteric', seed });
-    const quiet = seed % 2 === 0;
-    // a message between the two arrivals: observing yourself
-    if (!quiet) act(g, { type: 'observe', x: g.x, y: g.y });
-    downStairs(g);
-    const ground = g.level.entrance.ground;
-    if (quiet && ground === 'dirt') continue; // the same line, counted: the first test
+    downHole(g);
+    assert.equal(g.depth, 2);
+    if (g.afflictions.length) continue;
     const rows = view(g).log.filter((l) => l.arrival);
-    assert.deepEqual(rows.map((l) => l.text), [TEXT.log.descend.dirt, TEXT.log.descend[ground]]);
+    assert.deepEqual(rows.map((l) => l.text), [TEXT.log.descend.dirt, TEXT.log.descend.grass]);
     assert.ok(rows.every((l) => l.count === undefined));
-    if (quiet) different++;
-    else separated++;
+    different++;
   }
-  assert.ok(different && separated);
+  // dirt and dirt, with a message between: observing yourself
+  const g = newGame({ edition: 'esoteric', seed: 3 });
+  act(g, { type: 'observe', x: g.x, y: g.y });
+  downStairs(g);
+  const rows = view(g).log.filter((l) => l.arrival);
+  assert.deepEqual(rows.map((l) => l.text), [TEXT.log.descend.dirt, TEXT.log.descend.dirt]);
+  assert.ok(rows.every((l) => l.count === undefined));
+  assert.ok(different);
 });
 
 test('a new game: the descend line, which is the status; one line on each descend', () => {
-  const seen = new Set();
-  for (let seed = 1; seed <= 30; seed++) {
+  for (let seed = 1; seed <= 10; seed++) {
     const g = newGame({ seed });
     tough(g);
     let v = view(g);
-    assert.deepEqual(v.log.map((l) => l.text), [TEXT.log.descend[g.level.entrance.ground]]);
+    assert.deepEqual(v.log.map((l) => l.text), [TEXT.log.descend.dirt], 'you land on the dirt under the chamber\'s hole');
     assert.equal(v.fresh, v.log[0].id, 'what you arrive in is the status');
     for (let k = 0; k < 3; k++) {
-      seen.add(g.level.entrance.ground);
       const from = g.nextLogId;
       downStairs(g);
       v = view(g);
-      assert.deepEqual(saidSince(g, from), [TEXT.log.descend[g.level.entrance.ground]]);
+      assert.deepEqual(saidSince(g, from), [TEXT.log.descend.dirt]);
       assert.equal(v.fresh, from);
     }
+    assert.equal(g.depth, 4);
   }
-  assert.deepEqual([...seen].sort(), ['dirt', 'grass']);
+  // in grass, his line for it
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = newGame({ seed });
+    const from = g.nextLogId;
+    downHole(g);
+    if (g.afflictions.length) {
+      // hurt, and no room for both: the hurt alone
+      assert.equal(saidSince(g, from).length, 1);
+      continue;
+    }
+    assert.deepEqual(saidSince(g, from), [TEXT.log.descend.grass]);
+    return;
+  }
+  assert.fail('no unhurt landing in 40 seeds');
 });
 
 test('fresh moves only when something is said', () => {
@@ -139,7 +161,7 @@ test('a fight: your strike, then the toad answer, in order, with damage numbers'
   assert.equal(texts.length, 2);
   assert.deepEqual(view(g).log.slice(-2).map((l) => l.actionId), [from, from]);
   assert.equal(texts[0], `you strike the toad for ${1000 - toad.hp} damage`);
-  assert.ok([`the toad strikes you for ${CONFIG.animals.toad.damage} damage`, TEXT.animals.log.toadMisses].includes(texts[1]), texts[1]);
+  assert.ok([`the toad strikes you for ${TOAD().blow.much} damage`, TEXT.animals.log.toadMisses].includes(texts[1]), texts[1]);
   assert.equal(view(g).fresh, from);
 
   // Then a kill: the strike and the death, and no answer.
@@ -150,7 +172,7 @@ test('a fight: your strike, then the toad answer, in order, with damage numbers'
   const dmg = ev.find((e) => e.type === 'attack').dmg;
   assert.deepEqual(saidSince(g, k), [TEXT.body.log.youHitToad(dmg), TEXT.animals.log.toadDies]);
   assert.equal(currentRoom(g).corpses.length, 1);
-  assert.equal(currentRoom(g).toad, null);
+  assert.equal(toadIn(currentRoom(g)), null);
 });
 
 test('the blow that kills you says only that you die, so a fight never says three lines', () => {
@@ -169,7 +191,7 @@ test('the blow that kills you says only that you die, so a fight never says thre
       if (ev.some((e) => e.type === 'death')) {
         died++;
         assert.equal(texts[texts.length - 1], TEXT.body.log.youDie);
-        assert.ok(!texts.some((t) => t === TEXT.animals.log.toadHits(CONFIG.animals.toad.damage)), 'no strike line with the death');
+        assert.ok(!texts.some((t) => t === TEXT.animals.log.toadHits(TOAD().blow.much)), 'no strike line with the death');
         break;
       }
     }

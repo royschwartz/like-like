@@ -7,7 +7,7 @@ import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { newGame, act, view, currentRoom } from '../src/game.js';
 import { BACK } from '../src/core/pages.js';
-import { findSpot, plainFloor, isLegalToadCell, STEP, DIRS, OPP, S, idx, ARRIVAL, DOOR } from './helpers.mjs';
+import { findSpot, plainFloor, isLegalToadCell, STEP, DIRS, OPP, S, idx, ARRIVAL, DOOR, toadIn } from './helpers.mjs';
 
 const tough = (g) => {
   g.hp = g.maxHp = 100000;
@@ -69,15 +69,15 @@ test('the toad never stands on gaps, the squares just inside them, or you, even 
   for (let seed = 1; seed <= 30; seed++) {
     const g = newGame({ seed });
     tough(g);
-    g.room = g.level.toadRoom;
+    g.room = 5; // level 1's worm ground
     const room = currentRoom(g);
     const d = DIRS.find((k) => room.nb[k] !== null);
-    room.toad.asleep = false;
+    toadIn(room).asleep = false;
     [g.x, g.y] = ARRIVAL[d];
-    for (let k = 0; k < 40 && room.toad; k++) {
+    for (let k = 0; k < 40 && toadIn(room); k++) {
       act(g, { type: 'wait' });
-      if (g.room !== g.level.toadRoom) break;
-      if (room.toad) assert.ok(isLegalToadCell(g, room), `seed ${seed} turn ${k}`);
+      if (g.room !== 5) break;
+      if (toadIn(room)) assert.ok(isLegalToadCell(g, room), `seed ${seed} turn ${k}`);
     }
   }
 });
@@ -116,7 +116,7 @@ test('the settings menu: toggling, the look, restart, and nothing passes time', 
   assert.equal(v.depth, 1);
   assert.equal(v.menu, null);
   assert.equal(v.stats.hp, CONFIG.body.player.hp);
-  assert.deepEqual(v.log.map((l) => l.text), [TEXT.log.descend[g.level.entrance.ground]]);
+  assert.deepEqual(v.log.map((l) => l.text), [TEXT.log.descend.dirt]);
   assert.ok(v.log[0].id > lastId, 'log ids keep going up');
   // the same seed restarts the same way
   const h = newGame({ seed: 14 });

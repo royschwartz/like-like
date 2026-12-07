@@ -6,18 +6,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, nameOf } from '../src/game.js';
-import { TOP_FLOOR, setFurniture, variation } from '../src/gen.js';
+import { variation } from '../src/sys/items/api.js';
+import { TOP_FLOOR, fxOf, putToad } from './helpers.mjs';
 import { makeRng } from '../src/rng.js';
 import { paintEsoteric } from '../esoteric/edition.js';
 import { CONFIG } from '../src/config.js';
 import { TEXT } from '../src/text.js';
 import { KINDS } from '../src/core/hooks.js';
 
-// A game in bed at the top, risen, the chest and the closet by the top wall (as top.test.mjs).
+// A game in bed at the top, risen, the chest and the closet by the top wall, where the chamber's
+// file has them.
 function risen(seed = 7) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
-  setFurniture(g.level.rooms[0], { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
-  g.level.rooms[0].seen.fill(false);
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
   act(g, { type: 'choose', index: 0 }); // rise from your bed
   act(g, { type: 'choose', index: 0 }); // rise!
@@ -130,7 +130,7 @@ test('the condition a thing is in: good, fair, poor on its page; broken, or ruin
   assert.ok(!page(g, 1).some((l) => /condition|broken|ruined/.test(l)));
   // in a chest's list, broken says so; the rest are their names
   for (let k = 0; k < 4 && view(g).event; k++) act(g, { type: 'back' });
-  currentRoom(g).chest.items = [{ key: 'dagger', ruin: 3 }, { key: 'spear', ruin: 2 }];
+  fxOf(currentRoom(g), 'chest').items = [{ key: 'dagger', ruin: 3 }, { key: 'spear', ruin: 2 }];
   g.items = [];
   [g.x, g.y] = [TOP_FLOOR.chest.x, TOP_FLOOR.chest.y + 1];
   act(g, { type: 'move', dir: 'n' });
@@ -141,7 +141,7 @@ test('the condition a thing is in: good, fair, poor on its page; broken, or ruin
 test('a broken torch is not lit; ruined clothing gives nothing: no pockets, no holster', () => {
   const g = risen();
   const take = (key) => {
-    currentRoom(g).chest.items = [{ key }];
+    fxOf(currentRoom(g), 'chest').items = [{ key }];
     [g.x, g.y] = [TOP_FLOOR.chest.x, TOP_FLOOR.chest.y + 1];
     act(g, { type: 'move', dir: 'n' });
     act(g, { type: 'choose', index: 0 });
@@ -178,7 +178,7 @@ test('a broken torch is not lit; ruined clothing gives nothing: no pockets, no h
 test('clothing worn or not: one thing to each place; another is carried in your hands, put on, taken off', () => {
   const g = risen();
   const room = currentRoom(g);
-  room.closet.items = [{ key: 'stainedShirt', touched: true }, { key: 'shirt', pockets: 2 }, { key: 'pants' }];
+  fxOf(room, 'closet').items = [{ key: 'stainedShirt', touched: true }, { key: 'shirt', pockets: 2 }, { key: 'pants' }];
   [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
   act(g, { type: 'move', dir: 'n' });
   // the first shirt goes on; the second, with a shirt on, into your hands; the pants on
@@ -331,7 +331,7 @@ test('thrown, only clothing stacks: a shirt lands on a shirt, a dagger beside a 
       g.items = [inHand(key)];
       throwAt(0, h.x, h.y);
     }
-    const below = g.floors[1].rooms[0].loose;
+    const below = g.levels[1].places[4].loose;
     assert.equal(below.length, 3);
     assert.equal(new Set(below.map((it) => `${it.x},${it.y}`)).size, 3, 'each on a square of its own');
   }
@@ -372,10 +372,11 @@ test('on the map: a weapon is the up arrow, armor [, clothing c; anything else k
 });
 
 test('generic clothes vary: how many pockets, their size, the condition they come in; pockets hold by their size', () => {
-  // the closet's shirts and pants, over many games
+  // shirts and pants made by chance, many of them (the levels are made by hand, and their things
+  // are as their files say; what makes things by chance later varies them so)
   const seen = { shirt: new Set(), pants: new Set(), sizes: new Set(), ruin: new Set() };
   for (let seed = 1; seed <= 400; seed++) {
-    const items = newGame({ seed, edition: 'esoteric', opening: true }).level.rooms[0].closet.items.slice(2);
+    const items = ['shirt', 'pants', 'sneakers', 'belt'].map((key) => variation(makeRng(seed), key));
     for (const it of items) {
       assert.ok((it.ruin ?? 0) <= 2, 'never broken or ruined to begin with');
       seen.ruin.add(it.ruin ?? 0);
@@ -413,19 +414,19 @@ test('generic clothes vary: how many pockets, their size, the condition they com
   const take = (wearing, keys) => {
     for (let k = 0; k < 4 && view(g).event; k++) act(g, { type: 'back' });
     g.items = [worn(wearing.key, wearing), inHand('spear')];
-    currentRoom(g).chest.items = keys.map((key) => ({ key }));
+    fxOf(currentRoom(g), 'chest').items = keys.map((key) => ({ key }));
     [g.x, g.y] = [TOP_FLOOR.chest.x, TOP_FLOOR.chest.y + 1];
     act(g, { type: 'move', dir: 'n' });
     return keys.map(() => {
       const n = g.items.length;
       const first = view(g).event.options[0];
-      if (first.kind !== 'item' || currentRoom(g).chest.items[0]?.key === 'spear') return 'left';
+      if (first.kind !== 'item' || fxOf(currentRoom(g), 'chest').items[0]?.key === 'spear') return 'left';
       act(g, { type: 'choose', index: 0 });
       // with nowhere for it, the spear goes into the chest in its place: count that as not fitting
       if (g.items.length === n) {
         g.items = g.items.filter((it) => it.at !== 'hand');
         g.items.push(inHand('spear'));
-        currentRoom(g).chest.items = currentRoom(g).chest.items.filter((it) => it.key !== 'spear');
+        fxOf(currentRoom(g), 'chest').items = fxOf(currentRoom(g), 'chest').items.filter((it) => it.key !== 'spear');
         return 'hand';
       }
       return g.items.at(-1).at;
@@ -488,8 +489,8 @@ test('a blow that lands on you may wear something you have on', () => {
     const g = risen();
     act(g, { type: 'move', dir: 'e' });
     g.items = [worn('shirt'), worn('pants')];
-    const toad = { x: g.x + 1, y: g.y, home: { x: g.x + 1, y: g.y }, hp: 1000, asleep: false, stirred: false, key: true, lastSeen: null };
-    currentRoom(g).toad = toad;
+    const toad = putToad(g, g.x + 1, g.y, false);
+    toad.hp = 1000;
     g.hp = g.maxHp = 1000;
     let hits = 0;
     for (let k = 0; k < 12; k++) {

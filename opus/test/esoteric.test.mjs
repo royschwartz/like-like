@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { paintEsoteric } from '../esoteric/edition.js';
-import { newGame, act, view, playerDamage } from '../src/game.js';
-import { levelDistances } from '../src/gen.js';
+import { newGame, act, view, playerDamage, currentRoom } from '../src/game.js';
+import { levelDistances } from '../src/levels/load.js';
 import { los } from '../src/fov.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
-import { putToad, inTheLight } from './helpers.mjs';
+import { putToad, inTheLight, toadIn, TOAD } from './helpers.mjs';
 
 const visible = (t, thing = null) => ({ t, thing, state: 'visible' });
 // You wake with nothing (November 28); these take the chest's dagger, in hand.
@@ -133,32 +133,29 @@ test('grass is the same drawing whatever its kind; the toad room\'s is only colo
   }
 });
 
-test('the seven-by-seven first room keeps the drawn grass, where you land under the hole, and two ways out, on every seed and restart', () => {
-  const signs = { player: '@', grass: '"', door: '+', floor: '.', wall: '#', upstairs: '^' };
+test('the room you land in is level 1\'s soft grass as drawn, you under the chamber\'s hole, on every seed and restart', () => {
+  const signs = { player: '@', door: '+', floor: '.', wall: '#' };
   const drawing = [
-    '#######',
-    '#""...#',
-    '#""...#',
-    '+.....+',
-    '#..@..#',
-    '#.....#',
-    '#######',
+    '###+###',
+    '#g"g"g#',
+    '#"ggg"#',
+    '+g"g"g+',
+    '#"g@g"#',
+    '#g"g"g#',
+    '###+###',
   ];
+  const sign = (c) => (c.thing?.kind === 'player' ? '@' : c.t === 'grass' ? (c.grass === 'glowing' ? 'g' : '"') : signs[c.t]);
   for (const seed of [0, 7, 19]) {
     const g = newGame({ edition: 'esoteric', seed });
     for (let run = 0; run < 2; run++) {
       const v = view(g);
       assert.equal(v.room.size, 7);
       assert.equal(v.cells.length, 49);
-      const symbols = v.cells.map(c => signs[c.thing?.kind ?? c.t]).join('');
-      assert.equal(symbols, drawing.join(''));
-      // you come in under the top room's hole, below the middle, where the hole was before
-      // (the intro is gone, November 28); no stairs up ("there is only hole", November 29);
-      // the square is floor, no hole drawn without a rope; the grass glows
-      assert.ok(!g.level.rooms[0].t.includes('entrance'));
-      assert.ok(!g.level.rooms[0].t.includes('upstairs'));
-      assert.deepEqual([g.x, g.y], [3, 4]);
-      assert.ok(v.cells.filter((c) => c.t === 'grass').every((c) => c.grass === 'glowing'));
+      assert.equal(v.cells.map(sign).join(''), drawing.join(''));
+      // you come in under the top room's hole, below the middle (the intro is gone, November
+      // 28); the square is dirt, no hole drawn without a rope
+      assert.ok(!currentRoom(g).t.includes('upstairs'));
+      assert.deepEqual([g.depth, g.room, g.x, g.y], [1, 4, 3, 4]);
       assert.equal(view(newGame({ seed })).room.size, 7);
       if (run === 0) {
         act(g, { type: 'move', dir: 's' });
@@ -167,38 +164,6 @@ test('the seven-by-seven first room keeps the drawn grass, where you land under 
         act(g, { type: 'choose', index: 0 });
       }
     }
-  }
-});
-
-test('the first floor: a plain room one way, the toad\'s room the other, the stairs behind its golden door', () => {
-  for (let seed = 1; seed <= 25; seed++) {
-    const g = newGame({ edition: 'esoteric', seed });
-    const [first, plain, toadRoom] = g.level.rooms;
-    assert.equal(g.level.rooms.length, 3);
-    assert.ok(g.level.rooms.every((room) => room.t.length === 49));
-    assert.deepEqual(first.nb, { n: null, e: 2, s: null, w: 1 });
-    assert.ok(!first.t.includes('stairs') && !first.toad);
-    // west, a plain shaped room (the mother's, the story taken out: its far gap walled up)
-    assert.deepEqual(plain.nb, { n: null, e: 0, s: null, w: null });
-    assert.equal(plain.t[3 * 7], 'wall');
-    assert.ok(!plain.toad && !plain.t.includes('stairs') && !plain.t.includes('grass'));
-    assert.deepEqual(plain.t.flatMap((c, i) => (c === 'door' ? [i] : [])), [3 * 7 + 6], 'its one gap, to the first room');
-    // east, the toad asleep with its key, and the stairs behind the golden door
-    assert.equal(g.level.toadRoom, 2);
-    assert.deepEqual(toadRoom.nb, { n: null, e: null, s: null, w: 0 });
-    assert.ok(toadRoom.toad.asleep && toadRoom.toad.key);
-    assert.equal(toadRoom.t[toadRoom.toad.y * 7 + toadRoom.toad.x], 'floor', 'the toad sleeps in the dirt');
-    assert.equal(toadRoom.grass, 'purple');
-    assert.ok(toadRoom.t.includes('grass'));
-    const { x, y, room } = g.level.stairs;
-    assert.equal(room, 2);
-    assert.equal(levelDistances(g.level, g.level.entrance, { locked: true })[room][y * 7 + x], -1);
-    assert.ok(levelDistances(g.level)[room][y * 7 + x] > 0);
-    // every open cell of the floor can be reached
-    const dist = levelDistances(g.level);
-    g.level.rooms.forEach((r, k) => r.t.forEach((c, i) => {
-      if (OPEN.includes(c)) assert.ok(dist[k][i] >= 0, `seed ${seed} room ${k} cell ${i}`);
-    }));
   }
 });
 
@@ -218,13 +183,13 @@ const OPEN = ['floor', 'grass', 'entrance'];
 // Start one ordinary move from the encounter in the generated room.
 function besideEncounter(kind = 'toad') {
   const g = armed(newGame({ edition: 'esoteric', seed: 7 }));
-  g.room = g.level.toadRoom;
-  const room = g.level.rooms[g.room];
-  const target = room[kind];
+  g.room = 5; // level 1's worm ground
+  const room = currentRoom(g);
+  const target = toadIn(room);
   for (const [dir, [dx, dy]] of Object.entries(STEPS)) {
     const x = target.x - dx;
     const y = target.y - dy;
-    if (!OPEN.includes(room.t[y * 7 + x]) || (x === room.toad.x && y === room.toad.y)) continue;
+    if (!OPEN.includes(room.t[y * 7 + x]) || (x === target.x && y === target.y)) continue;
     [g.x, g.y] = [x, y];
     return { g, bump: () => act(g, { type: 'move', dir }), target };
   }
@@ -237,7 +202,8 @@ test('holding on the toad observes it; one tap from across the room walks into i
   ]) {
     const g = newGame({ edition: 'esoteric', seed });
     for (const dir of ['n', 'e', 'e', 'e']) act(g, { type: 'move', dir });
-    const { x, y } = g.level.rooms[g.room][kind];
+    assert.equal(g.room, 5, 'into the worm ground');
+    const { x, y } = toadIn(currentRoom(g));
     const { player, turn } = view(g);
     assert.ok(Math.max(Math.abs(x - player.x), Math.abs(y - player.y)) > 2);
     act(g, { type: 'observe', x, y });
@@ -257,7 +223,7 @@ test('holding on the toad observes it; one tap from across the room walks into i
 // terrain its on", and the line changes as the thing does and as you learn.
 function readoutGame() {
   const g = newGame({ edition: 'esoteric', seed: 7 });
-  const room = g.level.rooms[g.room];
+  const room = currentRoom(g);
   [g.x, g.y] = [1, 3];
   const said = (x, y) => {
     act(g, { type: 'observe', x, y });
@@ -290,19 +256,19 @@ test('the toad says one plain line: who, doing what, on what; never its locket, 
 test('the toad’s line changes as it does: wounded, hostile once it is up, and the ground under it', () => inTheLight(() => {
   const { g, room, said } = readoutGame();
   const toad = putToad(g, 5, 3, true);
-  toad.key = false;
+  toad.carries = [];
   const observe = () => said(toad.x, toad.y).text;
   room.t[3 * 7 + 5] = 'grass';
-  room.grass = 'glowing';
+  room.grassAt[3 * 7 + 5] = 'glowing';
   assert.equal(observe(), 'toad, sleeping, grass');
-  room.grass = 'purple';
+  room.grassAt[3 * 7 + 5] = 'purple';
   assert.equal(observe(), 'toad, sleeping, purplish grass');
   room.t[3 * 7 + 5] = 'floor';
   toad.hp -= 1;
   assert.equal(observe(), 'wounded toad, sleeping, dirt');
   toad.asleep = false; // awake, it attacks on sight: "toad, hostile, dirt" (decision 395)
   assert.match(observe(), /^wounded toad, hostile(, |$)/); // it has had its turn, and may have moved
-  toad.hp = CONFIG.animals.toad.hp;
+  toad.hp = TOAD().hp;
   assert.match(observe(), /^toad, hostile(, |$)/);
   room.t[toad.y * 7 + toad.x] = 'entrance'; // ground with no word of his: no ground part
   toad.asleep = true;
@@ -311,7 +277,7 @@ test('the toad’s line changes as it does: wounded, hostile once it is up, and 
 
 test('the ground, a corpse and an item on the floor each say one plain line; a gap is the ground beside it; walls keep their slot', () => {
   const { g, room, said } = readoutGame();
-  room.toad = null;
+  room.animals = [];
   room.t[3 * 7 + 3] = 'floor';
   room.t[3 * 7 + 4] = 'floor';
   room.t[3 * 7 + 5] = 'grass';
@@ -339,10 +305,10 @@ test('the ground, a corpse and an item on the floor each say one plain line; a g
 
 test('the golden door says its name', () => {
   const g = newGame({ edition: 'esoteric', seed: 7 });
-  const { room: id, x, y } = g.level.golddoor;
-  const room = g.level.rooms[id];
+  const [id, x, y] = [5, 3, 0]; // in the worm ground's north wall, to the tower
   g.room = id;
-  room.toad = null;
+  const room = currentRoom(g);
+  room.animals = [];
   // stand on open ground beside it
   const side = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => [x + dx, y + dy]).find(([nx, ny]) => ['floor', 'grass'].includes(room.t[ny * 7 + nx]));
   [g.x, g.y] = side;
@@ -399,7 +365,7 @@ test('walking into the sleeping toad opens its page; listening brings its song a
   assert.equal(toad.asleep, false);
   assert.deepEqual(eventLabels(g), ['back']);
   assert.equal(g.turn, turn, 'listening takes no turn');
-  assert.equal(toad.key, true, 'its locket is still inside it');
+  assert.deepEqual(toad.carries, [{ key: 'key' }], 'its key is still inside it');
 });
 
 // November 23: "the key should be in a locket, a locket that opens when you inspect it", and
@@ -410,103 +376,74 @@ test('the toad killed leaves its golden key on its corpse (join ruling 31)', () 
   toad.hp = playerDamage(g);
   bump();
   chooseLabel(g, 'attack the toad');
-  const room = g.level.rooms[g.room];
-  assert.equal(room.toad, null);
+  const room = currentRoom(g);
+  assert.equal(toadIn(room), null);
   assert.deepEqual(room.corpses.at(-1).items, [{ key: 'key' }]);
 });
 
-// Walk into the floor's stairs down from just inside them.
-function goDown(g) {
-  const { room, x, y, side } = g.level.stairs;
-  const [dx, dy] = STEPS[side];
-  g.room = room;
-  g.level.rooms[room].toad = null;
-  [g.x, g.y] = [x - dx, y - dy];
-  return act(g, { type: 'move', dir: side });
+// Walk into a level's stairs down from just inside them.
+function goDown(g, s = g.level.stairs.find((st) => st.way === 'down')) {
+  const [dx, dy] = STEPS[s.side];
+  g.room = s.place;
+  currentRoom(g).animals = [];
+  [g.x, g.y] = [s.x - dx, s.y - dy];
+  return act(g, { type: 'move', dir: s.side });
 }
 
-test('the esoteric stairs are always at the edge of the map, facing out of it, and walked into', () => {
-  for (let seed = 1; seed <= 25; seed++) {
-    const g = newGame({ edition: 'esoteric', seed });
-    for (let floor = 1; floor <= 4; floor++) {
-      const { room, x, y, side } = g.level.stairs;
-      const t = g.level.rooms[room].t;
-      const size = Math.sqrt(t.length);
-      const at = (cx, cy) => (cx < 0 || cy < 0 || cx >= size || cy >= size ? null : t[cy * size + cx]);
-      const [dx, dy] = STEPS[side];
-      assert.equal(at(x, y), 'stairs');
-      assert.ok(OPEN.includes(at(x - dx, y - dy)), `seed ${seed} floor ${floor}: open ground inside`);
-      assert.equal(at(x + dx, y + dy), null, 'at the edge of the map, facing out of it');
-      for (const [px, py] of dx ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) assert.equal(at(x + px, y + py), 'wall', 'walls either side');
-      if (floor === 1) assert.equal(levelDistances(g.level, g.level.entrance, { locked: true })[room][y * size + x], -1);
-      assert.ok(levelDistances(g.level)[room][y * size + x] > 0);
-      const depth = g.depth;
-      assert.ok(goDown(g).some((e) => e.type === 'descend'));
-      assert.equal(g.depth, depth + 1);
+test('the stairs are always at the edge of the map, facing out of it, walls either side, and walked into', () => {
+  const g = newGame({ edition: 'esoteric', seed: 3 });
+  let n = 0;
+  for (const level of g.levels) {
+    for (const s of level.stairs) {
+      const t = level.places[s.place].t;
+      const at = (cx, cy) => (cx < 0 || cy < 0 || cx >= 7 || cy >= 7 ? null : t[cy * 7 + cx]);
+      const [dx, dy] = STEPS[s.side];
+      assert.equal(at(s.x, s.y), s.way === 'down' ? 'stairs' : 'upstairs');
+      assert.ok(OPEN.includes(at(s.x - dx, s.y - dy)), `level ${level.depth}: open ground inside`);
+      assert.equal(at(s.x + dx, s.y + dy), null, 'at the edge of the map, facing out of it');
+      const [gx, gy] = [level.places[s.place].gx + dx, level.places[s.place].gy + dy];
+      assert.ok(gx < 0 || gy < 0 || gx > 2 || gy > 2, 'on the dungeon\'s edge');
+      for (const [px, py] of dx ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) assert.ok(['wall', 'void'].includes(at(s.x + px, s.y + py)), 'walls either side');
+      if (s.way !== 'down') continue;
+      n++;
+      g.depth = level.depth;
+      g.level = level;
+      assert.ok(goDown(g, s).some((e) => e.type === 'descend'));
+      assert.equal(g.depth, level.depth + 1);
     }
   }
+  assert.ok(n >= 6);
+  // level 1's stairs are behind the golden door
+  const first = g.levels[1];
+  const st = first.stairs.find((s) => s.way === 'down');
+  assert.ok(levelDistances(first, first.arrive, { locked: true })[st.place].every((d) => d < 0), 'the tower is shut');
   const look = { size: 7, key: 3, cells: Array.from({ length: 49 }, () => visible('wall')) };
   const marks = [[3, 6], [3, 0], [0, 3], [6, 3]].map(([x, y]) => paintEsoteric(visible('stairs'), x, y, look).mask);
   assert.equal(new Set(marks).size, 4, 'each side turns the treads to narrow toward its own edge');
 });
 
-// The ways into a cell from the four squares beside it: those that are open ground.
-const waysIn = (t, size, x, y) =>
-  Object.values(STEPS).filter(([sx, sy]) => {
-    const [nx, ny] = [x + sx, y + sy];
-    return nx >= 0 && ny >= 0 && nx < size && ny < size && OPEN.includes(t[ny * size + nx]);
-  }).length;
-
-test('going down, you arrive just inside stairs up on the other side of the screen, going the same way; up takes you back', () => {
-  let mirrored = 0;
-  let floors = 0;
-  for (let seed = 1; seed <= 25; seed++) {
-    const g = newGame({ edition: 'esoteric', seed });
-    for (let floor = 1; floor <= 4; floor++) {
-      const above = g.level;
-      const { room, x, y, side } = above.stairs;
-      const [dx, dy] = STEPS[side];
-      const [ix, iy] = [x - dx, y - dy];
-      assert.equal(waysIn(above.rooms[room].t, Math.sqrt(above.rooms[room].t.length), x, y), 1, `seed ${seed} floor ${floor}: stairs down have one way in`);
-      goDown(g);
-      assert.equal(g.depth, floor + 1);
-      const size = Math.sqrt(g.level.rooms[g.room].t.length);
-      const here = g.level.rooms[g.room].t;
-      const up = here.indexOf('upstairs');
-      assert.ok(up >= 0);
-      const [upx, upy] = [up % size, Math.floor(up / size)];
-      assert.ok(upx === 0 || upy === 0 || upx === size - 1 || upy === size - 1, 'stairs up at the edge of the map');
-      assert.ok(!(upx === 0 || upx === size - 1) || !(upy === 0 || upy === size - 1), 'never in a corner');
-      assert.equal(waysIn(here, size, upx, upy), 1, `seed ${seed} floor ${floor + 1}: stairs up have one way in`);
-      // you arrive on that one way in
-      assert.equal(Math.abs(g.x - upx) + Math.abs(g.y - upy), 1, 'you arrive just inside the stairs up');
-      assert.ok(OPEN.includes(here[g.y * size + g.x]));
-      // across the screen from the stairs down above, in the same row or column, and you
-      // come out going the way you went in (decision 340)
-      const across = side === 'e' || side === 'w';
-      floors++;
-      if (upx === (across ? size - 1 - x : x) && upy === (across ? y : size - 1 - y)) {
-        mirrored++;
-        assert.deepEqual([g.x, g.y], [upx + dx, upy + dy], `seed ${seed} floor ${floor + 1}: going the same way`);
-      }
-      // every open cell of the floor can be reached
-      const dist = levelDistances(g.level);
-      g.level.rooms.forEach((r, k) => r.t.forEach((c, i) => {
-        if (OPEN.includes(c)) assert.ok(dist[k][i] >= 0, `seed ${seed} floor ${floor + 1} room ${k} cell ${i}`);
-      }));
-      // back up, to just inside the stairs down above, the floor as it was; and down again
-      const below = g.level;
-      const s2 = Object.entries(STEPS).find(([, [sx, sy]]) => g.x + sx === upx && g.y + sy === upy)[0];
-      assert.ok(act(g, { type: 'move', dir: s2 }).some((e) => e.type === 'ascend'));
-      assert.equal(g.depth, floor);
-      assert.equal(g.level, above);
-      assert.deepEqual([g.room, g.x, g.y], [room, ix, iy]);
-      goDown(g);
-      assert.equal(g.level, below, 'the floor below is kept');
-      assert.deepEqual([g.x, g.y], [g.level.entrance.x, g.level.entrance.y], 'down again, just inside the same stairs up');
-    }
+test('going down, you arrive just inside the stairs up at the same place and square; up takes you back, the levels as you left them', () => {
+  const g = newGame({ edition: 'esoteric', seed: 1 });
+  for (const depth of [1, 2, 3, 5, 6, 8, 10]) {
+    g.depth = depth;
+    g.level = g.levels[depth];
+    const above = g.level;
+    const s = above.stairs.find((st) => st.way === 'down');
+    const [dx, dy] = STEPS[s.side];
+    goDown(g, s);
+    assert.equal(g.depth, depth + 1);
+    const up = g.level.stairs.find((st) => st.way === 'up' && st.place === s.place);
+    assert.deepEqual([up.x, up.y], [s.x, s.y], 'the same square of the same place');
+    assert.deepEqual([g.room, g.x, g.y], [s.place, up.x - dx, up.y - dy], 'just inside them');
+    const below = g.level;
+    below.places[s.place].sys.mark = depth; // the level below as you left it
+    assert.ok(act(g, { type: 'move', dir: up.side }).some((e) => e.type === 'ascend'));
+    assert.equal(g.level, above);
+    assert.deepEqual([g.room, g.x, g.y], [s.place, s.x - dx, s.y - dy]);
+    goDown(g, s);
+    assert.equal(g.level, below, 'the level below is kept');
+    assert.equal(below.places[s.place].sys.mark, depth);
   }
-  assert.ok(mirrored >= floors * 0.95, `the stairs up across from the stairs down on ${mirrored} of ${floors} floors`);
   const look = { size: 7, key: 3, cells: Array.from({ length: 49 }, () => visible('wall')) };
   const down = paintEsoteric(visible('stairs'), 3, 6, look).mask;
   const up = paintEsoteric(visible('upstairs'), 3, 6, look).mask;
@@ -550,32 +487,4 @@ test('stairs shrink across and down, centred in the square: narrower at the edge
       else assert.ok(edgeTread > roomTread, `stairs up on ${side} widen toward the edge`);
     }
   }
-});
-
-test('esoteric rooms come in many shapes, all whole, with walls round what is open', () => {
-  const sizes = new Set();
-  for (let seed = 1; seed <= 40; seed++) {
-    const g = newGame({ edition: 'esoteric', seed });
-    for (let floor = 1; floor <= 3; floor++) {
-      goDown(g);
-      for (const r of g.level.rooms) {
-        const t = r.t;
-        const size = Math.sqrt(t.length);
-        const open = t.filter((c) => OPEN.includes(c)).length;
-        sizes.add(open);
-        t.forEach((c, i) => {
-          const x = i % size;
-          const y = Math.floor(i / size);
-          // nothing open touches the void, and every void cell is away from open ground
-          if (c !== 'void') return;
-          for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-            const n = t[(y + dy) * size + x + dx];
-            if (x + dx >= 0 && y + dy >= 0 && x + dx < size && y + dy < size) assert.ok(!OPEN.includes(n) && n !== 'door');
-          }
-        });
-      }
-    }
-  }
-  assert.ok([...sizes].some((n) => n <= 7), 'narrow rooms');
-  assert.ok([...sizes].some((n) => n >= 20), 'wide rooms');
 });

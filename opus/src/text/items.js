@@ -43,6 +43,10 @@ export default {
     worms: 'the worms look normal, but you cannot help but imagine them as limbless people',
   },
 
+  // The fixtures a level stands in a room (F2): their names, from the spec's names register (part
+  // 07), for holding on one and the title of its page. Names only; what each does is wave A's.
+  fixture: { refrigerator: 'refrigerator', table: 'table', squeezer: 'squeezer', healingMachine: 'healing machine' },
+
   // HIS (December 4): what kind of condition a thing is in, on its page after what it is:
   // "good, fair, poor, broken/ruined", "items become broken, clothes get ruined".
   condition: { good: 'good', fair: 'fair', poor: 'poor', broken: 'broken', ruined: 'ruined' },

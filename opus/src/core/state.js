@@ -3,7 +3,7 @@
 
 import { CONFIG } from '../config.js';
 import { makeRng, deriveSeed } from '../rng.js';
-import { makeLevel, fillCloset, placeFurniture } from '../gen.js';
+import { buildDungeon } from '../levels/load.js';
 import { emit } from './hooks.js';
 import { sayDescend } from './log.js';
 import { see } from './sight.js';
@@ -31,16 +31,15 @@ export function rngOf(g, name) {
 
 function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, opening = false, fullscreen = null, kept = {}) {
   const rng = makeRng(seed);
-  // The top floor, depth 0, is made with the first floor below it, and takes nothing from the
-  // rng, so the first floor is the same for a seed as it always was. A game begins in bed up
-  // there, on the waking page; one made without `opening` (the tests) begins on the floor
-  // below, where you arrive.
-  const first = makeLevel(rng, 1);
-  const top = makeLevel(rng, 0);
-  // the closet's clothes, from their own rng, and where the chest and the closet stand
-  fillCloset(top.rooms[0].closet, makeRng((seed ^ 0xc105e7) >>> 0));
-  placeFurniture(top.rooms[0], makeRng((seed ^ 0xfa57) >>> 0));
-  const level = opening ? top : first;
+  // Every level is made at once, by hand, from its file (src/levels): the chamber, level 0, and the
+  // twelve under it. Nothing in them is drawn by chance. A game begins in bed in the chamber, on
+  // the waking page; one made without `opening` (the tests) begins on level 1, where the chamber's
+  // hole comes down.
+  const levels = buildDungeon();
+  const depth = opening ? 0 : 1;
+  const level = levels[depth];
+  const arrive = level.arrive;
+  const bed = Object.values(levels[0].places[4].fx).find((f) => f.kind === 'bed');
   const P = CONFIG.body.player;
   const g = {
     seed,
@@ -51,12 +50,13 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, open
     rng,
     rngs: {},
     kept, // what is kept across games (main.js stores it): part 04's record, later
-    depth: opening ? 0 : 1,
+    depth,
     turn: 0,
-    level,
-    room: level.entrance.room,
-    x: level.entrance.x,
-    y: level.entrance.y,
+    levels, // [L0 .. L12], all made when the game begins (ARCHITECTURE.md 3.2)
+    level, // levels[depth], the level you are on
+    room: arrive.place, // your place, 0 to 8, on it
+    x: arrive.x,
+    y: arrive.y,
     hp: P.hp,
     maxHp: P.hp,
     str: P.str,
@@ -64,9 +64,9 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, open
     will: P.will,
     // you wake with nothing; the chest by the bed holds a dagger, a spear and a torch
     items: [],
-    // the last bed you slept in, { depth, room }, where you wake when you die. The first is the
-    // one you wake in at the top.
-    bed: { depth: 0, room: 0 },
+    // the last bed you slept in, { depth, room, x, y }, where you wake when you die. The first is
+    // the one you wake in at the top.
+    bed: { depth: 0, room: 4, x: bed.x, y: bed.y },
     wokeAt: 0, // the turn you last woke: CONFIG.body.sleep.tiredAfter turns on, you are tired
     toldTired: false, // the log has said you are tired since you last woke
     aiming: null, // the next tap on the map is a target: { by, ...state } (ARCHITECTURE.md 2.5)
@@ -80,8 +80,6 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, open
     event: null, // a page over the whole screen, or null (core/pages.js)
     observed: {}, // the observations you have had, by id (core/observe.js)
     lastObserved: {}, // the id of the last one said, by what was observed
-    // each floor as you left it, by depth, to go back up and down
-    floors: opening ? { 1: first } : { 0: top },
     known: { worms: false }, // what you have learned: worms, once the purple grass has told you
     log: [], // everything said, in order
     nextLogId,
@@ -96,6 +94,7 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, open
     over: null, // null, 'lost' or 'won': the game has ended
     sys: {},
   };
+  for (const lv of levels) emit('levelBuilt', g, lv);
   if (!opening) sayDescend(g);
   emit('newGame', g);
   see(g);

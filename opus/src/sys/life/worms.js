@@ -10,20 +10,29 @@ import { terrainGrid } from '../../grid.js';
 import { defineAbility } from '../../core/hooks.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
-import { currentRoom } from '../../core/world.js';
+import { currentRoom, grassOf } from '../../core/world.js';
+import { stockAt } from './stocks.js';
 import { awakeInSight } from '../../core/sight.js';
 import { sayings, sayObserved } from '../../core/observe.js';
 import { canCarry, gain, looseIn } from '../items/api.js';
 
 // How many helpings of worms a room's ground holds now (0 where it keeps none).
-export const wormsIn = (room) => room.worms?.now ?? 0;
+export const wormsIn = (room) => stockAt(room, 'worms')?.now ?? 0;
 
 // What the toad's ground would tell you now: worms under it, or none ("struggles", "still").
-const wormsNow = (room) => (room.worms && room.worms.now <= 0 ? 'still' : 'struggles');
+const wormsNow = (room) => {
+  const s = stockAt(room, 'worms');
+  return s && s.now <= 0 ? 'still' : 'struggles';
+};
 
 const groundHere = (g) => {
   const room = currentRoom(g);
   return room.t[terrainGrid(room.t).idx(g.x, g.y)];
+};
+// The kind of grass you stand in: 'glowing', 'purple', or null.
+const grassHere = (g) => {
+  const room = currentRoom(g);
+  return grassOf(room, terrainGrid(room.t).idx(g.x, g.y));
 };
 
 // The lines a grass that isn't the toad's has to tell, by its kind; plain grass, its observation's.
@@ -36,7 +45,7 @@ function grassLines(kind) {
 // purple grass twice")? The toad's: until it has shown you that you can dig; after that, digging
 // tells you whether there are worms. Other grass: while it has a line you have not had.
 function worthInspecting(g) {
-  const kind = currentRoom(g).grass ?? null;
+  const kind = grassHere(g);
   if (kind === 'purple') return !g.known.worms;
   return grassLines(kind).list.some((it) => !g.observed[it.id]);
 }
@@ -44,7 +53,7 @@ function worthInspecting(g) {
 function inspectGround(g, ev) {
   ev.push({ type: 'inspect', x: g.x, y: g.y });
   const room = currentRoom(g);
-  const kind = room.grass ?? null;
+  const kind = grassHere(g);
   endTurn(g, ev, () => {
     if (kind === 'purple') {
       // with no worms left in it, the ground is still (December 2): his to write
@@ -99,13 +108,13 @@ function quietTurns(g, n, stopped, ev) {
 }
 
 // Digging for worms: only in the purple-green grass, which has worms underneath.
-const canDig = (g) => groundHere(g) === 'grass' && currentRoom(g).grass === 'purple';
+const canDig = (g) => groundHere(g) === 'grass' && grassHere(g) === 'purple';
 
 function dig(g, ev) {
   // Ground that keeps count of its worms gives one helping a dig, and none when it has none left:
   // dug out, or eaten.
   const room = currentRoom(g);
-  const ground = room.worms;
+  const ground = stockAt(room, 'worms');
   // With nowhere to carry them you find them and are told you can't take them (December 3). An
   // action says two lines at most, so then the digging itself goes unsaid.
   const cantTake = !canCarry(g, 'worms') && !(ground && ground.now <= 0);

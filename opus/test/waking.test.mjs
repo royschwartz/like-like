@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom } from '../src/game.js';
+import { fxOf } from '../src/core/world.js';
 import { TEXT } from '../src/text.js';
 import { PAGES } from '../src/core/hooks.js';
 import { wakingPage } from '../src/sys/waking/api.js';
@@ -31,7 +32,7 @@ test('the screens with no choices go on at a press; rising leaves you beside the
   act(g, { type: 'choose', index: 0 });
   assert.equal(g.event, null);
   assert.equal(g.turn, 0);
-  const { bed } = currentRoom(g);
+  const bed = fxOf(currentRoom(g), 'bed');
   assert.deepEqual([g.x, g.y], [bed.wake.x, bed.wake.y]);
   assert.equal(g.log.at(-1).text, TEXT.waking.stumble);
 });

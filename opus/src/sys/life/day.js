@@ -1,191 +1,208 @@
-// The life of animals (December 2): "program in the ability for entities like the toad to wander
-// between rooms. though the toad should have a home area. the purplish grass. it eats worms
-// there. if that ground is affected it will change, grow weaken etc." The rules are Claude's,
-// provisional; the numbers are CONFIG.life. A toad with a life of its own wakes when it is hungry,
-// goes to its grass and eats, roams (into the rooms beside its own too), then goes home to sleep.
-// Awake by itself it is calm: it goes about this and leaves you alone, until you strike it. What it
-// found to eat changes it: too little and it weakens a step, a feast and it grows one. Its own
-// chances ('life'), so they change none of yours.
+// The day of an animal (part 05 rules 6 to 10), from its kind's `day` row (KINDS.creatures): the
+// toad's built day (December 2: "program in the ability for entities like the toad to wander
+// between rooms. though the toad should have a home area. the purplish grass. it eats worms there.
+// if that ground is affected it will change, grow weaken etc."), and any kind's that fills the row.
+// An animal with a day of its own wakes when it is hungry, goes home and eats its foods, roams (into
+// the rooms beside its own too, within its range), then goes home to sleep. Awake by itself it is
+// calm: it goes about this and leaves you alone, until you strike it. What it found to eat changes
+// it: too little and it weakens a step, a gorge and it grows one. Its own chances ('life'), so they
+// change none of yours. The rules are Claude's, provisional.
 
-import { CONFIG } from '../../config.js';
 import { terrainGrid } from '../../grid.js';
-import { NEIGHBOURS, chebyshev, stepsFrom } from '../../path.js';
+import { chebyshev, stepsFrom } from '../../path.js';
 import { chance, int, pick } from '../../rng.js';
-import { on } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
 import { DIRS, setTerrain, standable, terrainMasks } from '../../core/world.js';
 import { looseIn } from '../items/api.js';
-import { goTo, stepToward, roomsNear, blockedSquares, maxHpOf, animalsIn } from '../animals/api.js';
+import { on } from '../../core/hooks.js';
+import { goTo, stepToward, roomsNear, blockedSquares, maxHpOf, rowOf, roomFor, animalsOf, pointsOf } from '../animals/api.js';
+import { stockAt, takeHelping } from './stocks.js';
 
-const L = () => CONFIG.life.day;
 const lifeRng = (g) => rngOf(g, 'life');
+const dayOf = (a) => rowOf(a).day;
+const homeOf = (g, a) => (a.home?.room != null ? g.level.places[a.home.room] : null);
 
-// Has this toad a life of its own? One whose home room has worms under its grass. A toad without
-// one never wakes by itself or leaves its room.
-export const lives = (g, toad) => toad.homeRoom != null && !!g.level.rooms[toad.homeRoom]?.worms;
-
-// The worms under the grass come back, one helping at a time, up to what the ground holds as a
-// rule; and grass that was eaten comes back, very slowly, a square at a time and only beside grass
-// that is left ("grass which doesn't grow back, or grows back very slowly", December 3): eaten to
-// its last square, it is gone. (Before the animals act, as built.)
-function growWorms(level) {
-  const W = CONFIG.life.worms;
-  const back = CONFIG.life.grass.back;
-  for (const room of level.rooms) {
-    const w = room.worms;
-    if (w) {
-      if (w.now >= W.usual) w.since = 0;
-      else if (++w.since >= W.regrow) {
-        w.now++;
-        w.since = 0;
-      }
-    }
-    if (!room.eaten?.length || !(back > 0)) continue;
-    room.grassSince = (room.grassSince ?? 0) + 1;
-    if (room.grassSince < back) continue;
-    room.grassSince = 0;
-    const { size } = terrainGrid(room.t);
-    const besideGrass = (i) =>
-      NEIGHBOURS.some(([dx, dy]) => {
-        const [x, y] = [(i % size) + dx, Math.floor(i / size) + dy];
-        return x >= 0 && y >= 0 && x < size && y < size && room.t[y * size + x] === 'grass';
-      });
-    const k = room.eaten.findIndex((i) => room.t[i] === 'floor' && besideGrass(i));
-    if (k >= 0) setTerrain(room, room.eaten.splice(k, 1)[0], 'grass');
-  }
+// Has this animal a day of its own? One of a kind with a day, whose home room is on the level you
+// are on and keeps the stock its kind lives on (the toad: worms under its grass). One without never
+// wakes by itself or leaves its room.
+export function lives(g, a) {
+  const D = dayOf(a);
+  const home = homeOf(g, a);
+  if (!D || !home || a.depth !== g.depth) return false;
+  return !D.homeStock || !!stockAt(home, D.homeStock);
 }
-on('turn.animals', (g) => growWorms(g.level), { order: -10 });
 
-// Hungry: does a toad with a life of its own wake for its meal this turn? Its own turns are those
-// you have spent on its floor. Called by the animals system at the start of its turn.
-export function stirs(g, toad) {
-  toad.eating = false;
-  toad.age ??= 0;
-  toad.hungryAt ??= toad.age + int(lifeRng(g), ...L().firstHunger);
-  toad.age++;
+// A level's whole (part 05 rule 86): the points of the animals it is made with, against which its
+// health is read (wave A daily life reads it).
+on('levelBuilt', (g, level) => {
+  level.whole = animalsOf(level).reduce((n, a) => n + pointsOf(a), 0);
+});
+
+// ---- foods (part 05 rule 9) ----------------------------------------------------------------------
+// What an animal eats, by key, in the order its kind lists them, first, second, last. Each:
+//   limit: 'fill' or 'gorge': it eats this food up to that many helpings a meal
+//   here(g, home, a): can it eat a helping of it where it stands
+//   at(g, home, a, spots): the squares of its home where it could, of those it can get to
+//   take(g, home, a): it eats a helping where it stands
+export const FOODS = {};
+export function defineFood(key, spec) {
+  if (FOODS[key]) throw new Error(`food "${key}" is defined twice`);
+  FOODS[key] = spec;
+}
+
+const squareOf = (room, a) => terrainGrid(room.t).idx(a.x, a.y);
+const onGrass = (room, a) => room.t[squareOf(room, a)] === 'grass';
+const grassSpots = (room, spots) => spots.filter(([x, y]) => room.t[terrainGrid(room.t).idx(x, y)] === 'grass');
+const wormLying = (room, x, y) => looseIn(room).find((it) => it.key === 'worms' && it.x === x && it.y === y);
+
+// Worms lying on its grass (dug up and left, or put down): a feast, each where it lies, up to a gorge.
+defineFood('wormsLying', {
+  limit: 'gorge',
+  here: (g, home, a) => onGrass(home, a) && !!wormLying(home, a.x, a.y),
+  at: (g, home, a, spots) => grassSpots(home, spots).filter(([x, y]) => wormLying(home, x, y)),
+  take: (g, home, a) => {
+    const loose = looseIn(home);
+    loose.splice(loose.indexOf(wormLying(home, a.x, a.y)), 1);
+  },
+});
+// Worms from the ground under its grass, while there are any: up to its fill.
+defineFood('worms', {
+  limit: 'fill',
+  here: (g, home, a) => onGrass(home, a) && (stockAt(home, 'worms')?.now ?? 0) > 0,
+  at: (g, home, a, spots) => ((stockAt(home, 'worms')?.now ?? 0) > 0 ? grassSpots(home, spots) : []),
+  take: (g, home) => takeHelping(g, home, 'worms'),
+});
+// Its grass, short of worms, a square a helping (December 3: "so toad may eat grass"), which is
+// finite: the square is dirt, kept as eaten for when it comes back.
+defineFood('grass', {
+  limit: 'fill',
+  here: (g, home, a) => onGrass(home, a),
+  at: (g, home, a, spots) => grassSpots(home, spots),
+  take: (g, home, a) => {
+    const i = squareOf(home, a);
+    setTerrain(home, i, 'floor');
+    (home.eaten ??= []).push(i);
+  },
+});
+
+// ---- the day ------------------------------------------------------------------------------------
+
+// Hungry: does it wake for its meal this turn? Its own turns are those you have spent on its level.
+// Called by its brain at the start of its turn.
+export function stirs(g, a) {
+  const D = dayOf(a);
+  a.eating = false;
+  a.age ??= 0;
+  a.hungryAt ??= a.age + int(lifeRng(g), ...D.firstHunger);
+  a.age++;
   // hungry: it wakes by itself, calm, and goes to eat; hostile, it waits until that is over
-  if (toad.age >= toad.hungryAt && toad.doing !== 'feeding' && (toad.asleep || toad.calm)) {
-    toad.asleep = false;
-    toad.calm = true;
-    toad.stirred = false;
-    toad.doing = 'feeding';
-    toad.goal = null;
+  if (a.age >= a.hungryAt && a.doing !== 'feeding' && (a.asleep || a.calm)) {
+    a.asleep = false;
+    a.calm = true;
+    a.stirred = false;
+    a.doing = 'feeding';
+    a.goal = null;
   }
 }
 
 // Its anger over: it goes to eat if it is hungry, and otherwise home to sleep.
-export function calmDown(toad) {
-  toad.calm = true;
-  toad.doing = toad.age >= toad.hungryAt ? 'feeding' : 'homing';
-  toad.goal = null;
-  toad.homingSince = toad.age;
+export function calmDown(a) {
+  a.calm = true;
+  a.doing = a.age >= a.hungryAt ? 'feeding' : 'homing';
+  a.goal = null;
+  a.homingSince = a.age;
 }
 
-// A calm toad's turn: what it is about.
-export function liveOn(g, room, toad) {
-  if (toad.doing === 'feeding') return feed(g, room, toad);
-  if (toad.doing === 'roaming' && toad.age < toad.roamUntil) return roam(g, room, toad);
-  if (toad.doing !== 'homing') {
-    toad.doing = 'homing';
-    toad.goal = null;
-    toad.homingSince = toad.age;
+// A calm animal's turn: what it is about.
+export function liveOn(g, room, a) {
+  if (a.doing === 'feeding') return feed(g, room, a);
+  if (a.doing === 'roaming' && a.age < a.roamUntil) return roam(g, room, a);
+  if (a.doing !== 'homing') {
+    a.doing = 'homing';
+    a.goal = null;
+    a.homingSince = a.age;
   }
-  goHome(g, room, toad);
+  goHome(g, room, a);
 }
 
-// Hungry: home to its grass. Worms lying on the grass first, each where it lies, up to a gorge;
-// then from the ground, on the nearest grass, up to its fill; and short of worms, the grass
-// itself, a square a helping, up to its fill. A helping a turn. With no grass to reach, or
-// nothing more to eat, the meal is over; and kept from its food (you in the only way there, say)
-// for `lost` turns, it gives up, with what it has eaten.
-function feed(g, room, toad) {
-  const D = L();
-  const home = g.level.rooms[toad.homeRoom];
-  toad.ate ??= 0;
+// Hungry: home, and its foods in its kind's order: the first it has not had its limit of that it can
+// eat where it stands, it eats (a helping a turn); else it goes toward the nearest square of the
+// first it could have; with none of them, the meal is over. Kept from its food (you in the only way
+// there, say) for `lost` turns, it gives up, with what it has eaten.
+function feed(g, room, a) {
+  const D = dayOf(a);
+  const home = homeOf(g, a);
+  a.ate ??= 0;
   const went = (moved) => {
-    toad.kept = moved ? 0 : (toad.kept ?? 0) + 1;
-    if (toad.kept >= D.lost) endMeal(g, toad);
+    a.kept = moved ? 0 : (a.kept ?? 0) + 1;
+    if (a.kept >= D.lost) endMeal(g, a);
   };
-  if (room !== home) return went(goTo(g, room, toad, home.id) === 'moved');
+  if (room !== home) return went(goTo(g, room, a, home.id) === 'moved');
   const { idx } = terrainGrid(home.t);
-  const loose = looseIn(home);
-  const lying = (x, y) => loose.find((it) => it.key === 'worms' && it.x === x && it.y === y);
-  const onGrass = home.t[idx(toad.x, toad.y)] === 'grass';
-  const here = onGrass && lying(toad.x, toad.y);
-  if (here && toad.ate < D.gorge) {
-    loose.splice(loose.indexOf(here), 1);
-    return eats(toad);
-  }
-  // the nearest grass it can get to, of those squares: [x, y], or null
+  // the squares of its home it can get to now, nearest first
   const blocked = blockedSquares(home);
-  const dist = stepsFrom(terrainMasks(home.t).corner, [idx(toad.x, toad.y)], (i) => !blocked[i]);
-  const grass = standable(g, home, toad).filter(([x, y]) => home.t[idx(x, y)] === 'grass' && dist[idx(x, y)] >= 0);
-  const nearest = (spots) => spots.reduce((best, s) => (!best || dist[idx(...s)] < dist[idx(...best)] ? s : best), null);
-  const feast = toad.ate < D.gorge ? nearest(grass.filter(([x, y]) => lying(x, y))) : null;
-  if (feast) return went(stepToward(g, home, toad, ...feast));
-  if (!onGrass) {
-    const spot = nearest(grass);
-    if (spot) return went(stepToward(g, home, toad, ...spot));
-  } else if (toad.ate < D.fill && home.worms.now > 0) {
-    home.worms.now--;
-    return eats(toad);
-  } else if (toad.ate < D.fill && D.grazes) {
-    // no worms under it: the grass itself, which is finite (December 3). The square is dirt now,
-    // kept as eaten for when it comes back, and its next helping is the next square.
-    setTerrain(home, idx(toad.x, toad.y), 'floor');
-    (home.eaten ??= []).push(idx(toad.x, toad.y));
-    return eats(toad);
+  const dist = stepsFrom(terrainMasks(home.t).corner, [idx(a.x, a.y)], (i) => !blocked[i]);
+  const spots = standable(g, home, a).filter(([x, y]) => dist[idx(x, y)] >= 0);
+  const nearest = (list) => list.reduce((best, s) => (!best || dist[idx(...s)] < dist[idx(...best)] ? s : best), null);
+  for (const key of D.foods) {
+    const F = FOODS[key];
+    if (!F || a.ate >= D[F.limit]) continue;
+    if (F.here(g, home, a)) {
+      F.take(g, home, a);
+      return eats(a);
+    }
+    const spot = nearest(F.at(g, home, a, spots));
+    if (spot) return went(stepToward(g, home, a, ...spot));
   }
-  endMeal(g, toad);
+  endMeal(g, a);
 }
 
-function eats(toad) {
-  toad.ate++;
-  toad.eating = true;
-  toad.kept = 0;
+function eats(a) {
+  a.ate++;
+  a.eating = true;
+  a.kept = 0;
 }
 
 // The meal over: what it found makes it what it is. Less than its fill, a step weaker; a gorge, a
 // step larger; its fill, as it is, or a step back toward what it was if it had weakened. Then it
 // roams.
-function endMeal(g, toad) {
-  const D = L();
-  const ate = toad.ate ?? 0;
-  const was = toad.vigour ?? 0;
+function endMeal(g, a) {
+  const D = dayOf(a);
+  const ate = a.ate ?? 0;
+  const was = a.vigour ?? 0;
   let now = was;
   if (ate >= D.gorge) now = Math.min(D.steps, was + 1);
   else if (ate < D.fill) now = Math.max(-D.steps, was - 1);
   else if (was < 0) now = was + 1;
-  toad.vigour = now;
-  toad.hp = Math.max(1, Math.min(maxHpOf(toad), toad.hp + (now - was) * D.hp));
-  toad.ate = 0;
-  toad.kept = 0;
-  toad.hungryAt = toad.age + int(lifeRng(g), ...D.hungryEvery);
-  toad.doing = 'roaming';
-  toad.roamUntil = toad.age + int(lifeRng(g), ...D.roam);
-  toad.goal = null;
+  a.vigour = now;
+  a.hp = Math.max(1, Math.min(maxHpOf(a), a.hp + (now - was) * D.hp));
+  a.ate = 0;
+  a.kept = 0;
+  a.hungryAt = a.age + int(lifeRng(g), ...D.hungryEvery);
+  a.doing = 'roaming';
+  a.roamUntil = a.age + int(lifeRng(g), ...D.roam);
+  a.goal = null;
 }
 
-// Roaming: a walk to somewhere in the room it is in, or in a room next door that is near enough
-// to home, a step at a time and not every turn; then another.
-function roam(g, room, toad) {
-  if (!chance(lifeRng(g), L().stroll)) return;
-  toad.goal ??= walkGoal(g, room, toad);
-  if (!toad.goal) return;
-  if (goTo(g, room, toad, toad.goal.room, toad.goal.x, toad.goal.y) !== 'moved') toad.goal = null;
+// Roaming: a walk to somewhere in the room it is in, or in a room next door that is near enough to
+// home and has space for it, a step at a time and not every turn; then another.
+function roam(g, room, a) {
+  if (!chance(lifeRng(g), dayOf(a).stroll)) return;
+  a.goal ??= walkGoal(g, room, a);
+  if (!a.goal) return;
+  if (goTo(g, room, a, a.goal.room, a.goal.x, a.goal.y) !== 'moved') a.goal = null;
 }
 
-function walkGoal(g, room, toad) {
-  const D = L();
+function walkGoal(g, room, a) {
+  const D = dayOf(a);
   const rng = lifeRng(g);
-  const near = roomsNear(g.level, toad.homeRoom, D.range);
-  const beside = DIRS.map((d) => room.nb[d]).filter((n) => n !== null && n !== undefined && near.has(n) && !animalsIn(g.level.rooms[n]).length);
-  const to = beside.length && chance(rng, D.away) ? g.level.rooms[pick(rng, beside)] : room;
-  const { idx } = terrainGrid(to.t);
-  let spots = standable(g, to, toad);
+  const near = roomsNear(g.level, a.home.room, D.range);
+  const beside = DIRS.map((d) => room.nb[d]).filter((n) => n !== null && n !== undefined && near.has(n) && roomFor(g.level.places[n], a));
+  const to = beside.length && chance(rng, D.away) ? g.level.places[pick(rng, beside)] : room;
+  let spots = standable(g, to, a);
   // at home, as often as not, to its grass
-  const grass = to.id === toad.homeRoom ? spots.filter(([x, y]) => to.t[idx(x, y)] === 'grass') : [];
-  if (grass.length && chance(rng, D.grass)) spots = grass;
+  const grass = to.id === a.home.room ? grassSpots(to, spots) : [];
+  if (grass.length && chance(rng, D.toGrass)) spots = grass;
   if (!spots.length) return null;
   const [x, y] = pick(rng, spots);
   return { room: to.id, x, y };
@@ -193,14 +210,14 @@ function walkGoal(g, room, toad) {
 
 // Home to where it sleeps, and asleep there; beside it if something is on it; and where it is, if
 // it cannot get home.
-function goHome(g, room, toad) {
-  const { x, y } = toad.home;
-  const r = goTo(g, room, toad, toad.homeRoom, x, y);
-  const beside = room.id === toad.homeRoom && chebyshev(toad.x, toad.y, x, y) <= 1;
-  if (r === 'there' || (r === 'stuck' && beside) || toad.age - toad.homingSince >= L().lost) {
-    toad.asleep = true;
-    toad.calm = false;
-    toad.doing = null;
-    toad.goal = null;
+function goHome(g, room, a) {
+  const { x, y } = a.home;
+  const r = goTo(g, room, a, a.home.room, x, y);
+  const beside = room.id === a.home.room && chebyshev(a.x, a.y, x, y) <= 1;
+  if (r === 'there' || (r === 'stuck' && beside) || a.age - a.homingSince >= dayOf(a).lost) {
+    a.asleep = true;
+    a.calm = false;
+    a.doing = null;
+    a.goal = null;
   }
 }

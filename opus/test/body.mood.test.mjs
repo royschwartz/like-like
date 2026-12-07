@@ -92,7 +92,7 @@ test('a blow raises it, and being wounded keeps it from settling all the way', (
   if (turns > 1) assert.ok(view(g).mood > was, `${view(g).mood} after the blow, ${was} before it`);
   assert.ok(view(g).mood > before + M.turned + M.hurt * 0.5, `${view(g).mood} after the blow`);
   // the toad gone, it settles, but not to calm while you are hurt
-  g.level.rooms[g.room].toad = null;
+  g.level.places[g.room].animals = [];
   wait(g, 120);
   const settled = view(g).mood;
   const wounded = M.wounded * (1 - g.hp / g.maxHp) + M.ailing * g.afflictions.length;

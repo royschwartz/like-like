@@ -6,7 +6,7 @@ import { chance } from '../../rng.js';
 import { KINDS } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
 import { isWeapon, gone } from '../items/api.js';
-import { wakeAnimal, woundAnimal } from '../animals/api.js';
+import { wakeAnimal, woundAnimal, nameOf } from '../animals/api.js';
 
 export const weaponInHand = (g) => g.items.find((it) => isWeapon(it.key) && it.inHand) || null;
 
@@ -36,9 +36,9 @@ export function attack(g, room, animal, ev) {
   const dmg = hit ? playerDamage(g) : 0;
   ev.push({ type: 'attack', by: 'player', x: animal.x, y: animal.y, hit, dmg });
   if (!hit) {
-    say(g, TEXT.body.log.youMissToad, 'plain');
+    say(g, TEXT.body.log.youMiss(nameOf(animal)), 'plain');
     return;
   }
-  say(g, TEXT.body.log.youHitToad(dmg), 'plain');
+  say(g, TEXT.body.log.youHit(nameOf(animal), dmg), 'plain');
   woundAnimal(g, room, animal, dmg, ev);
 }

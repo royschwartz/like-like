@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, roomLight, roomTint } from '../src/game.js';
-import { makeLevel, lanternSpots, TOP_FLOOR, setFurniture } from '../src/gen.js';
+import { buildDungeon } from '../src/levels/load.js';
+import { fxOf } from '../src/core/world.js';
 import { light, litFov, fov, frame } from '../src/fov.js';
 import { makeRng } from '../src/rng.js';
 import { CONFIG } from '../src/config.js';
@@ -15,7 +16,7 @@ import { drawn, lanternMask, lanternGrid, lanternTop, LANTERN_HALVED } from '../
 import { terrainMask } from '../esoteric/terrain.js';
 import { inkGrid } from '../esoteric/pixels.js';
 import { coarseDrawing, inkRows } from '../esoteric/coarse.js';
-import { putToad, masksOf } from './helpers.mjs';
+import { putToad, masksOf, TOP_FLOOR, darkRoom } from './helpers.mjs';
 
 // What blocks sight and light in a terrain array (fov.js takes these: ARCHITECTURE.md 2.9).
 const opaque = (t) => masksOf(t).opaque;
@@ -29,9 +30,6 @@ function bare() {
 }
 function risen(seed = 7) {
   const g = newGame({ seed, edition: 'esoteric', opening: true });
-  // the chest and the closet where they first were, by the top wall (in a game: random places)
-  setFurniture(g.level.rooms[0], { chest: TOP_FLOOR.chest, closet: TOP_FLOOR.closet });
-  g.level.rooms[0].seen.fill(false);
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
   act(g, { type: 'choose', index: 0 }); // rise from your bed
   act(g, { type: 'choose', index: 0 }); // rise!
@@ -63,29 +61,34 @@ test('you see what is lit and in a straight line, and what is beside you in the 
   assert.ok(!litFov(opaque(u), 1, 3, light(opaque(u), [{ x: 5, y: 3, reach: 2 }]), 1)[at(5, 3)]);
 });
 
-test('the first room: its glowing grass lights itself and round it; the passageways let light in; the rest is dark', () => {
-  const g = newGame({ seed: 7, edition: 'esoteric' }); // in the first room, under the hole
+test('the room you land in: its glowing grass lights itself and round it, and a lantern; the passageways let light in', () => {
+  const g = newGame({ seed: 7, edition: 'esoteric' }); // in the soft grass room, under the hole
   const room = currentRoom(g);
   assert.equal(room.grass, 'glowing');
-  assert.deepEqual(room.lanterns, [], 'his drawn room: only its grass and where you come in');
+  assert.deepEqual(room.lanterns, [{ x: 1, y: 0, lit: true }]);
+  // glowing grass and plain, checkered: only the glowing lights
+  const glowing = Object.entries(room.grassAt).filter(([, k]) => k === 'glowing').map(([i]) => Number(i));
+  const plain = Object.entries(room.grassAt).filter(([, k]) => k === null).map(([i]) => Number(i));
+  assert.ok(glowing.length > 5 && plain.length > 5);
+  const byGrass = roomLight({ ...room, lanterns: [], t: room.t.map((c) => (c === 'door' ? 'wall' : c)) });
+  for (const i of glowing) assert.ok(byGrass[i], `the grass at ${i % 7},${Math.floor(i / 7)} glows`);
+  // plain grass gives no light of its own
+  const none = roomLight({ ...room, lanterns: [], grassAt: Object.fromEntries(Object.keys(room.grassAt).map((i) => [i, null])), t: room.t.map((c) => (c === 'door' ? 'wall' : c)) });
+  assert.ok(none.every((c) => !c));
   const lit = roomLight(room);
-  for (const y of [1, 2]) for (const x of [1, 2]) assert.ok(lit[at(x, y)], `the grass at ${x},${y} glows`);
-  assert.ok(lit[at(3, 3)] && lit[at(3, 1)], 'and a little way round it');
-  assert.ok(!lit[at(4, 1)], 'but not far');
-  assert.ok(lit[at(0, 3)] && lit[at(6, 3)], 'the two passageways');
-  assert.ok(lit[at(1, 3)] && lit[at(5, 3)], 'light comes out of them');
-  assert.ok(!lit[at(3, 4)] && !lit[at(3, 5)] && !lit[at(4, 1)], 'under the hole and below it, dark');
-  // you land under the hole, at 3,4, in the dark: the glowing grass is seen across the room
-  [g.x, g.y] = [5, 5];
+  assert.ok(lit[at(0, 3)] && lit[at(6, 3)] && lit[at(3, 0)] && lit[at(3, 6)], 'the passageways');
+  for (let y = 1; y < 6; y++) for (let x = 1; x < 6; x++) assert.ok(lit[at(x, y)], `${x},${y} in the light`);
+  // you land under the hole, at 3,4, on dirt, and see the room
+  assert.equal(room.t[at(3, 4)], 'floor');
   assert.equal(view(g).cells[at(1, 1)].state, 'visible', 'the grass, across the room');
-  assert.equal(view(g).cells[at(4, 1)].state, 'unknown', 'dark and never seen');
-  [g.x, g.y] = [3, 4];
-  act(g, { type: 'wait' });
-  assert.equal(view(g).cells[at(3, 5)].state, 'visible', 'beside you');
   // walk away and what you saw is remembered
   act(g, { type: 'move', dir: 'n' });
-  act(g, { type: 'move', dir: 'n' });
-  assert.equal(view(g).cells[at(3, 5)].state, 'remembered');
+  act(g, { type: 'move', dir: 'e' });
+  act(g, { type: 'move', dir: 'e' });
+  act(g, { type: 'move', dir: 'e' });
+  assert.equal(g.room, 5, 'east, into the worm ground');
+  assert.ok(g.level.places[4].seen[at(3, 4)], 'the room you left is remembered');
+  assert.equal(view(g).cells[at(5, 5)].state, 'visible', 'the worm ground, lit by its lantern');
 });
 
 test('the top room: two lanterns, one on either side of it, which light it all but its corners', () => {
@@ -97,7 +100,7 @@ test('the top room: two lanterns, one on either side of it, which light it all b
   assert.ok(lit[at(TOP_FLOOR.hole.x, TOP_FLOOR.hole.y)], 'the hole is in the light');
   assert.ok(lit[at(TOP_FLOOR.bed.x, TOP_FLOOR.bed.y)] && lit[at(TOP_FLOOR.chest.x, TOP_FLOOR.chest.y)]);
   // "for the starting chamber one torch on either side of the chamber" (December 3)
-  assert.deepEqual(room.lanterns, [{ x: 0, y: 3 }, { x: 6, y: 3 }]);
+  assert.deepEqual(room.lanterns.map(({ x, y }) => [x, y]), [[0, 3], [6, 3]]);
   for (let y = 1; y < 6; y++) for (let x = 1; x < 6; x++) assert.ok(lit[at(x, y)], `${x},${y} in the light`);
   const v = view(g);
   const cell = v.cells[at(0, 3)];
@@ -142,10 +145,15 @@ test('his lantern, cut exactly, 25 by 16, is shown at half that, one bit: "much 
 
 test('every lantern touches the wall it hangs on, and never crosses its line', () => {
   let n = 0;
-  for (let seed = 1; seed <= 40; seed++) {
-    for (const depth of [0, 1, 2, 3]) {
-      for (const room of makeLevel(makeRng(seed), depth).rooms) {
-        for (const { x, y } of room.lanterns) {
+  const seed = 'the dungeon';
+  for (const level of buildDungeon()) {
+    const depth = level.depth;
+    {
+      for (const room of level.rooms) {
+        // the built drawing places a lantern in a cave's top wall and in the chamber's side walls;
+        // the level pictures hang them in every wall, which wave A art places (NOTES.md, F2)
+        const drawnFor = ({ x, y }) => (room.style === 'tiled' ? x === 0 || x === 6 : y === 0);
+        for (const { x, y } of room.lanterns.filter(drawnFor)) {
           const cells = room.t.map((t) => ({ t, lantern: t === 'wall' && room.lanterns.some((l) => l.x === x && l.y === y) }));
           const paint = paintEsoteric({ ...cells[at(x, y)], state: 'visible', lantern: true }, x, y, { size: 7, key: room.key, style: room.style ?? null, cells });
           const wall = inkGrid(paint.mask);
@@ -179,7 +187,7 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
       }
     }
   }
-  assert.ok(n > 100);
+  assert.ok(n >= 10, `${n} lanterns`);
   // in the caves a wall with a lantern is a swell, never a hollow, so there is room under it
   const cells = bare().map((t) => ({ t }));
   for (let key = 0; key < 64; key++) {
@@ -188,58 +196,47 @@ test('every lantern touches the wall it hangs on, and never crosses its line', (
   }
 });
 
-test('lanterns hang on a straight run of wall over open ground, never beside a gap; below the first floor, by chance', () => {
-  let rooms = 0;
+test('lanterns hang where the level files set them, in a wall over open ground; every room of level 1 has one', () => {
+  const levels = buildDungeon();
   let lanterns = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    for (const depth of [1, 2, 3]) {
-      const level = makeLevel(makeRng(seed), depth);
-      const again = makeLevel(makeRng(seed), depth);
-      level.rooms.forEach((room, k) => {
-        assert.deepEqual(room.lanterns, again.rooms[k].lanterns, 'the same seed, the same lanterns');
-        assert.ok(room.lanterns.length <= 1);
-        for (const { x, y } of room.lanterns) {
-          assert.ok(lanternSpots(room.t).some(([sx, sy]) => sx === x && sy === y));
-          assert.equal(room.t[at(x, y)], 'wall');
-          assert.ok(['floor', 'grass'].includes(room.t[at(x, y + 1)]), 'over open ground');
-          assert.ok(room.t[at(x - 1, y)] === 'wall' && room.t[at(x + 1, y)] === 'wall', 'wall either side');
-        }
-        if (depth >= 2) {
-          rooms++;
-          lanterns += room.lanterns.length;
-        }
-      });
-      if (depth === 1) {
-        assert.deepEqual(level.rooms[0].lanterns, [], 'the first room: none');
-        assert.deepEqual(level.rooms[1].lanterns, [], 'the room to the west: none');
-        assert.equal(level.rooms[2].lanterns.length, 1, 'the toad’s room: one');
+  for (const level of levels) {
+    for (const room of level.rooms) {
+      for (const { x, y, lit } of room.lanterns) {
+        lanterns++;
+        assert.equal(room.t[at(x, y)], 'wall', `level ${level.depth}: a lantern on a wall`);
+        assert.equal(lit, true);
+        const beside = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => ['floor', 'grass'].includes(room.t[at(x + dx, y + dy)]));
+        assert.ok(beside, `level ${level.depth} ${room.id}: over open ground at ${x},${y}`);
       }
     }
   }
-  const share = lanterns / rooms;
-  assert.ok(share > CONFIG.light.lanternChance - 0.2 && share < CONFIG.light.lanternChance + 0.1, `about half the rooms: ${share}`);
+  assert.ok(levels[1].rooms.every((r) => r.lanterns.length >= 1), 'level 1: a lantern in every room');
+  assert.equal(levels[0].rooms[0].lanterns.length, 2);
+  assert.ok(levels[4].rooms.every((r) => !r.lanterns.length), 'level 4, the black sand: none');
+  assert.ok(lanterns >= 40);
 });
 
 test('the toad in the dark: you do not see it, but it sees you', () => {
   const g = newGame({ seed: 7, edition: 'esoteric' });
-  const room = currentRoom(g);
+  const room = darkRoom(g);
   [g.x, g.y] = [1, 5];
   assert.equal(room.t[at(4, 5)], 'floor');
   const toad = putToad(g, 4, 5, true);
-  toad.key = false;
+  toad.carries = [];
   assert.equal(view(g).cells[at(4, 5)].thing, null, 'asleep in the dark, not drawn');
   act(g, { type: 'move', dir: 'e' });
   assert.equal(view(g).cells[at(4, 5)].thing, null, 'two squares off, still not');
   act(g, { type: 'move', dir: 'e' }); // now beside it
-  assert.equal(view(g).cells[at(4, 5)].thing?.kind, 'toad', 'beside you, you make it out');
+  assert.equal(view(g).cells[at(4, 5)].thing?.key, 'goldenToad', 'beside you, you make it out');
   // awake in the dark, it still comes for you
   const h = newGame({ seed: 7, edition: 'esoteric' });
+  darkRoom(h);
   [h.x, h.y] = [1, 5];
   const awake = putToad(h, 4, 5, false);
-  awake.key = false;
+  awake.carries = [];
   assert.equal(view(h).cells[at(4, 5)].thing, null);
   act(h, { type: 'wait' });
-  assert.deepEqual(currentRoom(h).toad.lastSeen, { x: 1, y: 5 }, 'it saw you, in the dark');
+  assert.deepEqual(awake.lastSeen, { x: 1, y: 5 }, 'it saw you, in the dark');
 });
 
 // "yes torch lights you can light it on lanterns" (December 2)
@@ -333,14 +330,14 @@ test('tall things block light and sight: the closet does, the chest does not', (
   // (by the left lantern alone: the two light the room from either side)
   const g = risen();
   const room = currentRoom(g);
-  room.lanterns = [{ x: 0, y: 3 }];
+  room.lanterns = [{ x: 0, y: 3, lit: true }];
   const before = roomLight(room);
   // pulled a square out from under it, then pushed another from above (only straight)
   [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y + 1];
   act(g, { type: 'ability', id: 'pull:closet' });
   [g.x, g.y] = [TOP_FLOOR.closet.x, TOP_FLOOR.closet.y];
   act(g, { type: 'ability', id: 'push:closet' });
-  assert.deepEqual([room.closet.x, room.closet.y], [3, 3]);
+  assert.deepEqual([fxOf(room, 'closet').x, fxOf(room, 'closet').y], [3, 3]);
   const after = roomLight(room);
   const lost = before.map((was, i) => was && !after[i]).filter(Boolean).length;
   assert.ok(lost > 0, 'some of the room is in its shadow now');
@@ -358,7 +355,7 @@ test('tall things block light and sight: the closet does, the chest does not', (
 // mother's went with the story layer, December 6).
 test('the toad gives off no light, and no room\'s light has a colour now', () => {
   const dark = () => ({ t: bare(), lanterns: [] });
-  const toads = { ...dark(), toad: { x: 3, y: 3, asleep: true } };
+  const toads = { ...dark(), animals: [{ kind: 'goldenToad', x: 3, y: 3, asleep: true }] };
   assert.ok(roomLight(toads).every((c) => !c));
   assert.ok(roomTint(toads).every((c) => c === null));
 });

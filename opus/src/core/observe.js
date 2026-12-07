@@ -12,6 +12,7 @@ import { TEXT, isSlot } from '../text.js';
 import { terrainGrid } from '../grid.js';
 import { KINDS, OCCUPANTS, defineOccupant, first } from './hooks.js';
 import { say, canSay } from './log.js';
+import { grassOf } from './world.js';
 import { sight } from './sight.js';
 import { endTurn } from './turn.js';
 
@@ -19,7 +20,7 @@ import { endTurn } from './turn.js';
 defineOccupant({
   layer: 'you',
   order: 0,
-  at: (g, room, x, y) => (room === g.level.rooms[g.room] && x === g.x && y === g.y ? g : null),
+  at: (g, room, x, y) => (room === g.level.places[g.room] && x === g.x && y === g.y ? g : null),
   seen: (g, room, i, vis, shown, rec) => !!rec,
   view: () => ({ kind: 'player', glyph: { char: '@', drawing: 'player', ink: 'chalk' } }),
   readout: () => ({ key: 'you', unit: null, list: sayings('you') }),
@@ -31,7 +32,7 @@ export function thingAt(g, room, i, vis, shown) {
   const { size } = terrainGrid(room.t);
   const x = i % size;
   const y = Math.floor(i / size);
-  const you = room === g.level.rooms[g.room] && x === g.x && y === g.y;
+  const you = room === g.level.places[g.room] && x === g.x && y === g.y;
   if (!you && !shown[i] && !room.seen[i]) return undefined;
   for (const occ of OCCUPANTS) {
     const rec = occ.at(g, room, x, y);
@@ -65,7 +66,7 @@ const GAPS = new Set(['door', 'opendoor']);
 export function groundWord(room, i) {
   const w = TEXT.readout.ground;
   const own = (k) => {
-    if (room.t[k] === 'grass') return room.grass === 'purple' ? w.purple : w.grass;
+    if (room.t[k] === 'grass') return grassOf(room, k) === 'purple' ? w.purple : w.grass;
     if (room.t[k] !== 'floor') return null;
     return room.style === 'tiled' ? w.plainTile : w.floor;
   };

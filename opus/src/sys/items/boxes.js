@@ -18,11 +18,10 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
-import { backTo } from '../../gen.js';
 import { OCCUPANTS, defineAbility, defineBump, definePage, defineRun, on } from '../../core/hooks.js';
 import { say } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
-import { currentRoom, around, setTerrain, terrainKind, blockerAt } from '../../core/world.js';
+import { currentRoom, around, terrainKind, blockerAt, fxAt, moveFx, backTo } from '../../core/world.js';
 import { openEvent, paragraphs, eventOptions } from '../../core/pages.js';
 import { energyOf, spend } from '../body/api.js';
 import { atOf, canCarry, gain, held, placesFor, nameOf, resettle } from './carry.js';
@@ -34,22 +33,27 @@ const who = (what) => TEXT.readout.who[what];
 
 // ---- their pages ---------------------------------------------------------------------------------
 
-export function openChest(g, ev) {
-  openEvent(g, { id: 'chest', title: who('chest'), passages: [] }, ev);
+// The page of the chest or the closet on square (x, y) of the room you are in; it keeps which.
+export function openChest(g, ev, x, y) {
+  openEvent(g, { id: 'chest', title: who('chest'), passages: [], at: { x, y } }, ev);
 }
 
 // The closet (December 1: "add a closet to the chamber"): walked into, it opens, and stays open.
-export function openCloset(g, ev) {
-  currentRoom(g).closet.open = true;
-  openEvent(g, { id: 'closet', title: who('closet'), passages: [] }, ev);
+export function openCloset(g, ev, x, y) {
+  const closet = fxAt(currentRoom(g), x, y);
+  if (closet) closet.open = true;
+  openEvent(g, { id: 'closet', title: who('closet'), passages: [], at: { x, y } }, ev);
 }
-defineBump('chest', (g, room, x, y, ev) => openChest(g, ev)); // its page, no turn
-defineBump('closet', (g, room, x, y, ev) => openCloset(g, ev)); // open, and its page, no turn
+defineBump('chest', (g, room, x, y, ev) => openChest(g, ev, x, y)); // its page, no turn
+defineBump('closet', (g, room, x, y, ev) => openCloset(g, ev, x, y)); // open, and its page, no turn
+
+// The chest or closet a page is about.
+const boxOf = (g, e) => (e?.at ? fxAt(currentRoom(g), e.at.x, e.at.y) : null);
 
 // What it holds, listed, and blank if it is empty ("remove nothing. it should just be blank",
 // December 3); and back the other way whenever you carry anything, what you wear too.
 const boxOptions = (g, e) => [
-  ...(currentRoom(g)[e.id]?.items ?? []).map((it, i) => ({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i, place: brokenWord(it) })),
+  ...(boxOf(g, e)?.items ?? []).map((it, i) => ({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i, place: brokenWord(it) })),
   ...(g.items.length ? [{ label: TEXT.menu.putBack, kind: 'action', run: 'putBack' }] : []),
 ];
 definePage('chest', { options: boxOptions });
@@ -62,25 +66,26 @@ definePage('putBack', {
 });
 defineRun('putBack', (g, e, o, ev, i) => {
   e.cursor = i;
-  openEvent(g, { id: 'putBack', box: e.id, title: e.title, passages: paragraphs([TEXT.menu.putWhich]) }, ev);
+  openEvent(g, { id: 'putBack', box: e.id, at: e.at, title: e.title, passages: paragraphs([TEXT.menu.putWhich]) }, ev);
   g.event.parentEvent = e;
 });
 defineRun('intoBox', (g, e, o) => {
-  intoBox(g, e.box, o.arg);
+  intoBox(g, e, o.arg);
   e.cursor = Math.min(e.cursor ?? 0, eventOptions(g).length - 1);
 });
 defineRun('fromChest', (g, e, o) => {
-  fromBox(g, currentRoom(g)[e.id], who(e.id), o.arg);
+  fromBox(g, boxOf(g, e), who(e.id), o.arg);
   e.passages = [];
   e.cursor = Math.min(e.cursor, eventOptions(g).length - 1);
 });
 
-// Putting thing i you carry into the chest or the closet (`what`): as it came, unlit, not in your
-// hands. What you wear comes off and goes in too (December 3), and what was in its pockets or its
-// holster goes where else it fits on you, or down at your feet.
-function intoBox(g, what, i) {
+// Putting thing i you carry into the chest or the closet the page `e` is about: as it came, unlit,
+// not in your hands. What you wear comes off and goes in too (December 3), and what was in its
+// pockets or its holster goes where else it fits on you, or down at your feet.
+function intoBox(g, e, i) {
   const it = g.items[i];
-  const box = currentRoom(g)[what];
+  const box = boxOf(g, e);
+  const what = e.box;
   if (!it || !box) return;
   g.items.splice(i, 1);
   const { inHand, at, lit, ...put } = it;
@@ -92,6 +97,7 @@ function intoBox(g, what, i) {
 // Taking thing i from a chest or closet (box). With nowhere to carry it, what is in your hands
 // goes in its place, if that frees your hands for it.
 function fromBox(g, box, name, i) {
+  if (!box) return;
   const items = box.items;
   const it = items[i];
   if (!it) return;
@@ -109,17 +115,20 @@ function fromBox(g, box, name, i) {
 // The closet drawn open once walked into; each turned with its back to the wall (December 3).
 on('cell', (g, room, i, cell) => {
   const t = room.t[i];
-  if (t === 'closet') cell.open = !!room.closet?.open;
-  if (t === 'closet' || t === 'chest') cell.back = room[t]?.back ?? 'n';
+  if (t === 'closet') cell.open = !!room.fx?.[i]?.open;
+  if (t === 'closet' || t === 'chest') cell.back = room.fx?.[i]?.back ?? 'n';
 });
 
 // ---- pushing and pulling -------------------------------------------------------------------------
 
-// What can be pushed and pulled (December 3: "chest, closet, can be pushed pulled with effort").
+// What can be pushed and pulled (December 3: "chest, closet, can be pushed pulled with effort"):
+// the top room's chest and closet only; below it nothing heavy moves (part 01 rule 17, join ruling
+// 32).
 const MOVABLE = new Set(['chest', 'closet']);
+const heavyMoves = (room) => room.depth === 0;
 
 // The things that move beside you, straight on: [{ what, x, y }]. And the one of a kind, or null.
-const movablesBeside = (g) => around(currentRoom(g), g.x, g.y).filter((n) => n.straight && MOVABLE.has(n.t)).map((c) => ({ what: c.t, x: c.x, y: c.y }));
+const movablesBeside = (g) => (heavyMoves(currentRoom(g)) ? around(currentRoom(g), g.x, g.y).filter((n) => n.straight && MOVABLE.has(n.t)).map((c) => ({ what: c.t, x: c.x, y: c.y })) : []);
 const movableBeside = (g, what) => movablesBeside(g).find((m) => m.what === what) ?? null;
 
 // Can a thing be moved onto (x, y)? `you`: your square counts as free (you are leaving it).
@@ -144,7 +153,7 @@ function shovePlan(g, mode, what) {
     // you step into its square as it goes, unless that is the hole it was covering
     const to = { x: thing.x + dx, y: thing.y + dy };
     if (!openForThing(g, room, to.x, to.y)) return null;
-    const overHole = room[thing.what]?.under === 'hole';
+    const overHole = fxAt(room, thing.x, thing.y)?.under === 'hole';
     return { thing, to, you: overHole ? { x: g.x, y: g.y } : { x: thing.x, y: thing.y } };
   }
   const you = { x: g.x - dx, y: g.y - dy };
@@ -165,16 +174,12 @@ function shove(g, mode, what, ev) {
   if (energyOf(g, g) < CONFIG.items.shove) return say(g, TEXT.items.log.spent, 'plain');
   spend(g, g, CONFIG.items.shove, mode);
   const room = currentRoom(g);
-  const { idx } = terrainGrid(room.t);
   const { thing, to, you } = plan;
-  const box = room[thing.what]; // the chest or the closet
-  setTerrain(room, idx(thing.x, thing.y), box.under ?? 'floor');
+  const box = fxAt(room, thing.x, thing.y); // the chest or the closet
   [g.x, g.y] = [you.x, you.y];
   say(g, (mode === 'push' ? TEXT.items.log.push : TEXT.items.log.pull)(who(thing.what)), 'plain');
   ev.push({ type: mode, x: to.x, y: to.y });
-  box.under = room.t[idx(to.x, to.y)];
-  setTerrain(room, idx(to.x, to.y), thing.what);
-  [box.x, box.y] = [to.x, to.y];
+  moveFx(room, box, to.x, to.y);
   backTo(room, box); // its back to the wall it is against now, if any
   pickUp(g, room);
   endTurn(g, ev);

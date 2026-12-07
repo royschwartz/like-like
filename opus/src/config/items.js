@@ -37,14 +37,6 @@ export default {
   // fair, 2 poor. Claude's numbers.
   condition: [0, 0, 0, 1, 1, 2],
 
-  // The closet's clothes (December 1): "For now the closet should contain 0-2 items of clothing,
-  // this is randomized", and "there's a chance that one of these items will be touched, meaning
-  // connected to your past life and have a memory attached to it" ("i'll write that later"). At
-  // most `most`, each as likely; the chance one of them is touched is Claude's.
-  // His stained shirt, the touched one written so far, and the rope are always there as well
-  // (December 3: "let's make sure there's a rope and that shirt in the closet").
-  wardrobe: { most: 2 },
-
   // The torch (December 3: "[half-gone/almost used up]"). Claude's, provisional: lit, it
   // burns for this many turns in all; it reads half-gone with half of them left, almost used
   // up with `low` of them left, and at the end it goes out and can't be lit again.

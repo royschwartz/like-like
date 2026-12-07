@@ -4,8 +4,10 @@
 import { CONFIG } from '../src/config.js';
 import { makeRng, float, int, pick } from '../src/rng.js';
 import { roomGrid } from '../src/grid.js';
-import { DIRS, STEP, OPP, arrivalCells, terrainMasks } from '../src/core/world.js';
+import { DIRS, STEP, OPP, arrivalCells, terrainMasks, fxAt, fxOf, backTo } from '../src/core/world.js';
 import { currentRoom, toadAt } from '../src/game.js';
+import { makeAnimal, animalsIn, animalsOf } from '../src/sys/animals/api.js';
+import { KINDS } from '../src/core/hooks.js';
 
 export const S = CONFIG.esotericInteriorSize + 2;
 const GRID = roomGrid(S);
@@ -68,16 +70,69 @@ export function inTheLight(fn) {
   }
 }
 
-// Put a toad in the current room, wherever a test wants to meet it.
+// The chamber (level 0) as its file makes it: where its things stand. Nothing in it is by chance.
+export const TOP_FLOOR = {
+  bed: { x: 1, y: 1, wake: { x: 1, y: 2 } },
+  chest: { x: 5, y: 1 },
+  closet: { x: 3, y: 1 },
+  hole: { x: 3, y: 4, out: { x: 2, y: 4 } },
+  lanterns: [{ x: 0, y: 3, lit: true }, { x: 6, y: 3, lit: true }],
+};
+
+// Put the chest and the closet of a room on these squares, `{ chest: { x, y }, closet: { x, y } }`
+// (a test's own placing; in a game they stand where the level file puts them, and move only when
+// pushed or pulled): where each stood is its ground again, and each turns its back to a wall.
+export function setFurniture(room, places) {
+  const moving = Object.keys(places).map((what) => fxOf(room, what)).filter(Boolean);
+  for (const fx of moving) {
+    const i = fx.y * S + fx.x;
+    room.t[i] = fx.under ?? 'floor';
+    delete room.fx[i];
+  }
+  for (const fx of moving) {
+    const { x, y } = places[fx.kind];
+    const i = y * S + x;
+    fx.under = room.t[i];
+    room.t[i] = fx.kind;
+    Object.assign(fx, { x, y });
+    room.fx[i] = fx;
+    backTo(room, fx);
+  }
+}
+
+// A room made dark and shut: floor inside, wall all round (its gaps walled up), no lantern, nothing
+// in it. For a test about the dark.
+export function darkRoom(g) {
+  const room = openRoom(g);
+  room.t = room.t.map((c, i) => (i % S === 0 || i < S || i % S === S - 1 || i >= S * (S - 1) ? 'wall' : 'floor'));
+  room.nb = { n: null, e: null, s: null, w: null };
+  room.lanterns = [];
+  room.seen.fill(false);
+  return room;
+}
+
+// The golden toad's row (KINDS.creatures.goldenToad): its hp, its blow, its day.
+export const TOAD = () => KINDS.creatures.goldenToad;
+
+// Put a toad in the current room, wherever a test wants to meet it: one with no day of its own (its
+// home has no room), carrying the golden key, the only animal in the room.
 export function putToad(g, x, y, asleep = false) {
   const room = currentRoom(g);
-  room.toad = { x, y, home: { x, y }, hp: CONFIG.animals.toad.hp, asleep, stirred: false, key: true, lastSeen: null };
-  return room.toad;
+  const toad = makeAnimal('goldenToad', room, x, y, { id: 'a99', asleep, carries: [{ key: 'key' }] });
+  toad.home = { x, y };
+  room.animals = [toad];
+  return toad;
 }
+
+// The first toad in a room, or on the level you are on, or null.
+export const toadIn = (room) => animalsIn(room).find((a) => a.kind === 'goldenToad') ?? null;
+export const toadOn = (g) => animalsOf(g.level).find((a) => a.kind === 'goldenToad') ?? null;
+// The room an animal is in.
+export const roomOfAnimal = (g, a) => (a ? g.level.places[a.room] : null);
 
 // Is the room's toad on a cell it may legally stand on?
 export function isLegalToadCell(g, room) {
-  const t = room.toad;
+  const t = toadIn(room);
   if (!['floor', 'grass', 'entrance', 'rope'].includes(room.t[idx(t.x, t.y)])) return false;
   if (arrivalCells(room).some(([x, y]) => x === t.x && y === t.y)) return false;
   return !(room === currentRoom(g) && t.x === g.x && t.y === g.y);
@@ -111,8 +166,12 @@ export function openRoom(g) {
     return x === 0 || y === 0 || x === S - 1 || y === S - 1 ? (c === 'void' ? 'wall' : c) : 'floor';
   });
   room.corpses = [];
-  room.toad = null;
+  room.animals = [];
   room.loose = [];
+  room.fx = {};
+  room.grassAt = {};
+  room.hole = null;
+  room.stocks = [];
   return room;
 }
 
@@ -143,4 +202,4 @@ export const saidSince = (g, from) => g.log.filter((l) => l.id >= from).map((l) 
 // What blocks what in a terrain array (fov.js and path.js take these).
 export const masksOf = (t) => terrainMasks(t);
 
-export { STEP, DIRS, OPP, arrivalCells };
+export { STEP, DIRS, OPP, arrivalCells, fxAt, fxOf };

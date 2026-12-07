@@ -4,8 +4,8 @@
 import { terrainGrid } from '../../grid.js';
 import { NEIGHBOURS, isStep, stepsFrom } from '../../path.js';
 import { on } from '../../core/hooks.js';
-import { DIRS, STEP, OPP, currentRoom, terrainMasks, arrivalCells, mayStand, nearestFree } from '../../core/world.js';
-import { animalsIn, animalAt } from './toad.js';
+import { DIRS, STEP, OPP, currentRoom, terrainMasks, arrivalCells, mayStand, nearestFree, canPass } from '../../core/world.js';
+import { animalAt, roomFor, moveAnimal } from './animal.js';
 
 // Squares an animal may never stand on: what its kind of ground forbids (walls, gaps, the golden
 // door, stairs in the wall, furniture, the hole), and just inside a gap.
@@ -41,8 +41,14 @@ export function stepToward(g, room, animal, tx, ty) {
   return true;
 }
 
-// The side of room `from` to leave by on the shortest way through the rooms to room `to`; null if
-// there is none.
+// The place beyond side d of room `id`, if a body can go through the passage there now; else null.
+const through = (level, id, d) => {
+  const room = level.places[id];
+  return room && canPass(room, d) ? room.nb[d] : null;
+};
+
+// The side of room `from` to leave by on the shortest way through the rooms to room `to` (places),
+// through passages a body can go through now; null if there is none.
 export function wayTo(level, from, to) {
   const seen = new Set([to]);
   let edge = [to];
@@ -50,9 +56,9 @@ export function wayTo(level, from, to) {
     const next = [];
     for (const id of edge) {
       for (const d of DIRS) {
-        const n = level.rooms[id].nb[d];
+        const n = through(level, id, d);
         if (n === null || n === undefined || seen.has(n)) continue;
-        if (n === from) return OPP[d];
+        if (n === from && through(level, n, OPP[d]) === id) return OPP[d];
         seen.add(n);
         next.push(n);
       }
@@ -62,7 +68,8 @@ export function wayTo(level, from, to) {
   return null;
 }
 
-// The rooms within n rooms of room `from`, itself included: a Set of ids.
+// The rooms within n rooms of room `from`, itself included, by passages a body can go through: a Set
+// of places.
 export function roomsNear(level, from, n) {
   const near = new Set([from]);
   let edge = [from];
@@ -70,7 +77,7 @@ export function roomsNear(level, from, n) {
     const next = [];
     for (const id of edge) {
       for (const d of DIRS) {
-        const m = level.rooms[id].nb[d];
+        const m = through(level, id, d);
         if (m === null || m === undefined || near.has(m)) continue;
         near.add(m);
         next.push(m);
@@ -86,11 +93,11 @@ export function roomsNear(level, from, n) {
 // a square beside the one just inside, to one beside the one just inside the next room, straight
 // on if it can. You, standing just inside either end, are in its way. Returns whether it moved.
 function throughGap(g, room, animal, dir) {
-  const next = g.level.rooms[room.nb[dir]];
+  const next = canPass(room, dir) ? g.level.places[room.nb[dir]] : null;
   if (!next) return false;
   const [ax, ay] = terrainGrid(room.t).arrivals[dir];
   if (!isStep(terrainMasks(room.t).corner, animal.x, animal.y, ax, ay)) return stepToward(g, room, animal, ax, ay);
-  if (animalsIn(next).length) return false; // a room holds one animal, for now
+  if (!roomFor(next, animal)) return false; // a room holds animals up to its points
   const [bx, by] = terrainGrid(next.t).arrivals[OPP[dir]];
   const you = currentRoom(g);
   if ((you === room && g.x === ax && g.y === ay) || (you === next && g.x === bx && g.y === by)) return false;
@@ -100,14 +107,13 @@ function throughGap(g, room, animal, dir) {
     .map(([nx, ny]) => [bx + nx, by + ny])
     .find(([x, y]) => isStep(nextCorner, bx, by, x, y) && mayStand(g, next, x, y, animal));
   if (!spot) return false;
-  room.toad = null;
-  next.toad = animal;
+  moveAnimal(animal, room, next);
   [animal.x, animal.y] = spot;
   animal.lastSeen = null;
   return true;
 }
 
-// A step toward (x, y) in room `to` (its id), through the gaps on the way: 'there', 'moved', or
+// A step toward (x, y) in room `to` (its place), through the gaps on the way: 'there', 'moved', or
 // 'stuck'.
 export function goTo(g, room, animal, to, x, y) {
   if (room.id !== to) {

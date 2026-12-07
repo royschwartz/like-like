@@ -151,7 +151,7 @@ test('travel stops when a toad comes into view', () => {
   const r = go(g, 5, 1);
   assert.ok(r.walked.length >= 1);
   assert.notDeepEqual(at(g), [5, 1], 'stopped before it got there');
-  assert.equal(view(g).cells[idx(toad.x, toad.y)].thing?.kind, 'toad');
+  assert.equal(view(g).cells[idx(toad.x, toad.y)].thing?.key, 'goldenToad');
 });
 
 test('any other action ends a travel; stop says so once', () => inTheLight(() => {

@@ -6,41 +6,20 @@ export default {
   roomSize: 11,
   esotericInteriorSize: 5, // the drawing's five playable cells between its two outside walls
 
-  // How many rooms a level has: [rooms, weight]. Usually no more than 3.
-  roomCounts: [[1, 40], [2, 30], [3, 25], [4, 5]],
-
-  // Inside a room: [fewest, most].
-  scatterWalls: [3, 6], // loose wall cells, in a room that has them
-  grassPatches: [0, 2], // patches of grass
-  grassSize: [3, 8], //    cells in one patch
-  // In a level of one room, the stairs are at least this many steps from the entrance.
-  stairsAway: 5,
-  // Chance a level's entrance is in grass; otherwise it is on dirt (plain floor).
-  entranceInGrass: 0.5,
-
-
   // Light (December 2: "program in light sources"). You see what is lit and in a straight line,
   // and what is within `near` squares of you in the dark. How far each source lights, in squares
   // as the crow flies: each glowing grass, a lantern on a wall ("lanterns that are attached to
   // walls"), and a passageway to the next room ("light also comes out passageways between
-  // rooms"). `lanternChance`: the chance a room of the caves has a lantern, below the first
-  // floor (the top room has two, and the toad's room one). `torch`: how far a lit torch in your
-  // hands lights round you ("yes torch lights"). Claude's numbers, all of them.
-  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5, lanternChance: 0.5 },
+  // rooms"). `torch`: how far a lit torch in your
+  // hands lights round you ("yes torch lights"). Claude's numbers, all of them. Where lanterns
+  // hang is each level file's (F2: no level is made by chance).
+  light: { near: 1, grass: 1.5, lantern: 4.5, passage: 2.5, torch: 2.5 },
 
   // The log is this many characters wide. A status may run to two lines of it, no more.
   // (A look number the rules need: the log's width over the width of one character.)
   logWidth: 41,
   // An action says this many wrapped lines in all, across its statuses.
   saysAtMost: 2,
-
-  // Where the first floor's toad room is made (gen.js, until F2 makes the levels by hand): the
-  // small room behind the golden door is this many cells across, inside (1 to 3), and the toad
-  // sleeps this many steps from the golden door, if it can.
-  toadLevel: 1,
-  toadExtraRoom: 1, //   level 1 has this many rooms more than it would (never more than 4)
-  closetSize: 3,
-  toadNearDoor: [2, 4],
 
   // Noise: the chance a sleeping animal in the room wakes.
   noiseWakes: 0.5,

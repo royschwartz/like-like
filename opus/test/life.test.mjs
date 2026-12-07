@@ -1,49 +1,60 @@
 // The toad's life in the main game (December 2): "program in the ability for entities like
 // the toad to wander between rooms. though the toad should have a home area. the purplish
 // grass. it eats worms there. if that ground is affected it will change, grow weaken etc."
-// The rules and numbers are Claude's, provisional (CONFIG.life.day, CONFIG.life.worms).
+// The rules and numbers are Claude's, provisional (the golden toad's `day` in KINDS.creatures,
+// its worms a stock of its room).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view, currentRoom, mayStand } from '../src/game.js';
-import { arrivalCells, TOP_FLOOR } from '../src/gen.js';
 import { terrainGrid } from '../src/grid.js';
 import { makeRng } from '../src/rng.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
-import { inTheLight, randomAction } from './helpers.mjs';
+import { arrivalCells } from '../src/core/world.js';
+import { animalsIn } from '../src/sys/animals/api.js';
+import { inTheLight, randomAction, TOP_FLOOR, TOAD, toadIn, toadOn } from './helpers.mjs';
 
 const SIZE = 7;
-const HOME = 2; // the toad's room on the first floor: east of the first room (0); the mother's is 1
-const L = CONFIG.life.day;
+const HOME = 5; // the toad's room on level 1: the worm ground, east of where you land (4)
+const FIRST = 4;
+const L = TOAD().day;
 
 const game = (seed = 7) => newGame({ edition: 'esoteric', seed });
-const home = (g) => g.level.rooms[HOME];
-const toadOf = (g) => g.level.rooms.map((r) => r.toad).find(Boolean) ?? null;
-const roomOf = (g) => g.level.rooms.find((r) => r.toad) ?? null;
+const home = (g) => g.level.places[HOME];
+const toadOf = (g) => toadOn(g);
+const roomOf = (g) => g.level.rooms.find((r) => toadIn(r)) ?? null;
+const worms = (room) => room.stocks.find((s) => s.kind === 'worms');
 const wait = (g, n = 1) => {
   for (let k = 0; k < n; k++) act(g, { type: 'wait' });
 };
 const said = (g, from) => g.log.filter((l) => l.id >= from).map((l) => l.text);
 
-// A number of CONFIG changed for one test: the toad's day ('life'), the worms, the grass.
+// A number changed for one test: the toad's day ('life'), or the grass's coming back.
 function withConfig(group, changes, fn) {
-  const target = { life: CONFIG.life.day, worms: CONFIG.life.worms, grass: CONFIG.life.grass }[group] ?? CONFIG[group];
-  const before = { ...target };
+  const target = { life: L, grass: CONFIG.life.grass }[group] ?? CONFIG[group];
+  const before = { ...target, foods: target.foods?.slice() };
   Object.assign(target, changes);
   try {
     return fn();
   } finally {
     Object.assign(target, before);
+    if (!before.foods) delete target.foods;
   }
 }
+// Its grass left out of what it eats (December 3: "so toad may eat grass"): worms only.
+const NO_GRASS = { foods: ['wormsLying', 'worms'] };
+// The worms under its grass never coming back while a test runs.
+const noRegrow = (g) => {
+  worms(home(g)).every = 1e9;
+};
 
 // Grass squares of a room the toad could stand on.
 function grassOf(g, room) {
   const out = [];
   room.t.forEach((c, i) => {
     const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
-    if (c === 'grass' && mayStand(g, room, x, y, room.toad)) out.push([x, y]);
+    if (c === 'grass' && mayStand(g, room, x, y, toadIn(room) ?? toadOn(g))) out.push([x, y]);
   });
   return out;
 }
@@ -53,19 +64,17 @@ function grassOf(g, room) {
 function legal(g) {
   const room = roomOf(g);
   if (!room) return true;
-  const t = room.toad;
+  const t = toadIn(room);
   if (!['floor', 'grass'].includes(room.t[t.y * SIZE + t.x])) return false;
   if (arrivalCells(room).some(([x, y]) => x === t.x && y === t.y)) return false;
   return !(room === currentRoom(g) && t.x === g.x && t.y === g.y);
 }
 
-// A game whose toad has at least n squares of grass it can stand on.
+// A game; every seed has the same worm ground, with grass to spare.
 function grassy(n) {
-  for (let seed = 1; seed <= 80; seed++) {
-    const g = game(seed);
-    if (grassOf(g, home(g)).length >= n && home(g).t.filter((c) => c === 'grass').length === grassOf(g, home(g)).length) return g;
-  }
-  throw new Error(`no room with ${n} squares of grass`);
+  const g = game(1);
+  assert.ok(grassOf(g, home(g)).length >= n);
+  return g;
 }
 
 // Make it hungry now, and wait out its meal: until it is roaming again. Returns the toad.
@@ -78,16 +87,17 @@ function meal(g) {
   return toad;
 }
 
-test('the first floor’s toad has a home, and worms under its purplish grass', () => {
-  for (let seed = 1; seed <= 30; seed++) {
+test('level 1’s toad has a home, and worms under its purplish grass', () => {
+  for (let seed = 1; seed <= 5; seed++) {
     const g = game(seed);
     const room = home(g);
+    const toad = toadIn(room);
     assert.equal(room.grass, 'purple');
-    assert.equal(room.toad.homeRoom, HOME);
-    assert.deepEqual(room.toad.home, { x: room.toad.x, y: room.toad.y });
-    assert.deepEqual(room.worms, { now: CONFIG.life.worms.usual, since: 0 });
+    assert.equal(toad.home.room, HOME);
+    assert.deepEqual(toad.home, { room: HOME, x: toad.x, y: toad.y });
+    assert.deepEqual(worms(room), { kind: 'worms', on: 'grass', now: 4, holds: 4, every: 60, since: 0 });
     assert.ok(grassOf(g, room).length > 0, `seed ${seed}: grass it can stand on`);
-    assert.ok(g.level.rooms.every((r) => r.id === HOME || !r.worms), 'only its grass keeps count of its worms');
+    assert.ok(g.level.rooms.every((r) => r.id === HOME || !worms(r)), 'only its grass keeps count of its worms');
   }
 });
 
@@ -103,7 +113,7 @@ test('hungry, it wakes by itself, eats its fill in its grass, roams and goes hom
       wait(g);
       assert.equal(g.hp, g.maxHp, `seed ${seed}: it never strikes you`);
       assert.ok(legal(g), `seed ${seed}, turn ${turn}: on a square it may be on`);
-      assert.equal(g.level.rooms.filter((r) => r.toad).length, 1, 'in one room at a time');
+      assert.equal(g.level.rooms.filter((r) => toadIn(r)).length, 1, 'in one room at a time');
       if (wokeAt === null && !toad.asleep) {
         wokeAt = turn;
         assert.ok(toad.calm, 'awake by itself, it is calm');
@@ -119,7 +129,7 @@ test('hungry, it wakes by itself, eats its fill in its grass, roams and goes hom
     assert.ok(wokeAt >= L.firstHunger[0] && wokeAt <= L.firstHunger[1], `seed ${seed}: woke at ${wokeAt}`);
     assert.equal(ate, L.fill, `seed ${seed}: its fill from the ground, no more`);
     assert.equal(toad.vigour, 0, 'a usual meal leaves it as it was');
-    assert.equal(toad.hp, CONFIG.animals.toad.hp);
+    assert.equal(toad.hp, TOAD().hp);
     assert.ok(sleptAgain !== null, `seed ${seed}: asleep again`);
     assert.ok(sleptAgain - wokeAt >= L.roam[0], 'after its walk');
     assert.equal(roomOf(g), room, 'at home');
@@ -132,29 +142,31 @@ test('the worms it eats come back, one at a time, up to what the ground holds', 
   const g = game(3);
   const room = home(g);
   const toad = meal(g);
-  assert.equal(room.worms.now, CONFIG.life.worms.usual - L.fill);
+  const W = worms(room);
+  assert.equal(W.now, W.holds - L.fill);
   toad.hungryAt = Infinity;
-  wait(g, CONFIG.life.worms.regrow);
-  assert.equal(room.worms.now, CONFIG.life.worms.usual - L.fill + 1);
-  wait(g, CONFIG.life.worms.regrow * 5);
-  assert.equal(room.worms.now, CONFIG.life.worms.usual, 'never more than usual');
+  wait(g, W.every);
+  assert.equal(W.now, W.holds - L.fill + 1);
+  wait(g, W.every * 5);
+  assert.equal(W.now, W.holds, 'never more than its ground holds');
 });
 
 test('it wanders into the room beside its own and comes back, and never farther than its range', () => {
   const visited = new Set();
   for (let seed = 1; seed <= 12; seed++) {
     const g = game(seed);
-    [g.x, g.y] = [1, 1]; // out of the way, in the first room's grass
+    [g.x, g.y] = [1, 1]; // out of the way, in the grass of the room you land in
     for (let turn = 0; turn < 1200; turn++) {
       wait(g);
       visited.add(roomOf(g).id);
       assert.ok(legal(g));
     }
   }
-  assert.ok(visited.has(HOME) && visited.has(0), 'it went into the first room in some game');
-  assert.ok(!visited.has(1), 'the room to the west is two rooms from its own: out of range');
+  assert.ok(visited.has(HOME) && visited.has(FIRST), 'it went into the room you land in in some game');
+  assert.ok(!visited.has(2), 'never through the golden door into the tower');
+  assert.ok(![1, 3, 7].some((r) => visited.has(r)), 'the rooms past the one you land in are two from its own: out of range');
 
-  // with a longer range it goes on through the first room into the one to the west
+  // with a longer range it goes on through the room you land in into the ones beyond
   withConfig('life', { range: 2, away: 0.9, roam: [300, 300] }, () => {
     const far = new Set();
     for (let seed = 1; seed <= 12; seed++) {
@@ -171,7 +183,8 @@ test('it wanders into the room beside its own and comes back, and never farther 
       for (let turn = 0; turn < 300 && !toad.eating; turn++) wait(g);
       assert.equal(roomOf(g).id, HOME, `seed ${seed}: home to eat`);
     }
-    assert.ok(far.has(1), 'into the room to the west');
+    assert.ok([1, 3, 7].some((r) => far.has(r)), 'into a room beyond');
+    assert.ok(!far.has(2), 'and never through the golden door');
   });
 });
 
@@ -181,92 +194,73 @@ test('standing just inside a gap, you are in its way; step aside and it goes thr
     const toad = toadOf(g);
     const room = home(g);
     g.room = HOME;
-    [g.x, g.y] = terrainGrid(room.t).arrivals.w; // just inside its room's gap to the first room
+    [g.x, g.y] = terrainGrid(room.t).arrivals.w; // just inside its room's gap to the room you land in
     Object.assign(toad, { asleep: false, calm: true, doing: 'roaming', age: 1, hungryAt: Infinity, roamUntil: Infinity });
+    // the thorns to the south out of its way, so the west gap is its one way out
+    room.nb.s = null;
     for (let turn = 0; turn < 60; turn++) {
-      toad.goal = { room: 0, x: 3, y: 3 };
+      toad.goal = { room: FIRST, x: 3, y: 3 };
       wait(g);
       assert.equal(roomOf(g), room, 'it cannot get past you');
       assert.equal(g.hp, g.maxHp);
     }
-    // from the other end too: just inside the first room
-    g.room = 0;
-    [g.x, g.y] = terrainGrid(g.level.rooms[0].t).arrivals.e;
+    // from the other end too: just inside the room you land in
+    g.room = FIRST;
+    [g.x, g.y] = terrainGrid(g.level.places[FIRST].t).arrivals.e;
     for (let turn = 0; turn < 60; turn++) {
-      toad.goal = { room: 0, x: 3, y: 3 };
+      toad.goal = { room: FIRST, x: 3, y: 3 };
       wait(g);
       assert.equal(roomOf(g), room);
     }
     [g.x, g.y] = [1, 1];
     let crossed = false;
     for (let turn = 0; turn < 30 && !crossed; turn++) {
-      toad.goal = { room: 0, x: 3, y: 3 };
+      toad.goal = { room: FIRST, x: 3, y: 3 };
       wait(g);
-      crossed = roomOf(g).id === 0;
+      crossed = roomOf(g).id === FIRST;
     }
     assert.ok(crossed, 'with the gap clear it comes through');
     assert.ok(legal(g));
-    assert.equal(room.toad, null);
+    assert.equal(toadIn(room), null);
+    assert.equal(toad.room, FIRST);
   });
 });
 
 test('kept from its grass, it waits, then gives the meal up and goes hungry', () => {
-  // a room whose grass has one way in: stand in it
-  let done = false;
-  for (let seed = 1; seed <= 60 && !done; seed++) {
-    const g = game(seed);
-    const room = home(g);
-    const toad = toadOf(g);
-    g.room = HOME;
-    const grass = grassOf(g, room);
-    // a square of open ground that, with you on it, cuts the toad off from every grass square
-    const cut = [];
-    room.t.forEach((c, i) => {
-      const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
-      if (c !== 'floor' || !mayStand(g, room, x, y, toad) || (x === toad.x && y === toad.y)) return;
-      const t = room.t.slice();
-      t[i] = 'wall';
-      const seen = new Set([toad.y * SIZE + toad.x]);
-      const queue = [[toad.x, toad.y]];
-      while (queue.length) {
-        const [qx, qy] = queue.pop();
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const k = (qy + dy) * SIZE + qx + dx;
-          if (seen.has(k) || !['floor', 'grass'].includes(t[k])) continue;
-          seen.add(k);
-          queue.push([qx + dx, qy + dy]);
-        }
-      }
-      if (grass.every(([gx, gy]) => !seen.has(gy * SIZE + gx))) cut.push([x, y]);
-    });
-    if (!cut.length) continue;
-    done = true;
-    [g.x, g.y] = cut[0];
-    wait(g);
-    toad.hungryAt = toad.age;
-    wait(g, L.lost - 1);
-    assert.equal(toad.doing, 'feeding', `seed ${seed}: still trying`);
-    assert.equal(toad.vigour ?? 0, 0);
-    wait(g, 12);
-    assert.equal(toad.doing, 'roaming', 'it gives up');
-    assert.equal(toad.vigour, -1, 'and has gone hungry');
-    assert.equal(room.worms.now, CONFIG.life.worms.usual, 'the worms still in the ground');
-    assert.equal(g.hp, g.maxHp, 'it never turns on you for it');
-  }
-  assert.ok(done, 'some room has grass with one way in');
+  // its den walled in but for one square of dirt, and you on it
+  const g = game(3);
+  const room = home(g);
+  const toad = toadOf(g);
+  g.room = HOME;
+  assert.deepEqual([toad.x, toad.y], [5, 5]);
+  room.t[4 * SIZE + 4] = 'wall';
+  room.t[5 * SIZE + 4] = 'wall';
+  room.t[4 * SIZE + 5] = 'floor';
+  [g.x, g.y] = [5, 4];
+  wait(g);
+  toad.hungryAt = toad.age;
+  wait(g, L.lost - 1);
+  assert.equal(toad.doing, 'feeding', 'still trying');
+  assert.equal(toad.vigour ?? 0, 0);
+  wait(g, 12);
+  assert.equal(toad.doing, 'roaming', 'it gives up');
+  assert.equal(toad.vigour, -1, 'and has gone hungry');
+  assert.equal(worms(room).now, worms(room).holds, 'the worms still in the ground');
+  assert.equal(g.hp, g.maxHp, 'it never turns on you for it');
 });
 
 test('with its worms gone and no grass to eat it goes hungry and weakens, a step a meal, and never dies of it; fed again, it comes back', () => inTheLight(() => {
-  withConfig('worms', { regrow: 1e9 }, () => withConfig('life', { grazes: false }, () => {
+  withConfig('life', NO_GRASS, () => {
     const g = game(9);
     const room = home(g);
     const toad = toadOf(g);
+    noRegrow(g);
     g.room = HOME;
     [g.x, g.y] = terrainGrid(room.t).arrivals.w;
-    room.worms.now = 0;
+    worms(room).now = 0;
     meal(g);
     assert.equal(toad.vigour, -1);
-    assert.equal(toad.hp, CONFIG.animals.toad.hp - L.hp);
+    assert.equal(toad.hp, TOAD().hp - L.hp);
     toad.doing = 'homing'; // straight home to sleep, to be looked at
     toad.homingSince = toad.age;
     toad.hungryAt = Infinity;
@@ -280,38 +274,38 @@ test('with its worms gone and no grass to eat it goes hungry and weakens, a step
 
     meal(g);
     assert.equal(toad.vigour, -2);
-    assert.equal(toad.hp, CONFIG.animals.toad.hp - 2 * L.hp);
+    assert.equal(toad.hp, TOAD().hp - 2 * L.hp);
     meal(g);
     assert.equal(toad.vigour, -L.steps, 'no weaker than that');
-    assert.equal(toad.hp, CONFIG.animals.toad.hp - L.steps * L.hp);
+    assert.equal(toad.hp, TOAD().hp - L.steps * L.hp);
 
     // one helping is still less than its fill
-    room.worms.now = L.fill - 1;
+    worms(room).now = L.fill - 1;
     meal(g);
     assert.equal(toad.vigour, -L.steps);
-    assert.equal(room.worms.now, 0, 'it ate what there was');
+    assert.equal(worms(room).now, 0, 'it ate what there was');
 
     // its fill again: a step back each meal, and no further than it began
     for (const now of [-1, 0, 0]) {
-      room.worms.now = CONFIG.life.worms.usual;
+      worms(room).now = worms(room).holds;
       meal(g);
       assert.equal(toad.vigour, now);
-      assert.equal(toad.hp, CONFIG.animals.toad.hp + now * L.hp);
+      assert.equal(toad.hp, TOAD().hp + now * L.hp);
     }
 
     // "creatures starving should just become weakened, not die" (December 3): wounded to its
     // last hp and starved meal after meal, it is still there
     toad.hp = 1;
     for (let k = 0; k < 6; k++) {
-      room.worms.now = 0;
+      worms(room).now = 0;
       meal(g);
       assert.ok(toad.hp >= 1 && roomOf(g), 'weakened, never dead of hunger');
     }
     assert.equal(toad.vigour, -L.steps);
-  }));
+  });
 }));
 
-test('worms left lying on its grass are a feast: it eats them where they lie, and grows', () => inTheLight(() => withConfig('life', { grazes: false }, () => {
+test('worms left lying on its grass are a feast: it eats them where they lie, and grows', () => inTheLight(() => withConfig('life', NO_GRASS, () => {
   const g = game(4);
   const room = home(g);
   const toad = toadOf(g);
@@ -327,17 +321,17 @@ test('worms left lying on its grass are a feast: it eats them where they lie, an
   lay(1);
   meal(g);
   assert.equal(lying(), 0, 'the worm on its grass is gone');
-  assert.equal(room.worms.now, CONFIG.life.worms.usual - (L.fill - 1));
+  assert.equal(worms(room).now, worms(room).holds - (L.fill - 1));
   assert.equal(toad.vigour ?? 0, 0);
 
   // a gorge of them: it grows, and takes none from the ground
-  room.worms.now = CONFIG.life.worms.usual;
+  worms(room).now = worms(room).holds;
   lay(L.gorge + 1);
   meal(g);
   assert.equal(lying(), 1, 'it eats a gorge of them and leaves the rest');
-  assert.equal(room.worms.now, CONFIG.life.worms.usual);
+  assert.equal(worms(room).now, worms(room).holds);
   assert.equal(toad.vigour, 1);
-  assert.equal(toad.hp, CONFIG.animals.toad.hp + L.hp);
+  assert.equal(toad.hp, TOAD().hp + L.hp);
   room.loose.length = 0;
 
   toad.doing = 'homing';
@@ -355,17 +349,17 @@ test('worms left lying on its grass are a feast: it eats them where they lie, an
     meal(g);
     assert.equal(toad.vigour, Math.min(L.steps, now));
   }
-  assert.equal(toad.hp, CONFIG.animals.toad.hp + L.steps * L.hp);
+  assert.equal(toad.hp, TOAD().hp + L.steps * L.hp);
 
   // worms lying off its grass, or in another room, are none of its food
   const dirt = [];
   room.t.forEach((c, i) => c === 'floor' && mayStand(g, room, i % SIZE, Math.floor(i / SIZE), toad) && dirt.push([i % SIZE, Math.floor(i / SIZE)]));
   lay(3, ...dirt[0]);
-  g.level.rooms[0].loose.push({ key: 'worms', x: 1, y: 1 });
-  room.worms.now = 0;
+  g.level.places[FIRST].loose.push({ key: 'worms', x: 1, y: 1 });
+  worms(room).now = 0;
   meal(g);
   assert.equal(lying(), 3);
-  assert.equal(g.level.rooms[0].loose.length, 1);
+  assert.equal(g.level.places[FIRST].loose.length, 1);
   assert.equal(toad.vigour, L.steps - 1, 'it went hungry beside them');
 })));
 
@@ -389,9 +383,9 @@ test('a grown toad hits more often, a weakened one less', () => {
     return n / 600;
   };
   const [weak, usual, grown] = [-2, 0, 2].map(hits);
-  assert.ok(Math.abs(usual - CONFIG.animals.toad.hits) < 0.07, `as it began: ${usual}`);
-  assert.ok(Math.abs(weak - (CONFIG.animals.toad.hits - 2 * L.hits)) < 0.07, `weakened: ${weak}`);
-  assert.ok(Math.abs(grown - (CONFIG.animals.toad.hits + 2 * L.hits)) < 0.07, `grown: ${grown}`);
+  assert.ok(Math.abs(usual - TOAD().blow.lands) < 0.07, `as it began: ${usual}`);
+  assert.ok(Math.abs(weak - (TOAD().blow.lands - 2 * L.hits)) < 0.07, `weakened: ${weak}`);
+  assert.ok(Math.abs(grown - (TOAD().blow.lands + 2 * L.hits)) < 0.07, `grown: ${grown}`);
 });
 
 test('holding on it: awake when it is going about its day, eating on a turn it eats, hostile once you strike it', () => inTheLight(() => {
@@ -452,24 +446,24 @@ test('digging takes a helping from the ground; dug out, it gives none until they
     act(g, { type: 'ability', id: 'dig' });
     return said(g, from);
   };
-  const worms = () => g.items.filter((it) => it.key === 'worms').length + room.loose.filter((it) => it.key === 'worms').length;
-  for (let k = 1; k <= CONFIG.life.worms.usual; k++) {
+  const dug = () => g.items.filter((it) => it.key === 'worms').length + room.loose.filter((it) => it.key === 'worms').length;
+  for (let k = 1; k <= worms(room).holds; k++) {
     // the first goes in your hand; with no pocket the rest lie where you dug, and you are told
     assert.deepEqual(dig(), k === 1 ? [TEXT.life.log.dig, TEXT.life.log.digFound] : [TEXT.life.log.digFound, TEXT.items.log.handsFull]);
-    assert.equal(worms(), k);
+    assert.equal(dug(), k);
   }
-  assert.equal(room.worms.now, 0);
+  assert.equal(worms(room).now, 0);
   const offered = () => view(g).abilities.map(({ id }) => id);
   assert.ok(offered().includes('dig'), 'you do not know yet that it is empty');
   assert.deepEqual(dig(), [TEXT.life.log.dig, TEXT.life.log.digNothing], 'none left');
-  assert.equal(worms(), CONFIG.life.worms.usual);
+  assert.equal(dug(), worms(room).holds);
   // told it is empty, you are not offered to dig it again while it is (December 5: "make sure
   // extraneous abilities aren't shown"), nor to inspect it, which you have
   assert.deepEqual(offered(), []);
   assert.deepEqual(dig(), [], 'not done');
 
-  wait(g, CONFIG.life.worms.regrow);
-  assert.equal(room.worms.now, 1);
+  wait(g, worms(room).every);
+  assert.equal(worms(room).now, 1);
   assert.deepEqual(offered(), ['dig'], 'they are back');
   assert.deepEqual(dig(), [TEXT.life.log.digFound, TEXT.items.log.handsFull]);
 
@@ -478,7 +472,7 @@ test('digging takes a helping from the ground; dug out, it gives none until they
   h.room = HOME;
   [h.x, h.y] = grassOf(h, home(h))[0];
   toadOf(h).hungryAt = Infinity;
-  home(h).worms.now = 0;
+  worms(home(h)).now = 0;
   const from = h.nextLogId;
   act(h, { type: 'ability', id: 'inspect' });
   assert.deepEqual(said(h, from), [TEXT.life.inspect.purple.still, TEXT.life.inspect.purple.gained], 'the ground with no worms in it');
@@ -523,7 +517,7 @@ test('worms and what you can carry: a pocket, or a free hand; with neither they 
     assert.equal(lying(), 1, 'they lie where you dug');
     assert.equal(where('worms'), undefined);
     assert.equal(where('dagger'), 'hand');
-    assert.equal(room.worms.now, CONFIG.life.worms.usual - 1, 'out of the ground all the same');
+    assert.equal(worms(room).now, worms(room).holds - 1, 'out of the ground all the same');
     assert.ok(said(g, 0).every((text) => typeof text === 'string'));
   }
   // put your primary down first, and they go in your hand
@@ -575,13 +569,16 @@ test('worms and what you can carry: a pocket, or a free hand; with neither they 
 // December 3: "entities may do stuff like eat fine environment rather than rewewables like
 // worms. so toad may eat grass which doesn't grow back, or grows back very slowly".
 test('short of worms, it eats its grass, a square a helping: the square is dirt; with no grass left it goes hungry', () => {
-  withConfig('worms', { regrow: 1e9 }, () => withConfig('grass', { back: 0 }, () => {
+  withConfig('grass', { back: 0 }, () => {
     const g = grassy(6);
     const room = home(g);
     const toad = toadOf(g);
+    noRegrow(g);
     g.room = HOME;
     [g.x, g.y] = terrainGrid(room.t).arrivals.w;
-    const grass = () => room.t.filter((c) => c === 'grass').length;
+    // its grass, but for the squares just inside the gaps, where no animal stands
+    const inside = (i) => arrivalCells(room).some(([x, y]) => y * SIZE + x === i);
+    const grass = () => room.t.filter((c, i) => c === 'grass' && !inside(i)).length;
     const whole = grass();
 
     // its fill of worms: no grass is touched
@@ -590,9 +587,9 @@ test('short of worms, it eats its grass, a square a helping: the square is dirt;
     assert.equal(room.eaten, undefined);
 
     // one worm short: one square of grass makes it up
-    room.worms.now = L.fill - 1;
+    worms(room).now = L.fill - 1;
     meal(g);
-    assert.equal(room.worms.now, 0);
+    assert.equal(worms(room).now, 0);
     assert.equal(grass(), whole - 1);
     assert.equal(room.eaten.length, 1);
     assert.equal(room.t[room.eaten[0]], 'floor', 'where it ate is dirt');
@@ -624,19 +621,20 @@ test('short of worms, it eats its grass, a square a helping: the square is dirt;
       [g.x, g.y] = [x, y];
       assert.deepEqual(act(g, { type: 'ability', id: 'dig' }), []);
     }
-  }));
+  });
 });
 
 test('eaten grass comes back very slowly, a square at a time, beside grass that is left; eaten to the last, it never does', () => {
-  withConfig('worms', { regrow: 1e9 }, () => {
+  {
     const g = grassy(6);
     const room = home(g);
     const toad = toadOf(g);
+    noRegrow(g);
     g.room = HOME;
     [g.x, g.y] = terrainGrid(room.t).arrivals.w;
     const grass = () => room.t.filter((c) => c === 'grass').length;
     const whole = grass();
-    room.worms.now = 0;
+    worms(room).now = 0;
     meal(g);
     assert.equal(grass(), whole - L.fill);
     toad.hungryAt = Infinity;
@@ -670,15 +668,16 @@ test('eaten grass comes back very slowly, a square at a time, beside grass that 
       wait(g, 2000);
       assert.equal(grass(), 1);
     });
-  });
+  }
 });
 
 test('when you die, a toad that came for you in another room is back where it slept, still awake', () => {
   const g = game(2);
   const toad = toadOf(g);
-  const first = g.level.rooms[0];
-  home(g).toad = null;
-  first.toad = toad;
+  const first = g.level.places[FIRST];
+  home(g).animals = [];
+  first.animals = [toad];
+  toad.room = FIRST;
   [toad.x, toad.y] = [3, 3];
   [g.x, g.y] = [3, 4];
   Object.assign(toad, { asleep: false, calm: false, age: 1, hungryAt: Infinity });
@@ -690,9 +689,9 @@ test('when you die, a toad that came for you in another room is back where it sl
   }
   assert.ok(died);
   assert.equal(g.depth, 0, 'you wake in your bed at the top');
-  const floor = g.floors[1];
-  assert.equal(floor.rooms[0].toad, null);
-  assert.equal(floor.rooms[HOME].toad, toad);
+  const floor = g.levels[1];
+  assert.equal(toadIn(floor.places[FIRST]), null);
+  assert.equal(toadIn(floor.places[HOME]), toad);
   assert.deepEqual([toad.x, toad.y], [toad.home.x, toad.home.y]);
   assert.ok(!toad.asleep && !toad.calm, 'awake and bloodthirsty when you come back');
 });
@@ -702,10 +701,11 @@ test('coming down onto the square it stands on, it moves aside', () => {
   for (let k = 0; k < 4; k++) act(g, { type: 'next' });
   act(g, { type: 'choose', index: 0 }); // rise from your bed
   act(g, { type: 'choose', index: 0 }); // rise!
-  const below = g.floors[1];
-  const toad = below.rooms[HOME].toad;
-  below.rooms[HOME].toad = null;
-  below.rooms[0].toad = toad;
+  const below = g.levels[1];
+  const toad = toadIn(below.places[HOME]);
+  below.places[HOME].animals = [];
+  below.places[FIRST].animals = [toad];
+  toad.room = FIRST;
   [toad.x, toad.y] = [TOP_FLOOR.hole.x, TOP_FLOOR.hole.y]; // under the hole
   [g.x, g.y] = [TOP_FLOOR.hole.out.x, TOP_FLOOR.hole.out.y];
   act(g, { type: 'move', dir: 'e' });
@@ -727,13 +727,13 @@ test('random play with a toad that wanders never breaks the rules, and is the sa
       act(g, k % 3 ? a : { type: 'wait' });
       const toad = g.depth === 1 ? toadOf(g) : null;
       if (g.depth === 1) {
-        assert.ok(g.level.rooms.filter((room) => room.toad).length <= 1);
+        assert.ok(g.level.rooms.filter((room) => toadIn(room)).length <= 1);
         assert.ok(legal(g), `seed ${seed}, step ${k}`);
         if (toad) {
-          assert.ok(toad.hp >= 1 && toad.hp <= CONFIG.animals.toad.hp + L.steps * L.hp);
+          assert.ok(toad.hp >= 1 && toad.hp <= TOAD().hp + L.steps * L.hp);
           assert.ok(Math.abs(toad.vigour ?? 0) <= L.steps);
-          const w = g.level.rooms[HOME].worms;
-          assert.ok(w.now >= 0 && w.now <= CONFIG.life.worms.usual);
+          const w = worms(g.level.places[HOME]);
+          assert.ok(w.now >= 0 && w.now <= w.holds);
         }
       }
       assert.ok(g.hp > 0 && g.hp <= g.maxHp);

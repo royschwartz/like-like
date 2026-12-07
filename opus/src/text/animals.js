@@ -1,11 +1,13 @@
-// The animals system's words (TEXT.animals): the golden toad's names, its page and its song, and
-// the log's lines for what it does.
+// The animals system's words (TEXT.animals): each kind's name and the title of its page, the
+// golden toad's page and its song, and the log's lines for what animals do.
 
 export default {
-  // What holding on it says it is (decision 386), and the title of its page: "golden toad", as
-  // he titled it (December 2).
+  // What holding on an animal says it is (decision 386), by its kind (KINDS.creatures), and the
+  // title of its page. The golden toad: "toad", and its page "golden toad", as he titled it
+  // (December 2). `who.toad` is the built key, kept.
+  name: { goldenToad: 'toad' },
   who: { toad: 'toad' },
-  title: { toad: 'golden toad' },
+  title: { toad: 'golden toad', goldenToad: 'golden toad' },
 
   // HIS. Its page, opened by walking into it while it sleeps (decision 155). His rewrite
   // (December 2), under GOLDEN TOAD: the opening as one paragraph ("we're going back to a more
@@ -31,12 +33,17 @@ export default {
     attack: 'attack the toad',
   },
 
-  // Lines in the log. PLAIN unless marked; [...]: his to write.
+  // Lines in the log, for any animal by its name. PLAIN stand-ins unless marked; [...]: his to
+  // write. The toad's are the same lines with its name.
   log: {
+    hits: (who, n) => `the ${who} strikes you for ${n} damage`, // PLAIN stand-in
+    misses: (who) => `the ${who} misses you`, // PLAIN stand-in
+    dies: (who) => `the ${who} dies`, // PLAIN stand-in
+    // an animal woken by noise
+    wakes: (who) => `[the ${who} wakes]`,
     toadHits: (n) => `the toad strikes you for ${n} damage`,
     toadMisses: 'the toad misses you',
     toadDies: 'the toad dies',
-    // The toad woken by noise.
     toadWakes: '[the toad wakes]',
   },
 };

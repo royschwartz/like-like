@@ -28,7 +28,7 @@ function files(dir) {
   }
   return out;
 }
-const SIM = [...['core', 'sys', 'text', 'config'].flatMap((d) => files(join(SRC, d))), ...['game.js', 'gen.js', 'grid.js', 'rng.js', 'fov.js', 'path.js', 'text.js', 'config.js'].map((f) => join(SRC, f))];
+const SIM = [...['core', 'sys', 'text', 'config', 'levels'].flatMap((d) => files(join(SRC, d))), ...['game.js', 'grid.js', 'rng.js', 'fov.js', 'path.js', 'text.js', 'config.js'].map((f) => join(SRC, f))];
 
 test('every system has its folder, api, text file, config file and test, listed once in the fixed index files', () => {
   assert.deepEqual(Object.keys(TEXT_SYSTEMS), SYSTEMS);
@@ -132,11 +132,10 @@ test('the simulation never touches the screen', () => {
 });
 
 test('every terrain write goes through setTerrain (core/world.js)', () => {
-  // gen.js makes the levels by chance until F2 deletes it; it writes its own new rooms
   const write = /\.t\[[^\]]+\]\s*=(?!=)/;
   for (const f of SIM) {
     const name = relative(SRC, f);
-    if (name === 'core/world.js' || name === 'gen.js') continue;
+    if (name === 'core/world.js') continue;
     const lines = readFileSync(f, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//'));
     for (const l of lines) assert.ok(!write.test(l), `${name}: ${l.trim()}`);
   }
@@ -147,7 +146,7 @@ test('no words inside the logic: no quoted phrase of the player\'s in core or th
   const phrase = /'[a-z]+ [a-z]+ [a-z]+[^']*'/;
   for (const f of SIM.filter((p) => !p.includes('/text/') && !p.endsWith('text.js'))) {
     const name = relative(SRC, f);
-    if (name === 'gen.js') continue;
+    if (name.startsWith('levels/')) continue; // the level files' comments and pictures
     const lines = readFileSync(f, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//') && !l.includes('throw new Error'));
     for (const l of lines) assert.ok(!phrase.test(l), `${name}: ${l.trim()}`);
   }

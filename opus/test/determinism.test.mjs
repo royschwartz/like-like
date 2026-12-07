@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, view } from '../src/game.js';
-import { randomActions } from './helpers.mjs';
+import { randomActions, putToad } from './helpers.mjs';
 
 test('same seed and same actions give the same views and events', () => {
   for (const seed of [1, 42, 9999]) {
@@ -23,10 +23,18 @@ test('the same seed begins in bed the same way, on the song', () => {
   assert.equal(view(a).event.id, 'waking');
 });
 
-test('different seeds give different games', () => {
-  // (F2 makes the levels by hand: then seeds change only moment-to-moment play)
-  const games = [1, 2, 3, 4, 5].map((seed) => JSON.stringify(newGame({ seed }).level.rooms.map((r) => r.t)));
-  assert.ok(new Set(games).size > 1);
+test('different seeds give the same dungeon and different moment-to-moment play', () => {
+  // the levels are made by hand (F2): a seed changes no level
+  const dungeons = [1, 2, 3, 4, 5].map((seed) => JSON.stringify(newGame({ seed }).levels.map((l) => l.rooms.map((r) => r.t))));
+  assert.equal(new Set(dungeons).size, 1, 'one dungeon for every seed');
+  // what happens as you play does change: a toad beside you, the same waits, other bites
+  const runs = [1, 2, 3, 4, 5].map((seed) => {
+    const g = newGame({ seed });
+    putToad(g, g.x + 1, g.y);
+    for (let k = 0; k < 12; k++) act(g, { type: 'wait' });
+    return JSON.stringify(g.log.map((l) => l.text));
+  });
+  assert.ok(new Set(runs).size > 1, 'seeds play differently');
 });
 
 test('newGame without a seed still works, and look defaults to paper', () => {

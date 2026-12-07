@@ -5,7 +5,7 @@
 import { terrainGrid } from '../grid.js';
 import { isStep } from '../path.js';
 import { AIMS, BUMPS, MENUS, ask, askById, emit } from './hooks.js';
-import { DIRS, STEP, OPP, currentRoom, terrainKind, terrainMasks, blockerAt } from './world.js';
+import { DIRS, STEP, OPP, currentRoom, terrainKind, terrainMasks, blockerAt, canPass } from './world.js';
 import { endTurn } from './turn.js';
 import { eventAct } from './pages.js';
 import { chooseSlot, moveCursor, back, toggleMenu, openOptions } from './menu.js';
@@ -37,9 +37,10 @@ export function step(g, dx, dy, ev) {
   if (blocker) return blocker.occ.bump?.(g, room, blocker.rec, ev, [dx, dy]);
   if (kind.bump) return BUMPS[c]?.(g, room, x, y, ev, [dx, dy]);
   if (kind.passage) {
-    // a gap is in the wall's ring: only a straight step reaches it
+    // a gap is in the wall's ring: only a straight step reaches it, and only a passage that lets
+    // you through takes you on
     const dir = DIRS.find((d) => STEP[d][0] === dx && STEP[d][1] === dy);
-    if (!dir || room.nb[dir] === null || room.nb[dir] === undefined) return;
+    if (!dir || !canPass(room, dir)) return;
     g.room = room.nb[dir];
     [g.x, g.y] = arrivals[OPP[dir]];
     ev.push({ type: 'room', dir });

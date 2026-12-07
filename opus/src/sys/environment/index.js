@@ -2,5 +2,6 @@
 // Wave A adds terrain kinds beyond the built, passages, water, gas, fire, noise's reach, crystals,
 // room kinds and tendencies.
 
+import './rooms.js';
 import './lanterns.js';
 import './sense.js';

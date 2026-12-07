@@ -1177,3 +1177,114 @@ clothing); the built rope and golden key are `tool`, the worms `food` with `aliv
 `matter.stub.test.mjs`, `lords.stub.test.mjs`, `magic.stub.test.mjs`, `art.glyph.test.mjs`, beside
 the shared `contract`, `rules`, `travel`, `log`, `fuzz`, `determinism`, `esoteric*`, `top`, `sea`,
 `water`, `waves`, `morph`. `test/helpers.mjs` has `S` 7, `idx`, `DOOR`, `ARRIVAL`, `masksOf`.
+
+---
+
+## 12. Changes made in F2
+
+F2 built the handmade levels and the generic animals with these changes and additions. Where this
+section and the sections above differ, this section holds (section 11 still holds over the rest).
+
+**The legend is the design's.** `src/levels/legend.js` defines every character of
+`spec/opus-levels.md` section 0, so a level agent copies a room's picture from the design as it is
+drawn there. This replaces 4.1's core legend table (and its reserved ranges for those characters;
+`defineLegend` still adds new ones). A character has a meaning on the ring and one inside it (the
+loader takes the one for where it stands, else the other): `#` cave wall / solid rock, `F` a wall of
+fire across a passage / burning water, `C` crystal wall either way. Each meaning names the terrain
+kind it stands for (`t`) and what it stands as until a system defines that kind (`stand`): plain
+ground inside, wall on the ring. So environment defining terrain `sand` makes every `s` sand, with no
+change to the legend or any level file. Stand-ins now: every water, every ground but dirt and grass,
+crystals, the abyss, the slope, hives, ant heaps, spouts and the computer stand as floor; winding,
+thorny and crystal walls, nostrils, rifts, springs, the tree's trunk and the great door as wall; a
+hatch (`0`) as a bare hole. Fixtures: `B` bed, `Q` chest, `U` closet (built), `Z` refrigerator, `Y`
+table, `P` squeezer, `M` healing machine (stubs, below). Grass: `"` plain, `g` glowing, `p` purplish,
+per square (`room.grassAt`, read by `grassOf(room, i)` in `core/world.js`; `room.grass` is the kind
+most of the room's grass is). `L` is a lit lantern in a wall; `_` and `H` make the room tiled.
+
+**Passages.** A gap at a side's middle makes one passage object shared by the two rooms
+(`room.pass[side]`, `level.passages`): `{ kind, a, b, side }`, its kind from the character (`open`,
+`narrow`, `barred`, `door`, `golden`, `thorns`, `rubble`, `flooded`, `secret`, `fire`, `great`, and
+`thornwall` for an open gap in a thorny wall). A kind not in `KINDS.passages` yet acts as `open`
+(`passageRow(pass)`); environment defines `open` now (its `lets`). The gap square is terrain `door`;
+the golden door's is `golddoor` in both rooms (opened, both become `opendoor`, now a passage
+terrain, and the passage's kind `open`); the great door's is `greatDoor`, which stands as wall, with
+no passage, until lords define it. `canPass(room, dir)` (world.js) is whether a body goes through
+now: you (act.js) and animals (move.js) both ask it.
+
+**Level files** (`src/levels/level-NN.js`): `{ depth, tendency, arrive?, rooms: { nw|n|ne|w|c|e|sw|s|se:
+{ kind, map, style?, grass?, sense?, heights?, water?, put? } } }`. Places are named in files and
+numbered in state (place = gy * 3 + gx). Placements, by their one type key:
+`{ animal: kind, at, home?, asleep?, carries? }` (animals), `{ thing: key, at | in, ...fields }`
+(items: on the ground as `layDown` lays it, or into the fixture on that square),
+`{ stock: kind, on?, now?, holds?, every? }` (life; what is left out is `CONFIG.life.stocks[kind]`),
+`{ fx: [x, y], ...state }`, `{ hole: [x, y], out?, rope?: { yards, ruin } | { root: true } }` (a rope
+already hanging; a root hangs the same and cannot be taken), `{ bed: [x, y], wake: [x, y] }` (the
+last three core, in `load.js`). The loader keeps the picture (`room.picture`), turns wall that
+touches no open ground into void (rock outside the room, as the built shaped rooms had), faces each
+chest and closet to a wall, gives each bed a waking square and each hole a square to come out on.
+`buildDungeon()` makes all thirteen and hangs the ropes. `levelDistances(level, { place, x, y },
+{ locked })` and `reaches(...)` walk a level as you do. Levels 2 to 12 are the design's pictures with
+no animals or things, but the two short ropes (level 4 `sw`, level 8 `nw`) and the hanged tree's
+root (level 9 `w`), which are ways.
+
+**The plan** (`src/levels/plan.js`): `LORDS`, `WEAPONS`, `TENDENCIES`, `WAYS` (the 32 of 2.2, with
+`BUILT_WAYS`, the kinds the game has now), `BATTERIES`, and `BLOCK` (each level's room kinds by
+place, its passages with their kinds, its fixtures). `test/levels.test.mjs` checks every level
+against it and against 4.1's rules, with one difference: stairs may stand at a side's middle where
+that side is the dungeon's edge (the design puts them there), never where a passage is.
+
+**State.** `level.places` (9, null where rock) is the rooms by place, and `currentRoom(g)` is
+`g.level.places[g.room]`; `level.rooms` is the present rooms in place order. `g.levels` holds all
+thirteen; `g.floors` and `level.entrance`, `level.toadRoom`, `level.golddoor` are gone.
+`level.stairs` is a list; `stairsAt(level, place, x, y, way)` (ways.js). `levelAt(g, depth)` is
+`g.levels[depth]`; `goToLevel(g, depth, place, x, y)` only moves you (and runs `placed`): the way
+that moved you says its line, emits `leaveLevel` before and `enterLevel` after, and takes the turn.
+`g.bed = { depth, room, x, y }`. A fixture's record keeps the ground under it as `fx.under` (not a
+room-level `under`); `fxAt`, `fxIn`, `fxOf`, `moveFx`, `backTo` are in `core/world.js`, and a
+terrain kind's `fx` is the record a level is made with. `room.lanterns` are `{ x, y, lit }`.
+`level.whole` is set at `levelBuilt` (life).
+
+**Animals are kept by room**, `room.animals`, not `level.animals` (3.4): lookups by square are the
+common case. `animalsOf(level)` is every animal of a level in id order (the order they act in).
+A record: `{ id: 'a<n>', kind, depth, room, x, y, home: { room, x, y }, hp, asleep, calm, stirred,
+lastSeen, carries, body, sys, ... }` and the built day's fields. A room holds animals up to
+`CONFIG.animals.roomPoints` of `CONFIG.animals.points` by size (`roomFor`, `pointsOf`,
+`roomPoints`); `moveAnimal(a, from, to)` moves one between rooms of its level. Brains:
+`defineBrain(name, (g, room, a, ev) => struckYou)` (animals api); `'toad'` is the built one. A
+kind's `page` opens through `defineAnimalPage(page, (g, a, ev) => ...)`; a kind with none is struck
+when walked into. The view of an animal is `{ kind: 'animal', key, name, asleep, glyph }`.
+
+**The creature table and the day table.** A creature row (sys/animals/kinds.js): `size, color,
+glyph, hp, blow { kind, much, lands }, stats, brain, page, temper, sleeper, moves, hostile
+{ sleepsAfter, wander }, day`. Its `day` (part 05's row; null for no day of its own): `homeStock`
+(the stock its home room keeps for it to live its day), `foods` (first, second, last: keys of life's
+`FOODS`), `range`, `fill`, `gorge`, `firstHunger`, `hungryEvery`, `roam`, `stroll`, `away`,
+`toGrass`, `lost`, `steps`, `hp`, `hits`. `CONFIG.animals.toad`, `CONFIG.life.day` and
+`CONFIG.life.worms` are gone into the golden toad's row and `CONFIG.life.stocks`. A food:
+`defineFood(key, { limit: 'fill' | 'gorge', here(g, home, a), at(g, home, a, spots), take(g, home, a) })`;
+the toad's are `wormsLying`, `worms` and `grass`. An animal lives its day only on the level you are on.
+
+**Hooks.** `fell` handlers answer with the line to say (a string) instead of saying it: a fall says
+what you land in and the hurt if both fit in an action's two lines, and the hurt alone if not.
+
+**Fixtures.** `refrigerator`, `table`, `squeezer` and `healingMachine` are stub fixture terrains
+(sys/items/fixtures.js): walked into, a page titled with the name (`fixture`), nothing on it; held,
+the name; a battery as data (`fx.battery = { charges }`), read and spent through items' api
+`batteryOf(room, i)` and `drawCharge(g, room, i, n)`. Only the chamber's chest and closet push and
+pull (part 01 rule 17, join ruling 32).
+
+**Apis added.** Items: `batteryOf`, `drawCharge`, `variation` (moved from gen.js). Life: `stockAt`,
+`takeHelping`, `defineFood`, `FOODS`. Animals: `animalsOf`, `rowOf`, `nameOf`, `hitChance`,
+`pointsOf`, `roomPoints`, `roomFor`, `moveAnimal`, `makeAnimal`, `goesHome`, `defineBrain`,
+`defineAnimalPage`, `BRAINS`. Environment: room kinds (`KINDS.rooms`, every kind the design names,
+each with its colour and sense slot id), the twelve `KINDS.tendencies`, `KINDS.passages.open`.
+
+**Words.** `TEXT.animals.name[kind]` and `title[kind]`; the log's `hits`, `misses`, `dies`, `wakes`
+and `TEXT.body.log.youHit`, `youMiss` take the animal's name (PLAIN stand-ins; the toad's lines are
+the same as built). `TEXT.items.fixture` names the stub fixtures. Every room kind has four sense
+slots in `TEXT.environment.sense.room` (a sight still a slot gives way to his line for a room below).
+
+**Tests.** New: `levels.test.mjs`, `animals.many.test.mjs`, `items.fixtures.test.mjs`,
+`life.stocks.test.mjs`. The built tests were moved to level 1 as made by hand; tests of what gen.js
+made by chance (room shapes, random furniture and closets, the mirrored stairs) went, and
+`test/helpers.mjs` has `TOP_FLOOR`, `setFurniture`, `darkRoom`, `TOAD`, `toadIn`, `toadOn`.
