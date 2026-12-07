@@ -11,6 +11,9 @@
 // you stand and lie 50 turns, helpless, the world going on around you. If nothing has lifted a
 // point by then you die there; else you get up with what energy you can hold.
 //
+// Lying helpless for another cause (knocked out, stunned, fainted, asleep where you stood) runs the
+// same way, after the action that brought it (lieOut).
+//
 // Won (N2): the lords' part calls endGame(g, 'won') when the computer is used: the same black
 // page with its own slot.
 
@@ -25,6 +28,8 @@ import { wakingPage } from '../waking/api.js';
 import { wakeInBed } from './sleep.js';
 import { loseLove, wakingPrice } from './love.js';
 import { energyOf, topEnergy, topHp, weaknessOf } from './sheet.js';
+import { stanch, bleedingNow } from './blood.js';
+import { lift } from './skin.js';
 
 // The game ends, lost or won: its last page over everything. What the page could say is kept
 // with it (N4): the love you have left and how many times you woke.
@@ -62,6 +67,8 @@ on('died', (g, ev) => {
   g.busy = false;
   const b = g.body;
   b.collapsed = null;
+  b.out = null;
+  for (const k of ['knockedOut', 'stunned', 'fainted', 'asleep']) lift(g, g, k);
   if (g.love <= 0) return endGame(g, 'lost', ev);
   loseLove(g, wakingPrice(g), 'waking', ev);
   b.wakings++;
@@ -73,6 +80,10 @@ on('died', (g, ev) => {
   b.breath = 0;
   b.rest = 0;
   b.still = true;
+  // a wound that was bleeding has stopped; you are out of the fire, the water and the bad air you
+  // died in; everything else is as it was (M3, M4)
+  stanch(g, g);
+  for (const k of ['burning', 'choking', 'held', 'wet']) lift(g, g, k);
   // you leave the level you died on and arrive at your bed's (2.2: how 'wake'), maybe the same
   emit('leaveLevel', g, g.level, 'wake', ev);
   wakeInBed(g);
@@ -111,6 +122,43 @@ function collapse(g, ev) {
   g.hp = 0;
   checkDeath(g, ev);
 }
+// Lying helpless for another cause, after the action that brought it (part 08 E7, E11, F6, K2):
+// knocked out 50 turns, then up with 1 hp, unless a blow killed you as you lay; stunned, the turn
+// you lose; fainted 50 turns, and dead if the wound still bleeds when you would come to; asleep
+// where you stood 50 turns, unless a blow wakes you, and up tired with your breath back. The
+// world goes on.
+function lieOut(g, ev) {
+  const b = g.body;
+  const { why, turns } = b.out;
+  g.event = null;
+  g.menu = null;
+  g.going = null;
+  g.aiming = null;
+  if (why === 'fainted') sayAnyway(g, TEXT.body.log.faint, 'bad');
+  if (why === 'asleep') sayAnyway(g, TEXT.body.log.fallAsleep, 'bad');
+  b.out = { why, since: g.turn, until: g.turn + turns };
+  b.still = true;
+  while (b.out && !b.out.woken && g.turn < b.out.until) {
+    if (endTurn(g, ev).died || g.over) return;
+  }
+  if (!b.out) return;
+  b.out = null;
+  lift(g, g, why);
+  if (why === 'fainted' && bleedingNow(g, g)) {
+    g.hp = 0;
+    checkDeath(g, ev);
+    return;
+  }
+  if (why === 'asleep') {
+    const tired = CONFIG.body.sleep.tiredAfter;
+    if (g.turn - g.wokeAt > tired) g.wokeAt = g.turn - tired;
+    g.energy = Math.max(energyOf(g, g), topEnergy(g, g));
+  }
+  if (why === 'stunned') b.unstunned = g.turn + 1;
+  if (why === 'knockedOut' || why === 'fainted') sayAnyway(g, TEXT.body.log.comeTo, 'plain');
+}
 on('afterAct', (g, a, ev) => {
-  if (g.body?.collapsed?.due && !g.over) collapse(g, ev);
+  if (g.over || !g.body) return;
+  if (g.body.collapsed?.due) collapse(g, ev);
+  else if (g.body.out?.due) lieOut(g, ev);
 }, { order: -10 });

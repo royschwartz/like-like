@@ -9,18 +9,32 @@
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
+import { float } from '../../rng.js';
 import { on } from '../../core/hooks.js';
+import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { apply, defineLine } from './effects.js';
 import { hungerWord, vigourWord } from './sheet.js';
+import { hurtsOf } from './injuries.js';
+import { burnRate, mealShare, vigourBarred, catchSickness } from './sickness.js';
+import { atGrade } from './residues.js';
+import { has } from './skin.js';
 
 // Turns pass: the belly burns, and an empty one takes vigour a day at a time. Called by the body's
 // clock with the turns since it last ran (a sleep's hundred turns at once, too).
+// The flux burns it twice as fast, worms half again; part 04's fed half as fast, dry twice (3.3,
+// 3.5).
+export function burnSpeed(g) {
+  let r = burnRate(g);
+  if (has(g, g, 'fed')) r *= 0.5;
+  if (has(g, g, 'dry')) r *= 2;
+  return r;
+}
 export function burn(g, turns) {
   const B = CONFIG.body.belly;
   const b = g.body;
   const before = b.belly;
-  b.belly = Math.max(0, b.belly - turns / B.burns);
+  b.belly = Math.max(0, b.belly - (turns * burnSpeed(g)) / B.burns);
   if (b.belly > 0) {
     b.emptyFor = 0;
     return;
@@ -33,32 +47,49 @@ export function burn(g, turns) {
   }
 }
 
-// Eat: { meals, color, weight, source }. As much as the belly has room for, never past 2 meals.
-// Each whole meal lifts a step of lost vigour (D4); what it carries lands as a taint (I2). Returns
-// the meals eaten (0: no room).
+// What the belly holds (D1): 2 meals; ruptured, 1 (F5).
+export const holds = (g) => Math.min(CONFIG.body.belly.holds, hurtsOf(g, g).holds ?? Infinity);
+
+// Eat: { meals, color, weight, source, state, catches }. As much as the belly has room for, never
+// past what it holds. A meal fills less with a hurt belly or queasy (F5, 3.5). Each whole meal
+// lifts a step of lost vigour (D4): polluted, only every second meal; with the flux, none. What it
+// carries lands as a taint (I2). Meat that has turned (D7, `state`): stale, a surfeit 1 time in 3;
+// rotten, half its meals, a surfeit always, its taint doubled, the flux 1 time in 4. Toxic, any
+// tainted meal brings a surfeit 1 time in 3. `catches`: [{ key, weight }] sicknesses it carries
+// (worms in raw meat, the flux in foul water: part 05, part 04). Returns the meals eaten (0: no
+// room).
 export function eat(g, food, ev = []) {
-  const B = CONFIG.body.belly;
   const b = g.body;
+  const T = CONFIG.body.meat;
   if (!hasRoom(g)) return 0;
-  const meals = Math.max(0, Math.min(food?.meals ?? 0, B.holds - b.belly));
+  const rotten = food?.state === 'rotten';
+  const meals = Math.max(0, Math.min(food?.meals ?? 0, holds(g) - b.belly));
   if (meals <= 0) return 0;
-  b.belly += meals;
+  const fills = meals * (rotten ? T.rottenMeals : 1) * Math.min(hurtsOf(g, g).meal ?? 1, mealShare(g));
+  b.belly += fills;
   b.emptyFor = 0;
-  b.fed += meals;
-  while (b.fed >= 1 - 1e-9 && b.vigour < 0) {
-    b.fed -= 1;
-    b.vigour++;
+  if (!vigourBarred(g)) {
+    b.fed += atGrade(g, 'tartar', 2) ? fills / 2 : fills;
+    while (b.fed >= 1 - 1e-9 && b.vigour < 0) {
+      b.fed -= 1;
+      b.vigour++;
+    }
   }
   if (b.vigour >= 0) b.fed = 0;
-  if (food.color && food.weight) {
-    const w = typeof food.weight === 'number' ? food.weight : CONFIG.body.sizes.weight[food.weight] ?? 0;
-    apply(g, g, { line: 'taint', does: 'adds', much: w * meals, color: food.color, source: food.source ?? null }, { ev });
-  }
+  const w = typeof food.weight === 'number' ? food.weight : CONFIG.body.sizes.weight[food.weight] ?? 0;
+  const weight = w * meals * (rotten ? 2 : 1);
+  if (food.color && weight) apply(g, g, { line: 'taint', does: 'adds', much: weight, color: food.color, source: food.source ?? null }, { ev });
+  const rng = rngOf(g, 'body.meal');
+  const cause = { weight, color: food.color ?? null };
+  const tainted = w >= CONFIG.body.sizes.weight.plain;
+  if (rotten || (food.state === 'stale' && float(rng) < T.stale) || (tainted && atGrade(g, 'tartar', 3) && float(rng) < T.toxic)) catchSickness(g, g, 'surfeit', { cause }, ev);
+  if (rotten && float(rng) < T.rottenFlux) catchSickness(g, g, 'flux', {}, ev);
+  for (const c of food.catches ?? []) catchSickness(g, g, c.key, { weight: c.weight ?? null }, ev);
   return meals;
 }
 
 // Can you eat now? There is room in the belly for a helping, a quarter of a meal (part 05).
-export const hasRoom = (g) => g.body.belly <= CONFIG.body.belly.holds - CONFIG.body.belly.helping + 1e-9;
+export const hasRoom = (g) => g.body.belly <= holds(g) - CONFIG.body.belly.helping + 1e-9;
 
 // What has come is said as it comes, when the action has room for it (O6): hungry, starving, and
 // each step of vigour that goes. Said again only after it has gone and come back.
@@ -89,9 +120,8 @@ defineLine('belly', {
   apply: (g, who, effect, n, { ev }) => {
     if (who !== g) return false;
     if (effect.does === 'adds') return eat(g, { meals: n }, ev) > 0;
-    const B = CONFIG.body.belly;
     if (effect.does === 'takes') g.body.belly = Math.max(0, g.body.belly - n);
-    else if (effect.does === 'sets') g.body.belly = Math.max(0, Math.min(B.holds, n));
+    else if (effect.does === 'sets') g.body.belly = Math.max(0, Math.min(holds(g), n));
     return true;
   },
 });

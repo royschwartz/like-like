@@ -100,7 +100,7 @@ test('a blow raises it, and being wounded keeps it from settling all the way', (
     g.hp = hurt;
   }
   const settled = view(g).mood;
-  const wounded = M.wounded * (1 - g.hp / g.maxHp) + M.ailing * g.afflictions.length;
+  const wounded = M.wounded * (1 - g.hp / g.maxHp) + M.ailing * Math.min(M.ailingAtMost, Object.keys(g.body.injuries).length + (g.body.pale > 0 ? 1 : 0));
   assert.ok(Math.abs(settled - wounded) < 0.02, `settled at ${settled}, wounded ${wounded}`);
   assert.ok(settled > 0.05, 'not calm while hurt');
 });
