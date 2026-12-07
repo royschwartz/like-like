@@ -37,7 +37,8 @@ export default {
     nakedSnails: { on: ['moss', 'mud', 'roots', 'reeds'], holds: 3, every: 150, spreads: true },
     poorMoths: { on: ['closet', 'chest'], holds: 2, every: 200, spreads: false },
     treeWorms: { on: ['roots', 'treeTrunk'], holds: 2, every: 200, spreads: false },
-    hangedSpiders: { on: ['door', 'roots', 'web'], holds: 1, every: 300, spreads: true },
+    // not on a passage: they spread to every room through its doorways (review fixes)
+    hangedSpiders: { on: ['roots', 'web'], holds: 1, every: 300, spreads: true },
     danceSpiders: { on: ['sand', 'saltCrust', 'hotGround'], holds: 1, every: 600, spreads: false },
     circleWorms: { on: ['under', 'rubble', 'floor'], holds: 2, every: 200, spreads: false },
     roundFish: { on: ['deepWater', 'foulWater'], holds: 2, every: 400, spreads: false },

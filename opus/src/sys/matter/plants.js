@@ -94,7 +94,8 @@ on('cell', (g, room, i, cell) => {
   if (!p || !seen(g, room, p)) return;
   const row = material(p.key);
   const color = plantEssence(g, room, p).color;
-  (cell.over ??= []).push({ ...SHAPE[row.shape], color, ...(p.pickedAt != null && { dim: true }) });
+  // hidden under what stands on its square (`hides`: the art leaves it off; review fixes)
+  (cell.over ??= []).push({ ...SHAPE[row.shape], color, hides: true, ...(p.pickedAt != null && { dim: true }) });
 });
 on('readout', (g, room, i) => {
   const p = plantAt(room, i % 7, Math.floor(i / 7));

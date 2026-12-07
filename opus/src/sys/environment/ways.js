@@ -66,7 +66,8 @@ defineRun('environment.shutHatch', (g, e, o, ev) => {
 // ---- the abyss ---------------------------------------------------------------------------------
 defineTerrain('abyss', {
   walk: false, sight: true, corner: false, solid: false, lie: false, fly: true, bump: true, creature: false, meet: true,
-  glyph: { char: 'O', drawing: 'hole', ink: 'rope' },
+  // the art's solid hole, dark (looks.js), not the brown of a hole over you (review fixes)
+  glyph: { char: 'O', drawing: 'hole', color: 'black' },
   readout: () => plain('abyss', [T.fixture.abyss]),
 });
 // The abyss's room keeps one hole record (one a room), moved to the square you walk into, unless a
@@ -85,10 +86,11 @@ on('levelBuilt', (g, level) => {
 defineBump('abyss', (g, room, x, y, ev) => {
   const h = room.hole;
   if (!h) return;
-  if (h.rope !== 'down') {
+  if (h.rope !== 'down' && !h.ladder) {
     Object.assign(h, { x, y, below: { ...h.below, x, y }, out: { x: g.x, y: g.y } });
   }
-  openHole(g, ev);
+  // the hole's page, titled as what it is (review fixes: it read "hole")
+  openEvent(g, { id: 'hole', title: T.fixture.abyss, passages: [] }, ev);
 });
 
 // ---- the slope ---------------------------------------------------------------------------------

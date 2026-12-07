@@ -234,24 +234,9 @@ on('blocks', (g, room, x, y, who) => who === g && !!g.body && has(g, g, 'held'))
 
 // ---- what you can do about them (2.6) -------------------------------------------------------------
 
-// Burning: smother it, a turn and 2 energy (3.3).
-defineAbility({
-  id: 'body.smother',
-  color: 'red',
-  order: 5,
-  context: true,
-  offered: (g) => !!g.body && has(g, g, 'burning'),
-  label: () => TEXT.body.ability.smother,
-  run: (g, ev) => {
-    const had = g.energy;
-    g.energy = Math.max(0, g.energy - CONFIG.body.skin.smother);
-    g.body.still = false;
-    g.body.worked += had - g.energy;
-    lift(g, g, 'burning');
-    say(g, TEXT.body.log.smothered, 'plain');
-    endTurn(g, ev);
-  },
-});
+// Burning: smothering it is the environment's `put out the flames` (fire.js), a turn and 2 energy
+// (3.3). The body offered its own too, which lifted only this record while the environment kept
+// another: one ability now, one record (review fixes).
 
 // Held: break free, 2 energy and your strength against its weight (3.2).
 defineAbility({

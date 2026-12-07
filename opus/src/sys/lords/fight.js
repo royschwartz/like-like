@@ -172,7 +172,10 @@ export function takeLove(g, L, n, ev, { pull = null, sure = false } = {}) {
 // Your last love taken by an awake lord: you die at once, no blow, no test (rule 20); with no love
 // that death ends the game.
 export function loveGone(g, L, ev) {
-  sayAnyway(g, T().log.loveGone(callOf(L)), 'slot');
+  // its words, where they fit with "you die" (which must be said): the two lines hold (review fixes)
+  const line = T().log.loveGone(callOf(L));
+  makeRoom(g, line);
+  say(g, line, 'slot');
   g.hp = 0;
   checkDeath(g, ev);
 }

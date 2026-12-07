@@ -85,9 +85,11 @@ function senseParts(g) {
   const own = S.room[id] ?? (room.style === 'tiled' ? S.room.top : S.room.cave);
   const tend = S.tendency[levelOf(g, room).tendency?.[0]] ?? {};
   const space = S.space[spaceOf(room)];
-  // his line for a room below stands in for a cave's own sight until it has one; a built (tiled)
-  // room is not blasted out of rock, so it has none until its own is written
-  const rock = room.style === 'tiled' ? null : S.rock(space);
+  // his line for the room under the chamber stands in for a plain cave's own sight until it has
+  // one: that room's, and a room of no kind of its own. A kind with its own slots (the lake of
+  // fire, deep water, the throne room...) waits for its own line, left off (review fixes: every
+  // cave read as rock); a built (tiled) room is not blasted out of rock
+  const rock = room.style !== 'tiled' && (id === 'first' || !S.room[id]) ? S.rock(space) : null;
   // what is in the room now
   const now = S.now;
   const dark = !roomLit(g, room);
@@ -161,7 +163,9 @@ const senseNow = (g) => JSON.stringify([senseColor(currentRoom(g)), sensePage(g)
 // Would sensing show you anything you haven't had from it here (December 5: "hide sense if sense
 // would reveal nothing new")? Until you have sensed the room, and again when the page would not
 // be the one you had.
-export const worthSensing = (g) => currentRoom(g).sensedAs !== senseNow(g);
+// A page with no line written on it is nothing to sense (review fixes: a blank page in every
+// built room).
+export const worthSensing = (g) => sensePage(g).length > 0 && currentRoom(g).sensedAs !== senseNow(g);
 
 // Sensing: a turn, quietly, then the page, unless the turn killed you or opened another page. The
 // room keeps what its page was, so sense is offered only when it would show something new.

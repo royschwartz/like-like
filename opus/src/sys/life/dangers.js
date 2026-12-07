@@ -27,40 +27,15 @@ import { apply, sickWith } from '../body/api.js';
 import { stockAt, addHelpings } from './stocks.js';
 import { smoky } from './hive.js';
 
-const LEECH_WATER = new Set(['shallowWater', 'deepWater', 'foulWater', 'mud', 'reeds']);
 const L = (g) => (g.sys.life ??= { knows: {}, told: {}, tookWay: null });
 const has = (room, kind) => (stockAt(room, kind)?.now ?? 0) > 0;
 const tell = (g, line) => {
   if (canSay(g, line)) say(g, line, 'bad');
 };
 
-on('turn.you', (g, ev, t) => {
-  if (t.died || !g.body) return;
-  const room = currentRoom(g);
-  const rng = rngOf(g, 'life.dangers');
-  // mosquitoes
-  if (has(room, 'mosquitoes') && !smoky(g, room) && float(rng) < CONFIG.life.mosquitoes.bite) {
-    tell(g, TEXT.life.log.mosquito);
-    if (float(rng) < CONFIG.life.mosquitoes.ague) apply(g, g, { line: 'ague', does: 'sets', long: 'healed', source: 'mosquitoes' }, { ev });
-  }
-  // leeches let go when they are full; another may fasten while you stand in their water
-  const life = L(g);
-  life.leeches = (life.leeches ?? []).filter((until) => {
-    if (until > g.turn) return true;
-    tell(g, TEXT.life.log.leechOff);
-    return false;
-  });
-  const { idx } = terrainGrid(room.t);
-  const P = CONFIG.life.leeches;
-  if (has(room, 'leeches') && LEECH_WATER.has(room.t[idx(g.x, g.y)]) && life.leeches.length < P.most) {
-    const covered = worn(g).length && g.items.some((it) => it.at === 'worn' && it.key === 'pants');
-    if (float(rng) < P.fasten * (covered ? 0.5 : 1)) {
-      life.leeches.push(g.turn + P.holds);
-      tell(g, TEXT.life.log.leechOn);
-      apply(g, g, { line: 'pale', does: 'adds', much: 1, long: { dose: P.holds + 100 }, source: `leech:${g.turn}` }, { ev });
-    }
-  }
-}, { order: 31 });
+// Mosquitoes and leeches are the creatures' small things (sys/animals/small.js: `swarm` and
+// `fasten`), which say and do what each does; this file did it too, so a turn could say a leech
+// twice and take blood twice (review fixes). Their stocks are still life's.
 
 // Fleas, caught in a bed that has them, and given to any bed you then sleep in. The sickness is the
 // body's (its sleep asks `bedFleas`, so a bed's stock and its own mark are one: the merge of the

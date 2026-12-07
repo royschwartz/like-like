@@ -44,7 +44,7 @@ export function learn(g, kind, key, line, value, ev = [], say_ = true) {
   const label = kind === 'colour' ? T().color[key] : nameOf(key);
   ms(g).latest.unshift(`${label}, ${T().line[line]}: ${word(line, value)}`);
   ms(g).latest.length = Math.min(ms(g).latest.length, 12);
-  keep(g, 'matter', { colours: K.colours, things: K.things }, ev);
+  keep(g, 'matter', { colours: K.colours, things: K.things, latest: ms(g).latest }, ev);
   if (say_ && kind === 'thing') {
     const l = T().log.learn(nameOf(key));
     if (!ms(g).toldLearn?.[key]) {
@@ -61,7 +61,16 @@ on('newGame', (g) => {
   const kept = g.kept?.matter;
   if (!kept) return;
   ms(g).known = { colours: structuredClone(kept.colours ?? {}), things: structuredClone(kept.things ?? {}) };
+  // the latest lines too, kept or made again from the record (review fixes: the heading stood alone)
+  ms(g).latest = Array.isArray(kept.latest) && kept.latest.length ? kept.latest.slice(0, 12) : linesOfRecord(ms(g).known).slice(-12).reverse();
 }, { order: -50 });
+// Every line of a record, in the order it holds them.
+function linesOfRecord(K) {
+  const out = [];
+  for (const [c, rec] of Object.entries(K.colours ?? {})) for (const [l, v] of Object.entries(rec)) out.push(`${T().color[c] ?? c}, ${T().line[l]}: ${word(l, v)}`);
+  for (const [key, rec] of Object.entries(K.things ?? {})) for (const [l, v] of Object.entries(rec)) out.push(`${nameOf(key)}, ${T().line[l]}: ${word(l, v)}`);
+  return out;
+}
 
 // ---- on the attributes page -------------------------------------------------------------------------
 
@@ -71,7 +80,7 @@ defineAttribute({
   lines: (g) => {
     const latest = ms(g).latest ?? [];
     const any = Object.keys(ms(g).known.colours).length + Object.keys(ms(g).known.things).length;
-    if (!any) return [];
+    if (!any || !latest.length) return [];
     return [{ text: T().known }, ...latest.slice(0, 3).map((text) => ({ text }))];
   },
 });

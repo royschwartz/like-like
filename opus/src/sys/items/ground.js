@@ -66,7 +66,11 @@ export function layDown(room, it, x, y) {
 // Stepping onto things on the ground picks them up. What is too large to carry with what you
 // have stays where it is, and so does a set trap.
 export function pickUp(g, room) {
-  const here = looseIn(room).filter((it) => it.x === g.x && it.y === g.y && !it.set && !it.hidden);
+  // swimming, a large thing is not taken up: deep water takes it from your hands at every stroke
+  // (review fixes: a floating spear let go and picked up again in one step)
+  const swimming = terrainKind(room.t[terrainGrid(room.t).idx(g.x, g.y)])?.env?.water?.depth === 'deep';
+  const tooBig = (it) => swimming && ['large', 'extra large'].includes(rowOf(it.key)?.size);
+  const here = looseIn(room).filter((it) => it.x === g.x && it.y === g.y && !it.set && !it.hidden && !tooBig(it));
   if (!here.length) return;
   let refused = false;
   const took = [];

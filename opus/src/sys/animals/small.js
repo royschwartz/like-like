@@ -169,6 +169,8 @@ const RULES = {
   },
   // a web across a corner: walked through, it is gone, unseen; spun again later
   web(g, room, p) {
+    // a stock life spread here has no count of its own yet (review fixes: it was NaN, never spun)
+    p.spun = Number.isFinite(p.spun) ? p.spun : 0;
     if (!p.web) {
       if (++p.spun >= rowOf(p).respun) {
         p.web = true;

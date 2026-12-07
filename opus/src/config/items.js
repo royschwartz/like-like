@@ -71,7 +71,9 @@ export default {
   // two yards to a square. Part 07 rule 35: a new rope bears `climbs`; in poor condition each
   // climb it parts one time in `parts`. Its condition by the climbs it has left: `bands` (8 to 6
   // good, 5 to 3 fair, 2 or 1 poor, 0 broken). A rope ladder bears `ladderClimbs`.
-  rope: { length: 3, yards: 6, climbs: 8, parts: 0.25, bands: [6, 3, 1], ladderClimbs: 16 },
+  // A climb down a rope or the root takes `downTurns`, up it `upTurns` (part 01: about 3 and 4);
+  // the abyss takes a rope of `abyss` yards (opus-levels 2.2). Review fixes.
+  rope: { length: 3, yards: 6, climbs: 8, parts: 0.25, bands: [6, 3, 1], ladderClimbs: 16, downTurns: 3, upTurns: 4, abyss: 6 },
   // The hook (rule 36): a try at throwing the rope up takes `turns` and catches one time in two.
   hook: { turns: 2, catches: 0.5 },
   // Ladders (rule 37): setting one up or taking it down, at a hole or in a room; a climb; laying it

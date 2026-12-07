@@ -21,7 +21,7 @@ export { trapAt, isHeld, holdAnimal, freeAnimal, youHeld } from './traps.js';
 export { blast, soak } from './dynamite.js';
 export { keyFor } from './keys.js';
 export { ladderAt } from './ladders.js';
-export { climbsOf, holeOverhead } from './rope.js';
+export { climbsOf, holeOverhead, yardsOf } from './rope.js';
 export { crawlOut } from './live.js';
 export { wearByUse, reachTarget } from './weapons.js';
 // Wave A merge: another system's word in a thing's brackets (life's rotten and spoiled, rule 55).

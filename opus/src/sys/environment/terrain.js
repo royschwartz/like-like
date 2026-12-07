@@ -108,12 +108,16 @@ function waterReadout(key) {
     if (W.kind[w.kind] && w.kind !== 'black' && w.kind !== 'burning') parts.push(W.kind[w.kind]);
     const motion = water?.trend ?? (w.running || water?.running ? 'running' : 'still');
     if (w.kind !== 'burning') parts.push(W.motion[motion]);
-    // what lies on the bottom, seen from beside it (rule 27: what sank)
+    // what lies on the bottom, seen from beside it (rule 27: what sank), in the readout's form:
+    // the thing first, the water its ground ("key, deep water"); the water's own line after it
+    // (review fixes: it read "deep water, hot, still, key")
     const sunk = (roomEnv(room).sunk ?? []).filter((it) => idx(it.x, it.y) === i);
+    const own = plain(key, parts);
     if (sunk.length && room === g.level.places[g.room] && Math.max(Math.abs(g.x - (i % 7)), Math.abs(g.y - Math.floor(i / 7))) <= 1) {
-      for (const it of sunk) parts.push(TEXT.items.thing[it.key] ?? it.key);
+      const lines = sunk.map((it) => plain(key, [TEXT.items.thing[it.key] ?? it.key, parts[0]]).list[0]);
+      return { ...own, list: [...lines, ...own.list] };
     }
-    return plain(key, parts);
+    return own;
   };
 }
 // Deep water is no animal's ground but a swimmer's (rule 26): open here, and the creatures bar it to

@@ -84,6 +84,8 @@ defineLine('animals.mute', {
 });
 // Held fast, you cannot step (the crayfish's pinch, the constant fish).
 on('blocks', (g, room, x, y, who) => who === g && gs(g).held > g.turn);
+// A step while held is a turn strained against it (core's `struggle`), and its line again.
+on('struggle', (g) => (gs(g).held > g.turn ? T().log.held : null));
 
 // The ermine friend goes ahead of you over serpent ground: 8 strikes in 10 meant for you never land.
 export const turnsSerpent = (g) => {
@@ -530,7 +532,9 @@ nature('birdOfBranch', {
     s.sprigDay = d;
     shows(g, room, a, 'carrying', 20);
     const home = g.level.places[a.home.room];
-    if (home) yieldThing(g, home, a.home.x, a.home.y, 'sprig', ev);
+    // no more while a few lie in its room already (review fixes: a sprig a day, for ever)
+    const lying = home ? looseIn(home).filter((it) => it.key === 'sprig').length : 0;
+    if (home && lying < C().sprigsAtMost) yieldThing(g, home, a.home.x, a.home.y, 'sprig', ev);
     return false;
   },
 });

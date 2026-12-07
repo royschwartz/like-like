@@ -65,7 +65,9 @@ test('hunger weakens an animal and never kills it; with nothing to eat, its home
   // the lords kept out: the Guide resting at level 7's crossing beside the fox's room would haunt it
   // (part 05 rule 27); a test of hunger alone (wave B lords)
   g.lords = [];
-  // a fox lives on carcasses and the birds it catches: a level with neither
+  // a fox lives on carcasses and the birds it catches: a level with neither, and no other animal it
+  // might meet and fight (review fixes: a wisp of gas no longer moves it, and a stray roams)
+  for (const r of g.levels[7].rooms) Object.assign(r, { animals: [], corpses: [] });
   const [fox] = placeAt(g, 7, 'c', { animal: 'fox', at: [3, 3], asleep: false });
   goToLevel(g, 7, 0, 3, 3);
   wait(g, 2500);

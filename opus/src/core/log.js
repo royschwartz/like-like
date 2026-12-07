@@ -84,8 +84,16 @@ export function sayUnbidden(g, id, text) {
 // any other ground by its readout word in the form of his dirt line (the merge of the levels: water
 // and ash read "dirt"). A tile reads as dirt, as built.
 export function descendLine(g) {
-  const room = g.level.places[g.room];
+  let room = g.level.places[g.room];
   const i = g.y * Math.sqrt(room.t.length) + g.x;
+  // come down a rope or a ladder: the ground it stands on, kept on the hole above (review fixes:
+  // it said "dirt" for any)
+  if (room.t[i] === 'rope' || room.t[i] === 'ladder') {
+    const up = room.ropeUp;
+    const hole = (up ? g.levels?.[up.depth]?.places[up.room] : g.levels?.[g.depth - 1]?.places[g.room])?.hole;
+    const under = room.t[i] === 'rope' ? hole?.under : hole?.ladderUnder;
+    if (under) room = { ...room, t: room.t.map((t, k) => (k === i ? under : t)) };
+  }
   if (room.t[i] === 'grass') return TEXT.log.descend.grass;
   const word = room.t[i] === 'floor' ? null : groundWord(room, i);
   return word && word !== TEXT.readout.ground.floor ? TEXT.log.descendOn(word) : TEXT.log.descend.dirt;

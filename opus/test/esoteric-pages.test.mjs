@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { newGame, act, view, currentRoom, senseColor } from '../src/game.js';
 import { ABILITIES, KINDS } from '../src/core/hooks.js';
 import { buildDungeon } from '../src/levels/load.js';
+import { worthSensing } from '../src/sys/environment/api.js';
 import { TOP_FLOOR, setFurniture, putToad, toadIn, fxOf, bareLevelOne } from './helpers.mjs';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
@@ -571,13 +572,17 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   delete room.sensedAs;
   assert.deepEqual(sensed(g), first);
   act(g, { type: 'back' });
-  // the young river to the west: nothing of its own written yet, its four slots, so only its look,
-  // room or passage by its shape (one square wide all along is a passage)
+  // the young river to the west: nothing of its own written yet, its four slots, and his rock line
+  // is a plain cave's, not a kind's with its own slots (review fixes): nothing to sense there
   g.room = 3;
   const west = currentRoom(g);
   [g.x, g.y] = [2, 3];
+  assert.ok(!view(g).abilities.some((a) => a.id === 'sense') && !worthSensing(g), 'a blank page is not offered');
+  assert.equal(senseColor(west), 'light-blue', 'the young river: its kind’s own colour (part 01 rule 72, wave A environment)');
+  // a plain cave (no kind of its own) has his rock line, room or passage by its shape (one square
+  // wide all along is a passage)
+  west.sense = { id: null };
   assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting']);
-  assert.equal(view(g).event.color, 'light-blue', 'the young river: its kind’s own colour (part 01 rule 72, wave A environment)');
   act(g, { type: 'back' });
   // a narrow room below, a passage by its shape
   g.room = 3;
@@ -593,7 +598,7 @@ test('sense: the room below, his lines, ambient; the slash changes with the room
   const open = toad.t.findIndex((c, i) => (c === 'floor' || c === 'grass') && i % 7 > 0 && i % 7 < 6 && i > 7 && i < 42);
   [g.x, g.y] = [open % 7, Math.floor(open / 7)];
   // the level's draught comes into it from the south (part 01 rule 41; his breeze, wave A environment)
-  assert.deepEqual(sensed(g), ['the room seems blasted out of rock. the walls and floor are uninteresting', 'a breeze comes from the south']);
+  assert.deepEqual(sensed(g), ['a breeze comes from the south']);
 });
 
 // The names the screen has a shade for (edition.css): the eleven colours of The Way of Tarot

@@ -59,7 +59,9 @@ export default {
   // `price` (and 1 more for each grave thing, none yet); you wake with `hp` (or the top, if
   // lower) and at least `energy`.
   love: { kill: { small: 1, medium: 2, large: 4 }, crystal: { small: 1, plain: 3, great: 6 } },
-  wake: { price: 1, hp: 3, energy: 3 },
+  // Review fixes: each waking costs `perWaking` more than the last (the first 1, the second 2...), so
+  // deaths wear you down against the love the levels hold (about 270 to find): Claude's, M2.
+  wake: { price: 1, perWaking: 1, hp: 3, energy: 3 },
 
   // The mind's words from the mood (J3): anxious from `anxious`, afraid (or enraged, hot) from
   // `afraid`, anguish from `anguish`. Afraid, your swing lands `afraidSwing` less; enraged

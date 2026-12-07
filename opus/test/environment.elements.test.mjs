@@ -9,6 +9,7 @@ import { lightSources } from '../src/core/sight.js';
 import { TEXT } from '../src/text.js';
 import { CONFIG } from '../src/config.js';
 import { ignite, isBurning, release, puffs, draughtOf, roomLit } from '../src/sys/environment/api.js';
+import { hasCondition } from '../src/sys/body/api.js';
 
 const S = 7;
 const at = (x, y) => y * S + x;
@@ -50,20 +51,20 @@ test('you and fire: in it you burn and catch fire; burning, a turn and 2 energy 
   g.hp = 10;
   ignite(g, room, at(3, 3));
   act(g, { type: 'move', dir: 'n' });
-  assert.ok(g.sys.environment.burning, 'on fire');
+  assert.ok(hasCondition(g, g, 'burning'), 'on fire');
   assert.ok(g.hp <= 10 - CONFIG.environment.fire.blow);
   act(g, { type: 'move', dir: 's' });
-  assert.ok(view(g).abilities.some((a) => a.id === 'environment.smother') || g.sys.environment.burning);
+  assert.ok(view(g).abilities.some((a) => a.id === 'environment.smother') || hasCondition(g, g, 'burning'));
   g.energy = 8;
   act(g, { type: 'ability', id: 'environment.smother' });
-  assert.ok(!g.sys.environment.burning, 'put out');
+  assert.ok(!hasCondition(g, g, 'burning'), 'put out');
   // soaked, you do not catch
   const h = newGame({ seed: 12 });
   const r2 = put(h, 1, 'c', 3, 4);
   h.sys.environment.wetUntil = h.turn + 60;
   ignite(h, r2, at(3, 3));
   act(h, { type: 'move', dir: 'n' });
-  assert.ok(!h.sys.environment.burning);
+  assert.ok(!hasCondition(h, h, 'burning'));
 });
 
 test('burn: a lit torch in your hands, fuel beside you, and it catches', () => {

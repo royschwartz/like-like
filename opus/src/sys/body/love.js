@@ -55,7 +55,8 @@ export function graveThings(g) {
 export const breakCrystal = (g, size, ev = []) => gainLove(g, CONFIG.body.love.crystal[size] ?? 0, 'crystal', ev);
 
 // The price of your next waking (M2).
-export const wakingPrice = (g) => CONFIG.body.wake.price + graveThings(g);
+// Each waking costs more than the last (review fixes: at 1 a death was nearly free).
+export const wakingPrice = (g) => CONFIG.body.wake.price + (CONFIG.body.wake.perWaking ?? 0) * (g.body?.wakings ?? 0) + graveThings(g);
 
 // A kill by your doing (your blow, a thing you threw, a wound that bled it out): love by its size.
 // An animal killed by anything else gives none (L2).

@@ -23,7 +23,7 @@ import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { float } from '../../rng.js';
-import { apply, harm, spend } from '../body/api.js';
+import { apply, harm, spend, hasCondition } from '../body/api.js';
 import { animalsIn } from '../animals/api.js';
 import { looseIn, kindOf, setLit, held, heldTorch } from '../items/api.js';
 import { WATERS, plain, waterTerrain } from './terrain.js';
@@ -196,13 +196,16 @@ on('turn.world', (g, ev) => fireTurn(g, g.level, ev), { order: -10 });
 
 // ---- you and fire ------------------------------------------------------------------------------------
 
+// On fire: one record, the body's condition 'burning' (review fixes: the environment kept a flag
+// of its own, which neither a death nor the body's smothering cleared, so you woke on fire).
+export const onFire = (g) => (g.body ? hasCondition(g, g, 'burning') : !!you(g).burning);
+
 // You catch fire, unless you are wet (rule 52; part 08's burning).
 export function catchFire(g, ev) {
   if (youAreWet(g)) return false;
-  const Y = you(g);
-  if (Y.burning) return false;
-  Y.burning = true;
+  if (onFire(g)) return false;
   apply(g, g, { line: 'burning', does: 'adds', source: 'environment.fire' }, { ev });
+  if (!g.body) you(g).burning = true;
   later(g, T.log.onFire, 'bad');
   return true;
 }
@@ -212,9 +215,8 @@ export function burnYou(g, much, ev) {
 }
 // The flames on you put out.
 export function putOutYou(g, ev) {
-  const Y = you(g);
-  if (!Y.burning) return;
-  Y.burning = false;
+  if (!onFire(g)) return;
+  you(g).burning = false;
   apply(g, g, { line: 'burning', does: 'lifts' }, { ev });
   later(g, T.log.fireOut, 'plain');
 }
@@ -230,13 +232,13 @@ on('stepped', (g, room, x, y, ev) => {
 // until water or wet puts it out.
 on('turn.you', (g, ev) => {
   const room = currentRoom(g);
-  const Y = you(g);
   const i = idx(g.x, g.y);
-  if (Y.burning && (youAreWet(g) || WATERS[room.t[i]] && room.t[i] !== 'burningWater')) putOutYou(g, ev);
+  if (onFire(g) && (youAreWet(g) || WATERS[room.t[i]] && room.t[i] !== 'burningWater')) putOutYou(g, ev);
   if (isBurning(room, i)) {
     burnYou(g, F().blow, ev);
     catchFire(g, ev);
-  } else if (Y.burning) burnYou(g, 1, ev);
+  }
+  // burning on open ground: the body's own turn takes its 1 hp (skin.js), once
   const near = EIGHT.filter(([dx, dy]) => onGrid(g.x + dx, g.y + dy) && isBurning(room, idx(g.x + dx, g.y + dy))).length;
   if (near >= F().beside) burnYou(g, 1, ev);
   // a lit torch held on a burning square or beside fire stays lit; a wet one will not catch
@@ -250,7 +252,7 @@ defineAbility({
   id: 'environment.smother',
   color: 'red', // activity, the animal: the body acting for itself
   order: 5,
-  offered: (g) => !!g.sys?.environment?.burning,
+  offered: (g) => onFire(g),
   label: () => T.ability.smother,
   run: (g, ev) => {
     spend(g, g, F().smother, 'smother');

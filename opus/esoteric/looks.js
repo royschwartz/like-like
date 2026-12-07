@@ -198,6 +198,9 @@ const LOOKS = {
   blackWater: { kind: 'water', depth: 'deep', color: 'dim-white' },
   coldWater: { kind: 'water', depth: 'deep', color: 'white' },
   burningWater: { kind: 'water', depth: 'deep', color: 'red', over: { char: '^', drawing: 'fire', ink: 'flame' } },
+  // a flooded passage: deep water's fill, so it runs on from the pool it joins (review fixes: it was
+  // his whole pool small, joined by a neck)
+  floodedGap: { kind: 'water', depth: 'deep', color: 'deep-blue' },
   // walls
   windingWall: { kind: 'wall', ink: 'chalk' },
   thornyWall: { kind: 'wall', color: 'deep-green' },

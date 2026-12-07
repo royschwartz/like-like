@@ -22,7 +22,7 @@ import { lives, stirs } from '../life/api.js';
 import { liveDay } from './day.js';
 import { looseIn, kindOf as itemKind, isHeld } from '../items/api.js';
 import { lags } from '../body/api.js';
-import { isBurning } from '../environment/api.js';
+import { isBurning, gasesFoulFor, touches } from '../environment/api.js';
 import { st, gs, seeing, NATURES } from './state.js';
 import { row, perceives, seesAnimal, seesSquare, fright, settle, stanceOf, HOSTILE, isFriend, hungerOf, nerveOf, sizeRank, trustMore, isAfraid, isEnraged, nearestFoe } from './mind.js';
 import { strikeYou, strikeAnimal, makeNoise } from './blows.js';
@@ -160,7 +160,17 @@ function dangers(g, room, a) {
       }
     }
   }
-  if (!R.gasProof && room.gas && Object.values(room.gas).some((n) => n > 0)) afraidAtLeast(null);
+  // bad air: a gas not the room's own, thick or harmful, on its square, and not one it lives in. It
+  // is afraid, with nothing to flee but the air: no point to run from (a stale one kept it cornered
+  // for good), so it goes on with its day, and its habitat (life's) takes it out of a spoiled room
+  // (review fixes: any wisp kept it afraid)
+  if (!R.gasProof && room.gas) {
+    const i = terrainGrid(room.t).idx(a.x, a.y);
+    if (gasesFoulFor(room).some((gas) => !(R.home ?? []).includes(gas) && touches(room, gas, i))) {
+      afraidAtLeast(null);
+      s.frightFrom = null;
+    }
+  }
 }
 
 // ---- hunting you, and fleeing --------------------------------------------------------------------------
@@ -299,7 +309,16 @@ function food(room) {
 function forFood(g, room, a, ev) {
   const s = st(a);
   const it = food(room);
-  if (!it) return approach(g, room, a, ev, 2);
+  if (!it) {
+    // given nothing, it begs a while, then goes on with its day a while (its meal goes on, and
+    // may end empty), then begs again: never for good beside you (review fixes: a starving fox
+    // sat by an idle player for thousands of turns, its hunger frozen)
+    s.begged = (s.begged ?? 0) + 1;
+    if (s.begged > 2 * C().begs) s.begged = 0;
+    if (s.begged > C().begs) return goOn(g, room, a, ev);
+    return approach(g, room, a, ev, 2);
+  }
+  s.begged = 0;
   if (chebyshev(a.x, a.y, it.x, it.y) <= 1 || (a.x === it.x && a.y === it.y)) {
     looseIn(room).splice(looseIn(room).indexOf(it), 1);
     a.ate = (a.ate ?? 0) + 1;

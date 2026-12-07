@@ -58,9 +58,10 @@ test('burning: 1 hp a turn, a burning blow; smothered in a turn for 2 energy; ne
   const hp = g.hp;
   wait(g);
   assert.equal(g.hp, hp - 1);
-  assert.ok(view(g).abilities.some((a) => a.id === 'body.smother') || act(g, { type: 'ability', id: 'body.smother' }));
+  assert.ok(view(g).abilities.some((a) => a.id === 'environment.smother'));
+  assert.ok(!view(g).abilities.some((a) => a.id === 'body.smother'), 'one smother, not two');
   const energy = g.energy;
-  act(g, { type: 'ability', id: 'body.smother' });
+  act(g, { type: 'ability', id: 'environment.smother' });
   assert.ok(!hasCondition(g, g, 'burning'));
   assert.ok(energy - g.energy >= CONFIG.body.skin.smother - 1);
   soak(g, g);

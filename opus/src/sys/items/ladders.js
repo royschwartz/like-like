@@ -29,7 +29,7 @@ import { goToLevel, levelAt } from '../../core/ways.js';
 import { energyOf, exert, spend } from '../body/api.js';
 import { held, nameOf, placeOn, rowOf } from './carry.js';
 import { gone } from './condition.js';
-import { holeOverhead, parts, useClimb, fallFrom, lieBroken } from './rope.js';
+import { holeOverhead, takeOverhead, parts, useClimb, fallFrom, lieBroken } from './rope.js';
 import { isWater } from './light.js';
 
 const L = () => CONFIG.items.ladder;
@@ -209,7 +209,8 @@ defineAbility({
 // above only).
 const canSetUp = (g) => {
   const lad = ladderHeld(g);
-  return !!lad && ladderRow(lad.key).up && !!holeOverhead(g);
+  const over = holeOverhead(g);
+  return !!lad && ladderRow(lad.key).up && !!over?.out;
 };
 defineAbility({
   id: 'setUpLadder',
@@ -219,9 +220,10 @@ defineAbility({
   label: () => TEXT.items.ability.setUp,
   run: (g, ev) => {
     if (!canSetUp(g)) return;
-    const { hole } = holeOverhead(g);
+    const over = holeOverhead(g);
     const lad = ladderHeld(g);
     if (!effort(g)) return;
+    const hole = takeOverhead(over);
     removeHeld(g, lad);
     stand(g, hole, lad);
     say(g, TEXT.items.log.setUp, 'plain');

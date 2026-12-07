@@ -29,6 +29,7 @@ import { terrainKind, ringSide, DIRS, nearestFree } from '../../core/world.js';
 import { animalsOf, animalsIn, rowOf, roomFor, roomPoints, roomsNear, wayTo, movesOf } from '../animals/api.js';
 import { job } from './clock.js';
 import { stockAt } from './stocks.js';
+import { gasesFoulFor } from '../environment/api.js';
 
 const S = () => CONFIG.life.spoiled;
 const WATER = new Set(['shallowWater', 'deepWater', 'foulWater', 'runningWater', 'strongWater', 'hotWater', 'burningWater']);
@@ -69,7 +70,8 @@ export function habitatOf(g, room) {
   const dry = open.length - base.wet;
   return {
     flooded: (room.water?.level ?? 0) - base.level >= 2 || (dry > 0 && (wet - base.wet) * 2 > dry),
-    gassed: Object.values(room.gas ?? {}).some((n) => n > 0),
+    // a gas not the room's own, thick or harmful (review fixes: any wisp, the room's own too)
+    gassed: gasesFoulFor(room).length > 0,
     burning: Object.values(room.fire ?? {}).some((n) => n > 0),
     burnt: open.length > 0 && ash * 2 > open.length,
     fouled: Object.values(room.fx ?? {}).some((fx) => fx.kind === 'nest') || rotIn(room) > S().rot,
@@ -89,6 +91,8 @@ export function spoiledFor(g, room, a, which = [...ALARMS, ...SLOW]) {
   // a den come under water is flooded for it, whatever the rest of the room
   const den = a.home?.room === room.id ? terrainGrid(room.t).idx(a.home.x, a.home.y) : -1;
   if (den >= 0 && WATER.has(room.t[den]) && !baseWater(room).squares.includes(den) && !spared.has('flooded')) h.flooded = true;
+  // a gas its kind lives in (the circular serpent's fume) does not drive it out
+  if (h.gassed && gasesFoulFor(room).every((gas) => (row.home ?? []).includes(gas))) h.gassed = false;
   return which.find((c) => h[c] && !spared.has(c)) ?? null;
 }
 
@@ -147,6 +151,8 @@ job('homes', (g, level, turns, ev) => {
 // An animal's home spoiled: the creatures' brain may take it; else it goes.
 function spoil(g, level, room, a, cause, ev, { slow = false } = {}) {
   if (ask('life.spoiled', g, a, room, cause, ev).some(Boolean)) return;
+  // what is rooted cannot go: it stays, home or not (review fixes)
+  if (rowOf(a).rooted) return;
   const L = (a.sys.life ??= {});
   const to = fitRoom(g, level, room, a);
   if (to) return rehome(g, to, a, cause, room, !slow);

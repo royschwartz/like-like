@@ -8,6 +8,10 @@
 // PLAIN stand-in are mechanics' lines, plain, for him to replace; a line in [brackets] is his to
 // write and is left off a page (isSlot).
 
+// One of a kind whose name is a plural (part 03's bats, a cluster): its log lines speak of one
+// (review fixes: "the bats dies"). PLAIN.
+const one = (who) => ({ bats: 'bat' })[who] ?? who;
+
 export default {
   // What holding on an animal says it is (decision 386), by its kind (KINDS.creatures): its name
   // once you know it (rule 25: within 2 squares of it in light, or having opened its page).
@@ -353,52 +357,52 @@ export default {
   // Lines in the log, for any animal by its name. PLAIN stand-ins unless marked; [...]: his to
   // write. The toad's are the same lines with its name.
   log: {
-    hits: (who, n) => `the ${who} strikes you for ${n} damage`, // PLAIN stand-in
-    misses: (who) => `the ${who} misses you`, // PLAIN stand-in
-    dies: (who) => `the ${who} dies`, // PLAIN stand-in
+    hits: (who, n) => `the ${one(who)} strikes you for ${n} damage`, // PLAIN stand-in
+    misses: (who) => `the ${one(who)} misses you`, // PLAIN stand-in
+    dies: (who) => `the ${one(who)} dies`, // PLAIN stand-in
     // an animal woken by noise
-    wakes: (who) => `[the ${who} wakes]`,
+    wakes: (who) => `[the ${one(who)} wakes]`,
     toadHits: (n) => `the toad strikes you for ${n} damage`,
     toadMisses: 'the toad misses you',
     toadDies: 'the toad dies',
     toadWakes: '[the toad wakes]',
     // PLAIN stand-ins for what animals do that you see
-    flees: (who) => `the ${who} flees`, // PLAIN stand-in
-    kills: (who, what) => `the ${who} kills the ${what}`, // PLAIN stand-in
+    flees: (who) => `the ${one(who)} flees`, // PLAIN stand-in
+    kills: (who, what) => `the ${one(who)} kills the ${what}`, // PLAIN stand-in
     thrown: 'you are thrown back', // PLAIN stand-in
     dragged: 'you are dragged into the water', // PLAIN stand-in
     shout: 'you shout', // PLAIN stand-in
     lieStill: 'you lie still', // PLAIN stand-in
     mudCoat: 'you coat yourself in mud', // PLAIN stand-in
-    fed: (who) => `the ${who} eats`, // PLAIN stand-in
+    fed: (who) => `the ${one(who)} eats`, // PLAIN stand-in
     noFood: 'you have nothing it will eat', // PLAIN stand-in
-    touched: (who) => `the ${who} lets you`, // PLAIN stand-in
-    freed: (who) => `you free the ${who}`, // PLAIN stand-in
+    touched: (who) => `the ${one(who)} lets you`, // PLAIN stand-in
+    freed: (who) => `you free the ${one(who)}`, // PLAIN stand-in
     milked: 'you take its milk', // PLAIN stand-in
     sheared: 'you take its fleece', // PLAIN stand-in
     nothingTo: 'you have nothing to keep it in', // PLAIN stand-in
     cutMeat: 'you cut a meal from it', // PLAIN stand-in
-    seized: (who) => `you drag the ${who} onto the bank`, // PLAIN stand-in
+    seized: (who) => `you drag the ${one(who)} onto the bank`, // PLAIN stand-in
     took: (thing) => `you take the ${thing}`, // PLAIN stand-in
     spine: (n) => `a spine strikes you for ${n} damage`, // PLAIN stand-in
     look: (n) => `its look takes ${n}`, // PLAIN stand-in
     // his to write (3.13): things that happen to you, each once
-    mute: '[YOUR VOICE IS GONE]',
-    voice: '[YOUR VOICE COMES BACK]',
-    held: '[SOMETHING IN THE WATER HOLDS YOU]',
-    littleKing: '[THE LITTLE KING LOOKS AT YOU]',
-    ox: '[THE HANGED OX LIFTS ITS HEAD]',
-    spared: '[THE GREEN LION PASSES YOU BY]',
-    whiteLooks: '[THE WHITE BIRD LOOKS AT YOU]',
-    whiteTurns: '[THE WHITE BIRD TURNS AWAY]',
+    mute: '[your voice is gone]',
+    voice: '[your voice comes back]',
+    held: '[something in the water holds you]',
+    littleKing: '[the little king looks at you]',
+    ox: '[the hanged ox lifts its head]',
+    spared: '[the green lion passes you by]',
+    whiteLooks: '[the white bird looks at you]',
+    whiteTurns: '[the white bird turns away]',
     // part 05's and part 04's slots for small things (3.9)
-    leech: '[A LEECH FASTENS ON YOU]',
-    leechGoes: '[A LEECH LETS GO, FULL]',
-    mosquito: '[A MOSQUITO BITES YOU]',
-    itch: '[YOU ITCH]',
-    crawlsOut: '[SOMETHING CRAWLS OUT OF YOUR POCKET]',
-    stings: { hornets: '[HORNETS STING YOU]', bees: '[BEES STING YOU]', scorpions: '[A SCORPION STINGS YOU]' },
-    lovers: '[SOMETHING CLINGS TO YOU]',
+    leech: '[a leech fastens on you]',
+    leechGoes: '[a leech lets go, full]',
+    mosquito: '[a mosquito bites you]',
+    itch: '[you itch]',
+    crawlsOut: '[something crawls out of your pocket]',
+    stings: { hornets: '[hornets sting you]', bees: '[bees sting you]', scorpions: '[a scorpion stings you]' },
+    lovers: '[something clings to you]',
     found: (what) => `you find ${what}`, // PLAIN stand-in
     foundNothing: 'nothing here', // PLAIN stand-in
     noVoice: 'you have no voice', // PLAIN stand-in

@@ -31,18 +31,23 @@ if (!KINDS.creatures['life.testWalker']) {
   defineKinds('creatures', [{ ...toad, key: 'life.testWalker', page: null, day: { ...toad.day, homeStock: 'fish' } }]);
 }
 
+// Since the review fixes a room is gassed by a gas not its own that is thick or harmful: thin smoke
+// no longer drives anything out.
+const THICK = 8; // the most a room holds: still thick when the beat judges it (dust: thick smoke would
+// smother a sleeping toad before the beat)
+
 test('a room\'s state: gas in it is gassed, and disrupts it once; a den come under it spoils the home', () => {
   const g = newGame({ seed: 1 });
   const room = g.level.places[5];
   const toad = room.animals[0];
   assert.deepEqual(Object.entries(habitatOf(g, room)).filter(([, v]) => v), []);
-  room.gas = { smoke: 3 };
+  room.gas = { dust: THICK };
   disrupted.length = 0;
   for (let k = 0; k < CONFIG.life.beat * 2; k++) act(g, { type: 'wait' });
   assert.deepEqual(disrupted, [[5, 'gassed']], 'said once, as it comes');
   // the environment's air moves the smoke on as you wait (its draught); while it is there, the
   // home is spoiled
-  room.gas = { smoke: 3 };
+  room.gas = { dust: THICK };
   assert.equal(spoiledFor(g, room, toad), 'gassed');
   // the toad, the only one of its kind, with no other home fit for it, stays on its level, a stray
   assert.equal(toad.sys.life.stray, true);
@@ -55,7 +60,7 @@ test('a spoiled home: the animal goes to the nearest fit room, which is its home
   const toad = home.animals[0];
   // a second worm ground, south of its own, through the thorn-choked passage
   addHelpings(g.level.places[8], 'worms', 4, { on: ['grass'] });
-  home.gas = { smoke: 3 };
+  home.gas = { dust: THICK };
   fedWait(g, CONFIG.life.beat);
   assert.equal(toad.home.room, 8, 'a new home');
   assert.ok(!toad.asleep && toad.calm, 'woken by the alarm, calm, and going');
@@ -66,7 +71,7 @@ test('a spoiled home: the animal goes to the nearest fit room, which is its home
   const t2 = h.level.places[5].animals[0];
   addHelpings(h.level.places[8], 'worms', 4, { on: ['grass'] });
   taken.add('goldenToad');
-  h.level.places[5].gas = { smoke: 3 };
+  h.level.places[5].gas = { dust: THICK };
   fedWait(h, CONFIG.life.beat);
   taken.delete('goldenToad');
   assert.equal(t2.home.room, 5, 'left where it was');
@@ -79,7 +84,7 @@ test('with no fit room on its level an animal takes the stairs, and waits at the
   tower.animals.push(walker);
   // you took those stairs a moment ago: it waits
   g.sys.life.tookWay = { depth: 1, place: 2, turn: g.turn };
-  tower.gas = { smoke: 3 };
+  tower.gas = { dust: THICK };
   fedWait(g, CONFIG.life.beat);
   assert.ok(tower.animals.includes(walker), 'not on your heels');
   g.sys.life.tookWay = null;

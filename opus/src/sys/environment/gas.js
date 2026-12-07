@@ -300,7 +300,27 @@ definePlacer('draught', (level, room, put) => {
 definePlacer('gas', (level, room, put) => {
   room.gas ??= {};
   room.gas[put.gas] = Math.min(8, put.puffs ?? G().dose);
+  (roomEnv(room).ownGas ??= []).includes(put.gas) || roomEnv(room).ownGas.push(put.gas);
 });
+
+// The gases a room makes or holds of itself: its kind's air (a mire's marsh air, a low room's dead
+// air), a hot pool's steam, its rifts' breath, what stood in it as the level began. What lives
+// there lives with them (review fixes: the bath's own steam drove its beasts out at turn 9).
+export function ownGases(room) {
+  const own = new Set(roomEnv(room).ownGas ?? []);
+  const air = KINDS.rooms[room.kind]?.air;
+  if (air) own.add(air);
+  if (room.water?.warmth === 'hot') own.add('steam');
+  for (const r of Object.values(roomEnv(room).rifts ?? {})) if (r.air && !r.feeds) own.add(r.air);
+  return own;
+}
+// A gas that would drive an animal from a room: not the room's own, and thick, or no air or a dose
+// where it lies (thin and heavy, on the low squares only: rule 39).
+export function gasesFoulFor(room) {
+  const own = ownGases(room);
+  const lies = (gas) => room.t.some((t, i) => touches(room, gas, i));
+  return gasesIn(room).filter((gas) => !own.has(gas) && (thick(room, gas) || ((rowOf(gas).noAir || rowOf(gas).dose) && lies(gas))));
+}
 
 function sources(g, level, t) {
   const band = bandOf(level.depth);

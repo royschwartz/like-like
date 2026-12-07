@@ -39,5 +39,6 @@ on('cell', (g, room, i, cell) => {
   // shown where its animal is not: one standing on it is drawn alone, never over a letter (the
   // wave B creatures merge)
   if ((room.animals ?? []).some((a) => a.x === s.x && a.y === s.y && !a.sys?.animals?.below)) return;
-  (cell.over ??= []).push({ char: SIGN_CHAR[s.kind] ?? '.', color: KINDS.creatures[s.by]?.color ?? 'dim-white' });
+  // and hidden under a thing lying on it (`hides`: review fixes, a snare over a warren)
+  (cell.over ??= []).push({ char: SIGN_CHAR[s.kind] ?? '.', color: KINDS.creatures[s.by]?.color ?? 'dim-white', hides: true });
 });

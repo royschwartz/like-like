@@ -7,6 +7,7 @@ import { isStep } from '../path.js';
 import { AIMS, BUMPS, MENUS, ask, askById, emit, first } from './hooks.js';
 import { DIRS, STEP, OPP, currentRoom, terrainKind, terrainMasks, blockerAt, blockedAt, canPass } from './world.js';
 import { endTurn } from './turn.js';
+import { say, canSay } from './log.js';
 import { eventAct } from './pages.js';
 import { chooseSlot, moveCursor, back, toggleMenu, openOptions } from './menu.js';
 import { rowPlaces, abilityIds, runAbility, contextId, wait, openAbilities } from './abilities.js';
@@ -41,14 +42,29 @@ export function step(g, dx, dy, ev) {
     // you through takes you on
     // your size is medium, unless a `size` hook says otherwise (what you carry: part 01's narrow)
     const dir = DIRS.find((d) => STEP[d][0] === dx && STEP[d][1] === dy);
-    if (!dir || !canPass(room, dir, first('size', g, g) ?? 'medium')) return;
+    if (!dir) return;
+    if (!canPass(room, dir, first('size', g, g) ?? 'medium')) {
+      // it would let you through but for what you carry: the `tooBig` hooks say so, no turn
+      // (review fixes: it turned you away without a word)
+      const no = canPass(room, dir, 'medium') ? first('tooBig', g, dir) : null;
+      if (no) say(g, no, 'plain');
+      return;
+    }
     g.room = room.nb[dir];
     [g.x, g.y] = arrivals[OPP[dir]];
     ev.push({ type: 'room', dir });
     emit('enterRoom', g, currentRoom(g), OPP[dir], ev);
   } else {
-    // something the `blocks` hooks say is in your way: no step, no turn
-    if (blockedAt(g, room, x, y, g)) return;
+    // something the `blocks` hooks say is in your way: no step, no turn; but held for a time (the
+    // `struggle` hooks, with a line to say), a step is a turn strained against it, so the hold
+    // wears off as you try (review fixes: tapping never freed you)
+    if (blockedAt(g, room, x, y, g)) {
+      const s = first('struggle', g);
+      if (!s) return;
+      if (typeof s === 'string' && canSay(g, s)) say(g, s, 'bad');
+      endTurn(g, ev);
+      return;
+    }
     g.x = x;
     g.y = y;
     emit('stepped', g, room, x, y, ev);

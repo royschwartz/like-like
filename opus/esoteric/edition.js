@@ -131,6 +131,9 @@ function layersOf(cell, x, y, env, own = []) {
   const bg = 'var(--unknown)';
   const out = [];
   for (const glyph of [...own, ...(Array.isArray(cell.over) ? cell.over : cell.over ? [cell.over] : [])]) {
+    // a plant or a sign is hidden by what stands on its square: one drawing to a square, never
+    // two through each other (review fixes: your sign over a plant, a snare over a warren)
+    if (glyph.hides && cell.thing?.glyph) continue;
     const layer = overLayer(glyph, x, y, env);
     if (!layer) continue;
     const ink = glyphInk(glyph);
@@ -291,7 +294,9 @@ function paintSquare(cell, x, y, env) {
   // square held to observe): `at`, from the square's middle, in squares
   const at = wide ? facedWallCentre(x, y, env.cells, env.size) : undefined;
   if (kind === 'wall' && cell.lantern) {
-    const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${LANTERN_INK}) 44%, ${bg})` : `var(${LANTERN_INK})`;
+    // a lantern put out is drawn in dim white, the same mask (review fixes: it stayed gold)
+    const ink = cell.lanternCold ? '--col-dim-white' : LANTERN_INK;
+    const lit = cell.state === 'remembered' ? `color-mix(in srgb, var(${ink}) 44%, ${bg})` : `var(${ink})`;
     // which wall it is on: a side's ('w', 'e'), the floor's ('s', December 7) or the top's
     const side = x === 0 && y > 0 && y < env.size - 1 ? 'w' : x === env.size - 1 && y > 0 && y < env.size - 1 ? 'e' : y === env.size - 1 ? 's' : 'n';
     return { ch: '', fg, bg, mask, wide, at, label: TEXT.readout.who.lantern, glints: lanternMask(mask, side), glintInk: lit, glintsWide: wide ?? (lanternWide(mask, side) || undefined) };

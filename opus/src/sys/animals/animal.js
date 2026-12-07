@@ -467,9 +467,10 @@ on('blocks', (g, room, x, y, who) => {
   if (!who || who === g || !who.kind) return false;
   const K = rowOf(who);
   const s = who.sys?.animals;
-  // panicked, it heeds nothing; a sheep behind its ram goes where the ram went (part 03 record 29)
-  if (s?.panicked || (s?.act === 'following' && s.actUntil >= g.turn && who.kind === 'sheep')) return false;
   const i = terrainGrid(room.t).idx(x, y);
+  // panicked, it heeds nothing; a sheep behind its ram goes where the ram went (part 03 record 29);
+  // but a fish never leaves the water, panicked or not (review fixes: it fled onto dry floor)
+  if (s?.panicked || (s?.act === 'following' && s.actUntil >= g.turn && who.kind === 'sheep')) return !!K.waterOnly && !isWater(room, i);
   if (barredGround(g, room, i, who)) return true;
   if (K.fire !== false && isBurning(room, i)) return true;
   if ((K.avoids ?? []).includes(groundAt(room, i))) return true;
@@ -543,7 +544,9 @@ export function wordsOf(g, room, a) {
   const s = st(a);
   const words = modifierOf(g, a).map((m) => M[m] ?? m);
   if (s.knockedOut) return words.filter((w) => w !== M.dying);
-  if (s.panicked && !never.has('afraid')) words.push(S.panicked);
+  // asleep, it is neither (review fixes: "panicked bats, sleeping")
+  if (a.asleep) void 0;
+  else if (s.panicked && !never.has('afraid')) words.push(S.panicked);
   else if (['flee', 'panic'].includes(s.stance) && !never.has('afraid')) words.push(S.afraid);
   if ((s.cowed > g.turn || isCowed(g, a)) && !words.includes(S.cowed) && !words.includes(M.cowed)) words.push(S.cowed);
   if (s.jealous) words.push(S.jealous);
@@ -551,7 +554,8 @@ export function wordsOf(g, room, a) {
   if (s.bereft) words.push(S.bereft);
   else if (s.solitary) words.push(S.solitary);
   if (s.empty) words.push(S.empty);
-  if (s.content === Math.floor(g.turn / CONFIG.animals.day)) words.push(S.content);
+  // content only while nothing frightens it (review fixes: "afraid content sheep")
+  if (s.content === Math.floor(g.turn / CONFIG.animals.day) && !words.includes(S.afraid) && !words.includes(S.panicked)) words.push(S.content);
   return words;
 }
 

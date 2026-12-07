@@ -18,7 +18,7 @@ import { endTurn } from '../../core/turn.js';
 import { say, canSay, makeRoom } from '../../core/log.js';
 import { openEvent } from '../../core/pages.js';
 import { spend } from '../body/api.js';
-import { atOf, sizeOf, held } from '../items/api.js';
+import { atOf, sizeOf, held, nameOf } from '../items/api.js';
 import { idx, gapOf, arrivalOf, levelOf, beyond } from './state.js';
 import { plain } from './terrain.js';
 
@@ -260,6 +260,11 @@ const LARGE = new Set(['large', 'extra large']);
 on('size', (g, who) => {
   if (who !== g) return null;
   return g.items?.some((it) => atOf(it) !== 'worn' && LARGE.has(sizeOf(it.key))) ? 'large' : null;
+});
+// Turned back at a narrow passage for what you carry: said (review fixes).
+on('tooBig', (g) => {
+  const it = g.items?.find((t) => atOf(t) !== 'worn' && LARGE.has(sizeOf(t.key)));
+  return it ? T.log.tooBig(nameOf(it)) : null;
 });
 
 // The room a passage leads to from `room`, on its level.

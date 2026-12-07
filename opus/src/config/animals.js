@@ -72,6 +72,10 @@ export default {
   // driven from its home this many times in a day, it counts itself hunted and moves (part 05 27)
   drivenMoves: 3,
   day: 250,
+  // the bird of the branch lays no sprig by its nest while this many lie in its room (review fixes)
+  sprigsAtMost: 3,
+  // given nothing, a hungry animal begs this many turns, then goes on with its day as many (review fixes)
+  begs: 30,
   // meals running with nothing at all before its home counts as spoiled and it moves its den to a
   // room of its level with its food (part 05 rule 23, kept to the level)
   spoiledAfter: 2,

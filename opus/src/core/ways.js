@@ -23,9 +23,10 @@ import { defineAbility, defineBump, definePage, defineRun, emit, ask, first, on 
 import { currentRoom, setTerrain, STEP } from './world.js';
 import { say, sayDescend, descendLine, statusLines, makeRoom } from './log.js';
 import { see } from './sight.js';
+import { endTurn } from './turn.js';
 import { openEvent } from './pages.js';
 import { readout, one } from './observe.js';
-import { ropeCarried, canCarry, gain, removeItem } from '../sys/items/api.js';
+import { ropeCarried, canCarry, gain, removeItem, yardsOf } from '../sys/items/api.js';
 
 // ---- levels ------------------------------------------------------------------------------------
 // Every level is made when the game begins (g.levels); the one you are on is g.level. Levels you
@@ -118,11 +119,16 @@ function ropeDown(g, room, down) {
 }
 
 // What a rope can be tied to, and whether it holds: the bed does; the chest and the closet,
-// which move, do not.
+// which move, do not. Below the top room, a hole with nothing of these in reach is tied at its
+// rim (review fixes: the design's ropes left at holes below were never possible; the page never
+// says what it is tied to).
 const TIES = { bed: true, chest: false, closet: false };
 
+// Is a rope long enough for this hole? The abyss takes 6 yards (opus-levels 2.2; part 07 rule 33).
+export const ropeReaches = (hole, rope) => !hole?.abyss || yardsOf(rope) >= CONFIG.items.rope.abyss;
+
 // What secure thing in this room a rope could be tied to at the hole: the nearest no farther from
-// it than a rope reaches, or null.
+// it than a rope reaches, or its rim, or null.
 function secureNearHole(g) {
   const room = currentRoom(g);
   const hole = room.hole;
@@ -134,11 +140,17 @@ function secureNearHole(g) {
     const d = chebyshev(x, y, hole.x, hole.y);
     if (TIES[what] && d <= CONFIG.items.rope.length && (!best || d < best.d)) best = { what, x, y, d };
   }
+  if (!best && g.depth > 0) best = { what: 'rim', x: hole.x, y: hole.y, d: 0 };
   return best;
 }
 
-// Can you tie a rope at the hole now? One carried, the hole empty, something secure in reach.
-const canTieAtHole = (g) => !!ropeCarried(g) && !currentRoom(g).hole?.rope && !!secureNearHole(g);
+// Can you tie a rope at the hole now? One carried and long enough, the hole empty (no rope, no
+// ladder), something secure in reach.
+const canTieAtHole = (g) => {
+  const hole = currentRoom(g).hole;
+  const rope = ropeCarried(g);
+  return !!rope && !!hole && !hole.rope && !hole.ladder && ropeReaches(hole, rope) && !!secureNearHole(g);
+};
 
 // At the hole, the rope carried: tied to what is secure and in reach, and down the hole at once.
 // The page and the log never say what it is tied to.
@@ -172,7 +184,7 @@ function ropeWay(g) {
   const hole = currentRoom(g).hole;
   if (!hole) return null;
   if (hole.rope === 'down') return { kind: 'down' };
-  if (ropeCarried(g)) return { kind: 'carried' };
+  if (ropeCarried(g) && ropeReaches(hole, ropeCarried(g))) return { kind: 'carried' };
   return null;
 }
 
@@ -201,12 +213,21 @@ export function jumpDown(g, ev, byRope = false) {
   g.turn++;
   emit('enterLevel', g, g.level, byRope ? 'ropeDown' : 'hole', ev);
   see(g);
+  // a climb down takes its turns (part 01: about 3), the first the one above (review fixes)
+  if (byRope) climbTurns(g, ev, CONFIG.items.rope.downTurns);
+}
+// The turns a climb takes after its first, as a ladder's do.
+function climbTurns(g, ev, n) {
+  for (let k = 1; k < n; k++) if (endTurn(g, ev).died || g.over) break;
 }
 
 // "climb down" (December 3: "replace jump down the hole with climb down"): down the rope that
 // hangs there, which stays; or with the rope you carry, untied, which goes with you. Never hurt.
 function climbDown(g, ev) {
   if (!ropeWay(g)) return;
+  // hands empty for it (part 01; the `refuse` hooks: items' hands, then anything else)
+  const no = first('refuse', g, 'climbDown');
+  if (no) return say(g, no, 'plain');
   jumpDown(g, ev, true);
 }
 
@@ -224,6 +245,7 @@ export function climbRope(g, ev) {
   g.turn++;
   emit('enterLevel', g, g.level, 'rope', ev);
   see(g);
+  climbTurns(g, ev, CONFIG.items.rope.upTurns); // part 01: about 4 (review fixes)
 }
 
 // Is square i of this room under a hole you have come down, with no rope down it now?

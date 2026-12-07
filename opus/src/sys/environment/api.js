@@ -5,7 +5,7 @@ export { lanternAt, lanternOn, putOutLanterns, flameInHand } from './lanterns.js
 export { senseColor, worthSensing, projectedBy } from './sense.js';
 export { waterAt, waterKindAt, isWet, setLevel, soak, youAreWet, thingWet, landingOf, sunkAt, underWater, hurt } from './water.js';
 export { ignite, quench, kindle, isBurning, burningIn, fuelAt, catchFire } from './fire.js';
-export { release, puffs, thick, touches, gasColor, draughtOf, flameIn, noAir, blast } from './gas.js';
+export { release, puffs, thick, touches, gasColor, draughtOf, flameIn, noAir, blast, ownGases, gasesFoulFor } from './gas.js';
 export { lets, openDoor, changePassage, passOfGap } from './passages.js';
 export { roomsHearing, reachOf } from './noise.js';
 export { lightBonus, roomLit } from './light.js';

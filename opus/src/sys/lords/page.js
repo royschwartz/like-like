@@ -353,17 +353,24 @@ defineRun('lords.sell', (g, e, o, ev) => {
   g.event = e.parentEvent ?? null;
 });
 const STATS = ['strength', 'will', 'speed', 'perception'];
+// A stat with nothing left to give is not on the list (review fixes).
 definePage('lords.sellStat', {
-  options: () => STATS.map((s) => ({ label: TEXT.body.condition?.[s] ?? s, kind: 'action', run: 'lords.sellStat', arg: s })),
+  options: (g) => STATS.filter((s) => (statOf(g, g, s) ?? 0) > 0).map((s) => ({ label: TEXT.body.condition?.[s] ?? s, kind: 'action', run: 'lords.sellStat', arg: s })),
 });
 defineRun('lords.sellStatPage', (g, e, o, ev) => openPage(g, { id: 'lords.sellStat', lord: e.lord, title: e.title, passages: lines(T().says.sellSelf) }, ev, { parent: e }));
 defineRun('lords.sellStat', (g, e, o, ev) => {
   const L = lordOf(g, e);
   if (!L) return;
-  apply(g, g, { line: o.arg, does: 'takes', much: 1, long: 'good', source: `lords.sold.${g.turn}` }, { ev });
+  // each sale its own point, for good (review fixes: two sales in one turn were one dose, and paid
+  // twice); paid only for a point taken
+  const was = statOf(g, g, o.arg) ?? 0;
+  if (was <= 0) return;
+  L.sold = (L.sold ?? 0) + 1;
+  apply(g, g, { line: o.arg, does: 'takes', much: 1, long: 'good', source: `lords.sold.${L.id ?? L.kind}.${L.sold}` }, { ev });
+  g.event = null;
+  if ((statOf(g, g, o.arg) ?? 0) >= was) return;
   gainLove(g, C().buysStat, 'raw', ev);
   say(g, T().log.poorer, 'plain');
-  g.event = null;
 });
 
 // ---- the Guide's goods, set out when the game begins (spec/opus-levels.md 1.1) ---------------------

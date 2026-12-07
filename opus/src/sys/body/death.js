@@ -162,6 +162,15 @@ function lieOut(g, ev) {
 }
 on('afterAct', (g, a, ev) => {
   if (g.over || !g.body) return;
-  if (g.body.collapsed?.due) collapse(g, ev);
-  else if (g.body.out?.due) lieOut(g, ev);
+  // the turns you lie there are the action's: its two lines hold (review fixes: core clears
+  // `acting` before afterAct, so what they said ran past two)
+  const acting = g.acting;
+  g.acting = true;
+  try {
+    if (g.body.collapsed?.due) collapse(g, ev);
+    else if (g.body.out?.due) lieOut(g, ev);
+  } finally {
+    if (acting) g.acting = acting;
+    else delete g.acting;
+  }
 }, { order: -10 });

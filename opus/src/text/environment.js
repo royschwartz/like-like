@@ -51,6 +51,8 @@ export default {
       cave: { silence: '[a room below, its sounds]', smell: '[a room below, its smell]', feel: '[a room below, its feel]' },
       // Every other kind of room (KINDS.rooms, F2): four slots each, his to write. A sight that is
       // still a slot gives way to his line for a room below (`rock`), as the caves' did.
+      // review fixes: the soft grass kept his first room's lines in every room of its kind
+      softGrass: { sight: '[soft grass, its sight]', silence: '[soft grass, its sounds]', smell: '[soft grass, its smell]', feel: '[soft grass, its feel]' },
       lanternRoom: { sight: '[lantern room, its sight]', silence: '[lantern room, its sounds]', smell: '[lantern room, its smell]', feel: '[lantern room, its feel]' },
       hole: { sight: '[hole, its sight]', silence: '[hole, its sounds]', smell: '[hole, its smell]', feel: '[hole, its feel]' },
       tower: { sight: '[tower, its sight]', silence: '[tower, its sounds]', smell: '[tower, its smell]', feel: '[tower, its feel]' },
@@ -255,6 +257,8 @@ export default {
     hatchUp: 'you lift the hatch', // PLAIN stand-in
     hatchDown: 'you shut the hatch', // PLAIN stand-in
     noPickaxe: 'too hard by hand', // PLAIN stand-in
+    letGo: (name) => `you let go of the ${name}`, // PLAIN stand-in (review fixes: a large thing in deep water)
+    tooBig: (name) => `the ${name} does not fit through`, // PLAIN stand-in (review fixes: a narrow passage)
   },
 
   // Dynamite is the items' thing since the wave A merge: its words are in text/items.js.

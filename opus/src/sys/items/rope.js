@@ -25,9 +25,9 @@ import { defineAbility, on, ask } from '../../core/hooks.js';
 import { rngOf } from '../../core/state.js';
 import { say, canSay, makeRoom } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
-import { currentRoom, setTerrain } from '../../core/world.js';
-import { levelAt, holeBelow } from '../../core/ways.js';
-import { canCarry, gain, hasTag, removeItem, ropeCarried, placeOn, placeFor } from './carry.js';
+import { currentRoom, setTerrain, terrainKind } from '../../core/world.js';
+import { levelAt, holeBelow, ropeReaches } from '../../core/ways.js';
+import { canCarry, gain, hasTag, removeItem, ropeCarried, placeOn, placeFor, held, sizeOf } from './carry.js';
 import { gone, LAST } from './condition.js';
 import { layDown } from './ground.js';
 
@@ -190,6 +190,17 @@ on('refuse', (g, what) => {
   for (const l of hurt.slice(0, -1)) if (canSay(g, l)) say(g, l, 'bad');
   return hurt.at(-1);
 }, { order: 10 });
+// A climb up or down takes both hands (part 01): with a thing of some size in them (a dagger, a
+// torch, a spear), no climb. A small thing stays closed in a fist, and a rope goes coiled over a
+// shoulder (the one you climb down with, or a spare). Claude's reading. Asked first, before a rope
+// may part (review fixes).
+on('refuse', (g, what) => {
+  if (what !== 'climbUp' && what !== 'climbDown') return null;
+  const h = held(g);
+  if (!h || h.key === 'rope' || ['tiny', 'small'].includes(sizeOf(h.key))) return null;
+  return TEXT.items.log.handsFull;
+}, { order: -20 });
+
 // Up it: a climb off it. At the top of a rope a hook caught, the rope and the hook come back into
 // your hands (rule 36).
 on('leaveLevel', (g, level, how) => {
@@ -240,11 +251,44 @@ on('afterAct', (g, a, ev, before) => {
 export function holeOverhead(g) {
   const room = levelAt(g, g.depth - 1)?.places[g.room];
   const hole = room?.hole;
-  if (!hole || hole.x !== g.x || hole.y !== g.y || hole.rope || hole.ladder) return null;
-  return { room, hole };
+  if (!hole || hole.rope || hole.ladder) return null;
+  const { size, idx } = terrainGrid(room.t);
+  const over = room.t[idx(g.x, g.y)];
+  // a shut hatch over you: nothing passes it (review fixes)
+  if (over === 'hatch') return null;
+  if (hole.abyss) {
+    // the abyss's one record goes to the square over you (as walking into it does), and you come
+    // out on its ledge nearest that square, not into the abyss (review fixes: its record had no
+    // way out at its middle)
+    if (over !== 'abyss') return null;
+    let out = null;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const t = room.t[idx(x, y)];
+      if (t === 'abyss' || !walkable(t)) continue;
+      const d = Math.max(Math.abs(x - g.x), Math.abs(y - g.y)) * 10 + Math.abs(x - g.x) + Math.abs(y - g.y);
+      if (!out || d < out.d) out = { x, y, d };
+    }
+    if (!out) return null;
+    return { room, hole, at: { x: g.x, y: g.y }, out: { x: out.x, y: out.y } };
+  }
+  if (hole.x !== g.x || hole.y !== g.y) return null;
+  return { room, hole, at: { x: hole.x, y: hole.y }, out: hole.out };
 }
+// The hole over you made the one a rope or ladder goes up: the abyss's record moved over you.
+export function takeOverhead({ hole, at, out }) {
+  if (hole.abyss) Object.assign(hole, { x: at.x, y: at.y, below: { ...hole.below, x: at.x, y: at.y }, out });
+  return hole;
+}
+// A square you could come out onto: the terrain's own walk (bumps and passages are not ledges).
+const walkable = (t) => {
+  const k = terrainKind(t);
+  return !!k?.walk && !k.bump && !k.passage;
+};
 const hookCarried = (g) => g.items.find((it) => it.key === 'hook') ?? null;
-const canThrowUp = (g) => !!hookCarried(g) && !!ropeCarried(g) && !gone(ropeCarried(g)) && !!holeOverhead(g);
+const canThrowUp = (g) => {
+  const over = holeOverhead(g);
+  return !!hookCarried(g) && !!ropeCarried(g) && !gone(ropeCarried(g)) && !!over && !!over.out && ropeReaches(over.hole, ropeCarried(g));
+};
 
 function throwUp(g, ev) {
   if (!canThrowUp(g)) return;
@@ -254,20 +298,22 @@ function throwUp(g, ev) {
     say(g, TEXT.items.log.fallsBack, 'plain');
     return endTurn(g, ev);
   }
-  const { room, hole } = holeOverhead(g);
+  const { room, hole, at, out } = holeOverhead(g);
   const rope = ropeCarried(g);
   const hook = hookCarried(g);
-  removeItem(g, rope);
-  removeItem(g, hook);
-  const strip = ({ at, inHand, lit, ...rest }) => rest;
+  const strip = ({ at: _at, inHand, lit, ...rest }) => rest;
   const { key, ...ropeRest } = strip(rope);
   const here = currentRoom(g);
   const { idx } = terrainGrid(here.t);
+  takeOverhead({ hole, at, out });
   hole.rope = 'down';
   hole.tiedTo = { what: 'hook', x: hole.x, y: hole.y, hook: strip(hook), ...ropeRest };
   hole.under = here.t[idx(g.x, g.y)];
   setTerrain(here, idx(g.x, g.y), 'rope');
-  here.ropeUp = { depth: g.depth - 1, room: room.id, x: hole.out.x, y: hole.out.y };
+  here.ropeUp = { depth: g.depth - 1, room: room.id, x: out.x, y: out.y };
+  // only once the rope hangs are they gone from you
+  removeItem(g, rope);
+  removeItem(g, hook);
   say(g, TEXT.items.log.catches, 'good');
   endTurn(g, ev);
 }

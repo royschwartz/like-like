@@ -20,10 +20,10 @@ import { currentRoom, setTerrain, noise, OPP } from '../../core/world.js';
 import { terrainGrid } from '../../grid.js';
 import { rngOf } from '../../core/state.js';
 import { endTurn } from '../../core/turn.js';
-import { makeRoom } from '../../core/log.js';
+import { makeRoom, sayAnyway } from '../../core/log.js';
 import { float } from '../../rng.js';
 import { apply, spend, harm } from '../body/api.js';
-import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit, soak as soakThing } from '../items/api.js';
+import { atOf, sizeOf, held, removeItem, gain, layDown, looseIn, setLit, nameOf, soak as soakThing } from '../items/api.js';
 import { WATERS, waterTerrain } from './terrain.js';
 import { putOutLanterns } from './lanterns.js';
 import { lets } from './passages.js';
@@ -212,7 +212,8 @@ export function soak(g, ev = []) {
     if (it.lit) setLit(it, false);
   }
   // a burning body is put out by water
-  if (Y.burning) Y.burning = false;
+  Y.burning = false;
+  apply(g, g, { line: 'burning', does: 'lifts' }, { ev });
 }
 export const youAreWet = (g) => you(g).wetUntil > g.turn;
 // Is a thing wet now?
@@ -228,6 +229,8 @@ function stroke(g, room, ev) {
   soak(g, ev);
   const hand = held(g);
   if (hand && ['large', 'extra large'].includes(sizeOf(hand.key))) {
+    // said, whatever else the step says (review fixes: the ladder went without a word)
+    sayAnyway(g, T.log.letGo(nameOf(hand)), 'bad');
     removeItem(g, hand);
     const { inHand, at, ...rest } = hand;
     layDown(room, rest, g.x, g.y);

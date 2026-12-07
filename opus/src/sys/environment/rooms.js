@@ -22,7 +22,7 @@ defineKinds('rooms', [
   { key: 'hole', color: 'deep-blue', sense: 'hole', levels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], range: [0, 11], peak: 'placed', sign: ['sound', 'sight'], habitats: ['short grass', 'bare dirt', 'ledge'] },
   { key: 'tower', color: 'deep-blue', sense: 'tower', levels: [1, 2, 3, 5, 6, 8, 10], range: [1, 11], peak: 'placed', sign: ['sound'] },
   { key: 'youngRiver', color: 'light-blue', sense: 'youngRiver', levels: [1], range: [1, 9], peak: 'upper', sign: ['sound'], habitats: ['running water', 'reed bank'], heard: 'youngRiver' },
-  { key: 'softGrass', color: 'light-green', sense: 'first', levels: [1, 2, 3, 6], range: [1, 7], peak: 'upper', sign: ['light', 'sight'], habitats: ['short grass'] },
+  { key: 'softGrass', color: 'light-green', sense: 'softGrass', levels: [1, 2, 3, 6], range: [1, 7], peak: 'upper', sign: ['light', 'sight'], habitats: ['short grass'] },
   { key: 'wormGround', color: 'deep-green', sense: 'toad', levels: [1, 2], range: [1, 4], peak: 'upper', sign: ['feel'], habitats: ['worm ground', 'bare dirt'] },
   { key: 'darkMirror', color: 'light-blue', sense: 'darkMirror', levels: [1, 2, 3, 6, 10], range: [1, 10], peak: 'upper', sign: ['sight'], habitats: ['still water', 'reed bank'] },
   { key: 'kitchen', color: 'flesh', sense: 'kitchen', levels: [1, 3, 5, 6, 9], built: true, range: [1, 10], peak: 'placed', sign: ['sound'], habitats: ['built rooms'], heard: 'machine' },

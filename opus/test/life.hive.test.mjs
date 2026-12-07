@@ -114,20 +114,25 @@ test('the ants carry off food left lying in their room and the next; the heap du
 });
 
 test('mosquitoes bite in their room; a leech fastens in its water and lets go full; fleas pass in a bed', () => {
+  // mosquitoes and leeches are the creatures' small things since the review fixes (one owner: a
+  // turn said a leech twice, in two cases)
   const g = newGame({ seed: 5 });
   const room = currentRoom(g);
-  addHelpings(room, 'mosquitoes', 4);
-  fedWait(g, 60);
-  assert.ok(g.log.some((l) => l.text === TEXT.life.log.mosquito), 'bitten');
-  room.stocks = room.stocks.filter((s) => s.kind !== 'mosquitoes');
   setTerrain(room, g.y * 7 + g.x, 'shallowWater');
+  addHelpings(room, 'mosquitoes', 4);
+  fedWait(g, 80);
+  assert.ok(g.log.some((l) => l.text === TEXT.animals.log.mosquito), 'bitten');
+  room.stocks = room.stocks.filter((s) => s.kind !== 'mosquitoes');
   addHelpings(room, 'leeches', 4);
-  for (let k = 0; k < 60 && !(g.sys.life.leeches ?? []).length; k++) fedWait(g);
-  assert.ok(g.sys.life.leeches.length > 0, 'one fastened');
-  assert.ok(g.log.some((l) => l.text === TEXT.life.log.leechOn));
+  const on = () => (g.sys.animals?.on ?? []).filter((o) => o.kind === 'leeches');
+  for (let k = 0; k < 60 && !on().length; k++) fedWait(g);
+  assert.ok(on().length > 0, 'one fastened');
+  assert.ok(g.log.some((l) => l.text === TEXT.animals.log.leech));
+  const turns = g.log.filter((l) => l.text === TEXT.animals.log.leech).map((l) => l.turn);
+  assert.equal(new Set(turns).size, turns.length, 'told once a turn, by the creatures');
   room.stocks = room.stocks.filter((s) => s.kind !== 'leeches');
-  fedWait(g, CONFIG.life.leeches.holds + 1);
-  assert.equal(g.sys.life.leeches.length, 0, 'let go, full');
+  fedWait(g, 151);
+  assert.equal(on().length, 0, 'let go, full');
   // fleas in a bed: you sleep, you itch, and you take them to the next bed
   const top = g.levels[0].places[4];
   const bed = Object.values(top.fx).find((fx) => fx.kind === 'bed');

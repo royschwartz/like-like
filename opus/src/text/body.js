@@ -1,6 +1,10 @@
 // The body system's words (TEXT.body): what ails you, sleep and beds, your blows, breath and
 // hunger, dying, the words of the attributes page, and the last screens.
 
+// One of a kind whose name is a plural (part 03's bats, a cluster): its log lines speak of one
+// (review fixes: "the bats is knocked out"). PLAIN.
+const one = (who) => ({ bats: 'bat' })[who] ?? who;
+
 export default {
   // HIS words (December 1): "jumping down holes can lead you to sprains or breaking bones
   // (afflictions)". Their names on the attributes page, under hp: "sprain"; "broken bone" from
@@ -210,8 +214,8 @@ export default {
     // [YOU WAKE, LESS LOVE] (part 08 3.14): the line on waking after a death, his to write
     woke: '[you wake, less love]',
     // PLAIN, on the pattern of his line "you strike the goblin for x damage".
-    youHit: (who, n) => `you strike the ${who} for ${n} damage`,
-    youMiss: (who) => `you miss the ${who}`, // PLAIN stand-in
+    youHit: (who, n) => `you strike the ${one(who)} for ${n} damage`,
+    youMiss: (who) => `you miss the ${one(who)}`, // PLAIN stand-in
     youHitToad: (n) => `you strike the toad for ${n} damage`,
     youMissToad: 'you miss the toad',
     // Breath (part 08 B4, O7), as it comes, in a fight too. PLAIN stand-ins for his
@@ -237,8 +241,8 @@ export default {
     // Blunt blows (E7, E11), fainting (F6), sleep that takes you (K2), his to write (3.14)
     stunned: '[you are stunned]',
     // An animal a blunt blow stuns or knocks out (E7, E11). PLAIN stand-ins.
-    itStunned: (who) => `the ${who} is stunned`, // PLAIN stand-in
-    itOut: (who) => `the ${who} is knocked out`, // PLAIN stand-in
+    itStunned: (who) => `the ${one(who)} is stunned`, // PLAIN stand-in
+    itOut: (who) => `the ${one(who)} is knocked out`, // PLAIN stand-in
     knockedOut: '[you are knocked out]',
     comeTo: '[you come to]',
     faint: '[you faint]',
