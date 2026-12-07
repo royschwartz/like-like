@@ -77,7 +77,7 @@ export function flameNear(g) {
   return near.some((c) => {
     const i = idx(c.x, c.y);
     if (lanternAt(room, i)) return true;
-    if (room.fire?.[i]) return true;
+    if (room.fire?.[i] || room.t[i] === 'embers' || room.t[i] === 'burningWater') return true;
     return looseIn(room).some((it) => it.x === c.x && it.y === c.y && it.lit && rowOf(it.key)?.light?.flame !== 'closed');
   });
 }

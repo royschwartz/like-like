@@ -93,22 +93,12 @@ test('dynamite: lit, thrown, goes off at the end of its third turn; harm beside 
   for (let k = 0; k < 3; k++) act(g, { type: 'wait' });
   assert.ok(g.log.some((l) => l.text === TEXT.items.log.blast));
   assert.ok(!room.loose.some((it) => it.key === 'dynamite'), 'used up');
-  assert.ok(heard.includes(CONFIG.items.dynamite.loud), 'a great noise');
+  assert.ok(heard.includes(CONFIG.environment.noise.great), 'a great noise');
   assert.deepEqual([room.hole?.x, room.hole?.y], [tx, ty], 'a hole where it lay');
   assert.equal(room.t[ty * 7 + tx], 'hole');
-  // environment may answer the blast itself
-  const h = newGame({ seed: 34 });
-  let answered = 0;
-  on('blast', () => {
-    answered++;
-    return true;
-  });
-  h.items = [{ key: 'dynamite', at: 'hand', inHand: true, lit: 1 }];
-  const hp = h.hp;
-  act(h, { type: 'wait' });
-  assert.equal(answered, 1);
-  assert.equal(h.hp, hp, 'answered: nothing done here');
-  assert.equal(currentRoom(h).hole, null);
+  // the environment answers the blast (wave A merge): part 01's dust, said once
+  assert.ok((room.gas?.dust ?? 0) > 0, 'dust: the environment\'s blast');
+  assert.equal(g.log.filter((l) => l.text === TEXT.items.log.blast).length, 1);
 });
 
 test('a jaw trap: set where you stand, armed once you step off; it catches the toad, which cannot step until it breaks free', () => {

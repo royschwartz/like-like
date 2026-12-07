@@ -137,9 +137,18 @@ function lift(g, who, effect) {
   return (rec.doses?.length ?? 0) < n;
 }
 
+// Lines that are another part of the body's own records (wave A merge: the sicknesses, so that
+// another system's `apply(g, who, { line: 'ague' })` gives the sickness its course): fn(g, who,
+// effect, ev) => took. Filled by sickness.js.
+const ROUTES = {};
+export function defineRoute(line, fn) {
+  ROUTES[line] = fn;
+}
+
 // An effect lands. Returns { took }: whether it took hold and changed anything.
 export function apply(g, who, effect, { ev = [], by = null } = {}) {
   if (!effect || !who) return { took: false };
+  if (ROUTES[effect.line]) return { took: !!ROUTES[effect.line](g, who, effect, ev) };
   const L = LINES[effect.line] ?? (KINDS.conditions[effect.line] ? LINES.condition : null);
   if (!L) return { took: false };
   if (effect.hold != null && !takesHold(g, who, effect.hold)) return { took: false };

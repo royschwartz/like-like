@@ -90,9 +90,11 @@ test('worms in still water become eels in a day; still water breeds mosquitoes f
   assert.equal(stockAt(room, 'mosquitoes'), null, 'level 1 has none (part 05 rule 69)');
   // level 2: the same water, a day standing, breeds them
   const level = g.levels[2];
-  const r2 = level.places[4];
+  // (a dry room: the environment's water runs in the rooms that have it, and evens out)
+  const r2 = level.places[5];
+  assert.equal(r2.water ?? null, null);
   for (let x = 2; x <= 4; x++) setTerrain(r2, 3 * 7 + x, 'shallowWater');
-  Object.assign(g, { level, depth: 2, room: 4, x: 1, y: 1 });
+  Object.assign(g, { level, depth: 2, room: 5, x: 1, y: 1 });
   fedWait(g, CONFIG.life.arise.stillWater + 2);
   assert.ok(stockAt(r2, 'mosquitoes')?.now > 0, 'mosquitoes');
 });

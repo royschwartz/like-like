@@ -13,6 +13,7 @@ import { KINDS } from '../src/core/hooks.js';
 import { goToLevel } from '../src/core/ways.js';
 import { animalsIn } from '../src/sys/animals/api.js';
 import { againstLord, lordHarm, wearOnLord, turnBlow, landPower } from '../src/sys/items/api.js';
+import { abilityIds } from '../src/core/abilities.js';
 
 const labels = (g) => view(g).event?.options.map((o) => o.label) ?? [];
 const choose = (g, label) => act(g, { type: 'choose', index: labels(g).indexOf(label) });
@@ -67,11 +68,12 @@ test('a slow weapon swings in two turns; reach strikes two squares off, the squa
   assert.equal(g.turn - turn, 2, 'the sledgehammer: two turns');
   const r = besideToad('steelSpear');
   [r.g.x, r.g.y] = [3, 5];
-  assert.ok(view(r.g).abilities.some((a) => a.id === 'strike'), 'two squares off: strike');
+  // the star's list (the row has two places; the thorns beside offer their cut first)
+  assert.ok(abilityIds(r.g).includes('strike'), 'two squares off: strike');
   const ev = act(r.g, { type: 'ability', id: 'strike' });
   assert.ok(ev.some((e) => e.type === 'attack' && e.by === 'player'));
   r.g.items = [{ key: 'dagger', at: 'hand', inHand: true }];
-  assert.ok(!view(r.g).abilities.some((a) => a.id === 'strike'), 'no reach, no strike');
+  assert.ok(!abilityIds(r.g).includes('strike'), 'no reach, no strike');
 });
 
 test('armour turns a blow by its cover, and the piece that turned it may wear', () => {

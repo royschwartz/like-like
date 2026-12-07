@@ -219,7 +219,7 @@ export default {
   // PLAIN stand-ins. "burn" is part 01's own stand-in (rule 50); "dive" (rule 77).
   ability: {
     burn: 'burn', dive: 'dive', smother: 'put out the flames', lightLantern: 'light the lantern',
-    putOut: 'put out the lantern', stop: 'stop the rift', dig: 'dig through', fuse: 'light the fuse',
+    putOut: 'put out the lantern', stop: 'stop the rift', dig: 'dig through',
     slope: 'take the slope', kindle: 'light the torch', cut: 'cut back the thorns',
   },
 
@@ -251,17 +251,11 @@ export default {
     lanternLit: 'the lantern is lit', // PLAIN stand-in
     lanternOut: 'the lantern goes out', // PLAIN stand-in
     stopped: 'the rift is stopped', // PLAIN stand-in
-    fuse: 'the fuse burns', // PLAIN stand-in
-    fuseOut: 'the fuse goes out', // PLAIN stand-in
     wet: 'it is wet', // PLAIN stand-in
     hatchUp: 'you lift the hatch', // PLAIN stand-in
     hatchDown: 'you shut the hatch', // PLAIN stand-in
     noPickaxe: 'too hard by hand', // PLAIN stand-in
   },
 
-  // ---- dynamite, a thing this part makes (join 6.2) ------------------------------------------------
-  // PLAIN. Its name; and what it is, on its page, a stand-in to design principle 18 (a generic
-  // item, a few plain words), his to change.
-  thing: { dynamite: 'dynamite' },
-  slot: { dynamite: 'a paper stick, a short fuse' },
+  // Dynamite is the items' thing since the wave A merge: its words are in text/items.js.
 };

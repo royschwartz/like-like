@@ -279,20 +279,17 @@ test('the sense page: every room kind and every tendency has its four slots; wha
 test('dynamite: lit from a flame, it goes off three turns later; on dry floor it blows a hole to the room below, onto rubble', () => {
   const g = newGame({ seed: 9 });
   assert.ok(KINDS.items.dynamite, 'a thing in items\' table');
-  assert.equal(TEXT.items.thing.dynamite, TEXT.environment.thing.dynamite);
   put(g, 1, 'c', 2, 2);
-  g.items = [{ key: 'torch', at: 'hand', inHand: true, lit: true }, { key: 'dynamite', at: 'kept' }];
-  const offered = () => [...view(g).abilities.map((a) => a.id), ...(g.event ? [] : [])];
-  act(g, { type: 'menu', id: 'act' });
-  assert.ok(view(g).event.options.some((o) => o.label === TEXT.environment.ability.fuse), 'light the fuse');
-  act(g, { type: 'back' });
-  act(g, { type: 'ability', id: 'environment.fuse' });
+  // the stick is the items' (wave A merge): lit in your hands at a flame, here embers beside you
+  const room = currentRoom(g);
+  room.t[at(3, 2)] = 'embers';
+  g.items = [{ key: 'dynamite', at: 'hand', inHand: true }];
+  act(g, { type: 'ability', id: 'light' });
   const stick = g.items.find((it) => it.key === 'dynamite');
-  assert.equal(stick.fuse, CONFIG.environment.dynamite.fuse - 1, 'burning');
+  assert.equal(stick.lit, CONFIG.items.dynamite.fuse - 1, 'burning');
   // put it down where it lies, and walk off
   g.items = g.items.filter((it) => it !== stick);
-  const room = currentRoom(g);
-  room.loose.push({ ...stick, at: undefined, x: 2, y: 2 });
+  room.loose.push({ ...stick, at: undefined, inHand: false, x: 2, y: 2 });
   [g.x, g.y] = [5, 5];
   g.hp = 10;
   for (let k = 0; k < 4; k++) act(g, { type: 'wait' });
@@ -303,7 +300,7 @@ test('dynamite: lit from a flame, it goes off three turns later; on dry floor it
   assert.ok(below.holesAbove.some((h) => h.x === 2 && h.y === 2));
   assert.ok((room.gas?.dust ?? 0) > 0, 'dust');
   assert.ok(g.hp < 10, 'the room took its blow');
-  void offered;
+  assert.equal(g.log.filter((l) => l.text === TEXT.items.log.blast).length, 1, 'said once');
   // a second blast in the same room leaves a pit: one hole a room
   explode(g, 1, P.c, 4, 2, []);
   assert.equal(room.t[at(4, 2)], 'rubble');

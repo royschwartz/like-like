@@ -40,7 +40,7 @@ import { rngOf } from '../../core/state.js';
 import { say, canSay } from '../../core/log.js';
 import { currentRoom, walkable, blockerAt, blockedAt, noise } from '../../core/world.js';
 import { animalsOf } from '../animals/api.js';
-import { defineLine, takesHold, defineModifier } from './effects.js';
+import { defineLine, takesHold, defineModifier, defineRoute } from './effects.js';
 import { injuriesOf, injure } from './injuries.js';
 import { load, unload, atGrade } from './residues.js';
 import { put, lift, has } from './skin.js';
@@ -296,3 +296,14 @@ on('body.music', (g) => cure(g, g, 'dance'));
 
 // Will a sickness of yours let you do careful work (3.5, J3)? For other parts.
 export const sicknessBars = (g) => noCarefulWork(g);
+
+// Another system's effect on a sickness's line (environment's marsh air and smoke, life's mosquitoes:
+// `apply(g, g, { line: 'ague' })`): caught, as catchSickness has it; lifted, cured. The spec's
+// 'cough' is the sickness 'cough' (shown as coughing). Wave A merge.
+for (const key of KEYS) {
+  defineRoute(key, (g, who, effect, ev) => {
+    if (effect.does === 'lifts') return cure(g, who, key);
+    if (effect.hold != null && !takesHold(g, who, effect.hold)) return false;
+    return catchSickness(g, who, key, { weight: effect.weight ?? null, place: effect.place ?? null }, ev);
+  });
+}

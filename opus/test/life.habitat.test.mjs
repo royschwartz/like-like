@@ -39,6 +39,9 @@ test('a room\'s state: gas in it is gassed, and disrupts it once; a den come und
   disrupted.length = 0;
   for (let k = 0; k < CONFIG.life.beat * 2; k++) act(g, { type: 'wait' });
   assert.deepEqual(disrupted, [[5, 'gassed']], 'said once, as it comes');
+  // the environment's air moves the smoke on as you wait (its draught); while it is there, the
+  // home is spoiled
+  room.gas = { smoke: 3 };
   assert.equal(spoiledFor(g, room, toad), 'gassed');
   // the toad, the only one of its kind, with no other home fit for it, stays on its level, a stray
   assert.equal(toad.sys.life.stray, true);

@@ -161,13 +161,11 @@ export default {
 
   // ---- dynamite (part 01 rule 81; join 5) ---------------------------------------------------------
   dynamite: {
-    fuse: 3, //                          turns from lighting to the blast
     on: 8, //                            a body on its square: grave
     beside: 5, //                        beside it: heavy
     room: 1, //                          the rest of the room
     below: 5, //                         a body under the new hole, struck by the rubble
     dust: 4, //                          puffs of dust it leaves
-    dries: 60, //                        turns a wet stick takes to dry
   },
 
   // ---- temperature (part 01 3.2 and 3.4) ----------------------------------------------------------
