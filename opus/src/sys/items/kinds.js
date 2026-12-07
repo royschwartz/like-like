@@ -206,22 +206,9 @@ defineKinds('items', [
   { key: 'largeBook', ...BOOK, size: 'medium', holster: false },
 ]);
 
-// ---- K. food: `%`. food: { meals, keeps: 'keeps' | 'slow' | 'fast' | 'milk', dry (it soaks),
-// can: 'tab' | 'key' (how it opens; a can with no tab needs a blade), sittings } -------------------
+// ---- K. food: the ready-made food and what the dungeon gives are daily life's rows (sys/life/food.js,
+// wave A merge); the worms stay here, the built row -------------------------------------------------
 defineKinds('items', [
-  { key: 'canOfBeans', ...FOOD, size: 'small', food: { meals: 1, keeps: 'keeps', can: 'tab' }, variety: { tab: [true, false] } },
-  { key: 'canOfFish', ...FOOD, size: 'small', food: { meals: 1, keeps: 'keeps', can: 'key' } },
-  { key: 'crackers', ...FOOD, size: 'small', soaks: true, food: { meals: 0.5, keeps: 'keeps' } },
-  { key: 'chocolate', ...FOOD, size: 'tiny', food: { meals: 0.25, keeps: 'keeps' } },
-  { key: 'jarOfHoney', ...FOOD, size: 'small', glass: true, food: { meals: 2, keeps: 'keeps', color: 'light-yellow' } },
-  { key: 'driedMeat', ...FOOD, size: 'small', soaks: true, food: { meals: 0.5, keeps: 'keeps' } },
-  // takes 50 turns off the count of waking (part 08)
-  { key: 'soda', ...FOOD, size: 'small', food: { meals: 0.25, keeps: 'keeps', rest: 50 } },
-  { key: 'bread', ...FOOD, size: 'medium', holster: false, soaks: true, food: { meals: 2, keeps: 'slow', sittings: 2 } },
-  { key: 'cheese', ...FOOD, size: 'small', food: { meals: 1, keeps: 'slow' } },
-  { key: 'sandwich', ...FOOD, size: 'small', soaks: true, food: { meals: 0.5, keeps: 'fast' } },
-  { key: 'leftovers', ...FOOD, size: 'small', food: { meals: 1, keeps: 'fast' } },
-  { key: 'milk', ...FOOD, size: 'small', food: { meals: 0.5, keeps: 'milk' } },
   // HIS, the worms: alive, a helping (built); they crawl out of what is open (rule 14)
   { key: 'worms', kind: 'food', generic: true, alive: true, size: 'small', crawl: 40, glyph: { char: ',', drawing: 'worms', ink: 'worm' } },
 ]);

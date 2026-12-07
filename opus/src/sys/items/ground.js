@@ -21,6 +21,7 @@ import { currentRoom, terrainKind } from '../../core/world.js';
 import { readout, one, groundWord } from '../../core/observe.js';
 import { rowOf, kindOf, isClothing, canCarry, gain, nameOf } from './carry.js';
 import { brokenWord } from './condition.js';
+import { GROUND_WORDS } from './registry.js';
 
 export const looseIn = (room) => (room.loose ??= []);
 // What lies on a square that can be seen: the first that is not buried or sunk.
@@ -133,7 +134,7 @@ defineOccupant({
     if (thing.sort === 'clothing') return one('item', readout('readout.pile', [r.who.pile, ground]));
     const { size } = terrainGrid(room.t);
     const rec = looseAt(room, i % size, Math.floor(i / size)) ?? thing;
-    const broken = brokenWord(rec);
+    const broken = brokenWord(rec) ?? GROUND_WORDS.map((fn) => fn(rec)).find(Boolean);
     const doing = doingOf(rec);
     return one('item', readout(`readout.item.${thing.key}${doing ? `.${doing}` : ''}`, [broken ? r.modified(broken, nameOf(thing)) : nameOf(thing), doing, ground]));
   },

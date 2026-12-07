@@ -242,15 +242,7 @@ function lie(g, e, choice, ev) {
 
 // ---- running ------------------------------------------------------------------------------------
 
-// A refrigerator running on the level you are on draws a charge a day; frozen levels draw nothing.
-on('turn.world', (g, ev, t) => {
-  if (!t.day) return;
-  for (const room of g.level.rooms) {
-    for (const fx of Object.values(room.fx ?? {})) {
-      if (fx.kind === 'refrigerator' && (fx.battery?.charges ?? 0) > 0) fx.battery.charges -= B().fridgeDaily;
-    }
-  }
-});
+// A running refrigerator's charge a day is daily life's job (life/food.js 'fridges', wave A merge).
 // The computer's screen lights round it (rule 88).
 on('lights', (g, room) => Object.values(room?.fx ?? {}).filter((f) => f.kind === 'computer').map((f) => ({ x: f.x, y: f.y, reach: 1.5 })));
 

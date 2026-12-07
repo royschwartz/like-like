@@ -21,7 +21,6 @@ import './rope.js';
 import './ladders.js';
 import './machines.js';
 import './vessels.js';
-import './food.js';
 import './tools.js';
 import './traps.js';
 import './dynamite.js';
