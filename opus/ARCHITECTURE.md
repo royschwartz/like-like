@@ -1767,3 +1767,35 @@ Still emitted with no one listening, as notifications: `lords.killed`, `lords.ro
 - **Tests.** `test/waveb.merge.test.mjs`. `test/magic.test.mjs`'s lord test now uses the game's
   Guide: held (3 turns), read through, then sent home (it had hooked `magic.sendHome` itself and
   built a lord record with no `home`, which life's `sleepsOn` read).
+
+## 19. The second level pass merged: the contract changes (merged December 7)
+
+`opus-levels-a2` to `-d2` merged into `opus`; then what their placements could not say, said by the
+systems. Where this section and the sections above differ, this section holds.
+
+### 19.1 New hooks
+
+| Hook | Args | Fired by | Answered by |
+|---|---|---|---|
+| `items.unburied` | (g, { room, x, y, things }, ev) | items (a buried or sunk thing felt for and brought up) | animals (a stone: `stoneTaken`, the jealous cat awake in the room is wronged) |
+| `matter.burnt` | (g, { room, thing }, ev) | matter (`matter.burnPart`: the great fish's heart or liver burnt) | lords (`sendHome` for the room, as the crow) |
+
+### 19.2 Records, placements and rules
+
+- **Plants:** `{ plant, at, strength }` gives a placed plant its own strength (`p.strength`), read
+  by `plantEssence` and carried by what is gathered from it (`it.strength`), the birth of the seed's
+  harvest too.
+- **Animals:** the golden toad's `PARTS` are the cold and hot bones; a grown golden toad (vigour 1 or
+  more) adds `toadStone` and `yields.stoneUntil` (its death's turn + 150), after which butchering no
+  longer offers it. `alarm` passes over a sleeping kind whose `sleeper` is `deep` or `deepest`.
+- **Matter:** the grounds' handfuls include `saltCrust: 'salt'` (into a carried bag not full, else
+  `{ key: 'salt', count: 1 }`). The item page offers `eyes` for a great fish's gall and `burn`
+  (`matter.burnPart`) for its heart or liver beside a fire or with a lit torch.
+- **Lords:** `CONFIG.lords.guideGoods` holds `secondDivinationBook`; a book's price is by its body
+  (8). A throw aimed down a hole is the lords' own (`lords.throwDown`, as the action begins) when a
+  living lord below fills the landing square or one beside it: the thing lies by it, `struck` with
+  `{ quiet: true }`. A great fish's heart or liver lying on a burning square of the level you are on
+  burns away and sends the room's awake lords home (`turn.world`). `arriveHome` puts you on the
+  nearest free square (`nearestFree`) if the lord's home fills yours.
+- **Tests:** `test/levels2.merge.test.mjs`; `test/life.hive.test.mjs` keeps you alive while the
+  honey comes back.

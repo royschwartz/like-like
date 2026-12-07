@@ -786,3 +786,27 @@ Built from spec/opus-levels.md as spec/opus-fill/level-12.md calibrates it. 8 bo
 
 - The levels place nothing of matter or magic yet: the books (magic's table under "Wave B magic"), the plants, stones and special things (matter's). The levels' files list them as waiting for wave B; until they are placed, magic is playable only with a book given, and the squeezer only with what is caught. The lords and the magic weapons stand where the plan puts them.
 - The eight lords not in this game keep the plain default; the Guide's goods and the stat points are bought blind (prices never shown), as part 06 says.
+
+## The second level pass merged
+
+- December 7. `opus-levels-a2`, `-b2`, `-c2` and `-d2` merged into `opus` one at a time, with no conflicts; the suite green after each (688, 695, 702, 704). Each worktree was clean. The levels now hold wave B's books, plants, stones and special things, and the lords' places, as the design gives them (the four sections above).
+- What the four left for the systems, done there (ARCHITECTURE.md section 19):
+  - The Guide sells the second book of divination (`CONFIG.lords.guideGoods`), at a book's price (8); the empty `book` row is gone from its goods.
+  - The golden toad's carcass gives its hot and cold bones (the creatures' `PARTS`), and, grown (vigour 1 or more, "grown" before its name), its toad stone, cut out within 150 turns of its death. The golden key in it is as before.
+  - The jealous cat is wronged when a stone is dug up in its room while it is awake (the items' new `items.unburied`, answered by the animals with `stoneTaken`). Any stone: it cannot tell its own. Claude's.
+  - Salt ground gives salt by the handful (matter's handfuls): into a salt bag you carry that is not full, else a bag of one handful. One handful a square, back as the other handfuls come back. Claude's.
+  - A placed plant may have a strength of its own (`{ plant, at, strength }`); level 9's tree garden is all heavy, as designed (fortune herb, tedorixe, the high branch). The other levels' plants keep their kinds' strengths: the design names heavy only there.
+  - The great fish's gall, laid on the eyes (matter's "put in the eyes"), lifts blindness; its heart or liver burnt (matter's "burn", beside a fire or with a lit torch; or lying on a burning square) sends an awake lord in the room or the next home for the day (the lords' `sendHome`, as the crow does).
+  - A thing thrown down a hole onto a lord below lands on it (the lords' aim `lords.throwDown`): the lord on the square it comes down on or beside it, so level 10's holes reach the Lantern (a row lower than designed) and the Guide at home. A liquid douses the Lantern; it is roused; nothing is said above but the throw.
+  - A lord coming home onto your square (the Shell's home is the square before the great door) puts you on the nearest square free of it.
+  - A deep sleeper sleeps through a lord's dim sign (the animals' `alarm`), so the great beast beside the Guide's crossing on level 5 stays asleep when it comes. Claude's.
+- `test/life.hive.test.mjs`: its wait for the honey to come back keeps your hp up and stops once the honey is back. The bees by the hive stung you to death a turn or two before 60 turns, depending on the draws, and the merge's changed draws tipped it.
+- New test: `test/levels2.merge.test.mjs`.
+- Seen at 412×783 ×2.625 (the scratchpad's `merge-levels2/`): every room of levels 1 to 12 lit (`rooms/sheet-L*.png`, `sheet-all.png`); a real-touch play from the song through the chamber's hole to level 1 and down every level to 12 by a real way of each (`touch-sheet.png`); each lord met where it sleeps, come into its room by a tap on the gap, held on and walked into (the Lantern "lantern, bare rock", the Guide "stranger, waiting, bare rock", the Shell "black shell, dead, ash", its page strike only); the Guide on its round on level 4, its goods, the book bought (`lords-sheet.png`); level 10's hole: look down ("lantern, bare rock"), a jar of water thrown down, the Lantern doused and roused, and the jump down beside it (also at 1280×800); then each lord killed with its bane's weapon (the fights driven by script), the great door opening on the third crown, through it to the computer, `use it`, the won page. No console errors; no action over two lines.
+- Found in play, left as built: a lord's fright can put you in a crisis that bars striking it (`barredBy`) until it passes; a script that only walks into it never waits it out. The Lantern wakes as you come close with a lit torch, as its regard rises.
+
+### Still waiting
+
+- The red branch brought up from the water has no colour until the next turn (matter's; harmless).
+- The high branch is faint over the garden's plants (the art's).
+- The eight lords not in this game keep the plain default; the computer's words and his ending are slots.

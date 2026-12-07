@@ -11,9 +11,8 @@
 // page's colour (by the room's kind) all follow from the pictures and kinds.
 //
 // Wave B's matter, second pass (December 7): the pebbles over the circle worms on the dark mirror's
-// bank. Not placeable from here: the golden toad's hot and cold bones and its toad stone (the
-// creatures' parts give the golden toad none, and the frozen levels test holds what it carries to
-// the golden key: NOTES.md, Level 1).
+// bank. The golden toad's hot and cold bones, and its toad stone once grown, are in its carcass by
+// the creatures' parts (the merge of the second pass), not placed here.
 
 export default {
   depth: 1,
