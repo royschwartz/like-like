@@ -14,7 +14,7 @@ import { readyMealsOn } from '../src/sys/life/api.js';
 import { stockAt } from '../src/sys/life/api.js';
 import { animalsIn, animalsOf, signsIn } from '../src/sys/animals/api.js';
 import { idx, S } from './helpers.mjs';
-import { roomAt, at, thingsOn, countOf, fixturesOf, assertConnected, downHole, longRun, place } from './level-01.helpers.mjs';
+import { roomAt, at, thingsOn, countOf, fixturesOf, assertConnected, downHole, longRun, place, booksOn, matterOn, partSevenOn, plantsOn, assertNoLords } from './level-01.helpers.mjs';
 
 const game = (seed = 1) => newGame({ seed });
 const level1 = (g) => g.levels[1];
@@ -98,9 +98,12 @@ test('level 1, room by room: what lies where, and who lives where', () => {
   const mole = animalsOf(L).find((a) => a.kind === 'blindAnimal');
   assert.deepEqual(mole.home, { room: place('se'), x: 1, y: 2 });
   assert.deepEqual([mole.room, mole.x, mole.y, mole.asleep], [place('se'), 1, 2, true], 'asleep in its den');
-  // [0,2] the dark mirror: the knife at the water's edge; circle worms under the bank's stones
+  // [0,2] the dark mirror: the knife at the water's edge; pebbles on the bank (matter's stones),
+  // circle worms under the first
   const sw = roomAt(L, 'sw');
   assert.deepEqual(keysOf(looseAt(sw, 5, 1)), ['knife']);
+  assert.deepEqual([keysOf(looseAt(sw, 5, 5)), keysOf(looseAt(sw, 4, 5))], [['pebble'], ['pebble']]);
+  assert.deepEqual([at(sw, 5, 5), at(sw, 4, 5)], ['grass', 'grass'], 'on the bank');
   const cw = stockAt(sw, 'circleWorms');
   assert.deepEqual([cw.x, cw.y], [5, 5]);
   // [1,2] the kitchen: the refrigerator on a battery of 5, with its four foods; the chest; the table;
@@ -142,10 +145,37 @@ test('level 1\'s economy, as opus-levels 4.1 and 4.2 deal it', () => {
   // keys: the golden key, in the golden toad; no other
   assert.deepEqual(thingsOn(L).filter((it) => it.key === 'key' || it.key === 'steelKey').map((it) => [it.key, it.where.animal]), [['key', 'goldenToad']]);
   // part 07's things: 37, none taken off the level by the calibration
-  assert.equal(thingsOn(L).filter((it) => it.key !== 'key').length, 37);
+  assert.equal(partSevenOn(L).length, 37);
+  // matter's: the two pebbles on the dark mirror's bank; nothing growing but the grass
+  assert.deepEqual(matterOn(L).map((it) => [it.key, it.where.room, it.x, it.y]), [['pebble', place('sw'), 5, 5], ['pebble', place('sw'), 4, 5]]);
+  assert.deepEqual(plantsOn(L), []);
+  // magic's: no book on level 1 (the lantern room's table waits for one carried down)
+  assert.deepEqual(booksOn(L), []);
+  assert.equal(thingsOn(L).length, 37 + 2 + 1, 'part 07\'s, matter\'s and the golden key');
   // animals: 5 of 5 kinds; whole 7
   assert.deepEqual(animalsOf(L).map((a) => a.kind).sort(), ['bird', 'blindAnimal', 'blueAnimal', 'goldenToad', 'hare']);
   assert.equal(L.whole, 7);
+});
+
+test('level 1: no lord can reach it: none sleeps, stands or comes here, no crossing, no lord\'s things', () => {
+  assertNoLords(game(), 1);
+});
+
+test('level 1: the pebbles on the dark mirror\'s bank are picked up as you step on them, the circle worms left under the first, and a stone flies from a sling', () => {
+  const g = game(4);
+  const sw = roomAt(level1(g), 'sw');
+  goToLevel(g, 1, place('sw'), 5, 4);
+  g.event = null;
+  g.items = [{ key: 'pants', at: 'worn', inHand: false, pockets: 3 }];
+  act(g, { type: 'move', dir: 's' });
+  assert.deepEqual([g.x, g.y], [5, 5]);
+  assert.ok(g.items.some((it) => it.key === 'pebble'), 'the pebble picked up');
+  assert.deepEqual(keysOf(looseAt(sw, 5, 5)), []);
+  assert.ok(stockAt(sw, 'circleWorms').now > 0, 'the worms still under where it lay');
+  g.items.push({ key: 'sling', at: 'hand', inHand: true });
+  act(g, { type: 'menu', id: 'act' });
+  assert.ok(view(g).event.options.some((o) => o.label === TEXT.items.ability.shoot), 'a pebble to shoot');
+  act(g, { type: 'back' });
 });
 
 test('level 1: from every passage of every room, every way and every fixture can be reached', () => {
@@ -182,5 +212,6 @@ test('level 1: 3000 turns of play from where you land, nothing breaks', () => {
   const animals = longRun(g, 1, { place: place('c'), x: 3, y: 4 }, 3000);
   assert.ok(animals.length >= 1);
   assert.ok(g.levels[1].clock >= 3000);
+  assertNoLords(g, 1);
   void S;
 });

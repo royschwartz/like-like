@@ -10,6 +10,7 @@ import { goToLevel } from '../src/core/ways.js';
 import { terrainKind, DIRS, STEP, OPP } from '../src/core/world.js';
 import { PLACES } from '../src/levels/load.js';
 import { animalsIn, animalsOf, pointsOf } from '../src/sys/animals/api.js';
+import { waterAt } from '../src/sys/environment/api.js';
 import { randomAction, logLines, idx, S } from './helpers.mjs';
 
 export const place = (name) => PLACES.indexOf(name);
@@ -17,7 +18,8 @@ export const roomAt = (level, name) => level.places[place(name)];
 export const at = (room, x, y) => room.t[y * S + x];
 
 // Everything a level holds as things, with where each is: on the ground (and inside what lies
-// there), in a fixture (and inside what is in it), in a corpse, inside an animal.
+// there), sunk on the bottom of deep water, in a fixture (and inside what is in it), in a corpse,
+// inside an animal.
 export function thingsOn(level) {
   const out = [];
   const walk = (list, where) => {
@@ -28,6 +30,7 @@ export function thingsOn(level) {
   };
   for (const room of level.rooms) {
     walk(room.loose, { room: room.id, ground: true });
+    walk(room.sys?.environment?.sunk, { room: room.id, sunk: true });
     for (const fx of Object.values(room.fx ?? {})) walk(fx.items, { room: room.id, fixture: fx.kind, x: fx.x, y: fx.y });
     for (const c of room.corpses ?? []) walk(c.items, { room: room.id, corpse: true });
     for (const a of animalsIn(room)) walk(a.carries, { room: room.id, animal: a.kind });
@@ -35,6 +38,51 @@ export function thingsOn(level) {
   return out;
 }
 export const countOf = (level, key) => thingsOn(level).filter((it) => it.key === key).length;
+// What kind of thing: a book (magic's), a thing of matter (a stone, a special thing, something
+// gathered), or one of part 07's (the rest; the golden key is the toad's).
+export const isBook = (key) => !!KINDS.items[key]?.book;
+export const isMatter = (key) => !!KINDS.materials?.[key];
+export const booksOn = (level) => thingsOn(level).filter((it) => isBook(it.key));
+export const matterOn = (level) => thingsOn(level).filter((it) => isMatter(it.key));
+export const partSevenOn = (level) => thingsOn(level).filter((it) => !isBook(it.key) && !isMatter(it.key) && it.key !== 'key');
+// The plants growing on a level (matter's records): [place name, key, x, y].
+export const plantsOn = (level) => level.rooms.flatMap((room) => (room.sys?.matter?.plants ?? []).map((p) => [PLACES[room.id], p.key, p.x, p.y]));
+
+// Part 02's rule for books (rule 12 and its placing): every pamphlet and first book within one room
+// of a lit square (a lantern or glowing grass, in its room or a room beside it), and no two books of
+// one school on a level.
+export function assertBooksPlaced(level) {
+  const books = booksOn(level);
+  const lit = (room) => room.lanterns.length > 0 || Object.values(room.grassAt ?? {}).includes('glowing');
+  for (const b of books) {
+    const room = level.places[b.where.room];
+    const body = KINDS.items[b.key].book.body;
+    if (body === 'largeBook') continue;
+    const near = [room, ...Object.values(room.nb).filter((n) => n != null).map((n) => level.places[n])];
+    assert.ok(near.some(lit), `level ${level.depth}: ${b.key} in ${PLACES[room.id]} within a room of light`);
+    assert.ok(!b.where.sunk && waterAt(room, idx(b.x ?? b.where.x, b.y ?? b.where.y)) === 'dry', `${b.key} never in water`);
+  }
+  const schools = books.map((b) => KINDS.items[b.key].book.school);
+  assert.equal(new Set(schools).size, schools.length, `level ${level.depth}: no two books of one school`);
+}
+
+// No lord can reach a level of the upper band: none sleeps, stands, rests or is coming there, no
+// lord's crossing is there, and none of their things (the great door, the computer, a crown's slot,
+// a magic weapon) lies there.
+export function assertNoLords(g, depth) {
+  for (const L of g.lords ?? []) {
+    assert.ok(KINDS.lords[L.kind].reach > depth, `${L.kind} cannot rise to level ${depth}`);
+    assert.ok(L.depth !== depth && L.home.depth !== depth, `${L.kind} not on level ${depth}`);
+    assert.ok(!L.coming || L.coming.depth !== depth, `${L.kind} not coming to level ${depth}`);
+  }
+  assert.ok(!(depth in CONFIG.lords.crossings), `no crossing of the Guide's on level ${depth}`);
+  const level = g.levels[depth];
+  for (const room of level.rooms) {
+    assert.ok(!room.t.some((t) => /greatDoor|computer/.test(t)), `level ${depth}: no great door or computer`);
+    assert.ok(!room.sys?.lords?.places?.length, `level ${depth}: no place pinned for a lord`);
+  }
+  assert.ok(!thingsOn(level).some((it) => KINDS.items[it.key]?.magic), `level ${depth}: no magic weapon`);
+}
 export const fixturesOf = (level, kind) => level.rooms.flatMap((room) => Object.values(room.fx ?? {}).filter((fx) => fx.kind === kind).map((fx) => ({ room, fx })));
 
 // Can you get from (x, y) of place p to every square of the level, walking as you do, with every
