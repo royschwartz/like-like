@@ -1,22 +1,28 @@
 // Animals (ARCHITECTURE.md 3.4): every full animal is a record of a kind of KINDS.creatures, kept
 // in the list of the room it is in (room.animals), many to a room up to its points (part 05 rule
 // 5). Each acts on its turn by its kind's brain, while you are on its level; it walks between the
-// rooms of its level and never leaves it (nothing follows you off a level). Walking into one asleep
-// opens its kind's page, if it has one; awake, it is a blow. Holding on one says its plain line:
-// "toad, sleeping, dirt".
+// rooms of its level and never follows you off it. Walking into one asleep opens its kind's page,
+// if it has one; awake and against you, it is a blow; calm, its page (part 03 rule 26). Holding on
+// one says its plain line: "toad, sleeping, dirt".
 
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { chance } from '../../rng.js';
-import { KINDS, defineOccupant, definePlacer, emit, on } from '../../core/hooks.js';
+import { chebyshev } from '../../path.js';
+import { los } from '../../fov.js';
+import { KINDS, LEGEND, PLACERS, defineOccupant, definePlacer, emit, on } from '../../core/hooks.js';
+import { rngOf } from '../../core/state.js';
 import { say } from '../../core/log.js';
 import { endTurn, checkDeath } from '../../core/turn.js';
-import { currentRoom, mayStand, nearestFree } from '../../core/world.js';
-import { sightFrom } from '../../core/sight.js';
+import { currentRoom, mayStand, nearestFree, terrainKind, arrivalCells } from '../../core/world.js';
 import { readout, groundWord } from '../../core/observe.js';
-import { attack, modifierOf } from '../body/api.js';
+import { attack, modifierOf, blowKind, topHp } from '../body/api.js';
 import { lives } from '../life/api.js';
+import { st, gs, rs, seeing, NATURES } from './state.js';
+import { row, fright, wrong, isFriend, isWronged, HOSTILE, sizeRank, perception } from './mind.js';
+import { shownName, makeNoise } from './blows.js';
+import { leaveSign } from './signs.js';
 
 // ---- the records ---------------------------------------------------------------------------------
 
@@ -24,13 +30,18 @@ import { lives } from '../life/api.js';
 export const rowOf = (a) => KINDS.creatures[a?.kind] ?? KINDS.creatures.goldenToad;
 export const nameOf = (a) => TEXT.animals.name[a?.kind] ?? TEXT.animals.name.goldenToad;
 
-// The animals of a room, and the one on a square.
+// The animals of a room, and the one on a square (not one below the ground: a rabbit in its
+// warren, the blind animal under the floor).
 export const animalsIn = (room) => room?.animals ?? [];
-export const animalAt = (room, x, y) => animalsIn(room).find((a) => a.x === x && a.y === y) ?? null;
+export const animalAt = (room, x, y) => animalsIn(room).find((a) => a.x === x && a.y === y && !a.sys?.animals?.below) ?? null;
 
 // Every animal of a level, in the order of their ids (the order they act in).
-const order = (id) => Number(String(id).replace(/\D/g, '')) || 0;
-export const animalsOf = (level) => level.rooms.flatMap((r) => animalsIn(r)).sort((a, b) => order(a.id) - order(b.id));
+const order = (id) => (typeof id === 'string' && id.charCodeAt(0) === 97 ? +id.slice(1) : Number(String(id).replace(/\D/g, ''))) || 0;
+export const animalsOf = (level) => {
+  const all = [];
+  for (const r of level.rooms) for (const a of animalsIn(r)) all.push(a);
+  return all.length > 1 ? all.sort((a, b) => order(a.id) - order(b.id)) : all;
+};
 
 // Its points in a room (small 1, medium 2, large 4), and a room's.
 export const pointsOf = (a) => CONFIG.animals.points[rowOf(a).size] ?? 2;
@@ -78,40 +89,176 @@ export function makeAnimal(kind, room, x, y, { id, home, ...state } = {}) {
   };
 }
 
-// { animal: 'goldenToad', at: [x, y], home: [x, y] | { place, at }, asleep, carries: [...] }: an
-// animal of that kind, with a number of its own in the game.
+// ---- placing them (the level files) --------------------------------------------------------------
+// { animal, at, count?, home?, asleep?, carries?, roam?, vigour?, friendly?, empty?, hidden? }:
+//   animal: a kind (KINDS.creatures), or a list of kinds for a mixed group (the moon's pair)
+//   at: [x, y]: the first's square; the rest of a group on the free squares nearest it, each its
+//     own den there, so a group sleeps side by side; a cluster (bats) all on the one square
+//   count: how many of the kind (a herd, a pack, a flock, a warren); the first is the group's
+//     first (the ram, the cock): it leads
+//   home: [x, y] in its room, or { place: 'se', at: [x, y] } in another room of the level: its
+//     den, where it sleeps (it is put there asleep, at `at` awake)
+//   asleep: false to have it awake when the game begins (default asleep, as built)
+//   roam: ['n', 'c', 'w']: the rooms it keeps to by day (its range), by place name; a hare's ring
+//   vigour: -2 to 2 (starved, weakened, as made, grown, fat); friendly: a friend from the first;
+//   empty: drained by a lord (part 06 rule 16); carries: [{ key }] inside it, its corpse's
+const PLACE_NAMES = ['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se'];
+const placeOf = (p) => (Number.isInteger(p) ? p : PLACE_NAMES.indexOf(p));
+
+// Free for an animal while a level is made: ground it may stand on, not just inside a gap, and
+// no animal there yet.
+function freeAtBuild(room, x, y) {
+  const { size, idx } = terrainGrid(room.t);
+  if (x < 1 || y < 1 || x > size - 2 || y > size - 2) return false;
+  const k = terrainKind(room.t[idx(x, y)]);
+  if (!(k.creature ?? k.walk) || k.passage) return false;
+  if (arrivalCells(room).some(([ax, ay]) => ax === x && ay === y)) return false;
+  return !animalsIn(room).some((a) => a.x === x && a.y === y);
+}
+// The free squares nearest (x, y), ring by ring, in a fixed order (nothing about a level is drawn).
+function nearSquares(room, x, y, n) {
+  const out = [];
+  for (let r = 0; r <= 6 && out.length < n; r++) {
+    for (let dy = -r; dy <= r && out.length < n; dy++) {
+      for (let dx = -r; dx <= r && out.length < n; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (freeAtBuild(room, x + dx, y + dy)) out.push([x + dx, y + dy]);
+      }
+    }
+  }
+  return out;
+}
+
 definePlacer('animal', (level, room, put, ctx) => {
-  const { animal, at, home, ...state } = put;
+  const { animal, at, home, count = 1, roam, friendly, empty, hidden, vigour, mouths: _mouths, ...state } = put;
+  const kinds = Array.isArray(animal) ? animal : Array.from({ length: count }, () => animal);
+  for (const k of kinds) if (!KINDS.creatures[k]) throw new Error(`level ${level.depth}: no kind of animal "${k}"`);
   const [x, y] = at;
-  const h = Array.isArray(home) ? { x: home[0], y: home[1] } : home ? { room: home.place, x: home.at[0], y: home.at[1] } : undefined;
-  room.animals.push(makeAnimal(animal, room, x, y, { id: `a${ctx.next++}`, home: h, ...state }));
+  const cluster = !!KINDS.creatures[kinds[0]].cluster;
+  const spots = cluster ? kinds.map(() => [x, y]) : [[x, y], ...nearSquares(room, x, y, kinds.length).filter(([a, b]) => a !== x || b !== y)];
+  let first = null;
+  kinds.forEach((kind, k) => {
+    const [ax, ay] = spots[k] ?? spots[spots.length - 1];
+    let h;
+    if (Array.isArray(home)) h = k === 0 ? { x: home[0], y: home[1] } : undefined;
+    else if (home) h = { room: placeOf(home.place), x: home.at[0] + (k ? (k % 2 ? 1 : -1) : 0), y: home.at[1] };
+    const a = makeAnimal(kind, room, ax, ay, { id: `a${ctx.next++}`, home: h, ...state });
+    // placed awake, it is about its day, calm, not against you
+    if (state.asleep === false) a.calm = true;
+    if (vigour != null) a.vigour = vigour;
+    if (roam) a.roam = roam.map(placeOf).filter((p) => p >= 0);
+    const s = st(a);
+    s.group = first?.id ?? a.id;
+    if (k === 0) s.lead = true;
+    if (friendly) s.friend = true;
+    if (empty) s.empty = true;
+    if (hidden ?? KINDS.creatures[kind].hidden) s.hidden = true;
+    if (kind === 'twinFish') s.twin = k % 2 ? 'away' : 'toward';
+    room.animals.push(a);
+    first ??= a;
+  });
+  // its sign where it lives (part 03 rule 23): the blind animal's molehill where it is placed (it
+  // comes up there; its den may be elsewhere); the hare's form, the urchin's hoard, the beaver's
+  // dam at its den; a warren's mouths (`mouths: [[x, y], ...]`, or its den and the two free
+  // squares nearest); the little king's ring of dead ground round its den
+  const R = KINDS.creatures[kinds[0]];
+  if (!R.sign || !first) return;
+  const den = first.home.room === room.id ? [first.home.x, first.home.y] : null;
+  const leave = (x2, y2) => leaveSign(room, R.sign, kinds[0], x2, y2);
+  if (R.sign === 'molehill') {
+    leave(x, y);
+    st(first).sign = { room: room.id, x, y };
+  } else if (R.sign === 'warren') {
+    const mouths = put.mouths ?? [[x, y], ...nearSquares(room, x, y, 25).filter(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) >= 2).slice(0, 2)];
+    for (const [mx, my] of mouths) leave(mx, my);
+  } else if (R.sign === 'deadGround') {
+    for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) if (freeAtBuild(room, x + dx, y + dy) || animalAt(room, x + dx, y + dy)) leave(x + dx, y + dy);
+  } else if (den) leave(...den);
 });
+
+// Placing at runtime (tests, a script through window.__likelike): a placement of the level files'
+// shape (above) on level `depth`, room `place` (a name 'nw'..'se' or a number), with ids after the
+// game's last. Returns the animals placed.
+export function placeAt(g, depth, place, put) {
+  const level = g.levels[depth];
+  const room = level?.places[placeOf(place)];
+  if (!room) throw new Error(`no room ${place} on level ${depth}`);
+  const top = g.levels.flatMap((l) => animalsOf(l)).reduce((n, a) => Math.max(n, order(a.id)), 0);
+  const before = new Set(animalsIn(room));
+  PLACERS.animal(level, room, put, { next: top + 1 });
+  return animalsIn(room).filter((a) => !before.has(a));
+}
 
 // ---- what an animal is now -----------------------------------------------------------------------
 
-// Awake and against you: a calm one, going about its day, is not.
-export const isHostile = (a) => !a.asleep && !a.calm;
+// Awake and against you: a calm one, going about its day, is not; nor one that flees you.
+export const isHostile = (a) => !a.asleep && !a.calm && !a.sys?.animals?.knockedOut;
 export const hostileIn = (g, room) => animalsIn(room).some(isHostile);
 
 // What its food has made of it: its hp whole, and its chance to land a blow.
 export const maxHpOf = (a) => rowOf(a).hp + (a.vigour ?? 0) * (rowOf(a).day?.hp ?? 0);
 export const hitChance = (a) => rowOf(a).blow.lands + (a.vigour ?? 0) * (rowOf(a).day?.hits ?? 0);
 
-// Woken by you: hostile, whatever it was about.
+// Woken by you (a blow, its song): the golden toad as built, hostile whatever it was about; any
+// other kind has noticed you and is wronged (a blow is a wrong, rule 37), and frightened.
 export function wakeAnimal(g, a) {
   a.asleep = false;
-  a.calm = false;
   a.sawAt = g.turn;
+  if (rowOf(a).brain === 'toad') {
+    a.calm = false;
+    return;
+  }
+  const s = st(a);
+  s.noticed ??= g.turn;
+  s.seenAt = g.turn;
+  s.hidden = false;
+  s.below = false;
+  wrong(g, a);
+  fright(g, a, CONFIG.animals.fear.fright, g);
+  a.calm = false;
 }
 
-// It takes dmg; at none left it dies, and its corpse keeps what it carried (the `kill` hooks). `by`
-// is who killed it: 'g' for you (the love it gives is the body's), an animal, or 'world'.
+// It takes dmg from `by` ('g' you, an animal, 'world'). A blunt blow of a quarter of its top hp
+// stuns it a turn; a blunt blow that takes its last hp knocks it out, alive and helpless, and it
+// comes to later with 1 hp (part 03 rule 62, part 08 E7, E11); any blow on one knocked out, or a
+// sharp one that takes its last hp, kills it, and its corpse keeps what it carried (the `kill`
+// hooks).
 export function woundAnimal(g, room, a, dmg, ev, by = 'g') {
+  const s = st(a);
+  const you = by === 'g' || by === g;
+  const kind = you ? blowKind(g) : by && typeof by === 'object' ? rowOf(by).blow?.kind : null;
   a.hp -= dmg;
-  if (a.hp > 0) return;
+  if (you) {
+    s.noticed ??= g.turn;
+    s.seenAt = g.turn;
+    s.hits = (s.hits ?? 0) + (kind === 'sharp' ? 1 : 0);
+    makeNoise(g, room, a.x, a.y, CONFIG.animals.blowLoud, ev);
+  }
+  if (dmg > 0) {
+    s.hurtAt = g.turn;
+    if (kind && kind !== 'sharp') s.blunt = true;
+    emit('animals.struck', g, room, a, by, dmg, ev);
+  }
+  if (a.hp > 0) {
+    if (kind === 'blunt' && dmg >= topHp(g, a) * CONFIG.animals.stunShare && s.stunnedAt !== g.turn - 1) {
+      s.stunned = g.turn + 1;
+      s.stunnedAt = g.turn;
+    }
+    return;
+  }
+  if (kind === 'blunt' && !s.knockedOut && rowOf(a).brain !== 'toad') {
+    a.hp = 0;
+    s.knockedOut = g.turn + CONFIG.animals.knockedOutFor;
+    (a.body ??= {}).conditions ??= {};
+    a.body.conditions.knockedOut = { since: g.turn, until: s.knockedOut };
+    a.calm = true;
+    return;
+  }
   removeAnimal(room, a);
   emit('kill', g, { kind: a.kind, record: a, room, x: a.x, y: a.y }, by, ev);
-  say(g, a.kind === 'goldenToad' ? TEXT.animals.log.toadDies : TEXT.animals.log.dies(nameOf(a)), 'good');
+  // said where you see it, or it was your doing
+  const inSight = room === currentRoom(g) && !!seeing(g, room).vis?.[terrainGrid(room.t).idx(a.x, a.y)];
+  if (you || inSight) say(g, a.kind === 'goldenToad' ? TEXT.animals.log.toadDies : TEXT.animals.log.dies(shownName(g, a)), you ? 'good' : 'plain');
   ev.push({ type: 'kill', x: a.x, y: a.y });
 }
 
@@ -154,46 +301,255 @@ export function goesHome(g, room, a) {
 // When you die, an animal that came for you goes back to where it slept, still awake and
 // bloodthirsty: "the toad should be awake and bloodthirsty when you come back" (decision 191). One
 // going about its own day, calm or asleep, stays as it is; one with no day of its own goes back to
-// its den if it is in its own room. (Before you wake, as built.)
+// its den if it is in its own room. (Before you wake, as built.) A friend that kept near you goes
+// back to its day.
 on('died', (g) => {
   for (const room of g.level.rooms) {
     for (const a of animalsIn(room).slice()) {
       if (lives(g, a) ? isHostile(a) : (a.home?.room ?? -1) === room.id) goesHome(g, room, a);
+      if (a.sys?.animals) a.sys.animals.noticed = null;
     }
   }
 }, { order: -10 });
 
-// Noise: a sleeping animal in the room may wake (a plain sleeper one time in two, as the built
-// toad), and if you see it, the log says so.
-on('heard', (g) => {
-  const room = currentRoom(g);
-  for (const a of animalsIn(room)) {
-    if (!a.asleep || !chance(g.rng, CONFIG.noiseWakes)) continue;
-    wakeAnimal(g, a);
-    if (sightFrom(g, room)[terrainGrid(room.t).idx(a.x, a.y)]) say(g, a.kind === 'goldenToad' ? TEXT.animals.log.toadWakes : TEXT.animals.log.wakes(nameOf(a)), 'plain');
+// Noise (part 03 rules 12 to 14): a loudness 1 to 3 from a square. A sleeper wakes by its kind: a
+// plain sleeper one time in two to a loudness of 2 or more in its room (the golden toad, as
+// built, on the built chance), a light sleeper to anything it hears, a deep sleeper only to 3, the
+// deepest (the seal) never. Awake, it hears by its hearing: in its room, and loud noises a room or
+// two off, where the curious and the hunting come to it. A shout is a fright to all in your room.
+on('heard', (g, n, ev) => {
+  const from = typeof n.room === 'number' ? g.level.places[n.room] : n.room ?? currentRoom(g);
+  if (!from) return;
+  const loud = n.loud ?? 1;
+  const R = CONFIG.animals;
+  for (const room of g.level.rooms) {
+    const off = roomsOff(g.level, from.id, room.id);
+    if (off < 0) continue;
+    for (const a of animalsIn(room)) {
+      const K = rowOf(a);
+      const hearing = K.senses?.hearing ?? 'plain';
+      if (hearing === 'none' || (a.asleep && K.sleeper === 'deepest')) continue;
+      const [one, two] = R.hearRooms[hearing] ?? [0, 1];
+      const reach = loud >= 3 ? two : loud >= 2 ? one : 0;
+      if (off > reach && !(loud >= 3 && off === 0)) continue;
+      if (off === 0 && loud < (R.hearLoud[hearing] ?? 2) && loud < 3) continue;
+      if (a.asleep) {
+        if (K.brain === 'toad') {
+          if (off !== 0 || from !== currentRoom(g) || !chance(g.rng, CONFIG.noiseWakes)) continue;
+          wakeAnimal(g, a);
+          if (seeing(g, room).vis?.[terrainGrid(room.t).idx(a.x, a.y)]) say(g, TEXT.animals.log.toadWakes, 'plain');
+          continue;
+        }
+        const sleeper = K.sleeper ?? 'plain';
+        const wakes = sleeper === 'light' || (sleeper === 'plain' && loud >= 2 && off === 0 && chance(rngOf(g, 'animals.wake'), 0.5)) || (sleeper === 'deep' && loud >= 3 && off === 0);
+        if (!wakes || st(a).deepSleep > g.turn) continue;
+        a.asleep = false;
+        a.calm = true;
+        a.doing = null;
+      }
+      const s = st(a);
+      if (off === 0) {
+        // what made it, if it was you, it has noticed; a loud noise in its room frightens it
+        if (n.x === g.x && n.y === g.y && from === currentRoom(g)) {
+          s.noticed ??= g.turn;
+          s.seenAt = g.turn;
+        }
+        if (loud >= 3) fright(g, a, R.fear.shout, { x: n.x, y: n.y });
+      } else if (['curious', 'playful'].includes(K.temper) || HOSTILE.has(s.stance)) {
+        s.heard = { room: from.id, x: n.x, y: n.y, turn: g.turn };
+      }
+      emit('animals.heard', g, room, a, { ...n, room: from, off }, ev);
+    }
+  }
+});
+
+// How many rooms apart two places of a level are, by its passages (any body), or -1.
+function roomsOff(level, a, b) {
+  if (a === b) return 0;
+  const seen = new Set([a]);
+  let edge = [a];
+  for (let k = 1; k <= 3; k++) {
+    const next = [];
+    for (const p of edge) {
+      for (const d of ['n', 'e', 's', 'w']) {
+        const q = level.places[p]?.nb?.[d];
+        if (q == null || seen.has(q)) continue;
+        if (q === b) return k;
+        seen.add(q);
+        next.push(q);
+      }
+    }
+    edge = next;
+  }
+  return -1;
+}
+
+// A large animal casts a shadow: it blocks light and sight as the closet does (rule 4.1).
+on('opaque', (g, room, opaque) => {
+  const { idx } = terrainGrid(room.t);
+  for (const a of animalsIn(room)) if (rowOf(a).size === 'large' && !a.sys?.animals?.below) opaque[idx(a.x, a.y)] = true;
+});
+
+// What an animal will not walk into (the `blocks` hook): water too deep for a walker, fire for one
+// that fears it, the ground its kind will not soil (the ermine), dry land for a fish, unless it is
+// panicked. The ground is the terrain's where environment has defined it, else what the room's
+// picture drew (water stands as floor until it is built).
+export function groundAt(room, i) {
+  const t = room.t[i];
+  if (t !== 'floor' && t !== 'grass') return t;
+  const ch = room.picture?.[Math.floor(i / 7)]?.[i % 7];
+  return (ch && LEGEND[ch]?.ground?.t) || t;
+}
+const WATER = new Set(['shallowWater', 'deepWater', 'runningWater', 'foulWater', 'strongWater', 'hotWater', 'burningWater']);
+const DEEP = new Set(['deepWater', 'foulWater', 'strongWater']);
+export const isWater = (room, i) => WATER.has(groundAt(room, i));
+export const isDeep = (room, i) => DEEP.has(groundAt(room, i));
+on('blocks', (g, room, x, y, who) => {
+  if (!who || who === g || !who.kind) return false;
+  const K = rowOf(who);
+  const s = who.sys?.animals;
+  // panicked, it heeds nothing; a sheep behind its ram goes where the ram went (part 03 record 29)
+  if (s?.panicked || (s?.act === 'following' && s.actUntil >= g.turn && who.kind === 'sheep')) return false;
+  const i = terrainGrid(room.t).idx(x, y);
+  const moves = K.moves ?? ['walks'];
+  if (K.waterOnly && !isWater(room, i)) return true;
+  if (isDeep(room, i) && !moves.includes('swims') && !moves.includes('flies')) return true;
+  if (K.fire !== false && room.fire?.[i] > 0) return true;
+  if ((K.avoids ?? []).includes(groundAt(room, i))) return true;
+  return false;
+});
+
+// An animal killed: its own in sight take fright (rule 17: 2); a mate of the serpents is wronged
+// for good and follows your tracks (3.7); the bird of the branch's mate is bereft for good; a
+// flock whose ram is killed scatters, each alone; the bats that held to the one killed fall
+// stunned. Each where its nature says (natures.js listens too).
+on('kill', (g, victim, by) => {
+  const room = victim.room;
+  const dead = victim.record;
+  const gid = dead?.sys?.animals?.group;
+  for (const b of animalsIn(room)) {
+    if (b === dead) continue;
+    const s = st(b);
+    const same = gid && s.group === gid;
+    if (same || b.kind === victim.kind) {
+      fright(g, b, CONFIG.animals.fear.groupKilled, victim);
+      if (same && rowOf(b).lives === 'pair') s.bereft = true;
+      if (same && (by === 'g' || by === g) && KINDS.creatures[victim.kind]?.hidden) {
+        s.wronged = g.turn;
+        s.avenger = true;
+      }
+    }
+  }
+  // the group across the level, for the flock whose first is gone
+  if (dead?.sys?.animals?.lead && gid) {
+    for (const r of g.level.rooms) for (const b of animalsIn(r)) if (b.sys?.animals?.group === gid) st(b).solitary = true;
   }
 });
 
 // ---- on the map ------------------------------------------------------------------------------------
 
-// Holding on it: its name, after the body's first two words for it (part 08 table 3.10): "dying" at
-// a third of its hp or less, else "wounded" once it has lost any; "spent" with no breath left;
-// "weakened" or "grown" by what it has found to eat; sleeping, hostile, or, woken by itself, "awake"
-// or "eating"; its ground. Never what it carries ("you only see the locket on the toad when you walk
-// into it, never through observation").
-function animalReadout(g, room, i, a) {
-  const r = TEXT.readout;
-  const who = modifierOf(g, a).slice(0, 2).reduceRight((name, m) => r.modified(r.modifier[m], name), nameOf(a));
-  const doing = a.asleep ? r.doing.asleep : !a.calm ? r.doing.hostile : a.eating ? r.doing.eating : r.doing.awake;
-  const key = a.kind === 'goldenToad' ? 'toad' : a.kind;
-  return { key, unit: null, list: [readout(`readout.${key}`, [who, doing, groundWord(room, i)])] };
+// What it is doing, the middle of its line: asleep, knocked out, stunned, caught; its act word
+// while it does its nature; hostile; fleeing; following; a company act; eating; watching; awake.
+export function doingOf(g, a) {
+  const D = TEXT.animals.doing;
+  const s = st(a);
+  if (s.knockedOut) return D.knockedOut;
+  if (a.asleep) return s.act && rowOf(a).nature === 'elk' ? TEXT.animals.act.leaning : D.asleep;
+  if (s.caught) return D.caught;
+  if (s.rolled > g.turn) return D.rolled;
+  if (s.stunned >= g.turn) return D.stunned;
+  if (s.hidden) return D.hidden;
+  if (s.act && s.actUntil >= g.turn) return TEXT.animals.act[s.act] ?? s.act;
+  if (isHostile(a)) return D.hostile;
+  if (['flee', 'panic'].includes(s.stance)) return D.fleeing;
+  if (s.stance === 'friend' && s.near) return D.following;
+  if (s.comp && s.comp.until >= g.turn) return D[s.comp.how] ?? D.awake;
+  if (a.eating) return D.eating;
+  if (s.stance === 'stand' && s.warned === g.turn) return D.warning;
+  if (['watch', 'come', 'keepOff'].includes(s.stance)) return D.watching;
+  if (s.lead && rowOf(a).lives === 'flock' && a.doing === 'roaming') return D.leading;
+  return D.awake;
 }
 
-// The pages walking into an animal asleep opens, by its kind's `page`: open(g, animal, ev).
+// The words before its name: the body's (dying, wounded, spent, weakened, grown: part 08 table
+// 3.10), then the animals' (afraid, panicked, cowed, content, jealous, soft, solitary, bereft,
+// empty, fat, starved), the two gravest.
+export function wordsOf(g, room, a) {
+  const R = rowOf(a);
+  const never = new Set(R.never ?? []);
+  const M = TEXT.readout.modifier;
+  const S = TEXT.animals.state;
+  const s = st(a);
+  const words = modifierOf(g, a).map((m) => M[m] ?? m);
+  if (s.knockedOut) return words.filter((w) => w !== M.dying);
+  if (s.panicked && !never.has('afraid')) words.push(S.panicked);
+  else if (['flee', 'panic'].includes(s.stance) && !never.has('afraid')) words.push(S.afraid);
+  if (s.cowed > g.turn) words.push(S.cowed);
+  if (s.jealous) words.push(S.jealous);
+  if (s.soft > g.turn) words.push(S.soft);
+  if (s.bereft) words.push(S.bereft);
+  else if (s.solitary) words.push(S.solitary);
+  if (s.empty) words.push(S.empty);
+  if (s.content === Math.floor(g.turn / CONFIG.animals.day)) words.push(S.content);
+  return words;
+}
+
+// Holding on it: its name, after the two gravest words for it; what it is doing; its ground. Never
+// what it carries ("you only see the locket on the toad when you walk into it, never through
+// observation"). The golden toad as built. The fox lying as dead reads as a carcass (rule 25).
+function animalReadout(g, room, i, a) {
+  const r = TEXT.readout;
+  if (a.kind === 'goldenToad') {
+    const who = modifierOf(g, a).slice(0, 2).reduceRight((name, m) => r.modified(r.modifier[m], name), nameOf(a));
+    const doing = a.asleep ? r.doing.asleep : !a.calm ? r.doing.hostile : a.eating ? r.doing.eating : r.doing.awake;
+    return { key: 'toad', unit: null, list: [readout('readout.toad', [who, doing, groundWord(room, i)])] };
+  }
+  if (lyingAsDead(g, a)) {
+    return { key: a.kind, unit: null, list: [readout(`readout.${a.kind}.lying`, [TEXT.animals.corpse(shownName(g, a)), TEXT.animals.fresh, groundWord(room, i)])] };
+  }
+  const who = wordsOf(g, room, a).slice(0, 2).reduceRight((name, m) => r.modified(m, name), shownName(g, a));
+  return { key: a.kind, unit: null, list: [readout(`readout.${a.kind}`, [who, doingOf(g, a), groundWord(room, i)])] };
+}
+
+// The fox lying as dead fools whoever's perception is under the mark.
+const lyingAsDead = (g, a) => a.kind === 'fox' && st(a).act === 'lying' && st(a).actUntil >= g.turn && perception(g) < CONFIG.animals.seeThrough;
+
+// The pages walking into an animal opens, by its kind's `page`: open(g, animal, ev).
 const PAGE_OPENERS = {};
 export function defineAnimalPage(page, open) {
   if (PAGE_OPENERS[page]) throw new Error(`animal page "${page}" is defined twice`);
   PAGE_OPENERS[page] = open;
+}
+
+// Its colour on the map now: its own; the ambiguous beast's, the colour of what is beside it.
+function glyphOf(g, room, a) {
+  const R = rowOf(a);
+  const glyph = { ...R.glyph, size: R.size };
+  if (lyingAsDead(g, a)) return { char: '%', drawing: 'corpse', ink: 'blood-ink', size: R.size };
+  if (R.nature === 'ambiguousBeast') glyph.color = besideColour(g, room, a) ?? 'black';
+  return glyph;
+}
+// The strongest colour beside a body: a carcass, another animal, what you hold.
+function besideColour(g, room, a) {
+  for (const c of room.corpses ?? []) if (chebyshev(c.x, c.y, a.x, a.y) <= 1 && KINDS.creatures[c.kind]?.color) return KINDS.creatures[c.kind].color;
+  for (const b of animalsIn(room)) if (b !== a && chebyshev(b.x, b.y, a.x, a.y) <= 1 && rowOf(b).color) return rowOf(b).color;
+  if (room === currentRoom(g) && chebyshev(g.x, g.y, a.x, a.y) <= 1) {
+    const h = g.items.find((it) => it.inHand || it.at === 'hand');
+    const c = KINDS.items[h?.key]?.glyph?.color;
+    if (c) return c;
+  }
+  return null;
+}
+
+// Is it drawn on square i now? In true sight, unless hidden and not yet found; the eyes of the dark
+// dog and the double serpent show in the dark wherever you have a line to them (rule 3.5).
+function drawn(g, room, i, vis, a) {
+  if (!a) return false;
+  const s = a.sys?.animals;
+  if (s?.hidden && !s.found) return false;
+  if (vis[i]) return true;
+  if (rowOf(a).eyes && !a.asleep && room === currentRoom(g)) return los(seeing(g, room).m.opaque, g.x, g.y, a.x, a.y);
+  return false;
 }
 
 defineOccupant({
@@ -201,28 +557,44 @@ defineOccupant({
   order: 20,
   blocks: true,
   at: (g, room, x, y) => animalAt(room, x, y),
-  all: (g, room) => animalsIn(room),
-  // drawn only in true sight
-  seen: (g, room, i, vis, shown, rec) => !!rec && !!vis[i],
+  all: (g, room) => animalsIn(room).filter((a) => !a.sys?.animals?.below),
+  seen: (g, room, i, vis, shown, rec) => drawn(g, room, i, vis, rec),
   view: (g, room, a) => ({
     kind: 'animal',
     key: a.kind,
-    name: nameOf(a),
+    name: shownName(g, a),
     asleep: a.asleep,
-    glyph: { ...rowOf(a).glyph, size: rowOf(a).size },
+    glyph: glyphOf(g, room, a),
   }),
   readout: (g, room, i) => {
     const { size } = terrainGrid(room.t);
     return animalReadout(g, room, i, animalAt(room, i % size, Math.floor(i / size)));
   },
   hostile: (g, room, a) => isHostile(a),
-  // walking into it asleep opens its page: a travel takes its last step into it
-  meet: (g, room, a) => !!a?.asleep && !!PAGE_OPENERS[rowOf(a).page],
-  // Into it asleep: its page, and no turn (decision 155). Awake, or with no page: a blow, and a turn.
+  // walking into it opens its page: a travel takes its last step into it
+  meet: (g, room, a) => !!a && !isHostile(a) && !!PAGE_OPENERS[rowOf(a).page] && (a.asleep || rowOf(a).page !== 'toad'),
+  // Into it asleep, a kind with a page of its own: that page, and no turn (decision 155). Into one
+  // awake and against you, or of a kind with no page: a blow, and a turn. Into the golden toad
+  // awake and calm: a blow, as built. Into any other kind not against you: its page (rule 26).
+  // Into one lying hidden: it is found, and it strikes.
   bump: (g, room, a, ev) => {
-    const open = a.asleep ? PAGE_OPENERS[rowOf(a).page] : null;
-    if (open) return open(g, a, ev);
+    const s = st(a);
+    if (s.hidden && !s.found) {
+      s.found = true;
+      emit('animals.found', g, room, a, ev);
+      endTurn(g, ev);
+      return;
+    }
+    if (NATURES[rowOf(a).nature]?.bumped?.(g, room, a, ev)) {
+      endTurn(g, ev);
+      return;
+    }
+    const page = rowOf(a).page;
+    if (a.asleep && PAGE_OPENERS[page] && page === 'toad') return PAGE_OPENERS[page](g, a, ev);
+    if (!isHostile(a) && PAGE_OPENERS[page] && page !== 'toad') return PAGE_OPENERS[page](g, a, ev);
     attack(g, room, a, ev);
     endTurn(g, ev);
   },
 });
+
+export { isFriend, isWronged, sizeRank };

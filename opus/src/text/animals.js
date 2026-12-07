@@ -1,12 +1,136 @@
-// The animals system's words (TEXT.animals): each kind's name and the title of its page, the
-// golden toad's page and its song, and the log's lines for what animals do.
+// The animals system's words (TEXT.animals): each kind's name, the plain noun it goes by before you
+// know it, and the title of its page; the golden toad's page and its song (his); the words of the
+// observe line (what it is doing, its states, its act word); the animal page's labels and choices;
+// the small things' names; and the log's lines for what animals do.
+//
+// Names are part 03's catalogue (its names register, from Roy's words from The Way of Tarot and
+// the old books). One-word states and doing words are stand-ins (part 03, 3.12). Lines marked
+// PLAIN stand-in are mechanics' lines, plain, for him to replace; a line in [brackets] is his to
+// write and is left off a page (isSlot).
 
 export default {
-  // What holding on an animal says it is (decision 386), by its kind (KINDS.creatures), and the
-  // title of its page. The golden toad: "toad", and its page "golden toad", as he titled it
-  // (December 2). `who.toad` is the built key, kept.
-  name: { goldenToad: 'toad' },
+  // What holding on an animal says it is (decision 386), by its kind (KINDS.creatures): its name
+  // once you know it (rule 25: within 2 squares of it in light, or having opened its page).
+  // The golden toad: "toad", and its page "golden toad", as he titled it (December 2). `who.toad`
+  // is the built key, kept.
+  name: {
+    goldenToad: 'toad',
+    smallToad: 'small toad',
+    urchin: 'urchin',
+    blindAnimal: 'blind animal',
+    hare: 'hare',
+    rabbit: 'rabbit',
+    dormouse: 'dormouse',
+    ermine: 'ermine',
+    thief: 'thief',
+    bats: 'bats',
+    fox: 'fox',
+    blueAnimal: 'blue animal',
+    blueDog: 'blue dog',
+    fleshDog: 'flesh dog',
+    bird: 'bird',
+    blackBird: 'black bird',
+    birdOfBranch: 'bird of the branch',
+    solarBird: 'solar bird',
+    whiteBird: 'white bird',
+    lanternBird: 'lantern bird',
+    eagle: 'eagle',
+    birdOfHand: 'bird of the hand',
+    birdOfNight: 'bird of night',
+    greenBird: 'green bird',
+    eternalBird: 'eternal bird',
+    phoenix: 'phoenix',
+    hiddenStag: 'hidden stag',
+    elk: 'elk',
+    horse: 'horse',
+    sheep: 'sheep',
+    goat: 'goat',
+    earthlyPig: 'earthly pig',
+    playfulBeast: 'playful beast',
+    uselessBull: 'useless bull',
+    hangedOx: 'hanged ox',
+    ambiguousBeast: 'ambiguous beast',
+    beastOfTower: 'beast of the tower',
+    horseOfRiver: 'horse of the river',
+    fleshFlower: 'flesh flower',
+    fleshAnimal: 'flesh animal',
+    darkDog: 'dark dog',
+    greatBeast: 'great beast',
+    glutton: 'glutton',
+    jealousCat: 'jealous cat',
+    mirrorCat: 'mirror cat',
+    amorousBeast: 'amorous beast',
+    greenLion: 'green lion',
+    beastOfVoice: 'beast of the voice',
+    beastOfFace: 'beast of the face',
+    crayfish: 'crayfish',
+    beaver: 'beaver',
+    otter: 'otter',
+    seal: 'seal',
+    greatFish: 'great fish',
+    twinFish: 'twin fish',
+    fishOfMusic: 'fish of music',
+    beastOfTears: 'beast of tears',
+    innerBeast: 'inner beast',
+    thirstSerpent: 'thirst serpent',
+    sleepSerpent: 'sleep serpent',
+    bloodSerpent: 'blood serpent',
+    doubleSerpent: 'double serpent',
+    littleKing: 'little king',
+    circularSerpent: 'circular serpent',
+  },
+  // The plain noun before you know it (rule 25, question 10's default): bird, serpent, fish, dog,
+  // cat, beast, animal; a kind whose name is already its plain word keeps it.
+  noun: {
+    smallToad: 'toad',
+    blindAnimal: 'animal',
+    thief: 'animal',
+    blueAnimal: 'animal',
+    blueDog: 'dog',
+    fleshDog: 'dog',
+    blackBird: 'bird',
+    birdOfBranch: 'bird',
+    solarBird: 'bird',
+    whiteBird: 'bird',
+    lanternBird: 'bird',
+    birdOfHand: 'bird',
+    birdOfNight: 'bird',
+    greenBird: 'bird',
+    eternalBird: 'bird',
+    phoenix: 'bird',
+    hiddenStag: 'stag',
+    earthlyPig: 'pig',
+    playfulBeast: 'beast',
+    uselessBull: 'bull',
+    hangedOx: 'ox',
+    ambiguousBeast: 'beast',
+    beastOfTower: 'beast',
+    horseOfRiver: 'beast',
+    fleshFlower: 'animal',
+    fleshAnimal: 'animal',
+    darkDog: 'dog',
+    greatBeast: 'beast',
+    glutton: 'animal',
+    jealousCat: 'cat',
+    mirrorCat: 'cat',
+    amorousBeast: 'beast',
+    greenLion: 'beast',
+    beastOfVoice: 'beast',
+    beastOfFace: 'beast',
+    greatFish: 'fish',
+    twinFish: 'fish',
+    fishOfMusic: 'fish',
+    beastOfTears: 'beast',
+    innerBeast: 'beast',
+    thirstSerpent: 'serpent',
+    sleepSerpent: 'serpent',
+    bloodSerpent: 'serpent',
+    doubleSerpent: 'serpent',
+    littleKing: 'serpent',
+    circularSerpent: 'serpent',
+  },
   who: { toad: 'toad' },
+  // The title of its page (walking into it), lower case, underlined (decision 653): its name.
   title: { toad: 'golden toad', goldenToad: 'golden toad' },
 
   // HIS. Its page, opened by walking into it while it sleeps (decision 155). His rewrite
@@ -33,6 +157,170 @@ export default {
     attack: 'attack the toad',
   },
 
+  // What it is doing, the middle of the observe line (part 05's 3.8, part 03's 3.12). Stand-ins.
+  doing: {
+    asleep: 'sleeping',
+    awake: 'awake',
+    hostile: 'hostile',
+    eating: 'eating',
+    fleeing: 'fleeing',
+    watching: 'watching',
+    following: 'following',
+    leading: 'leading',
+    playing: 'playing',
+    grooming: 'grooming',
+    cuddling: 'cuddling',
+    quarrelling: 'quarrelling',
+    hunting: 'hunting',
+    waiting: 'waiting',
+    warning: 'warning',
+    hidden: 'hidden',
+    rolled: 'rolled',
+    perched: 'perched',
+    friendly: 'friendly',
+    knockedOut: 'knocked out',
+    stunned: 'stunned',
+    caught: 'caught',
+    drinking: 'drinking',
+  },
+  // Act words, one for each nature that is an act (3.12): while it does its nature, its doing.
+  act: {
+    carrying: 'carrying',
+    digging: 'digging',
+    doubling: 'doubling',
+    bolting: 'bolting',
+    flushing: 'flushing',
+    lying: 'lying',
+    copying: 'copying',
+    crowing: 'crowing',
+    looking: 'looking',
+    turnedAway: 'turned away',
+    glowing: 'glowing',
+    plunging: 'plunging',
+    stooping: 'stooping',
+    mobbed: 'mobbed',
+    repeating: 'repeating',
+    screaming: 'screaming',
+    burning: 'burning',
+    drawing: 'drawing',
+    leaning: 'leaning',
+    guarding: 'guarding',
+    following: 'following',
+    rooting: 'rooting',
+    sawing: 'sawing',
+    fouling: 'fouling',
+    cleansing: 'cleansing',
+    wedged: 'wedged',
+    burying: 'burying',
+    tending: 'tending',
+    breathing: 'breathing',
+    devouring: 'devouring',
+    calling: 'calling',
+    shooting: 'shooting',
+    holding: 'holding',
+    showing: 'showing',
+    leaping: 'leaping',
+    weeping: 'weeping',
+    coating: 'coating',
+    howling: 'howling',
+    waiting: 'waiting',
+  },
+  // States before its name (3.12; part 08's words where they are his, these stand-ins otherwise).
+  // The signs animals leave (part 03 rule 23), named on the observe line: "molehill, dirt".
+  sign: { molehill: 'molehill', form: 'form', warren: 'warren', hoard: 'hoard', dam: 'dam', deadGround: 'dead ground' },
+  state: {
+    afraid: 'afraid',
+    panicked: 'panicked',
+    cowed: 'cowed',
+    content: 'content',
+    jealous: 'jealous',
+    soft: 'soft',
+    solitary: 'solitary',
+    bereft: 'bereft',
+    empty: 'empty',
+    fat: 'fat',
+    starved: 'starved',
+    stray: 'stray',
+    enraged: 'enraged',
+    rolled: 'rolled',
+    friendly: 'friendly',
+    wronged: 'hostile',
+  },
+  // A carcass's word where a corpse's state stands (the fox lying as dead reads as one: rule 25)
+  corpse: (name) => `${name} corpse`, // PLAIN stand-in
+  fresh: 'fresh',
+
+  // The animal page (rule 57): what you have learned of it, single words under plain labels (his
+  // to replace with lines of his own, question 11). PLAIN stand-ins.
+  page: {
+    seenClose: {}, // [WHAT THIS KIND IS LIKE, SEEN CLOSE], his, by kind: empty slots, left off
+    eats: 'eats',
+    fears: 'fears',
+    keeps: 'keeps with',
+    hurt: 'goes to when hurt',
+    gives: 'gives',
+    does: 'does',
+    label: (label, words) => `${label}: ${words}`, // PLAIN stand-in
+    list: (words) => words.join(', '),
+  },
+  // What the labels list, by key (part 03's records, as single words). PLAIN stand-ins.
+  foods: {
+    graze: 'grass',
+    forage: 'what it finds',
+    carrion: 'carrion',
+    worms: 'worms',
+    fish: 'fish',
+    wormsLying: 'worms',
+    grass: 'grass',
+    wormsLying: 'worms',
+    worms: 'worms',
+    grass: 'grass',
+  },
+  remedy: { dittany: 'dittany', rue: 'rue', bay: 'bay', ants: 'ants', grass: 'grass' },
+  gift: { milk: 'milk', shear: 'fleece', fish: 'fish', hoard: 'what it hoards', help: 'help', peace: 'peace', always: 'company' },
+
+  // Its choices (3.13: plain controls, his to change).
+  choice: {
+    strike: 'strike',
+    feed: 'feed',
+    touch: 'touch',
+    milk: 'milk',
+    shear: 'shear',
+    free: 'free',
+    take: (thing) => `take ${thing}`, // PLAIN stand-in
+    seize: 'seize',
+    cutMeat: 'cut meat',
+  },
+  // Your abilities that come of animals (rule 58). PLAIN stand-ins.
+  ability: { shout: 'shout', lieStill: 'lie still', mudCoat: 'mud coat', search: 'search' },
+
+  // The small things (sys/animals/small.js): their names, as part 04 and part 05 have them. Never
+  // said by holding on a square (part 05 rule 85): only when they act on you, or are found.
+  small: {
+    leeches: 'leeches',
+    mosquitoes: 'mosquitoes',
+    fleas: 'fleas',
+    flies: 'flies',
+    bees: 'bees',
+    hornets: 'hornets',
+    beetles: 'beetles',
+    ants: 'ants',
+    scorpions: 'scorpions',
+    lanternWorms: 'lantern worms',
+    hangedSpiders: 'hanged spiders',
+    danceSpiders: 'dance spiders',
+    circleWorms: 'circle worms',
+    nakedSnails: 'naked snails',
+    cicadas: 'cicadas',
+    eels: 'eels',
+    fish: 'fish',
+    roundFish: 'round fish',
+    constantFish: 'constant fish',
+    coldWorms: 'cold worms',
+    lovers: 'lovers',
+    poorMoths: 'poor moths',
+  },
+
   // Lines in the log, for any animal by its name. PLAIN stand-ins unless marked; [...]: his to
   // write. The toad's are the same lines with its name.
   log: {
@@ -45,5 +333,44 @@ export default {
     toadMisses: 'the toad misses you',
     toadDies: 'the toad dies',
     toadWakes: '[the toad wakes]',
+    // PLAIN stand-ins for what animals do that you see
+    flees: (who) => `the ${who} flees`, // PLAIN stand-in
+    kills: (who, what) => `the ${who} kills the ${what}`, // PLAIN stand-in
+    thrown: 'you are thrown back', // PLAIN stand-in
+    shout: 'you shout', // PLAIN stand-in
+    lieStill: 'you lie still', // PLAIN stand-in
+    mudCoat: 'you coat yourself in mud', // PLAIN stand-in
+    fed: (who) => `the ${who} eats`, // PLAIN stand-in
+    noFood: 'you have nothing it will eat', // PLAIN stand-in
+    touched: (who) => `the ${who} lets you`, // PLAIN stand-in
+    freed: (who) => `you free the ${who}`, // PLAIN stand-in
+    milked: 'you take its milk', // PLAIN stand-in
+    sheared: 'you take its fleece', // PLAIN stand-in
+    nothingTo: 'you have nothing to keep it in', // PLAIN stand-in
+    cutMeat: 'you cut a meal from it', // PLAIN stand-in
+    seized: (who) => `you drag the ${who} onto the bank`, // PLAIN stand-in
+    took: (thing) => `you take the ${thing}`, // PLAIN stand-in
+    spine: (n) => `a spine strikes you for ${n} damage`, // PLAIN stand-in
+    look: (n) => `its look takes ${n}`, // PLAIN stand-in
+    // his to write (3.13): things that happen to you, each once
+    mute: '[YOUR VOICE IS GONE]',
+    voice: '[YOUR VOICE COMES BACK]',
+    held: '[SOMETHING IN THE WATER HOLDS YOU]',
+    littleKing: '[THE LITTLE KING LOOKS AT YOU]',
+    ox: '[THE HANGED OX LIFTS ITS HEAD]',
+    spared: '[THE GREEN LION PASSES YOU BY]',
+    whiteLooks: '[THE WHITE BIRD LOOKS AT YOU]',
+    whiteTurns: '[THE WHITE BIRD TURNS AWAY]',
+    // part 05's and part 04's slots for small things (3.9)
+    leech: '[A LEECH FASTENS ON YOU]',
+    leechGoes: '[A LEECH LETS GO, FULL]',
+    mosquito: '[A MOSQUITO BITES YOU]',
+    itch: '[YOU ITCH]',
+    crawlsOut: '[SOMETHING CRAWLS OUT OF YOUR POCKET]',
+    stings: { hornets: '[HORNETS STING YOU]', bees: '[BEES STING YOU]', scorpions: '[A SCORPION STINGS YOU]' },
+    lovers: '[SOMETHING CLINGS TO YOU]',
+    found: (what) => `you find ${what}`, // PLAIN stand-in
+    foundNothing: 'nothing here', // PLAIN stand-in
+    noVoice: 'you have no voice', // PLAIN stand-in
   },
 };

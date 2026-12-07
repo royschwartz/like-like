@@ -388,6 +388,68 @@ Placements, in a room's `put` list (types from `definePlacer`):
 
 ## Wave B creatures
 
+- Every kind of part 03's catalogue is a row of `KINDS.creatures` (63 kinds, 64 rows: the moon's pair is two; 53, 57 and 60 are part 04's), built from its record by `beast()` in `sys/animals/kinds.js`: what a record leaves out comes from its size (CONFIG.animals.size). Its sign: his drawing by number where one fits (48 birds, 1 bats, 4 the urchin, 25 the crayfish, 32 serpents, 45 the small toad), else the join's letter in the kind's colour; a missing drawing falls back to the letter.
+- One brain, `'beast'`, for every kind but the golden toad (`sys/animals/brain.js`): each turn it settles its fear, wakes by its kind of sleep, notices you by its senses in four grades, reads its stance from part 05's table of temper against push (with part 03's size, fear and nerve), and does one thing: flee, keep off, watch, come, follow, play, stand, drive, hunt (its reach in rooms by stance; never off its level), or go on with its day. Each kind's nature is its own (`sys/animals/natures.js`, one entry a nature) and comes in at named moments (before, asleep, stance, day, struck, died, killed, noticed, bumped).
+- An afraid animal flees whatever frightened it whether or not it has noticed you; a shy one that is not afraid, and you not in its room, goes about its day, and its roaming keeps out of the room you are in (no ping-pong through a passage).
+- The golden toad keeps life's day and life's three foods, as built. Every other kind eats from the animals' own food table (`ANIMAL_FOODS` in `sys/animals/day.js`: graze, forage, carrion, worms, fish), so life's `FOODS` stays the toad's three and life's test is untouched; a kind may still list one of life's foods. Grazing does not strip grass (the toad's own grass food does, as built); a 'grass', 'forage' or 'fish' stock in a room, where life places one, bounds what is eaten there, and with none the ground gives.
+- Hunger weakens and never kills (vigour down to -2, hp never below 1). Two meals running with nothing at all spoil its home: it moves its den to the nearest room of its level within its range plus one where one of its foods is; with none it is a stray. No animal changes level (part 05 rule 23 kept to the level, Roy's "no animal follows you between levels").
+- An animal's day goes at its speed: a slow kind about its day moves every other turn.
+- Placed awake (`asleep: false`), an animal is calm, about its day, not against you.
+- Sheep behind their ram go where it goes, deep water and fire included (record 29).
+- Signs (rule 23) are records on their squares (`room.sys.animals.signs`), made at placement: the blind animal's molehill where it is placed (it comes up there; its den may be elsewhere), the hare's form, the urchin's hoard, the beaver's dam at the den, a warren's three mouths, the little king's ring of dead ground. Read on the observe line ("form, grass") through core's `readout` hook, and given to the view as an `over` glyph with a character (^ " o * = .) in the kind's colour.
+- Enemies (3.11) are fought on sight in their room unless afraid (the moon's dogs and the crayfish).
+- Butchering: a carcass gets `yields = { hide: { size, grade, of }, bone, parts }`, the hide graded by how it died (rule 48: good at three sharp blows or fewer or none, fair to six, poor beyond or torn by animals, ruined where it burned), a long bone from a large carcass, and its one part (castor, heart, flipper, antlers...). Meat stays life's by size; a row's `meat` overrides it (bats a half, the phoenix none).
+- Traps: `catchAnimal(g, a, hold)` (the animals' api) holds an animal where it is; it cries every 5 turns and breaks free by its strength against the hold (0.04 a turn at equal strength); `> free` on its page frees it (three meals of trust).
+- The small things are a table of their own, `KINDS.small` (22 kinds: leeches, mosquitoes, fleas, flies, bees, hornets, beetles, ants, scorpions, lantern worms, hanged spiders, dance spiders, circle worms, naked snails, cicadas, eels, fish, the round fish, the constant fish, cold worms, lovers, poor moths), each a patch with a count and one rule (fasten, swarm, fleas, flies, nest, ants, web, glow, cling, hold, bite, stay), acting on you through `body.apply` with an `else` where part 08 has no line yet. Never drawn, never named by holding on a square.
+- Search (light green, under the star only) is offered on any ground some small thing keeps to, once for each ground of a room, whether or not anything is there, so that its being offered gives nothing away; never on plain floor or grass (inspecting grass, life's, finds what keeps to grass). A found thing comes with you only if `KINDS.items` has its `item` row (matter's or items'); else it is found and left.
+- Performance: what a room's masks, light and your sight are is worked out lazily once a turn per room, terrain masks and an animal's blocked squares are kept until the room's terrain changes, and the level's animals are listed without a regular expression. 1000 turns of a level with 20 to 26 bodies of mixed kinds take 150 to 250 ms in node.
+- Words: every kind's name (the catalogue's), plain nouns, one-word states, doing and act words, sign names, plain stand-in log lines marked // PLAIN stand-in; every line of his (3.13) is a `[SLOT]`.
+
+### Hooks left for others
+
+- Environment: `animals.fire` (g, room, x, y, turns, ev): the phoenix burning itself, the useless bull's dung; `animals.ash` (g, room, x, y); `animals.douse` (g, room, x, y): the green lion puts out a lantern; `animals.gas` (g, room, kind, turns): the circular serpent's poison air; `animals.drag` (g, room, x, y): the great fish drags you into deep water; `animals.saw` (g, room, x, y): the playful beast clears a thicket square; `animals.cleanse` (g, room): the flesh animal's water clean a day; `animals.root` (g, room, x, y): the earthly pig turns a square (part 04's roots, buried things). Animals read `room.fire`, `room.gas` and the ground from the room's picture until environment defines water.
+- Life: `animals.regrow` (g, room, patch, no): call `no()` to refuse a small-thing patch its regrowth on a barren level; `animals.flies` (g, room, corpse); stocks named 'grass', 'forage', 'fish' in a room are read and drawn from if placed.
+- Items and matter: `animals.yield` (g, room, x, y, key): a thing an animal leaves (antlers, castor, sprig, fish, spine); laid down if `KINDS.items[key]` exists. `KINDS.small[kind].item`: the item row a found helping becomes (alive). `corpse.yields` for `> cut meat`. `catchAnimal` for traps. Crawling out of pockets is items' (part 07).
+- Lords: `animals.crow`, `animals.scream`, `animals.breath` (g, room, animal): a lord that hears the cock or the breath goes home, the scream wakes them; `alarm(g, room, x, y, ev)` to call at a lord's dim sign; `standsBetween(g)` the brave friend that stands between.
+- Art: `cell.thing.glyph.size` ('small' half a square, 'medium' two thirds, 'large' whole: rule 3) is not read by the painter yet, so every animal's letter is one size; `over` glyphs with a `char` and no `drawing` (the signs) are not painted yet.
+
+### For the level agents:
+
+Roy, December 7: "on average 3-5 gameplay elements total" a room, "which includes terrain features that impact player"; "some can be empty"; more only where many items are found or "rich eco system is being represented". Read a group (a pair, a flock, a pack, a warren, a cluster of bats) as one element; a room holds animals up to 6 points (small 1, medium 2, large 4) and the placer refuses nothing, so keep to it.
+
+Placing an animal, in a room's `put` list:
+
+```js
+{ animal: 'hare', at: [4, 2] }                         // one, asleep at its den (its den is `at`)
+{ animal: 'hare', at: [4, 2], asleep: false }          // awake and about its day
+{ animal: 'sheep', count: 3, at: [2, 2] }              // a group: the first leads (the ram, the cock);
+                                                       //   the rest on the free squares nearest
+{ animal: ['blueDog', 'fleshDog'], at: [2, 2] }        // a mixed group: the moon's pair
+{ animal: 'bats', count: 4, at: [5, 1] }               // a cluster hangs on the one square
+{ animal: 'blindAnimal', at: [2, 3], home: { place: 'se', at: [2, 2] } }   // den in another room
+                                                       //   (the molehill is at `at`)
+{ animal: 'hare', at: [4, 2], roam: ['c', 'w', 'nw'] } // its range by day (the hare's ring)
+{ animal: 'rabbit', count: 3, at: [3, 3], mouths: [[1, 1], [5, 1], [3, 5]] }   // a warren's mouths
+{ animal: 'goldenToad', at: [5, 5], carries: [{ key: 'key' }] }   // what is inside it
+// also: home: [x, y] (its den in this room, if not `at`); vigour: -2..2 (starved..fat);
+//   friendly: true (a friend from the first); empty: true (drained by a lord); hidden: true
+```
+
+Placing small things (hidden; found by searching):
+
+```js
+{ small: 'leeches', n: 4 }                     // over all the room's ground its kind keeps to
+{ small: 'hornets', at: [5, 5], n: 6 }         // a patch on a square (a nest)
+{ small: 'fish', at: [3, 3], reach: 1, n: 3, holds: 3, every: 300 }   // reach: squares round it;
+                                               //   holds: its top; every: turns a helping comes back
+```
+
+Animal keys (name, size, levels, how it lives): goldenToad (toad, medium, 1); smallToad (small, 1-7, pair); urchin (small, 1-6); blindAnimal (small, 1-6); hare (small, 1-8); rabbit (small, 2-7, warren); dormouse (small, 2-8); ermine (small, 2-9); thief (small, 2-8); bats (small, 2-12, cluster); fox (small, 2-8); blueAnimal (medium, 1-6, one in a dungeon, a friend from the first); blueDog, fleshDog (medium, 2-6, the pair); bird (small, 1-9, pair); blackBird (small, 2-12, pair); birdOfBranch (small, 2-9, pair); solarBird (small, 2-9, a cock and hens); whiteBird (small, 3-10); lanternBird (small, 3-10, flock); eagle (medium, 3-9, pair); birdOfHand (small, 3-9); birdOfNight (small, 3-10); greenBird (small, 4-10, pair); eternalBird (medium, 6-12, pair); phoenix (medium, 6-10, one); hiddenStag (large, 2-9, herd); elk (large, 4-8); horse (large, 3-9, herd); sheep (medium, 2-8, flock); goat (medium, 3-10); earthlyPig (medium, 3-9); playfulBeast (large, 4-9); uselessBull (large, 3-8); hangedOx (large, 4-10); ambiguousBeast (large, 4-10); beastOfTower (large, 6-10, one pair); horseOfRiver (large, 6-10); fleshFlower (medium, 6-9, rooted); fleshAnimal (large, 8-10); darkDog (medium, 4-12, pack); greatBeast (large, 4-9); glutton (medium, 5-10); jealousCat (medium, 4-9); mirrorCat (large, 7-10); amorousBeast (large, 5-9); greenLion (large, 5-10, pair); beastOfVoice (medium, 5-10, two or three); beastOfFace (large, 7-10); crayfish (medium, 2-10); beaver (medium, 2-8, pair); otter (medium, 3-9, pair); seal (medium, 6-10, three or four); greatFish (large, 6-10, deep water only); twinFish (medium, 6-10, the pair: place with count 2); fishOfMusic (large, 6-10); beastOfTears (large, 6-10); innerBeast (small, 6-10); thirstSerpent, sleepSerpent, bloodSerpent, doubleSerpent (small, pairs, hidden on their ground); littleKing (small, 7-12); circularSerpent (large, 10-12, one).
+
+Small thing keys: leeches, mosquitoes, fleas, flies, bees, hornets, beetles, ants, scorpions, lanternWorms, hangedSpiders, danceSpiders, circleWorms, nakedSnails, cicadas, eels, fish, roundFish, constantFish, coldWorms, lovers, poorMoths. The worms stay life's: `{ stock: 'worms', ... }`.
+
+To see a placement before it is in a file: `placeAt(g, depth, place, put)` from `sys/animals/api.js` (in the browser: `const api = await import('/opus/src/sys/animals/api.js'); api.placeAt(__likelike.game, 2, 'c', { animal: 'sheep', count: 3, at: [2, 2] })`).
+
 ## Wave B matter
 
 ## Wave B lords
