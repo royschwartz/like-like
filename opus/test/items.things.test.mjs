@@ -78,7 +78,7 @@ test('a lantern burns a fill, and is filled from a bottle of lamp oil; nothing i
 
 test('dynamite: lit, thrown, goes off at the end of its third turn; harm beside it, a noise, a hole through the floor', () => {
   const g = newGame({ seed: 33 });
-  g.items = [{ key: 'dynamite', at: 'hand', inHand: true }, { key: 'matches', at: 'kept', inHand: false }];
+  g.items = [{ key: 'dynamite', at: 'hand', inHand: true }, { key: 'matches', at: 'kept', inHand: false }, { key: 'pants', at: 'worn', inHand: false }];
   const heard = [];
   on('heard', (h, noise) => heard.push(noise.loud));
   act(g, { type: 'ability', id: 'light' });
@@ -230,4 +230,25 @@ test('worms crawl out of a pocket; in a jar with holes they stay; shut in a box 
   for (let k = 0; k < 101; k++) act(k2, { type: 'wait' });
   assert.equal(k2.items[0].inside[0].dead, true);
   assert.equal(k2.items[1].inside[0].dead, undefined);
+});
+
+test('things buried or sunk lie unseen until you feel for them: three still turns on the square, one with a shovel', () => {
+  const g = newGame({ seed: 41 });
+  const room = currentRoom(g);
+  g.items = [];
+  room.loose.push({ key: 'dynamite', x: g.x + 1, y: g.y, hidden: true });
+  assert.equal(view(g).cells[g.y * 7 + g.x + 1].thing, null, 'not drawn');
+  act(g, { type: 'move', dir: 'e' });
+  assert.deepEqual(g.items, [], 'not picked up by a step');
+  act(g, { type: 'wait' });
+  act(g, { type: 'wait' });
+  assert.deepEqual(g.items, []);
+  act(g, { type: 'wait' });
+  assert.deepEqual(g.items.map((it) => it.key), ['dynamite'], 'found, and taken');
+  // with a shovel in your hands, a turn
+  room.loose.push({ key: 'lid', x: g.x + 1, y: g.y, hidden: true });
+  g.items = [{ key: 'shovel', at: 'hand', inHand: true }];
+  act(g, { type: 'move', dir: 'e' });
+  act(g, { type: 'wait' });
+  assert.ok(g.items.some((it) => it.key === 'lid') || room.loose.some((it) => it.key === 'lid' && !it.hidden));
 });

@@ -307,6 +307,8 @@ on('cell', (g, room, i, cell) => {
     cell.rope = false;
     cell.over = [...(cell.over ?? []), glyphOf(room.hole.ladder)];
   }
+  // the ladder's foot is drawn as the ladder, not as the hole overhead
+  if (room.t[i] === 'ladder') cell.holeAbove = false;
   if (room.t[i] === 'bridge') {
     const lad = room.sys.items?.bridges?.[i];
     if (lad) cell.glyph = { ...rowOf(lad.key).glyph, turn: 90 };
