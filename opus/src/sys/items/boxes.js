@@ -24,7 +24,8 @@ import { endTurn } from '../../core/turn.js';
 import { currentRoom, around, terrainKind, blockerAt, fxAt, moveFx, backTo } from '../../core/world.js';
 import { openEvent, paragraphs, eventOptions } from '../../core/pages.js';
 import { energyOf, spend } from '../body/api.js';
-import { atOf, canCarry, gain, held, placesFor, nameOf, resettle } from './carry.js';
+import { atOf, canCarry, gain, held, placesFor, nameOf, resettle, isPack, packUp } from './carry.js';
+import { meetLock } from './keys.js';
 import { brokenWord } from './condition.js';
 import { pickUp } from './ground.js';
 import { stateWords } from './pages.js';
@@ -44,17 +45,20 @@ export function openCloset(g, ev, x, y) {
   if (closet) closet.open = true;
   openEvent(g, { id: 'closet', title: who('closet'), passages: [], at: { x, y } }, ev);
 }
-defineBump('chest', (g, room, x, y, ev) => openChest(g, ev, x, y)); // its page, no turn
-defineBump('closet', (g, room, x, y, ev) => openCloset(g, ev, x, y)); // open, and its page, no turn
+// Locked (keys.js), its lock first: a key, a crowbar, an axe; with none, a line.
+defineBump('chest', (g, room, x, y, ev) => (fxAt(room, x, y)?.locked ? meetLock(g, ev, { fx: true, x, y }, who('chest')) : openChest(g, ev, x, y))); // its page, no turn
+defineBump('closet', (g, room, x, y, ev) => (fxAt(room, x, y)?.locked ? meetLock(g, ev, { fx: true, x, y }, who('closet')) : openCloset(g, ev, x, y))); // open, and its page, no turn
 
 // The chest or closet a page is about.
 const boxOf = (g, e) => (e?.at ? fxAt(currentRoom(g), e.at.x, e.at.y) : null);
 
 // What it holds, listed, and blank if it is empty ("remove nothing. it should just be blank",
 // December 3); and back the other way whenever you carry anything, what you wear too.
+// A chest or a closet holds 8 things (part 07 rule 16).
+const hasRoom = (g, e) => (boxOf(g, e)?.items ?? []).length < CONFIG.items.holderHolds;
 const boxOptions = (g, e) => [
   ...(boxOf(g, e)?.items ?? []).map((it, i) => ({ label: nameOf(it), kind: 'item', run: 'fromChest', arg: i, place: brokenWord(it) })),
-  ...(g.items.length ? [{ label: TEXT.menu.putBack, kind: 'action', run: 'putBack' }] : []),
+  ...(g.items.length && hasRoom(g, e) ? [{ label: TEXT.menu.putBack, kind: 'action', run: 'putBack' }] : []),
 ];
 definePage('chest', { options: boxOptions });
 definePage('closet', { options: boxOptions });
@@ -86,8 +90,9 @@ function intoBox(g, e, i) {
   const it = g.items[i];
   const box = boxOf(g, e);
   const what = e.box;
-  if (!it || !box) return;
-  g.items.splice(i, 1);
+  if (!it || !box || box.items.length >= CONFIG.items.holderHolds) return;
+  if (isPack(it.key) && atOf(it) === 'worn') packUp(g, it);
+  g.items.splice(g.items.indexOf(it), 1);
   const { inHand, at, lit, ...put } = it;
   box.items.push(put);
   say(g, TEXT.items.log.putIn(nameOf(it), who(what)), 'plain');
