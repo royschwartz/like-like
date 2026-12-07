@@ -19,7 +19,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { OCCUPANTS, defineAbility, defineBump, definePage, defineRun, on } from '../../core/hooks.js';
-import { say } from '../../core/log.js';
+import { say, canSay, statusLines } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom, around, terrainKind, blockerAt, fxAt, moveFx, backTo } from '../../core/world.js';
 import { openEvent, paragraphs, eventOptions } from '../../core/pages.js';
@@ -107,7 +107,9 @@ function fromBox(g, box, name, i) {
     g.items.splice(g.items.indexOf(other), 1);
     const { inHand, at, lit, ...put } = other;
     items.splice(i, 1, put);
-    say(g, TEXT.items.log.putIn(nameOf(other), name), 'plain');
+    // said with the taking only where the two fit in an action's two lines; else the taking alone
+    const swap = TEXT.items.log.putIn(nameOf(other), name);
+    if (canSay(g, swap) && g.said + statusLines(swap) + statusLines(TEXT.items.log.take(nameOf(it))) <= CONFIG.saysAtMost) say(g, swap, 'plain');
   } else items.splice(i, 1);
   gain(g, it, TEXT.items.log.take(nameOf(it)));
 }

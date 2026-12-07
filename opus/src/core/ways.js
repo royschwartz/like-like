@@ -21,7 +21,7 @@ import { terrainGrid } from '../grid.js';
 import { chebyshev } from '../path.js';
 import { defineAbility, defineBump, definePage, defineRun, emit, ask, first, on } from './hooks.js';
 import { currentRoom, setTerrain, STEP } from './world.js';
-import { say, sayDescend, descendLine, statusLines } from './log.js';
+import { say, sayDescend, descendLine, statusLines, makeRoom } from './log.js';
 import { see } from './sight.js';
 import { openEvent } from './pages.js';
 import { readout, one } from './observe.js';
@@ -105,14 +105,15 @@ export function holeBelow(g, hole) {
   return room ? { level, room, i: terrainGrid(room.t).idx(hole.below.x, hole.below.y) } : null;
 }
 
-// The rope down the hole, or up out of it: the square below has the rope, or is floor again, and
-// knows where it leads up to.
+// The rope down the hole, or up out of it: the square below has the rope, or the ground it had
+// again (kept on the hole as `under`: grass stays grass), and knows where it leads up to.
 function ropeDown(g, room, down) {
   const hole = room.hole;
   hole.rope = down ? 'down' : null;
   const b = holeBelow(g, hole);
   if (!b) return;
-  setTerrain(b.room, b.i, down ? 'rope' : 'floor');
+  if (down && b.room.t[b.i] !== 'rope') hole.under = b.room.t[b.i];
+  setTerrain(b.room, b.i, down ? 'rope' : hole.under ?? 'floor');
   b.room.ropeUp = down ? { depth: g.depth, room: room.id, x: hole.out.x, y: hole.out.y } : null;
 }
 
@@ -187,11 +188,15 @@ export function jumpDown(g, ev, byRope = false) {
   const under = currentRoom(g);
   (under.holesAbove ??= []).some((h) => h.x === below.x && h.y === below.y) || under.holesAbove.push({ x: below.x, y: below.y });
   // a fall may hurt you (the `fell` hooks answer with what to say of it): what you land in is said
-  // with it if the two fit in an action's two lines, and the hurt alone if not
+  // with it if the two fit in an action's two lines (with whatever the fall said already, such as
+  // what wore), and the hurt alone if not; the hurt always, over what else the fall said
   const hurt = byRope ? [] : ask('fell', g, ev).filter((l) => typeof l === 'string');
   const lines = [descendLine(g), ...hurt].reduce((n, l) => n + statusLines(l), 0);
-  if (!hurt.length || lines <= CONFIG.saysAtMost) sayDescend(g);
-  for (const l of hurt) say(g, l, 'bad');
+  if (!hurt.length || g.said + lines <= CONFIG.saysAtMost) sayDescend(g);
+  for (const l of hurt) {
+    makeRoom(g, l);
+    say(g, l, 'bad');
+  }
   ev.push({ type: 'descend', by: 'hole' });
   g.turn++;
   emit('enterLevel', g, g.level, byRope ? 'ropeDown' : 'hole', ev);

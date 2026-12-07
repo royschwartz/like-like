@@ -73,7 +73,10 @@ on('died', (g, ev) => {
   b.breath = 0;
   b.rest = 0;
   b.still = true;
+  // you leave the level you died on and arrive at your bed's (2.2: how 'wake'), maybe the same
+  emit('leaveLevel', g, g.level, 'wake', ev);
   wakeInBed(g);
+  emit('enterLevel', g, g.level, 'wake', ev);
   emit('woke', g, ev);
   if (canSay(g, TEXT.body.log.woke)) say(g, TEXT.body.log.woke, 'story');
 });

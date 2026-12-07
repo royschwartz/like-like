@@ -44,16 +44,24 @@ export const canSay = (g, text) => g.said + statusLines(text) <= CONFIG.saysAtMo
 // left for it, the lines it said last are let go until there is (the player never saw them), but
 // never another that had to be said.
 export function sayAnyway(g, text, kind) {
-  while (!canSay(g, text)) {
-    let k = g.log.length - 1;
-    while (k >= 0 && g.log[k].actionId === g.fresh && g.log[k].kept) k--;
-    if (k < 0 || g.log[k].actionId !== g.fresh) break;
-    const [gone] = g.log.splice(k, 1);
-    g.said = Math.max(0, g.said - statusLines(gone.text));
-  }
+  makeRoom(g, text);
   const line = say(g, text, kind);
   line.kept = true;
   return line;
+}
+
+// Room for a line that matters more than what the action said after it began (dying; what a dig
+// found, over a "you are spent" that came in its turns): the action's latest lines are let go,
+// never one that had to be said (nor, with `keepFirst`, the first it said), until the line fits or
+// nothing more can go.
+export function makeRoom(g, text, keepFirst = false) {
+  while (!canSay(g, text)) {
+    let k = g.log.length - 1;
+    while (k >= 0 && g.log[k].actionId === g.fresh && g.log[k].kept) k--;
+    if (k < 0 || g.log[k].actionId !== g.fresh || (keepFirst && g.log[k].id === g.fresh)) break;
+    const [gone] = g.log.splice(k, 1);
+    g.said = Math.max(0, g.said - statusLines(gone.text));
+  }
 }
 
 // A line that comes by itself, unasked (entering a room, say), is said once a game and

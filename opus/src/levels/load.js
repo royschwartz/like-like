@@ -97,7 +97,7 @@ function buildRoom(depth, p, spec) {
     if (KINDS.terrain[t[i]]?.fixture) room.fx[i] = fixtureFor(t[i], x, y);
     if (m.hole) {
       if (room.hole) throw new Error(`level ${depth} ${PLACES[p]}: one hole a room`);
-      room.hole = { x, y, out: null, rope: null, tiedTo: null, below: { depth: depth + 1, room: p, x, y } };
+      room.hole = { x, y, out: null, rope: null, tiedTo: null, under: null, below: { depth: depth + 1, room: p, x, y } };
     }
   });
   // the room's grass, for what asks of the room as a whole: the kind most of its grass is
@@ -279,6 +279,8 @@ function hangRope(levels, level, room) {
   const below = levels[room.hole.below.depth]?.places[room.id];
   if (!below) return;
   const { x, y } = room.hole.below;
+  // the ground under the rope's foot, for when the rope is taken up (core/ways.js)
+  room.hole.under = below.t[y * SIZE + x];
   setTerrain(below, y * SIZE + x, 'rope');
   below.ropeUp = { depth: level.depth, room: room.id, x: room.hole.out.x, y: room.hole.out.y };
 }

@@ -97,6 +97,8 @@ function makeState(seed, look, nextLogId, outlines = CONFIG.outlines.start, open
   for (const lv of levels) emit('levelBuilt', g, lv);
   if (!opening) sayDescend(g);
   emit('newGame', g);
+  // the level you begin on, as any arrival (ARCHITECTURE.md 2.2: how 'start')
+  emit('enterLevel', g, g.level, 'start', []);
   see(g);
   return g;
 }

@@ -196,7 +196,7 @@ function roam(g, room, a) {
 function walkGoal(g, room, a) {
   const D = dayOf(a);
   const rng = lifeRng(g);
-  const near = roomsNear(g.level, a.home.room, D.range);
+  const near = roomsNear(g.level, a.home.room, D.range, rowOf(a).size);
   const beside = DIRS.map((d) => room.nb[d]).filter((n) => n !== null && n !== undefined && near.has(n) && roomFor(g.level.places[n], a));
   const to = beside.length && chance(rng, D.away) ? g.level.places[pick(rng, beside)] : room;
   let spots = standable(g, to, a);

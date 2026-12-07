@@ -13,4 +13,4 @@ export { roomLight, roomTint } from './core/sight.js';
 export { playerDamage } from './sys/body/api.js';
 export { senseColor } from './sys/environment/api.js';
 export { nameOf } from './sys/items/api.js';
-export { animalAt as toadAt, animalsIn } from './sys/animals/api.js';
+export { animalAt as toadAt, animalAt, animalsIn } from './sys/animals/api.js';

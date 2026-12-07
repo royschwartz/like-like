@@ -8,7 +8,7 @@ import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { terrainGrid } from '../../grid.js';
 import { defineAbility } from '../../core/hooks.js';
-import { say, canSay } from '../../core/log.js';
+import { say, canSay, makeRoom } from '../../core/log.js';
 import { endTurn } from '../../core/turn.js';
 import { currentRoom, grassOf } from '../../core/world.js';
 import { stockAt } from './stocks.js';
@@ -21,10 +21,8 @@ import { exert } from '../body/api.js';
 export const wormsIn = (room) => stockAt(room, 'worms')?.now ?? 0;
 
 // What the toad's ground would tell you now: worms under it, or none ("struggles", "still").
-const wormsNow = (room) => {
-  const s = stockAt(room, 'worms');
-  return s && s.now <= 0 ? 'still' : 'struggles';
-};
+// Purplish grass whose room keeps no worms (a level not filled yet) has none to give.
+const wormsNow = (room) => ((stockAt(room, 'worms')?.now ?? 0) > 0 ? 'struggles' : 'still');
 
 const groundHere = (g) => {
   const room = currentRoom(g);
@@ -116,18 +114,21 @@ function dig(g, ev) {
   // dug out, or eaten.
   const room = currentRoom(g);
   const ground = stockAt(room, 'worms');
+  const none = () => !ground || ground.now <= 0;
   // With nowhere to carry them you find them and are told you can't take them (December 3). An
   // action says two lines at most, so then the digging itself goes unsaid.
-  const cantTake = !canCarry(g, 'worms') && !(ground && ground.now <= 0);
+  const cantTake = !canCarry(g, 'worms') && !none();
   if (!cantTake) say(g, TEXT.life.log.dig, 'plain');
   // a dig is a slight effort (part 08 B2)
   if (!awakeInSight(g)) exert(g, g, 'dig');
   if (!quietTurns(g, CONFIG.life.digTurns, TEXT.life.log.digStopped, ev)) return;
   // what you learn of the ground, so you aren't offered to dig it again while it is empty
   currentRoom(g).toldWorms = wormsNow(currentRoom(g));
-  if (ground && ground.now <= 0) say(g, TEXT.life.log.digNothing, 'plain');
+  // what the dig found is said over what came by itself in its turns (two lines an action)
+  makeRoom(g, none() ? TEXT.life.log.digNothing : TEXT.life.log.digFound, true);
+  if (none()) say(g, TEXT.life.log.digNothing, 'plain');
   else {
-    if (ground) ground.now--;
+    ground.now--;
     // they lie where you dug (December 1), until a hand or a pocket is free for them
     if (canCarry(g, 'worms')) gain(g, { key: 'worms' }, TEXT.life.log.digFound, 'good');
     else {

@@ -1383,3 +1383,57 @@ page).
 
 **Tests.** `body.love.test.mjs`, `body.stamina.test.mjs`, `body.belly.test.mjs`,
 `body.effects.test.mjs`.
+
+---
+
+## 14. Changes made in the foundation's review
+
+The review after F3 played the fork through at 412×783 and drove random play on every level. Where
+this section and the sections above differ, this section holds (sections 11 to 13 still hold over
+the rest). Core is frozen from here on.
+
+**Hooks now as 2.2 has them.**
+- `blocks` `(g, room, x, y, who) => boolean` is asked: `who` is `g` for your step, an animal record,
+  or null for "any animal". `blockedAt(g, room, x, y, who)` in `core/world.js` asks it; `mayStand`
+  (every animal's step, `nearestFree`, `standable`) and your step (`core/act.js`: no step, no turn)
+  heed it. Occupants that stand in the way are still `blockerAt`'s (2.8); the hook is for what is
+  not an occupant (a fire an animal will not walk into).
+- `enterLevel` and `leaveLevel` are emitted with `how` = `'start'` (enterLevel only, at the end of
+  `makeState`, after the `newGame` hooks, for the level you begin on: 0 with the waking, else 1)
+  and `'wake'` (both, from body's `died`, around waking beside your bed, even on the same level).
+  Body spends no breath on either.
+- New: `size` `(g, who) => 'tiny' | 'small' | 'medium' | 'large' | null`, asked with `first` for
+  your size at a passage (you are `'medium'` when nothing answers; part 01 puts you at large when
+  you carry something large).
+
+**Passages by size** (2.9's `lets.body`). `canPass(room, dir, size = null)`: `lets.body === false`
+lets nothing through; a size lets bodies up to that size through (`SIZES = ['tiny', 'small',
+'medium', 'large']`, exported); no `size` given, any body it lets through at all. Your step passes
+your size (above); an animal its kind's (`throughGap`, `goTo`); `wayTo(level, from, to, size)` and
+`roomsNear(level, from, n, size)` take it too.
+
+**The rope's foot.** A hole keeps `under`: the ground of the square below before a rope hung there
+(the loader's `hangRope` and `ropeDown` both set it). Taking the rope up gives that square its ground
+back (it was always `floor`).
+
+**Log.** `makeRoom(g, text, keepFirst = false)` in `core/log.js`: lets go of the action's latest
+lines that were not said anyway until `text` fits (`sayAnyway` uses it). Used where a result matters
+more than what came by itself during the action: a dig's find (`keepFirst`, so "you dig" stays), and
+a fall's hurt. A fall now counts what its `fell` hooks said themselves (a thing worn out) before it
+decides whether "you descend" fits. Taking from a chest or closet with full hands says the swap only
+when it fits with the taking; a thing that falls out of a pocket when its clothing comes off is said
+only if it fits.
+
+**Worms.** Purplish grass gives worms only from its room's `worms` stock: a room with none (level 2's
+worm ground until its level agent places the stock the design gives it) gives nothing to a dig and
+reads as still.
+
+**Sense.** His line for a room below ("the room seems blasted out of rock...") stands in for the
+sight of a cave room only; a built (tiled) room has no sight line until its own is written.
+
+**`kill`.** The victim handed to `kill` hooks is `{ kind, record, room, x, y }` (the animal's kind
+key, its record, the room object it died in, its square), not the record itself.
+
+**Facade.** `game.js` also exports `animalAt`.
+
+**Tests.** `test/foundation.test.mjs`, one test a finding.

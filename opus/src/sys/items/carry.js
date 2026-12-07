@@ -12,7 +12,7 @@
 import { CONFIG } from '../../config.js';
 import { TEXT } from '../../text.js';
 import { KINDS } from '../../core/hooks.js';
-import { say } from '../../core/log.js';
+import { say, canSay } from '../../core/log.js';
 import { currentRoom } from '../../core/world.js';
 import { gone } from './condition.js';
 import { layDown } from './ground.js';
@@ -147,7 +147,8 @@ export function resettle(g) {
       g.items.splice(g.items.indexOf(it), 1);
       const { inHand, at: _, lit, ...rest } = it;
       layDown(currentRoom(g), rest, g.x, g.y);
-      say(g, TEXT.items.log.drops(nameOf(it)), 'plain');
+      // two lines an action at most: what took it off has said its own
+      if (canSay(g, TEXT.items.log.drops(nameOf(it)))) say(g, TEXT.items.log.drops(nameOf(it)), 'plain');
     }
   }
 }

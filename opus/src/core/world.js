@@ -4,7 +4,7 @@
 import { terrainGrid } from '../grid.js';
 import { NEIGHBOURS, stepsFrom } from '../path.js';
 import { TEXT } from '../text.js';
-import { KINDS, OCCUPANTS, defineTerrain, emit } from './hooks.js';
+import { KINDS, OCCUPANTS, defineTerrain, emit, ask } from './hooks.js';
 import { readout, one } from './observe.js';
 
 export const DIRS = ['n', 'e', 's', 'w'];
@@ -178,12 +178,17 @@ export function backTo(room, thing) {
 export const passageRow = (pass) => KINDS.passages[pass?.kind] ?? KINDS.passages.open ?? { lets: { body: 'large' } };
 
 // Can a body go through the gap on side `dir` of a room now? A room there, the gap square open (a
-// locked golden door is not), and the passage letting a body through.
-export function canPass(room, dir) {
+// locked golden door is not), and the passage letting a body through: its row's `lets.body` is
+// false (nothing), or the largest size that goes through (2.9). `size`: the body's ('tiny',
+// 'small', 'medium', 'large'); none given, any body the passage lets through at all.
+export const SIZES = ['tiny', 'small', 'medium', 'large'];
+export function canPass(room, dir, size = null) {
   if (room.nb[dir] === null || room.nb[dir] === undefined) return false;
   const { idx, doors } = terrainGrid(room.t);
   if (!kindOf(room.t[idx(...doors[dir])]).passage) return false;
-  return passageRow(room.pass?.[dir]).lets?.body !== false;
+  const body = passageRow(room.pass?.[dir]).lets?.body;
+  if (body === false) return false;
+  return !size || typeof body !== 'string' || !SIZES.includes(body) || SIZES.indexOf(size) <= SIZES.indexOf(body);
 }
 
 // The record of an occupant that stands in the way on (x, y), and its layer: { occ, rec } or null.
@@ -196,8 +201,13 @@ export function blockerAt(g, room, x, y) {
   return null;
 }
 
+// Is something in the way of `who` (g, or an animal; null for any animal) stepping onto (x, y),
+// by the `blocks` hooks (ARCHITECTURE.md 2.2): what is not an occupant nor the ground's kind, such
+// as a fire an animal will not walk into. Occupants that stand in the way are blockerAt's.
+export const blockedAt = (g, room, x, y, who = null) => ask('blocks', g, room, x, y, who).some(Boolean);
+
 // Could an animal (`self`, or any) stand on (x, y)? Not on what it may never stand on, not just
-// inside a gap, not on you, not on another that stands in the way.
+// inside a gap, not on you, not on another that stands in the way, nor where a `blocks` hook says.
 export function mayStand(g, room, x, y, self = null) {
   const { size, idx } = terrainGrid(room.t);
   if (x < 0 || y < 0 || x >= size || y >= size) return false;
@@ -206,7 +216,8 @@ export function mayStand(g, room, x, y, self = null) {
   if (arrivalCells(room).some(([ax, ay]) => ax === x && ay === y)) return false;
   if (room === currentRoom(g) && x === g.x && y === g.y) return false;
   const other = blockerAt(g, room, x, y);
-  return !other || other.rec === self;
+  if (other && other.rec !== self) return false;
+  return !blockedAt(g, room, x, y, self);
 }
 
 // The free square nearest (x, y) by walking, for `self` to be put on; null if none.

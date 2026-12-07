@@ -4,8 +4,8 @@
 
 import { terrainGrid } from '../grid.js';
 import { isStep } from '../path.js';
-import { AIMS, BUMPS, MENUS, ask, askById, emit } from './hooks.js';
-import { DIRS, STEP, OPP, currentRoom, terrainKind, terrainMasks, blockerAt, canPass } from './world.js';
+import { AIMS, BUMPS, MENUS, ask, askById, emit, first } from './hooks.js';
+import { DIRS, STEP, OPP, currentRoom, terrainKind, terrainMasks, blockerAt, blockedAt, canPass } from './world.js';
 import { endTurn } from './turn.js';
 import { eventAct } from './pages.js';
 import { chooseSlot, moveCursor, back, toggleMenu, openOptions } from './menu.js';
@@ -39,13 +39,16 @@ export function step(g, dx, dy, ev) {
   if (kind.passage) {
     // a gap is in the wall's ring: only a straight step reaches it, and only a passage that lets
     // you through takes you on
+    // your size is medium, unless a `size` hook says otherwise (what you carry: part 01's narrow)
     const dir = DIRS.find((d) => STEP[d][0] === dx && STEP[d][1] === dy);
-    if (!dir || !canPass(room, dir)) return;
+    if (!dir || !canPass(room, dir, first('size', g, g) ?? 'medium')) return;
     g.room = room.nb[dir];
     [g.x, g.y] = arrivals[OPP[dir]];
     ev.push({ type: 'room', dir });
     emit('enterRoom', g, currentRoom(g), OPP[dir], ev);
   } else {
+    // something the `blocks` hooks say is in your way: no step, no turn
+    if (blockedAt(g, room, x, y, g)) return;
     g.x = x;
     g.y = y;
     emit('stepped', g, room, x, y, ev);

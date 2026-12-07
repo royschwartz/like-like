@@ -90,7 +90,8 @@ on('leaveLevel', (g, level) => {
   if (g.body) g.body.leftDepth = level.depth;
 });
 on('enterLevel', (g, level, how) => {
-  if (!g.body) return;
+  // beginning a game and waking after a death take no breath
+  if (!g.body || how === 'start' || how === 'wake') return;
   const up = g.body.leftDepth != null && level.depth < g.body.leftDepth;
   if (how === 'rope') exert(g, g, 'climbUp');
   else if (how === 'ropeDown') exert(g, g, 'climbDown');

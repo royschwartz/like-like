@@ -44,8 +44,11 @@ function senseParts(g) {
   const own = S.room[id] ?? (room.style === 'tiled' ? S.room.top : S.room.cave);
   const sight = own.sight && !isSlot(own.sight) ? own.sight : null;
   const space = S.space[spaceOf(room)];
+  // his line for a room below stands in for a cave's own sight until it has one; a built (tiled)
+  // room is not blasted out of rock, so it has none until its own is written
+  const rock = room.style === 'tiled' ? null : S.rock(space);
   return {
-    sight: [sight ?? S.rock(space)],
+    sight: [sight ?? rock],
     sounds: rumble ? [S.rumble(S.side[rumble])] : [own.silence],
     smell: [own.smell, faint ? S.faint : null],
     feel: [own.feel, breeze ? S.breeze(S.side[breeze]) : null],
