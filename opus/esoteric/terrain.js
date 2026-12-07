@@ -316,6 +316,11 @@ const waves = [0, 1, 2, 3].map((orientation) => {
 const rhythm = [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1];
 
 const N = 1, E = 2, S = 4, W = 8;
+// What a cave's wall joins: walls, the ways through them, and since December 7 the new walls of
+// the ring (the winding, thorny and crystalline walls, a nostril, a rift, a spring, the great
+// door), drawn by looks.js, so a cave wall beside one runs on into it.
+const JOINS = new Set(['wall', 'door', 'golddoor', 'opendoor', 'stairs', 'upstairs',
+  'windingWall', 'thornyWall', 'crystalWall', 'nostril', 'rift', 'spring', 'greatDoor']);
 const wallMasks = {
   0: stone,
   [W]: caps[0], [N]: caps[1], [E]: caps[2], [S]: caps[3],
@@ -329,9 +334,7 @@ function wallEdges(x, y, cells, size) {
   function joins(cx, cy) {
     if (cx < 0 || cy < 0 || cx >= size || cy >= size) return false;
     const cell = cells[cy * size + cx];
-    return !!cell &&
-      (cell.t === 'wall' || cell.t === 'door' || cell.t === 'golddoor' || cell.t === 'opendoor' ||
-        cell.t === 'stairs' || cell.t === 'upstairs');
+    return !!cell && JOINS.has(cell.t);
   }
   return (joins(x, y - 1) ? N : 0) | (joins(x + 1, y) ? E : 0) |
     (joins(x, y + 1) ? S : 0) | (joins(x - 1, y) ? W : 0);

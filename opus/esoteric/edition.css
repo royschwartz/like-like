@@ -193,6 +193,93 @@
 .map .c[data-glints-wide]::after {
   inset: -50%;
 }
+/* What lies over a square's ground (December 7, ARCHITECTURE.md 5.1): water, fire, a gas, thorns,
+   each a layer of its own in its colour, one bit, in order. Over the ground and its glints; under
+   what stands on the square, which is drawn in the ground's place (data-below). A square is a
+   layer of its own on the map (isolation), so a layer under its thing stays over the map. */
+.map .c {
+  isolation: isolate;
+}
+.map .c > .ly {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--ly-ink);
+  -webkit-mask: var(--ly) center / 100% 100% no-repeat;
+  mask: var(--ly) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.map .c[data-below] > .ly {
+  z-index: -1;
+}
+/* A drawing that fills its square to the edges (deep water) runs one screen pixel on to the right
+   and down, under the next square's, so a pool shows no seam where squares meet at part of a
+   screen pixel. */
+.map .c[data-fill]::before,
+.map .c > .ly[data-fill] {
+  inset: 0 calc(-1 * var(--px, 1px)) calc(-1 * var(--px, 1px)) 0;
+}
+.map .c[data-fill],
+.map .c[data-fill-layer] {
+  overflow: visible;
+}
+/* a layer that is a character of the font, in its colour */
+.map .c > .ly.ch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  color: var(--ly-ink);
+}
+/* A thing that fills more than one square (a lord, part 06 rule 4) is drawn once, from the first
+   of its squares in sight, on a square as big as the most it fills (--span squares), set from its
+   anchor (--span-x and --span-y: how far this square is from it), over the squares it fills. */
+.map .c[data-span] {
+  z-index: 2;
+  overflow: visible;
+}
+.map .c[data-span]::before {
+  inset: auto;
+  left: calc(var(--span-x, 0) * -100%);
+  top: calc(var(--span-y, 0) * -100%);
+  width: calc(var(--span, 1) * 100%);
+  height: calc(var(--span, 1) * 100%);
+}
+/* A character's height by the size of what it is (part 03 rule 3): a medium thing as the font
+   has it (the toad's t, as built), a small one smaller, a large one larger. */
+.map .c[data-size="tiny"] { font-size: 0.55em; }
+.map .c[data-size="small"] { font-size: 0.72em; }
+.map .c[data-size="large"] { font-size: 1.32em; }
+/* A sign that flickers, the turn before its lord goes (part 06 rule 38): on and off in hard
+   frames, never a fade. */
+.map .c[data-flicker] {
+  animation: glyph-flicker calc(var(--f, 70ms) * 6) steps(1, end) infinite;
+}
+@keyframes glyph-flicker {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+/* A picture in a page's line, before its words (ARCHITECTURE.md 5.3): two of the line's type
+   high, his drawing one bit in its colour, or a character. */
+#event .ev-glyph {
+  display: inline-block;
+  width: 2em;
+  height: 2em;
+  margin-right: 0.35em;
+  vertical-align: middle;
+  color: var(--glyph-ink);
+  text-align: center;
+  line-height: 2em;
+}
+#event .ev-glyph[data-drawing] {
+  background: var(--glyph-ink);
+  -webkit-mask: var(--glyph) center / 100% 100% no-repeat;
+  mask: var(--glyph) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
 #event {
   --ev-link: #ffff84;
   --ev-link-quiet: #b9b79e;
