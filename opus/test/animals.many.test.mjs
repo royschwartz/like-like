@@ -12,6 +12,7 @@ import { TEXT } from '../src/text.js';
 import { animalsIn, animalsOf, makeAnimal, roomFor, pointsOf, roomPoints, goTo, wayTo, roomsNear } from '../src/sys/animals/api.js';
 import { lives } from '../src/sys/life/api.js';
 import { TOAD, toadIn, toadOn, inTheLight } from './helpers.mjs';
+import { LEVELS } from '../src/levels/index.js';
 
 // A kind of the test's own: small, with the toad's brain and a day of its own on the worm ground.
 defineKinds('creatures', [{
@@ -54,7 +55,10 @@ test('an animal is a record of its kind in its room\'s list, with an id of its o
   assert.equal(pointsOf(toad), CONFIG.animals.points.medium);
   // ids are unique in the game, and the same in every game
   assert.equal(game(99).levels[1].places[5].animals[0].id, toad.id);
-  for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, 0, `level ${d}: no animals yet`);
+  // every other level holds the animals its file places, and no more (the level agents fill them)
+  const placed = (file) => Object.values(file.rooms).flatMap((r) => r.put ?? []).filter((p) => p.animal)
+    .reduce((n, p) => n + (Array.isArray(p.animal) ? p.animal.length : p.count ?? 1), 0);
+  for (let d = 2; d <= 12; d++) assert.equal(animalsOf(g.levels[d]).length, placed(LEVELS[d]), `level ${d}: the animals its file places`);
 });
 
 test('many animals to a room, up to its points: small 1, medium 2, large 4', () => {

@@ -90,6 +90,7 @@ test('a placement: one, a group led by its first, a mixed pair, a cluster on one
 test('a room holds animals up to its points; a stock of small things in a room, on a square or over its ground', () => {
   const g = newGame({ seed: 3 });
   const room = g.levels[6].places[4];
+  room.animals = []; // the room as if empty: level 6's file places its own there
   placeAt(g, 6, 'c', { animal: 'sheep', count: 3, at: [2, 2] });
   assert.equal(roomPoints(room), 6);
   assert.equal(CONFIG.animals.roomPoints, 6);

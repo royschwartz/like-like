@@ -45,8 +45,9 @@ test('a pack hunts you in its rooms, and never follows you to another level', ()
   // by the hole to the level below: none of them comes after
   goToLevel(g, 5, 4, 3, 3);
   wait(g, 60);
-  assert.equal(animalsOf(g.levels[4]).filter((a) => a.kind === 'darkDog').length, 3, 'all three still on their level');
-  assert.equal(animalsOf(g.levels[5]).filter((a) => a.kind === 'darkDog').length, 0);
+  // (level 4's file has a pack of its own: these three are counted by themselves)
+  assert.equal(animalsOf(g.levels[4]).filter((a) => pack.includes(a)).length, 3, 'all three still on their level');
+  assert.equal(animalsOf(g.levels[5]).filter((a) => pack.includes(a) || a.kind === 'darkDog').length, 0);
 });
 
 test('a shy animal you come upon keeps away from you, and out of the room you are in', () => {
@@ -121,6 +122,9 @@ test('bats hanging in the light drop all at once and go', () => {
 
 test('the flock goes where its ram goes', () => {
   const g = game(17);
+  // the two rooms as if empty: level 6's file places its own animals there
+  g.levels[6].places[4].animals = [];
+  g.levels[6].places[5].animals = [];
   const flock = placeAt(g, 6, 'c', { animal: 'sheep', count: 3, at: [2, 2], asleep: false });
   goToLevel(g, 6, 8, 3, 3);
   const [ram] = flock;
