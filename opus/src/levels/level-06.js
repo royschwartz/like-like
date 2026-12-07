@@ -10,8 +10,11 @@
 // solar bird (a cock and two hens), and the fox, which hunts the hens. Economy: cheese and leftovers
 // (2 meals) in the kitchen's refrigerator on a battery of 3; the healing machine's battery of 4; the
 // rope ladder; a stick of dynamite in a box by the remains over the rift; the plain crystal on the
-// island (3 love); the hive's 8 helpings of honey.
-// Left for wave B (NOTES.md, Level 6): the books, the plants, the red branch.
+// island (3 love); the hive's 8 helpings of honey. Magic's: the pamphlet "the aware gaze" and the
+// first book of prayer in the kitchen's chest, the second book of vital magic in the house of
+// health's. Part 04's: the red branch on the lake's bottom, caspetres at the pool's edge (the green
+// wand is the reeds', cut), and the garden's fire grass, bird flower, fortune herb and king herb.
+// The Guide's crossing is the foot of the stairs up (lords), kept clear; the cock crows a lord away.
 
 export default {
   depth: 6,
@@ -52,6 +55,8 @@ export default {
         { small: 'fish', n: 6 },
         { small: 'constantFish', n: 2 },
         { thing: 'lifeVest', at: [5, 3] },
+        // the red branch on the bottom, in the deep beside the east bank: dived for
+        { thing: 'redBranch', at: [5, 4] },
       ],
     },
     // [2,0] the soft grass · stairs up `(4,0)` from level 5. A cock that crows the hours, and crows a
@@ -68,6 +73,13 @@ export default {
         '###+###',
       ],
       put: [
+        // the Guide's crossing on this level (opus-levels 3.13): beside the foot of the stairs, the
+        // foot itself kept clear (you come down onto it)
+        { 'lords.place': 'impersonalGuide', at: [5, 1] },
+        { 'lords.place': 'impersonalGuide', at: [3, 1] },
+        { 'lords.place': 'impersonalGuide', at: [4, 2] },
+        { 'lords.place': 'impersonalGuide', at: [5, 2] },
+        { 'lords.place': 'impersonalGuide', at: [3, 2] },
         // the solar bird: a cock and two hens, roosting in the corner
         { animal: 'solarBird', count: 3, at: [1, 5] },
         { thing: 'backpack', at: [1, 1] },
@@ -127,6 +139,9 @@ export default {
         { stock: 'ephemeralFlies', now: 3 },
         { thing: 'fishingLine', at: [1, 2] },
         { thing: 'handNet', at: [5, 2] },
+        // caspetres at the water's edge, on the east bank (loud when picked); the green wand is the
+        // reeds' own, cut with a blade
+        { plant: 'caspetres', at: [5, 4] },
       ],
     },
     // [2,1] the fertile ground · arrival: level 5's hole lands at `(3,3)`. The last garden: honey,
@@ -153,6 +168,14 @@ export default {
         { stock: 'leafWorms', now: 3 },
         { small: 'cicadas', n: 2 },
         { thing: 'sickle', at: [2, 1] },
+        // fire grass, one square (three meals of it bring the sacred fire); the bird flower under the
+        // hole above; king herb on the grass in the south-east corner; fortune herb beside the
+        // lantern, whole only picked in the dark: put the lantern out and the passages' light does
+        // not reach it
+        { plant: 'redGrass', at: [2, 4] },
+        { plant: 'birdFlower', at: [3, 3] },
+        { plant: 'kingHerb', at: [5, 5] },
+        { plant: 'fortuneHerb', at: [5, 3] },
       ],
     },
     // [0,2] the kitchen · dead end. The last running larder.
@@ -172,6 +195,11 @@ export default {
         { fx: [1, 2], battery: { charges: 3 } },
         { thing: 'cheese', in: [1, 2] },
         { thing: 'leftovers', in: [1, 2] },
+        // the chest: the pamphlet "the aware gaze" (divination) and the first book of prayer (the voice
+        // of peace, the solid water, the purity of the flesh) first, then a cooler, a knife, matches,
+        // a vial, a plastic bag
+        { thing: 'pamphletAwareGaze', in: [5, 2] },
+        { thing: 'firstPrayerBook', in: [5, 2] },
         { thing: 'cooler', in: [5, 2] },
         { thing: 'knife', in: [5, 2] },
         { thing: 'matches', in: [5, 2] },
@@ -219,6 +247,9 @@ export default {
       put: [
         // the healing machine: one treatment (3 charges) and a charge over
         { fx: [2, 2], battery: { charges: 4 } },
+        // the chest: the second book of vital magic (the whole flesh, the birth of the seed, the open
+        // essence; it asks degree 1) first, then the cures and vessels
+        { thing: 'secondVitalBook', in: [4, 4] },
         { thing: 'bandage', in: [4, 4] },
         { thing: 'pills', in: [4, 4] },
         { thing: 'sewingKit', in: [4, 4] },

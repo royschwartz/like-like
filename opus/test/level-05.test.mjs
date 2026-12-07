@@ -10,7 +10,10 @@ import { goToLevel } from '../src/core/ways.js';
 import { WEAPONS } from '../src/levels/plan.js';
 import { waterAt } from '../src/sys/environment/api.js';
 import { idx } from './helpers.mjs';
-import { game, roomOf, checkRoom, economy, census, checkJoined, downStairs, downHole, longRun, holdings, PLACES } from './level-04.kit.mjs';
+import { game, roomOf, checkRoom, economy, census, checkJoined, downStairs, downHole, longRun, holdings, lordPlaces, guideComes, checkBooks, takeFrom, PLACES } from './level-04.kit.mjs';
+import { view } from '../src/game.js';
+import { TEXT } from '../src/text.js';
+import * as magic from '../src/sys/magic/api.js';
 
 test('level 5: every room as designed and calibrated', () => {
   const g = game();
@@ -19,9 +22,13 @@ test('level 5: every room as designed and calibrated', () => {
     kind: 'hiddenFire',
     ground: [['slope', 3, 3], ['rubble', 4, 3], ['embers', 2, 1], ['embers', 5, 1], ['embers', 3, 2], ['embers', 2, 3], ['embers', 1, 4], ['embers', 5, 4], ['embers', 3, 5], ['ash', 1, 1]],
     stocks: ['coldWorms', 'livingSparks'],
+    things: [['fireStone', 4, 3, { hidden: true }]],
+    plants: [],
     bodies: 0,
   });
-  assert.equal(holdings(fire).length, 0, 'the brass knuckles went to the tower');
+  assert.deepEqual(holdings(fire).map((it) => it.key), ['fireStone'], 'the brass knuckles went to the tower; the fire stone in the rubble');
+  const worms = fire.stocks.find((s) => s.kind === 'coldWorms');
+  assert.deepEqual([worms.x, worms.y, worms.now], [1, 5, 2], 'the cold worms on a square of their own, to crawl to a fire');
   // the workshop: the squeezer on 3, the hatch, the locked chest and its kit, a torch
   const shop = checkRoom(g, 5, 'n', {
     kind: 'workshop',
@@ -77,6 +84,7 @@ test('level 5: every room as designed and calibrated', () => {
     bodies: 1,
     things: [['rag', 5, 1]],
   });
+  assert.deepEqual(lordPlaces(hole, 'impersonalGuide'), [[4, 4], [2, 4], [4, 3], [4, 2], [2, 2]], 'the Guide at the hole\'s edge, beside the beast');
   assert.equal(hole.sys.environment.rifts[idx(2, 0)].feeds, 'n');
   assert.equal(hole.pass.s.kind, 'door');
   // the lake of fire: burning water, the rope's foot, burnt remains and their kit
@@ -84,8 +92,9 @@ test('level 5: every room as designed and calibrated', () => {
     kind: 'lakeOfFire',
     ground: [['burningWater', 4, 3], ['burningWater', 2, 5], ['bareRock', 1, 1], ['rope', 2, 2], ['nostril', 0, 4]],
     remains: [[1, 2]],
-    things: [['wineBottle', 2, 1], ['axe', 1, 3, { ruin: 2 }], ['sword', 2, 3, { ruin: 1 }]],
+    things: [['wineBottle', 2, 1], ['axe', 1, 3, { ruin: 2 }], ['sword', 2, 3, { ruin: 1 }], ['perpetualStone', 5, 1]],
     stocks: ['livingSparks'],
+    plants: [['lionHerb', 1, 1]],
     bodies: 0,
   });
   assert.ok(lake.ropeUp, 'the short rope leads back up');
@@ -96,7 +105,7 @@ test('level 5: every room as designed and calibrated', () => {
     bodies: 0,
   });
   assert.deepEqual(kitchen.fx[idx(1, 2)].items.map((it) => it.key), ['bread']);
-  assert.deepEqual(kitchen.fx[idx(5, 2)].items.map((it) => it.key).sort(), ['candle', 'jar', 'plasticBag', 'pot', 'pouch', 'vial']);
+  assert.deepEqual(kitchen.fx[idx(5, 2)].items.map((it) => it.key), ['firstVitalBook', 'pot', 'jar', 'vial', 'candle', 'plasticBag', 'pouch']);
   // the house of dream: the bed with fleas, the closet
   const dream = checkRoom(g, 5, 'se', {
     kind: 'houseOfDream',
@@ -104,7 +113,7 @@ test('level 5: every room as designed and calibrated', () => {
     stocks: ['fleas'],
     bodies: 0,
   });
-  assert.deepEqual(dream.fx[idx(4, 2)].items.map((it) => it.key).sort(), ['backpack', 'blanket', 'helmet', 'shirt', 'sneakers']);
+  assert.deepEqual(dream.fx[idx(4, 2)].items.map((it) => it.key), ['pamphletSmallFortune', 'backpack', 'helmet', 'shirt', 'sneakers', 'blanket']);
 });
 
 test('level 5: the economy of opus-levels 4.1 and 4.2, the flesh mace, and the animals of the calibration', () => {
@@ -122,6 +131,10 @@ test('level 5: the economy of opus-levels 4.1 and 4.2, the flesh mace, and the a
   assert.deepEqual(e.machines, ['refrigerator', 'squeezer']);
   assert.equal(e.beds, 1);
   assert.equal(e.keys, 1);
+  assert.deepEqual(e.books, ['firstVitalBook', 'pamphletSmallFortune'], 'the first book of vital magic, the small fortune');
+  assert.deepEqual(e.stones, ['fireStone', 'perpetualStone']);
+  assert.deepEqual(e.plants, ['lionHerb']);
+  checkBooks(level);
   const mace = WEAPONS.find((w) => w.weapon === 'fleshMace');
   assert.ok(holdings(roomOf(g, 5, mace.place)).some((it) => it.key === 'fleshMace' && it.x === mace.at[0] && it.y === mace.at[1]), 'the flesh mace where the plan has it');
   // lanterns only in the three built rooms; the draught in at the hole room, out at the lake
@@ -180,4 +193,42 @@ test('level 5: every room joined: from every passage and arrival, every room, wa
 test('level 5: three thousand turns of play break nothing', () => {
   const { turns } = longRun(5, 1, 3000, { kit: [{ key: 'pants', at: 'worn', inHand: false }, { key: 'dagger', at: 'hand', inHand: true }] });
   assert.ok(turns >= 3000, `${turns} turns`);
+});
+
+test('level 5: the books read where they lie: the small fortune taken from the closet, read in the lit house of dream', () => {
+  const g = game();
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  takeFrom(g, 5, 'se', [4, 2], [4, 3], 'pamphletSmallFortune');
+  g.event = null;
+  act(g, { type: 'menu', id: 'inv' });
+  const k = view(g).event.options.findIndex((o) => o.label === TEXT.items.thing.pamphletSmallFortune);
+  act(g, { type: 'choose', index: k });
+  const read = view(g).event.options.findIndex((o) => o.label === 'read');
+  assert.ok(read >= 0, 'read offered in the lit room');
+  act(g, { type: 'choose', index: read });
+  assert.equal(magic.knownOf(g, 'smallFortune'), 'dim', 'its act read');
+  // the first book of vital magic is in the kitchen's chest, beside the table
+  const g2 = game();
+  g2.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  const book = takeFrom(g2, 5, 's', [5, 2], [4, 2], 'firstVitalBook');
+  assert.equal(book.color, 'red', 'in its school\'s cover colour');
+});
+
+test('level 5: the Guide comes to its crossing, the edge of the hole beside the great beast\'s den', () => {
+  const { L, room } = guideComes(5, 'e', [1, 1]);
+  assert.equal(L.depth, 5);
+  assert.equal(L.room, room.id);
+  assert.deepEqual([L.x, L.y], [4, 4]);
+  assert.equal(Math.max(Math.abs(L.x - room.hole.x), Math.abs(L.y - room.hole.y)), 1, 'at the hole\'s edge');
+  // beside the great beast's den (its coming wakes and frightens the animals near: the animals'
+  // alarm, part 06 rule 35)
+  assert.equal(Math.max(Math.abs(L.x - 3), Math.abs(L.y - 5)), 1, 'beside the great beast\'s den');
+});
+
+test('level 5: part 04\'s stones: the fire stone felt for in the rubble; the perpetual stone and the lion herb on the warm rock', () => {
+  const g = game();
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }, { key: 'sneakers', at: 'worn', inHand: false }];
+  goToLevel(g, 5, PLACES.indexOf('nw'), 4, 3);
+  for (let k = 0; k < 3; k++) act(g, { type: 'wait' });
+  assert.ok(g.items.some((it) => it.key === 'fireStone') || holdings(roomOf(g, 5, 'nw')).some((it) => it.key === 'fireStone' && !it.hidden), 'the fire stone found');
 });

@@ -9,7 +9,10 @@
 // the villi. Economy: 3 ready-made meals in the sack on the salt, the loose battery (8) in the dogs'
 // den, the hanging rope, the hook, a stick of dynamite in the snare's box, crystals plain and small
 // (4 love). Remains of those who came before: "with remains" things are a step worse (fair).
-// Left for wave B (NOTES.md, Level 4): the plants, the cat's stones, villi and salt by the handful.
+// Part 04's: the cat's buried stones (moon and magnetic), dead flower and black cap on the bones,
+// illioris on the ledge, the full root in the sand (the dungeon's one), desert herb on the salt;
+// villi by the handful from the villi themselves. No books: no square of the level is lit. The
+// Guide's crossing is the rope hole's edge (lords).
 
 export default {
   depth: 4,
@@ -39,6 +42,9 @@ export default {
         { thing: 'jawTrap', at: [1, 2], ruin: 1 },
         { thing: 'hardHat', at: [2, 2], ruin: 1 },
         { thing: 'pickaxe', at: [1, 4], ruin: 1 },
+        // the cat's stones, buried in the rubble (part 04's): felt for, or turned up by the pigs
+        { thing: 'moonStone', at: [1, 5], hidden: true },
+        { thing: 'magneticStone', at: [5, 5], hidden: true },
       ],
     },
     // [1,0] the floor of bones: the level's cache. Every step loud; the dark dogs' den; the battery
@@ -77,6 +83,9 @@ export default {
         { thing: 'sledgehammer', at: [1, 4], ruin: 1 },
         { thing: 'filter', at: [2, 2] },
         { thing: 'gasMask', at: [2, 3], ruin: 1 },
+        // among the bones, away from the den: dead flower (dug) and black cap (scraped)
+        { plant: 'deadFlower', at: [5, 4] },
+        { plant: 'blackCap', at: [1, 1] },
       ],
     },
     // [2,0] the narrow room · stairs up `(6,3)` from level 3. The pause: the foot of the stairs left
@@ -112,6 +121,8 @@ export default {
         { thing: 'torch', at: [4, 1], burnt: 200, ruin: 1 },
         { thing: 'boots', at: [5, 3], ruin: 1 },
         { thing: 'lampOil', at: [5, 1] },
+        // illioris by the crystal, the dark's cure: dug, and whole only while nothing awake sees
+        { plant: 'illioris', at: [1, 4] },
       ],
     },
     // [1,1] the snare: webs that hold what comes in, and burn in a turn. Things caught in them.
@@ -157,6 +168,8 @@ export default {
         // buried: 3 turns a square to dig
         { thing: 'lid', at: [4, 2], hidden: true },
         { thing: 'matches', at: [2, 4], hidden: true },
+        // the full root, the dungeon's one, in the corner of the sand
+        { plant: 'fullRoot', at: [1, 1] },
       ],
     },
     // [0,2] the hole · way down: bare hole `(2,2)`, the short rope hanging, to level 5's lake of
@@ -173,6 +186,14 @@ export default {
         '#######',
       ],
       put: [
+        // the Guide's crossing on this level (opus-levels 3.13): the edge of the hole with the
+        // hanging rope, east of it first; never south of it (its sign rises over the square behind,
+        // and would stand over the hole) nor west (where you come up the rope)
+        { 'lords.place': 'impersonalGuide', at: [3, 2] },
+        { 'lords.place': 'impersonalGuide', at: [2, 1] },
+        { 'lords.place': 'impersonalGuide', at: [3, 3] },
+        { 'lords.place': 'impersonalGuide', at: [3, 1] },
+        { 'lords.place': 'impersonalGuide', at: [1, 1] },
         // a short rope already hanging down the hole, fair (opus-levels 2.2, way 13)
         { hole: [2, 2], rope: { ruin: 1, yards: 3 } },
         // the earthly pigs: their den, a heap in the corner
@@ -221,6 +242,9 @@ export default {
         { thing: 'plasticBag', at: [3, 2], ruin: 1 },
         { thing: 'jar', at: [4, 2] },
         { thing: 'vial', at: [2, 3] },
+        // desert herb in the corner of the salt, seen (picked). The salt itself gives no handful:
+        // part 04's grounds' handfuls have no salt crust, and the deal puts no bag of salt here
+        { plant: 'desertHerb', at: [1, 5] },
       ],
     },
     // [2,2] the villi · arrival: level 3's hole lands at `(3,3)`. Silence, a way past sleepers;

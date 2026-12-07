@@ -43,6 +43,10 @@ export const animalAt = (room, kind, x, y) => (room.animals ?? []).find((a) => a
 export const stockOf = (room, kind) => (room.stocks ?? []).find((s) => s.kind === kind) ?? null;
 export const remainsAt = (room, x, y) => (room.corpses ?? []).some((c) => c.bones && c.x === x && c.y === y);
 export const terrainAt = (room, x, y) => room.t[y * S + x];
+// Part 04's plants growing in a room ({ key, x, y, ... }), and the spots a lord may appear at.
+export const plantsOf = (room) => room.sys?.matter?.plants ?? [];
+export const plantAt = (room, key, x, y) => plantsOf(room).find((p) => p.key === key && p.x === x && p.y === y) ?? null;
+export const lordPlaces = (room, kind) => (room.sys?.lords?.places ?? []).filter((p) => p.kind === kind).map((p) => [p.x, p.y]);
 
 // Check a room against a list of what the design puts there.
 export function checkRoom(g, depth, place, want) {
@@ -68,6 +72,8 @@ export function checkRoom(g, depth, place, want) {
   }
   for (const [x, y] of want.remains ?? []) assert.ok(remainsAt(room, x, y), `${where}: remains at ${x}, ${y}`);
   for (const kind of want.stocks ?? []) assert.ok(stockOf(room, kind)?.now > 0, `${where}: ${kind} there`);
+  for (const [key, x, y] of want.plants ?? []) assert.ok(plantAt(room, key, x, y), `${where}: ${key} growing at ${x}, ${y}`);
+  if (want.plants) assert.equal(plantsOf(room).length, want.plants.length, `${where}: ${want.plants.length} plants`);
   for (const [t, x, y] of want.ground ?? []) assert.equal(terrainAt(room, x, y), t, `${where}: ${t} at ${x}, ${y}`);
   if (want.empty) {
     assert.equal(room.animals.length, 0, `${where}: no animal`);
@@ -80,7 +86,8 @@ export function checkRoom(g, depth, place, want) {
 
 const LADDERS = ['woodenLadder', 'ropeLadder', 'aluminiumLadder'];
 const MACHINES = ['refrigerator', 'squeezer', 'healingMachine', 'computer'];
-const BOOKS = ['pamphlet', 'book', 'largeBook'];
+// a book: the items' own bodies (holding nothing), or one of magic's fifteen (a row with `book`)
+const isBook = (key) => ['pamphlet', 'book', 'largeBook'].includes(key) || !!KINDS.items[key]?.book;
 export function economy(level) {
   const all = level.rooms.flatMap((r) => holdings(r).map((it) => ({ ...it, room: r })));
   const fxs = level.rooms.flatMap((r) => Object.values(r.fx ?? {}).map((f) => ({ ...f, room: r })));
@@ -100,7 +107,10 @@ export function economy(level) {
     machines: fxs.filter((f) => MACHINES.includes(f.kind)).map((f) => f.kind).sort(),
     beds: fxs.filter((f) => f.kind === 'bed').length,
     keys: count('steelKey'),
-    books: BOOKS.reduce((n, k) => n + count(k), 0),
+    books: all.filter((it) => isBook(it.key)).map((it) => it.key).sort(),
+    // part 04's: stones (a thing each), plants growing (a record each, by key)
+    stones: all.filter((it) => KINDS.materials[it.key]?.sort === 'stone').map((it) => it.key).sort(),
+    plants: level.rooms.flatMap((r) => plantsOf(r).map((p) => p.key)).sort(),
   };
 }
 
@@ -182,7 +192,7 @@ export function checkJoined(level, arrivals) {
 // ---- the ways ------------------------------------------------------------------------------------
 
 const DIR_OF = (dx, dy) => DIRS.find((d) => STEP[d][0] === dx && STEP[d][1] === dy);
-const keep = (g) => {
+export const keep = (g) => {
   g.hp = g.maxHp;
   g.energy = 8;
   g.love = Math.max(g.love, 10);
@@ -301,4 +311,50 @@ function openSquares(room) {
     if (k.walk && !k.bump && !k.passage && !k.fixture && !/deep|running|burning|strong|foul|hot|cold|black/i.test(t)) out.push([x, y]);
   });
   return out;
+}
+
+// ---- wave B: the Guide's crossing, the books -----------------------------------------------------
+
+// A new game, you on level `depth` in `place` at `from`, waiting until the Guide (which sets out on
+// its round at once, its force full) has come to the crossing of that level. Returns { g, L, room }.
+export function guideComes(depth, place, from, seed = 9) {
+  const g = game(seed);
+  const L = g.lords.find((l) => l.kind === 'impersonalGuide');
+  const room = roomOf(g, depth, place);
+  goToLevel(g, depth, room.id, from[0], from[1]);
+  g.items = [{ key: 'pants', at: 'worn', inHand: false }];
+  for (let k = 0; k < CONFIG.lords.coming + 4 && !(L.depth === depth && !L.coming); k++) {
+    keep(g);
+    act(g, { type: 'wait' });
+  }
+  return { g, L, room };
+}
+
+// Part 02's rules for where books lie, held on a level: each in a room with a lit lantern (a lit
+// square to read by), never on or under water, and no two books of one school.
+export function checkBooks(level) {
+  const books = level.rooms.flatMap((r) => holdings(r).filter((it) => KINDS.items[it.key]?.book).map((it) => ({ ...it, room: r })));
+  for (const b of books) {
+    const where = `level ${level.depth} ${PLACES[b.room.id]}: ${b.key}`;
+    assert.ok(b.room.lanterns.some((l) => l.lit !== false), `${where} in a lit room`);
+    assert.notEqual(b.where, 'sunk', `${where} not under water`);
+    assert.ok(!terrainKind(b.room.t[b.y * S + b.x]).env?.water, `${where} not in water`);
+  }
+  const schools = books.map((b) => KINDS.items[b.key].book.school);
+  assert.equal(new Set(schools).size, schools.length, `level ${level.depth}: one book of a school`);
+  return books;
+}
+
+// Take the thing `key` out of the chest or closet at (x, y) of a room, walking into it from (fx, fy).
+export function takeFrom(g, depth, place, [x, y], [fx, fy], key) {
+  goToLevel(g, depth, PLACES.indexOf(place), fx, fy);
+  g.event = null;
+  act(g, { type: 'move', dir: DIRS.find((d) => STEP[d][0] === x - fx && STEP[d][1] === y - fy) });
+  const k = view(g).event?.options.findIndex((o) => o.label === TEXT.items.thing[key]) ?? -1;
+  assert.ok(k >= 0, `level ${depth} ${place}: ${key} in the fixture at ${x}, ${y}`);
+  act(g, { type: 'choose', index: k });
+  for (let n = 0; n < 6 && g.event; n++) act(g, { type: 'back' });
+  const it = g.items.find((t) => t.key === key);
+  assert.ok(it, `${key} taken`);
+  return it;
 }
