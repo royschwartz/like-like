@@ -36,7 +36,8 @@ export default {
   sleep: 'sleep a little longer',
   // December 5: rising from your bed is a screen of its own, "your body feels exceedingly
   // heavy >rise!"; and "when the dream is over you also get -- rise!"
-  heavy: ['your body feels exceedingly heavy'],
+  // December 10: "change this to 'too heavy'" (was "exceedingly heavy")
+  heavy: ['your body feels too heavy'],
   riseUp: 'rise!',
   // December 5: "the initial event when you come out should be / you stumble out of bed": the
   // log's first line once you are up, either way
